@@ -1,7 +1,7 @@
 {
   "name": "folkidle-web",
   "private": true,
-  "version": "1.124.0",
+  "version": "1.125.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -34,7 +34,9 @@
     "open:android": "cap open android",
     "open:ios": "cap open ios",
     "normalize:native": "node scripts/normalize-native.mjs",
-    "check:safearea": "node scripts/safearea-check.mjs"
+    "check:safearea": "node scripts/safearea-check.mjs",
+    "check:contrast": "node scripts/contrast-check.mjs",
+    "visual-sweep": "node scripts/visual-sweep.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^8.5.0",

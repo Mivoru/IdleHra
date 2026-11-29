@@ -1083,7 +1083,7 @@
   }
 
   .panel.live {
-    border-color: var(--rarity-10);
+    border-color: var(--sec-combat);
   }
 
   .hero {
@@ -1286,7 +1286,7 @@
   }
 
   .boss {
-    background: linear-gradient(90deg, var(--rarity-11), var(--rarity-10));
+    background: linear-gradient(90deg, var(--warn), var(--sec-combat));
   }
 
   .small {

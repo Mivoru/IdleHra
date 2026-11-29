@@ -35,6 +35,23 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.125.0',
+    date: '2026-11-30',
+    headline: 'A clearer look: one colour for every button, rarities you can tell apart.',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          'The game now opens in the dark theme. If you prefer the light one, or want it to follow your phone, choose it under Settings > Appearance - your choice is kept.',
+          'Every main button is now the same brass colour on every screen, so a button never looks like an item of the same colour next to it.',
+          'A button you cannot press yet now looks it: no fill and a dashed edge, instead of looking ready to press.',
+          'All fourteen item rarities have new colours that are much easier to tell apart - Epic, Legendary and Mythic especially. Ancient no longer looks like a warning, and Demonic no longer looks like gold.',
+          'Affix rarities now use the same colour as the item rarity with the same name, so an Epic affix looks like an Epic item.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.124.0',
     date: '2026-11-27',
     sections: [

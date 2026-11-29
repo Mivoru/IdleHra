@@ -38,9 +38,21 @@ function write(key: string, value: string): void {
   }
 }
 
+/**
+ * Modul: DARK IS THE DEFAULT (owner, 2026-11-29, task 138). A player who
+ * never chose used to follow the phone, so every phone in light mode got the
+ * parchment scheme - the weaker of the two by the 2026-11-29 audit (its bar
+ * labels measured 1.58:1). Now a MISSING key means dark. A stored 'system' is
+ * a choice the player made in Settings and still follows the phone; that
+ * difference is why no stored value has to be migrated: setSchemeChoice has
+ * always written 'system' explicitly. boot.js mirrors this - keep them in step.
+ */
+export function schemeFromStorage(stored: string | null): SchemeChoice {
+  return stored === 'light' || stored === 'system' ? stored : 'dark';
+}
+
 function initialScheme(): SchemeChoice {
-  const stored = read(SCHEME_STORAGE_KEY);
-  return stored === 'dark' || stored === 'light' ? stored : 'system';
+  return schemeFromStorage(read(SCHEME_STORAGE_KEY));
 }
 
 function initialSeasonal(): SeasonalLook {
@@ -59,8 +71,17 @@ function resolvedScheme(): 'dark' | 'light' {
   return systemLight?.matches ? 'light' : 'dark';
 }
 
+/** --bg of each scheme in app.css: the browser/status bar painted to match. */
+export const THEME_COLOR = { dark: '#100d0a', light: '#e8dcc0' } as const;
+
 function paintScheme(): void {
-  document.documentElement.dataset.scheme = resolvedScheme();
+  const scheme = resolvedScheme();
+  document.documentElement.dataset.scheme = scheme;
+  // Modul: ONE theme-color, set from the RESOLVED scheme. index.html used to
+  // carry two metas keyed on prefers-color-scheme, which was right only while
+  // the scheme followed the phone; with a dark default a phone in light mode
+  // would paint a parchment status bar over a dark game.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[scheme]);
 }
 
 // A player on 'system' who flips the phone to dark mode mid-session follows it.

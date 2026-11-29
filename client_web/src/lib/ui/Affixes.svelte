@@ -37,13 +37,19 @@
   // tiers: quality drives how MANY affixes an item has, affix rarity drives
   // how BIG each one is. Conflating them has caused bugs here before, so the
   // colours come from their own scale rather than the item rarity palette.
+  // Modul: SAME WORD, SAME COLOUR (owner, 2026-11-29, task 138). The axes
+  // stay separate in logic - that is what the paragraph above is about - but
+  // a player who sees "Epic" must get the same signal on an affix as on an
+  // item. So each affix rarity takes the colour of the item tier with the
+  // same NAME (RARITY_TIER_NAMES in rarity.ts): Common 2, Uncommon 3, Rare 4,
+  // Epic 6, Legendary 7. Index 0 is "no rarity".
   const RARITY_COLOR = [
     'var(--text-dim)',
-    'var(--text-dim)',
-    'var(--good)',
-    'var(--accent)',
-    'var(--rarity-9)',
-    'var(--rarity-12)',
+    'var(--rarity-2)',
+    'var(--rarity-3)',
+    'var(--rarity-4)',
+    'var(--rarity-6)',
+    'var(--rarity-7)',
   ];
   const rows = $derived(baseOnly ? [] : toDisplayAffixes(affixes));
   const baseStats = $derived.by(() => {

@@ -78,7 +78,9 @@
     }
   });
 
-  const SCHEME_LABELS = { system: 'Follow device', dark: 'Dark', light: 'Light' } as const;
+  // Dark first: it is the default since task 138 (2026-11-29), and the order
+  // of a radio group reads as a recommendation.
+  const SCHEME_LABELS = { dark: 'Dark', light: 'Light', system: 'Follow device' } as const;
 
   const currentLanguageName = $derived(LANGUAGES.find((l) => l.code === $language)?.name ?? '');
 

@@ -101,6 +101,21 @@ export function shouldGlow(qualityTier: number): boolean {
   return qualityTier >= 10;
 }
 
+/**
+ * The frame band of a tier, 1-5, for the `.rarity-band-N` classes in app.css
+ * (task 138): the second rarity channel, so a tier is told by line weight as
+ * well as hue. 0 for "no rarity". Bands 4-5 are exactly the tiers shouldGlow()
+ * lights, so the two can never disagree.
+ */
+export function rarityBand(qualityTier: number): 0 | 1 | 2 | 3 | 4 | 5 {
+  if (qualityTier < 1 || qualityTier > MAX_QUALITY_TIER) return 0;
+  if (qualityTier <= 3) return 1;
+  if (qualityTier <= 6) return 2;
+  if (qualityTier <= 9) return 3;
+  if (qualityTier <= 12) return 4;
+  return 5;
+}
+
 /** One drop in how many is this tier or better. For "Ultra Rare - 1 in 21". */
 /** CombatLootEngine.EquipmentDropChance - how often a kill drops gear at all. */
 export const EQUIPMENT_DROP_CHANCE = 0.15;

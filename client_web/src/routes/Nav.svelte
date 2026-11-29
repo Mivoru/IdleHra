@@ -825,7 +825,8 @@
   }
 
   .chest-ancient {
-    color: var(--rarity-10, #e0553f);
+    /* The Ancient TIER's colour on purpose: this names an Ancient chest. */
+    color: var(--rarity-10);
     font-weight: 600;
   }
 

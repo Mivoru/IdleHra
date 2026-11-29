@@ -18,8 +18,10 @@
 (function () {
   // Modul: THE SCHEME BEFORE ANYTHING PAINTS (owner, 2026-10-28). app.css
   // reads only `data-scheme` on <html>, never the media query, so it must be
-  // set here or the first frame is always dark. Mirrors appearance.ts: a
-  // stored 'dark'/'light' wins, anything else follows the system.
+  // set here or the first frame is always dark. Mirrors appearance.ts
+  // (schemeFromStorage): 'light' is light, 'system' follows the phone, and
+  // anything else - including no key at all - is DARK, the default since
+  // 2026-11-29 (task 138).
   var schemeChoice = null;
   var seasonalOff = false;
   try {
@@ -28,9 +30,11 @@
   } catch (e) {
     // Blocked storage: follow the system, show the season.
   }
-  var light = schemeChoice === 'light' || (schemeChoice !== 'dark'
+  var light = schemeChoice === 'light' || (schemeChoice === 'system'
     && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
   document.documentElement.setAttribute('data-scheme', light ? 'light' : 'dark');
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', light ? '#e8dcc0' : '#100d0a');
 
   var root = document.getElementById('boot');
   if (!root) return;

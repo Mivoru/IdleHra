@@ -86,6 +86,26 @@ something to learn:
 
 ## Open
 
+### 138. UI redesign - finish the visual system (owner, 2026-11-29) - BUILD
+
+A full visual/UX audit of 1.124.0 scored the game 6.5/10 (consistency 5/10):
+the identity is right, the system behind it is unfinished. The owner approved
+a redesign in six PRs and decided the four open questions (brass primaries,
+dark by default, new rarity hex values allowed; affix/cosmetic wording is
+still an open point). **Read before starting:**
+
+- [`design/UI_AUDIT_2026_11_29.md`](design/UI_AUDIT_2026_11_29.md) - the
+  baseline: 35 findings, scores, coverage and what was NOT seen. Re-score with
+  the same method at the end.
+- [`design/UI_REDESIGN_PR0_PR1.md`](design/UI_REDESIGN_PR0_PR1.md) - the
+  decisions, the ground rules for every PR, and the briefs for PR 0
+  (tokens, brass primaries, disabled look, dark default, the new rarity ramp
+  with its test, `check:contrast`) and PR 1 (one dock instead of three
+  floating elements, pickers in sheets, short intros, the saturated-price
+  display). PRs 2-5 are outlined there.
+
+Presentation only: no wire, server or economy change rides along.
+
 ### 137. World boss milestone thresholds - measure the first duel week (due Wed 2026-11-18)
 
 **Owner 2026-11-15:** "the damage rewards look too high" - then "do what you

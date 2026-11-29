@@ -139,8 +139,8 @@
     border-color: var(--good);
   }
   .event[data-tone='danger'] {
-    color: var(--rarity-10);
-    border-color: var(--rarity-10);
+    color: var(--danger);
+    border-color: var(--danger);
   }
   .event[data-tone='accent'] {
     color: var(--accent);
