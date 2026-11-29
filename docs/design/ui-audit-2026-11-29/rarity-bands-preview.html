@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Task 138: a static preview of the rarity ramp and the frame bands, drawn
+     by the game's own app.css so it cannot drift from it. Open it from the
+     repo (file://) or screenshot it; ?scheme=light shows parchment. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Rarity bands preview</title>
+<link rel="stylesheet" href="../../../client_web/src/app.css" />
+<style>
+  body { padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; max-width: 760px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .tile { width: 44px; height: 44px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rarity) 22%, var(--bg-raised)), var(--bg-sunken)); display: grid; place-items: center; font: 700 11px var(--font-ui); color: var(--text-dim); flex-shrink: 0; }
+  .name { font-weight: 700; }
+  h1 { font: 700 20px var(--font-display); margin: 0 0 12px; }
+</style>
+<script>
+  if (new URLSearchParams(location.search).get('scheme') === 'light') document.documentElement.dataset.scheme = 'light';
+  else document.documentElement.dataset.scheme = 'dark';
+</script>
+</head>
+<body>
+<h1>Rarity: colour + frame band</h1>
+<div class="grid" id="grid"></div>
+<script>
+  const names = ['Normal','Common','Uncommon','Rare','Ultra Rare','Epic','Legendary','Mythic','Relic','Ancient','Divine','Demonic','Godly','Transcendent'];
+  const band = (t) => t <= 3 ? 1 : t <= 6 ? 2 : t <= 9 ? 3 : t <= 12 ? 4 : 5;
+  const grid = document.getElementById('grid');
+  names.forEach((n, i) => {
+    const t = i + 1;
+    grid.insertAdjacentHTML('beforeend', `<div class="row" style="--rarity: var(--rarity-${t})"><span class="tile rarity-band-${band(t)}">T${Math.min(5, Math.ceil(t / 3))}</span><span><span class="name" style="color: var(--rarity-${t})">${n} Moss Staff</span><br><span class="dim tiny">tier ${t} · band ${band(t)}</span></span></div>`);
+  });
+</script>
+</body>
+</html>

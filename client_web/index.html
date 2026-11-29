@@ -30,10 +30,11 @@
       name="description"
       content="FolkIdle is a browser idle RPG rooted in Slavic folklore. Fight through five regions, craft tools, fish, mine and build a village - it keeps playing while you are away, and a season leaves your village, your mastery and what you bought behind."
     />
-    <!-- One per theme, matching --bg in src/app.css for each. A single dark
-         value painted a dark browser bar over the parchment theme. -->
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100d0a" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8dcc0" />
+    <!-- One value, rewritten by boot.js and appearance.ts from the RESOLVED
+         scheme (--bg in src/app.css). It used to be two metas keyed on
+         prefers-color-scheme, which stopped being right when dark became the
+         default regardless of the phone (task 138). -->
+    <meta name="theme-color" content="#100d0a" />
 
     <!-- Modul: MOBILE WEB INSTALL, task 110d. "Add to Home Screen" from a
          phone's browser used to save a screenshot-icon bookmark that opened

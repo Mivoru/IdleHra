@@ -374,7 +374,9 @@
      for someone who cannot separate orange from red. It scales a non-crit
      only: a crit is already the loudest thing on screen. */
   .hit:not(.crit)[data-size='big'] {
-    color: var(--rarity-11);
+    /* --warn, not a rarity tier: task 138 keeps --rarity-* on items. It was
+       --rarity-11's old orange, which the rarity redraw moved. */
+    color: var(--warn);
     font-size: 1.45rem;
   }
 

@@ -583,7 +583,7 @@
   /* A node already at the two-tick floor gains nothing from more mastery, and
      that is worth knowing before spending on it. */
   .floored {
-    color: var(--rarity-12);
+    color: var(--warn);
   }
 
   .nowline {

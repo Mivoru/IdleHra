@@ -12,20 +12,32 @@
 :root {
   color-scheme: dark;
 
-  --rarity-1: #9aa0a6;
-  --rarity-2: #b7c0c8;
-  --rarity-3: #7bc96f;
-  --rarity-4: #4aa3df;
-  --rarity-5: #4f7fe0;
-  --rarity-6: #7a5cd6;
-  --rarity-7: #9b4fd6;
-  --rarity-8: #c44fd6;
-  --rarity-9: #d64f9b;
-  --rarity-10: #e0553f;
-  --rarity-11: #e8863a;
-  --rarity-12: #e8c13a;
-  --rarity-13: #6fe8d8;
-  --rarity-14: #ff5edb;
+  /* Modul: THE RAMP WAS REDRAWN FOR DISTINCTNESS (owner decision D4, task
+     138, 2026-11-29). The old one had Epic and Legendary 6.9 apart (CIEDE2000)
+     - one colour at the size of an item name - Ancient 3.5 from the danger
+     red, so a top-tier drop read as an error, and Demonic IDENTICAL to
+     currency gold. These values came out of an optimiser over CIELCh: every
+     neighbour >= 22.5 apart, any two tiers >= 15.4, no neighbour under 10 for
+     deuteranopia, nothing within 12 of --danger/--gold/--good/--warn/
+     --diamond, and >= 4.5:1 on --bg-panel. tests/rarityPalette.test.ts holds
+     those floors; docs/design/UI_REDESIGN_PR0_PR1.md has the measurements.
+     Names and order of the tiers did not change. Colour is still not the
+     only carrier: .rarity-band-* adds a frame that grows with the tier, for
+     the protanopia pairs no hue can separate. */
+  --rarity-1: #8b9096;
+  --rarity-2: #e7dbb9;
+  --rarity-3: #6ef47c;
+  --rarity-4: #00a7d9;
+  --rarity-5: #6379f4;
+  --rarity-6: #daa2ff;
+  --rarity-7: #f800bc;
+  --rarity-8: #ff90a5;
+  --rarity-9: #9c8359;
+  --rarity-10: #ff895d;
+  --rarity-11: #fffa72;
+  --rarity-12: #ff2466;
+  --rarity-13: #6be2d7;
+  --rarity-14: #f6f6f8;
 
   /* Modul: THE PALETTE IS THE THEME.
      It was slate blue - a competent dashboard, and a dashboard is what the
@@ -228,6 +240,69 @@
   --bar-track: #0b0907;
   --text-muted: var(--text-dim);
   --opacity-disabled: 0.5;
+
+  /* Modul: COLOUR ROLES, ONE MEANING EACH (task 138, owner 2026-11-29).
+     The audit found five colour systems speaking over each other: a filled
+     button in its section's colour sat beside an item in the same hue, so a
+     player could not tell "Make", "Rare" and "press this" apart. The rule now:
+       --action-*    what to press: brass, the same on every screen
+       --state-*     good / warn / danger / info, nothing decorative
+       --currency-*  gold and diamonds, always beside their icon
+       --section     orientation only: nav, active tab, hem, h2 rule, tint
+       --rarity-*    items only (tests/cssTokens.test.ts keeps it there)
+     The role names are aliases of the existing tokens, so no screen had to
+     be swept to introduce them and both schemes resolve through the old
+     names. New code uses the role names. */
+  --action-primary: var(--brass-lit);
+  --action-primary-deep: var(--brass);
+  /* Modul: THE FILL IS ITS OWN VALUE, NOT --brass (task 138). Dark ink on
+     --brass (#8a6a34) measured 3.63:1 - under AA at button size. It was
+     tolerable while only Home's buttons were brass; once every primary in
+     the game became brass, check:contrast found it on Village, Crafting,
+     Combat and Gathering at once. #cfa64a with the same ink is 7.97:1 and
+     still reads as brass in both schemes. */
+  --action-primary-fill: #cfa64a;
+  --action-primary-ink: #1d1408;
+  --action-secondary-edge: var(--border);
+  --state-good: var(--good);
+  --state-warn: var(--warn);
+  --state-danger: var(--danger);
+  --state-info: var(--info);
+  --currency-gold: var(--gold);
+  --currency-diamond: var(--diamond);
+  /* The tier colour of ONE item, set inline by ItemIcon (style="--rarity:
+     ..."); the .rarity-band-* frames read it. A neutral edge until then. */
+  --rarity: var(--border);
+
+  /* Modul: THE TYPE AND SPACE SCALE (task 138). The audit counted 612
+     literal font sizes in 51 values; the tokens above (--fs-xs, --fs-note,
+     ...) were each "the most-used value of a cluster", which kept the
+     clusters. These are the scale the redesign migrates TO, one component at
+     a time - never by a sweep (docs/design/UI_REDESIGN_PR0_PR1.md, rule 3).
+       --fs-badge (10.9px)            -> --fs-badge-2 (11px), counts and short labels only
+       --fs-xs / --fs-note / --fs-sm  -> --fs-meta (12px), secondary text
+       --fs-aside / --fs-base         -> --fs-body (14px)
+       --fs-md                        -> --fs-strong (16px)
+       --fs-lg                        -> --fs-h2 (20px) / --fs-h1 (26px)
+     A read sentence, a description or a stat is never below --fs-meta. */
+  --fs-badge-2: 0.6875rem;
+  --fs-meta: 0.75rem;
+  --fs-body: 0.875rem;
+  --fs-strong: 1rem;
+  --fs-h2: 1.25rem;
+  --fs-h1: 1.625rem;
+  /* A 4px grid. The --sp-0..9 steps (0.35, 0.45, 0.6rem...) are finer than
+     any eye separates; migrate to these. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  /* Radii: chips, controls, panels. */
+  --r-chip: 4px;
+  --r-control: 8px;
+  --r-panel: 12px;
 }
 
 /* Modul: light mode needs its OWN rarity ramp, not the dark one.
@@ -257,20 +332,26 @@
   --text: #2e2317;
   --text-dim: #6b5a44;
 
-  --rarity-1: #737980;
-  --rarity-2: #5c6670;
-  --rarity-3: #3d8b32;
-  --rarity-4: #1f6ea3;
-  --rarity-5: #2f52a8;
-  --rarity-6: #5a3aa8;
-  --rarity-7: #7a2fa8;
-  --rarity-8: #9c2fa8;
-  --rarity-9: #a82f70;
-  --rarity-10: #b83a25;
-  --rarity-11: #a85f1c;
-  --rarity-12: #8a6d0e;
-  --rarity-13: #17897c;
-  --rarity-14: #c22d9c;
+  /* The same redraw for parchment (task 138), measured against THIS
+     scheme's own --good/--danger/--gold/--warn/--diamond: neighbours >= 22.2
+     apart (CIEDE2000), any two >= 15.1, nothing within 12 of a state or a
+     currency, >= 4.5:1 on the light --bg-panel. Parchment allows only dark
+     inks, so a few tiers left their dark-scheme hue to stay clear of
+     --good and --diamond: Rare is a slate blue, Divine a deep olive. */
+  --rarity-1: #666b72;
+  --rarity-2: #3c3327;
+  --rarity-3: #006131;
+  --rarity-4: #575d8f;
+  --rarity-5: #580379;
+  --rarity-6: #624ef0;
+  --rarity-7: #a70082;
+  --rarity-8: #d50041;
+  --rarity-9: #5f562e;
+  --rarity-10: #ab5200;
+  --rarity-11: #273b00;
+  --rarity-12: #7b133c;
+  --rarity-13: #1a766c;
+  --rarity-14: #323347;
 
   --accent: #8a6a1f;
   --danger: #a5361f;
@@ -280,7 +361,13 @@
   --brass: #8a6a34;
   --brass-lit: #6d5322;
 
-  --gold: #8a6d0e;
+  /* Darker than the 1.124 #8a6d0e, which was 3.8:1 on a tinted panel -
+
+     every gold price on parchment failed AA (check:contrast, task 138).
+
+     Kept >= 12 (CIEDE2000) from the light Relic tier it now nears. */
+
+  --gold: #806000;
   --diamond: #1a6a99;
 
   --info: #1a6a99;
@@ -510,6 +597,64 @@ input {
 @keyframes rarity-halo {
   50% {
     opacity: 0.28;
+  }
+}
+
+/* Modul: THE SECOND RARITY CHANNEL - A FRAME THAT GROWS WITH THE TIER (task
+   138, owner decision D4). Fourteen hues cannot all be told apart by a
+   protanope, on a dim phone, or at 16px, so the frame carries the band as
+   well: five steps, each one visibly heavier than the last, applied to the
+   element that draws an item's frame (ItemIcon). The colour comes from
+   --rarity on that element, which ItemIcon already sets. rarityBand() in
+   rarity.ts maps a tier to its band.
+
+     band 1  tiers 1-3    1px line
+     band 2  tiers 4-6    2px line
+     band 3  tiers 7-9    double line
+     band 4  tiers 10-12  2px line + an outer ring + a static gold sheen
+     band 5  tiers 13-14  band 4 + a slow breathing halo (opacity only)
+
+   Restraint is the point (owner: "not a Christmas ornament"): bands 1-3 add
+   nothing but line weight, and only the top two bands light up at all. The
+   band 5 halo animates `opacity` on a pseudo-element - the compositor runs
+   it without repainting (gpuBudget.test.ts) - and stops under
+   prefers-reduced-motion. */
+.rarity-band-1 {
+  border: 1px solid var(--rarity);
+}
+.rarity-band-2 {
+  border: 2px solid var(--rarity);
+}
+.rarity-band-3 {
+  border: 3px double var(--rarity);
+}
+.rarity-band-4,
+.rarity-band-5 {
+  border: 2px solid var(--rarity);
+  box-shadow:
+    0 0 0 1px var(--bg),
+    0 0 0 2px color-mix(in srgb, var(--rarity) 70%, transparent),
+    0 0 6px 1px var(--rarity-sheen);
+}
+.rarity-band-5 {
+  position: relative;
+  isolation: isolate;
+}
+.rarity-band-5::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(closest-side, var(--rarity-sheen), transparent);
+  opacity: 0;
+  animation: rarity-halo 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rarity-band-5::after {
+    animation: none;
+    opacity: 0.18;
   }
 }
 
@@ -975,18 +1120,39 @@ button:active:not(:disabled) {
    (tasks 100/101). `class="tiny-btn primary"` was written in several places
    and styled nowhere, so the action a player came for looked exactly like
    the secondary one beside it.
-   Disabled keeps the fill (at --opacity-disabled), so the action a player is
-   working towards still reads as THE action rather than as a grey twin of the
-   button beside it. `:not(:disabled)` / `:disabled` both carry the extra
-   pseudo-class for specificity: a component's scoped `button {}` is (0,1,1)
-   and would otherwise win. */
-button.primary:not(:disabled),
-button.primary:disabled {
-  background-color: var(--brass);
-  background-image: linear-gradient(180deg, rgba(255, 234, 190, 0.28), rgba(0, 0, 0, 0.12));
-  border-color: var(--brass-lit);
-  color: #1d1408;
+   `:not(:disabled)` / `:disabled` both carry the extra pseudo-class for
+   specificity: a component's scoped `button {}` is (0,1,1) and would
+   otherwise win.
+
+   Modul: A DISABLED PRIMARY IS NO LONGER FILLED (task 138, 2026-11-29). It
+   used to keep the fill at --opacity-disabled, "so the action a player is
+   working towards still reads as THE action". It read as the action to TAKE:
+   the audit saw Nav's Descend, correctly disabled under "Nav opens when you
+   beat Malakor", and reported the lock as broken. Now the button keeps what
+   says "this is the main action" - the brass edge, the weight, the size -
+   and loses what says "press me": the fill, the gradient, the glow. The two
+   are distinguishable in greyscale. Pair it with a reason
+   (DisabledReason.svelte). */
+button.primary:not(:disabled) {
+  background-color: var(--action-primary-fill);
+  background-image: linear-gradient(180deg, rgba(255, 240, 205, 0.3), rgba(0, 0, 0, 0.08));
+  border-color: var(--action-primary-deep);
+  color: var(--action-primary-ink);
   font-weight: 700;
+}
+
+button.primary:disabled {
+  background-color: var(--bg-sunken);
+  background-image: none;
+  border-color: color-mix(in srgb, var(--action-primary) 55%, transparent);
+  border-style: dashed;
+  color: var(--text-dim);
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+  /* The dashed edge and the missing fill already say "not now"; at the
+     default 0.5 the label itself became hard to read. */
+  opacity: 0.8;
 }
 
 /* Modul: TASK 106 - ONE BUTTON VOCABULARY, NOT THIRTEEN COPIES.
@@ -2074,29 +2240,20 @@ input[type='radio']:disabled {
     1;
 }
 
-/* The one filled button on a card is filled with its section, lit at the top
-   and falling to the deep shade - the gradient the brass one only hinted at. */
-button.primary:not(:disabled),
-button.primary:disabled {
-  background-color: var(--section-deep);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--section) 92%, #fff) 0%,
-    var(--section) 45%,
-    var(--section-deep) 100%
-  );
-  border-color: color-mix(in srgb, var(--section) 70%, #fff);
-  color: var(--section-ink);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+/* Modul: PRIMARY BUTTONS ARE BRASS ON EVERY SCREEN (owner decision D1, task
+   138, 2026-11-29). This block used to fill the one primary button on a card
+   with its SECTION's colour (owner, 2026-11-13: "many panels and frames are
+   just brown"). It worked as orientation and failed as meaning: a filled
+   purple "Open" sat beside purple Epic items on the Chest, blue "Upgrade" and
+   "Craft" looked like Rare, and Combat's red "Fight" wore the colour that
+   means danger. The section keeps everything that ORIENTS - the tab bar, the
+   active tab below, the stitched hem, the h2 rule, the panel tint - and the
+   action is one brass button everywhere, defined once near the top of this
+   file. */
+:root[data-section] button.primary:not(:disabled) {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 2px 6px color-mix(in srgb, var(--section) 35%, transparent);
-}
-
-/* Home and the Game screens keep brass, whose ink is dark. */
-:root:not([data-section]) button.primary,
-:root[data-section='home'] button.primary {
-  text-shadow: none;
+    0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 button.active,

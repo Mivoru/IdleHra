@@ -115,7 +115,7 @@
   /* Colour AND a heavier border, plus "(boss)" in the tooltip - three signals
      for one fact. */
   .portrait.boss {
-    border-color: var(--rarity-10);
+    border-color: var(--sec-combat);
     border-width: 2px;
   }
 

@@ -246,7 +246,7 @@
           <Bar
             value={race.Experience}
             max={Math.max(1, race.NextLevelExperience)}
-            color="var(--rarity-6)"
+            color="var(--sec-hero)"
             label={`${formatNumber(race.Experience)} / ${formatNumber(race.NextLevelExperience)}`}
           />
           {#if described}
@@ -371,8 +371,8 @@
     gap: 0.35rem;
     padding: 0.2rem 0.5rem 0.2rem 0.25rem;
     border-radius: var(--radius);
-    border: 1px solid var(--rarity-6);
-    color: var(--rarity-6);
+    border: 1px solid var(--sec-hero);
+    color: var(--sec-hero);
     font-size: 0.76rem;
   }
 

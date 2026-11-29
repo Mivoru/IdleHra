@@ -804,14 +804,14 @@
   .log li.sys {
     grid-template-columns: auto 1fr;
     padding-left: 0.35rem;
-    border-left: 2px solid var(--rarity-12);
-    background: color-mix(in srgb, var(--rarity-12) 7%, transparent);
+    border-left: 2px solid var(--gold);
+    background: color-mix(in srgb, var(--gold) 7%, transparent);
     border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
     font-size: var(--fs-xs);
   }
 
   .text.announcement {
-    color: var(--rarity-12);
+    color: var(--gold);
   }
 
   /* Modul: THE FLOOR IS ON THE BUTTON, NOT ON THE ROW. app.css gives every

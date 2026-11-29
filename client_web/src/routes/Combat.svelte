@@ -1695,7 +1695,7 @@
   }
 
   .scene.boss-scene {
-    border-color: var(--rarity-10);
+    border-color: var(--sec-combat);
   }
 
   .scene-head {

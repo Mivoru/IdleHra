@@ -546,7 +546,8 @@
 
   /* The one upgrade that can actually be made, filled. Everything else is an
      outline at most. */
-  /* The fill itself is app.css's button.primary, in the village's colour. */
+  /* The fill itself is app.css's button.primary - brass, like every primary
+     since task 138. */
 
   .what {
     display: block;

@@ -177,8 +177,8 @@
 
   .notice[data-tone='stuck'] {
     background: rgba(224, 85, 63, 0.16);
-    border-bottom-color: var(--danger, #e0553f);
-    box-shadow: inset 3px 0 0 var(--danger, #e0553f);
+    border-bottom-color: var(--danger);
+    box-shadow: inset 3px 0 0 var(--danger);
   }
 
   .mark {
@@ -188,7 +188,7 @@
   }
 
   .notice[data-tone='stuck'] .mark {
-    color: var(--danger, #e0553f);
+    color: var(--danger);
   }
 
   .spin {
