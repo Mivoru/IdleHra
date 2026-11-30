@@ -299,6 +299,10 @@ Branch `claude/ui-pr5-polish`.
 
 ## PR 6 - Transcendent, Relic and the three owner calls (release 1.131.0)
 
+**Merged as PR #508 (3502c44b), deployed 2026-11-30** - OTA bundle 1.0.2134,
+`/healthz` 200, production `smoke:screens` 33/33 clean. CI green (one
+flaky server test, `LogoutRevokesTheLiveAccessToken`, passed on rerun).
+
 Branch `claude/ui-transcendent-relic`. The owner (2026-11-30): Transcendent's
 plain white frame is boring - give it shine or motion; for the three open
 calls, "do what you recommend".
@@ -345,7 +349,7 @@ calls, "do what you recommend".
 
 ## Where this leaves task 138
 
-All six planned PRs (#501-#506) are merged and deployed, 1.125.0 to
-1.130.0. The follow-ups and the owner's three open calls are the "Still
+All six planned PRs (#501-#506) plus PR 6 (#508) are merged and deployed,
+1.125.0 to 1.131.0. The follow-ups and the owner's three open calls are the "Still
 open" list in `UI_AUDIT_RESCORE_2026_11_30.md`; nothing is half-built on a
 branch.
