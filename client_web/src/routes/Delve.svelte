@@ -37,6 +37,7 @@
   import { onMount } from 'svelte';
   import { play } from '../lib/ui/audio';
   import Money from '../lib/ui/Money.svelte';
+  import TitleChip from '../lib/ui/TitleChip.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { formatWhen, minuteClock } from '../lib/ui/when';
 
@@ -570,7 +571,8 @@
                 disabled={busy}
                 onclick={() => wear(t.Slug)}
               >
-                {t.Name}{#if isWorn}<span class="worn-mark"> · Worn</span>{/if}
+                <!-- The chip as others will see it, effect and all. -->
+                <TitleChip name={t.Name} color={t.Color || null} effect={t.Effect || null} />{#if isWorn}<span class="worn-mark"> · Worn</span>{/if}
               </button>
             {/each}
             {#if titles.Active}

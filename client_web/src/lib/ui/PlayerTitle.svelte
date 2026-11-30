@@ -22,5 +22,5 @@
 <!-- The badge first: app.css lights the name right before a max badge. -->
 <RebirthBadge count={worn?.RebirthCount ?? 0} />
 {#if worn?.Title}
-  <TitleChip name={worn.Title} color={worn.TitleColor} />
+  <TitleChip name={worn.Title} color={worn.TitleColor} effect={worn.TitleEffect} />
 {/if}

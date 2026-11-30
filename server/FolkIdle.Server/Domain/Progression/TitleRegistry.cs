@@ -6,9 +6,29 @@ namespace FolkIdle.Server.Domain.Progression
 {
     /// <summary>
     /// One title: a stable slug, the name a player sees, the Deep floor that
-    /// earns it (0 = not a Deep title), and the colour it is drawn in.
+    /// earns it (0 = not a Deep title), the colour it is drawn in, and the
+    /// animated effect it wears (one of <see cref="TitleEffects.All"/>, "" for none).
     /// </summary>
-    public sealed record TitleDefinition(string Slug, string DisplayName, int DeepFloor, string Color);
+    public sealed record TitleDefinition(string Slug, string DisplayName, int DeepFloor, string Color, string Effect = "");
+
+    /// <summary>
+    /// The animated looks a title can wear on its chip (TitleChip.svelte draws
+    /// each one as `fx-{name}`). Modul: THE EFFECT IS THE SERVER'S, like the
+    /// name and the colour (owner, 2026-11-30: "titles from the world boss and
+    /// the leaderboards should have an animated font with effects"). The client
+    /// keeps no table of titles, so a title changes its look here and nowhere
+    /// else; client_web/tests/titleEffects.test.ts reads this list and fails if
+    /// the chip cannot draw one of them.
+    /// </summary>
+    public static class TitleEffects
+    {
+        public const string Gilded = "gilded";
+        public const string Ember = "ember";
+        public const string Frost = "frost";
+        public const string Abyss = "abyss";
+        public const string Prism = "prism";
+        public static readonly IReadOnlyList<string> All = new[] { Gilded, Ember, Frost, Abyss, Prism };
+    }
 
     /// <summary>
     /// Every title in the game, static in code.
@@ -36,6 +56,9 @@ namespace FolkIdle.Server.Domain.Progression
         // registry failed to initialise.
         /// <summary>One hue per region boss, so "Wolfbane IV" and "Wyrmbane IV" read apart at a glance.</summary>
         private static readonly string[] AscensionColorByRegion = { "#7ed957", "#ff9f43", "#5ad1ff", "#ff5e5e", "#ffd23f" };
+
+        // Above All for the same reason: Build() reads it.
+        private static readonly IReadOnlyDictionary<string, string> EffectBySlug = BuildEffects();
 
         public static readonly IReadOnlyList<TitleDefinition> All = Build();
 
@@ -112,10 +135,47 @@ namespace FolkIdle.Server.Domain.Progression
                     list.Add(new TitleDefinition(
                         Combat.BossAscensionRegistry.TitleSlug(region, step),
                         Combat.BossAscensionRegistry.TitleName(region, step), 0,
-                        AscensionColor(region)));
+                        AscensionColor(region),
+                        // The top of each boss's ladder is a rank worth showing off.
+                        step == Combat.BossAscensionRegistry.MaxStep ? TitleEffects.Gilded : ""));
                 }
             }
-            return list;
+
+            // Modul: RESTRAINT IS THE POINT. An effect marks the titles that are
+            // rare by construction - a weekly top three only three people hold,
+            // the last rung of a ladder, a hand-given mark - so a moving chip in
+            // chat still means something. Ordinary milestones stay still.
+            return list.Select(t => EffectBySlug.TryGetValue(t.Slug, out var fx) ? t with { Effect = fx } : t).ToList();
+        }
+
+        private static IReadOnlyDictionary<string, string> BuildEffects()
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                // Chernobog's weekly top three: Svarog's forge, Dazhbog's sun, Simargl's wing.
+                [Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug] = TitleEffects.Ember,
+                [Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug] = TitleEffects.Gilded,
+                [Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug] = TitleEffects.Gilded,
+                [Combat.WorldBossStrike.WorldBossRewards.ChainerSlug] = TitleEffects.Abyss,
+                // The weekly Deepest board's holder, and the bottom of the Deep and of Nav.
+                [NavRules.WeeklyTitleSlug] = TitleEffects.Frost,
+                ["deep_50"] = TitleEffects.Abyss,
+                ["nav_circle5"] = TitleEffects.Abyss,
+                // The Cailleach's winter.
+                [Combat.SeasonalBossRegistry.FrostTitleSlug] = TitleEffects.Frost,
+                [Combat.SeasonalBossRegistry.BreakerTitleSlug] = TitleEffects.Frost,
+                // Rebirth's last milestones.
+                [RebirthTitleSlug] = TitleEffects.Gilded,
+                ["rebirth_undying"] = TitleEffects.Abyss,
+                ["rebirth_wheel"] = TitleEffects.Prism,
+                ["expedition_100"] = TitleEffects.Gilded,
+                // Granted by hand to the people who tested the game before it was one.
+                [BetatesterSlug] = TitleEffects.Prism,
+            };
+            // Each dungeon's stage-20 legend title.
+            foreach (var kind in Combat.DungeonBoss.All)
+                map[Combat.DungeonBoss.For(kind).LegendTitleSlug] = TitleEffects.Gilded;
+            return map;
         }
 
         public const string BetatesterSlug = "betatester";

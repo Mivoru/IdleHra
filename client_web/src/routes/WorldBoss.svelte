@@ -822,7 +822,7 @@
           {#each board.Places as place (place.Place)}
             <li>
               <span class="rank">{place.Place}.</span>
-              <TitleChip name={place.Title} color={place.TitleColor || null} />
+              <TitleChip name={place.Title} color={place.TitleColor || null} effect={place.TitleEffect} />
               <span class="dim tiny">{goldHoursLabel(place.GoldHours)} of income{#if place.Holder} - worn by {place.Holder}{/if}</span>
             </li>
           {/each}

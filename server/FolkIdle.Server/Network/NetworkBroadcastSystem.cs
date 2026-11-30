@@ -3272,6 +3272,7 @@ namespace FolkIdle.Server.Network
             /// <summary>The attached title's display name, resolved here - the client keeps no title list.</summary>
             public string? TitleAttachment { get; set; }
             public string? TitleAttachmentColor { get; set; }
+            public string? TitleAttachmentEffect { get; set; }
             public bool HasEquipmentAttachment { get; set; }
             public string? SenderName { get; set; }
             public string? MessageText { get; set; }

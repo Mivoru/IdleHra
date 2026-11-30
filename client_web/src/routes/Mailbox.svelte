@@ -140,7 +140,7 @@
                 <span class="gold"><Money amount={Number(entry.DiamondAttachment)} kind="diamond" signed /></span>
               {/if}
               {#if entry.TitleAttachment}
-                <span class="tiny">Title <TitleChip name={entry.TitleAttachment} color={entry.TitleAttachmentColor} /></span>
+                <span class="tiny">Title <TitleChip name={entry.TitleAttachment} color={entry.TitleAttachmentColor} effect={entry.TitleAttachmentEffect} /></span>
               {/if}
             </div>
 

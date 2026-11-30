@@ -347,9 +347,48 @@ calls, "do what you recommend".
   and nothing measured since argues against it on a phone, where most
   players are; reopening it is a layout change, not polish.
 
+## PR 7 - the More sheet's fade, and titles that move (release 1.132.0)
+
+Branch `claude/ui-more-fade-title-fx`. The owner (2026-11-30): on a phone the
+dark fade at the bottom of the menu looks cut off with room under it; and
+titles from the world boss, the boards and the like should have an animated
+font with effects, "like other games have".
+
+- **The fade (bug from PR 1).** `position: sticky; bottom: 0` stops at the
+  scroll container's content edge, and the sheet's card pads its bottom by
+  1.2rem plus the phone's gesture bar - so the fade hung that far above the
+  edge, with tiles showing again beneath it, and at the end of the list it
+  left an empty band (its own row + the grid gap + the padding). Modal now
+  names its bottom padding (`--modal-card-pad-b`); the fade sticks past it
+  (negative `bottom`), bleeds through it (negative margin), cancels its
+  grid gap and fades evenly to the very edge. Checked at 390px with a 34px
+  gesture bar emulated.
+- **Title effects.** The look is the server's, like the name and colour:
+  `TitleDefinition.Effect`, one of `TitleEffects.All` (gilded, ember, frost,
+  abyss, prism), travels on the worn-cosmetics lookup, the world-boss places,
+  title mail and the title list. Who wears one (restraint - a moving chip has
+  to stay rare): Svarog's Hammer (ember), Dazhbog's Light and Simargl's Wing,
+  every boss ladder's step X, the dungeons' stage-20 legend titles, The
+  Ever-Returning and Lord of Long Roads (gilded); Deepest of the Week and the
+  Cailleach's two (frost); The Bottomless, Lord of the Underworld, Chainer of
+  the Dark and The Undying (abyss); Wheel of Ages and Betatester (prism).
+  `TitleChip` draws each as a static gradient clipped to the letters plus one
+  travelling light (a sweep, a flicker from below, twinkling sparks, a slow
+  pulse); every infinite animation moves only transform/opacity
+  (`gpuBudget.test.ts`), all of it stops under prefers-reduced-motion, an
+  effect name the build does not know draws a plain chip, and the light
+  scheme darkens the gradients like the plain chip's ink.
+  `tests/titleEffects.test.ts` compares the client's list with the C# one;
+  `TitleRegistryTests` pins the effect names and keeps them to at most a
+  third of all titles. The Delve's title picker shows each title as its
+  chip, so a player sees what they are choosing.
+  - Found on the way: the effect map was first declared below `All`, so
+    the registry failed to initialise (24 tests red) - the exact static-
+    order trap the file already warns about; it sits above `All` now.
+
 ## Where this leaves task 138
 
-All six planned PRs (#501-#506) plus PR 6 (#508) are merged and deployed,
-1.125.0 to 1.131.0. The follow-ups and the owner's three open calls are the "Still
+All six planned PRs (#501-#506) plus PR 6 (#508) and PR 7 are merged and
+deployed, 1.125.0 to 1.132.0. The follow-ups and the owner's three open calls are the "Still
 open" list in `UI_AUDIT_RESCORE_2026_11_30.md`; nothing is half-built on a
 branch.

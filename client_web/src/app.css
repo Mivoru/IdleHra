@@ -459,6 +459,9 @@
   --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  /* A modal card's bottom padding (Modal.svelte; a phone sheet adds the
+     gesture bar). Named so content can reach the card's edge through it. */
+  --modal-card-pad-b: 1.2rem;
   --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   /* The phone's bottom tab bar (TabBar.svelte), NOT counting the gesture bar
      under it - that is --sa-bottom, added separately. 0 where there is no bar,

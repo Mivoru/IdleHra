@@ -1682,12 +1682,22 @@
     .more-sheet::after {
       content: '';
       position: sticky;
-      bottom: 0;
       display: block;
-      height: 1.75rem;
-      /* Its own empty row at the very end, so once scrolled down it fades
-         nothing but blank space. */
-      background: linear-gradient(transparent, var(--bg-panel));
+      /* Modul: FLUSH WITH THE BOTTOM EDGE (owner, 2026-11-30: "a dark smear
+         that looks cut off, with room under it"). Sticky stops at the
+         scroll container's CONTENT edge, and the sheet's card pads its
+         bottom by 1.2rem plus the phone's gesture bar - so the fade hung
+         that far above the edge with plain panel beneath, and once
+         scrolled to the end it left an empty band of its own row, the grid
+         gap and the padding. Now it sticks past the padding (negative
+         bottom), bleeds through it (negative margin), and its row no
+         longer adds a gap: one even fade from the content down to the
+         glass's edge, with nothing showing through beneath it. */
+      bottom: calc(-1 * var(--modal-card-pad-b, 1.2rem));
+      height: calc(1.75rem + var(--modal-card-pad-b, 1.2rem));
+      margin-top: -0.85rem;
+      margin-bottom: calc(-1 * var(--modal-card-pad-b, 1.2rem));
+      background: linear-gradient(transparent, var(--bg-panel) 85%);
       pointer-events: none;
     }
 

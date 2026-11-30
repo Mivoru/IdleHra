@@ -24,6 +24,24 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void EveryEffectIsOneTheChipCanDrawAndOnlyRareTitlesWearOne()
+        {
+            // Owner, 2026-11-30: the world boss and leaderboard titles get an
+            // animated look. Known names only (TitleChip draws fx-{name}), and
+            // few of them - a moving chip has to stay a mark of something rare.
+            Assert.All(TitleRegistry.All, t => Assert.True(t.Effect == "" || TitleEffects.All.Contains(t.Effect), t.Slug));
+            string FxOf(string slug) => TitleRegistry.Find(slug)!.Effect;
+            Assert.Equal(TitleEffects.Ember, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug));
+            Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug));
+            Assert.Equal(TitleEffects.Frost, FxOf(NavRules.WeeklyTitleSlug));
+            Assert.Equal("", FxOf("deep_10"));
+            Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, Domain.Combat.BossAscensionRegistry.MaxStep)));
+            Assert.Equal("", FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, 1)));
+            int withFx = TitleRegistry.All.Count(t => t.Effect != "");
+            Assert.InRange(withFx, 5, TitleRegistry.All.Count / 3);
+        }
+
+        [Fact]
         public void TheDeepTitlesAreTheOwnersSixAtTheirFloors()
         {
             var expected = new[]
