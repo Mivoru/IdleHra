@@ -240,6 +240,7 @@ namespace FolkIdle.Server.Network
                     var title = FolkIdle.Server.Domain.Progression.TitleRegistry.Find(entry.TitleAttachment);
                     entry.TitleAttachment = title?.DisplayName;
                     entry.TitleAttachmentColor = title?.Color;
+                    entry.TitleAttachmentEffect = string.IsNullOrEmpty(title?.Effect) ? null : title.Effect;
                 }
 
                 await transaction.CommitAsync();

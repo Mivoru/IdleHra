@@ -44,6 +44,8 @@ namespace FolkIdle.Server.Domain.Combat.WorldBossStrike
         public int Place { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? TitleColor { get; set; }
+        /// <summary>The title's animated look (TitleEffects), or null.</summary>
+        public string? TitleEffect { get; set; }
         public int GoldHours { get; set; }
         /// <summary>Who wears it now - last week's holder - or null.</summary>
         public string? Holder { get; set; }
@@ -215,6 +217,7 @@ namespace FolkIdle.Server.Domain.Combat.WorldBossStrike
                 Place = i + 1,
                 Title = TitleRegistry.DisplayNameFor(slug) ?? slug,
                 TitleColor = TitleRegistry.Find(slug)?.Color,
+                TitleEffect = string.IsNullOrEmpty(TitleRegistry.Find(slug)?.Effect) ? null : TitleRegistry.Find(slug)!.Effect,
                 GoldHours = WorldBossRewards.PlaceGoldHours[i],
                 Holder = holders.FirstOrDefault(h => h.TitleSlug == slug)?.Username,
             }).ToList();

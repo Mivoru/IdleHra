@@ -1178,6 +1178,7 @@ export interface MailboxEntry {
   /** The attached title's display name and colour (resolved by the server), worn on claim. */
   TitleAttachment: string | null;
   TitleAttachmentColor: string | null;
+  TitleAttachmentEffect?: string | null;
   HasEquipmentAttachment: boolean;
   SenderName: string | null;
   MessageText: string | null;
@@ -2351,6 +2352,9 @@ export interface EarnedTitle {
   Slug: string;
   Name: string;
   EarnedAtUtc: string;
+  /** The title's colour and animated look (TitleEffects, "" for none), as TitleRegistry has them. */
+  Color?: string;
+  Effect?: string;
 }
 
 export interface TitlesResponse {
@@ -2631,6 +2635,8 @@ export interface WorldBossPlaceView {
   Place: number;
   Title: string;
   TitleColor: string | null;
+  /** The title's animated look (TitleEffects), or null. */
+  TitleEffect?: string | null;
   GoldHours: number;
   /** Who wears it now (last week's holder), or null. */
   Holder: string | null;

@@ -169,7 +169,13 @@
     border-radius: var(--radius);
     box-shadow: var(--shadow-xl);
     padding: 1.2rem;
+    padding-bottom: var(--modal-card-pad-b);
     text-align: start;
+    /* --modal-card-pad-b (app.css) is named so content that must reach the
+       card's bottom EDGE - the More sheet's scroll fade - can bleed through
+       the padding by exactly this. Reset here so a sheet's override does not
+       leak into a card nested inside it. */
+    --modal-card-pad-b: 1.2rem;
   }
 
   .modal-card:focus {
@@ -237,7 +243,7 @@
       max-height: min(90dvh, calc(100dvh - var(--sa-top)));
       border-radius: var(--radius-lg) var(--radius-lg) 0 0;
       border-bottom: 0;
-      padding-bottom: calc(1.2rem + var(--sa-bottom));
+      --modal-card-pad-b: calc(1.2rem + var(--sa-bottom));
       padding-left: calc(1.2rem + var(--sa-left));
       padding-right: calc(1.2rem + var(--sa-right));
     }

@@ -17,7 +17,7 @@ namespace FolkIdle.Server.Domain.Progression
         PlayerNotFound
     }
 
-    public sealed record EarnedTitle(string Slug, string Name, DateTime EarnedAtUtc);
+    public sealed record EarnedTitle(string Slug, string Name, DateTime EarnedAtUtc, string Color = "", string Effect = "");
 
     /// <summary>
     /// Granting and wearing titles. See TitleRegistry for what a title is.
@@ -59,7 +59,7 @@ namespace FolkIdle.Server.Domain.Progression
                 // A row whose slug the registry no longer knows is kept (a later
                 // rename or restore may want it) and simply not shown.
                 var def = TitleRegistry.Find(row.TitleSlug);
-                if (def != null) titles.Add(new EarnedTitle(def.Slug, def.DisplayName, row.EarnedAtUtc));
+                if (def != null) titles.Add(new EarnedTitle(def.Slug, def.DisplayName, row.EarnedAtUtc, def.Color, def.Effect));
             }
             return titles;
         }

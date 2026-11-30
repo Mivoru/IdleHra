@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.132.0',
+    date: '2026-11-30',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          "The rarest titles now shine: Chernobog's weekly top three, the top of every boss ladder, the deepest of the Deep and Nav, the last rebirth milestones and more wear animated lettering - gold leaf, forge fire, frost, a violet dark or opal.",
+          "The title picker shows each title the way other players will see it.",
+          "On a phone, the fade at the bottom of the menu now reaches the bottom edge instead of stopping short above it.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.131.0',
     date: '2026-11-30',
     sections: [

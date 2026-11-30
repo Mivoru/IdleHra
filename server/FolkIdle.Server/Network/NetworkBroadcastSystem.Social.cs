@@ -520,7 +520,7 @@ namespace FolkIdle.Server.Network
             await JsonSerializer.SerializeAsync(context.Response.OutputStream, new
             {
                 Result = result,
-                Titles = titles.Select(t => new { t.Slug, t.Name, t.EarnedAtUtc }),
+                Titles = titles.Select(t => new { t.Slug, t.Name, t.EarnedAtUtc, t.Color, t.Effect }),
                 Active = active == null ? null : new { active.Slug, Name = active.DisplayName },
             });
         }

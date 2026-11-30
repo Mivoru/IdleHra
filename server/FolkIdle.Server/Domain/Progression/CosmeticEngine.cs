@@ -42,7 +42,7 @@ namespace FolkIdle.Server.Domain.Progression
     /// here too - it is shown on exactly the rows that show the portrait, so
     /// one batched lookup serves both.</summary>
     public sealed record WornCosmetics(long PlayerId, string? AvatarId, string? FrameId, int RaceId, bool IsFemale,
-        string? Title, string? TitleColor, int RebirthCount = 0);
+        string? Title, string? TitleColor, int RebirthCount = 0, string? TitleEffect = null);
 
     /// <summary>
     /// Task 54: owning, opening and wearing cosmetics. See CosmeticRegistry for
@@ -285,7 +285,8 @@ namespace FolkIdle.Server.Domain.Progression
                     title?.DisplayName,
                     title?.Color,
                     // Task 114 follow-up (owner): the rebirth badge beside the name.
-                    p.RebirthCount);
+                    p.RebirthCount,
+                    string.IsNullOrEmpty(title?.Effect) ? null : title.Effect);
             }).ToList();
         }
     }
