@@ -86,7 +86,7 @@ something to learn:
 
 ## Open
 
-### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-7, follow-ups open
+### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-7 DEPLOYED, follow-ups open
 
 **State 2026-11-30:** PRs #501-#505 merged and deployed (1.125.0-1.129.0);
 PR 5 (#506, 1.130.0: login wordmark, Wardrobe title, the re-score) deployed too. The
