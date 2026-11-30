@@ -86,7 +86,18 @@ something to learn:
 
 ## Open
 
-### 138. UI redesign - finish the visual system (owner, 2026-11-29) - BUILD
+### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-4 DEPLOYED, PR 5 + follow-ups open
+
+**State 2026-11-30:** PRs #501-#505 merged and deployed (1.125.0-1.129.0);
+PR 5 (login wordmark, Wardrobe title, the re-score) on its own branch. The
+re-score - same method - is
+[`design/UI_AUDIT_RESCORE_2026_11_30.md`](design/UI_AUDIT_RESCORE_2026_11_30.md):
+overall 6.5 -> 7.5, consistency 5 -> 6.5. Its "still open" list is the next
+work (type scale per component, tab markup, one Bar, tablet header, icons)
+plus three owner calls (affix/cosmetic rarity wording, the Home map order,
+a brighter Relic). Running log:
+[`design/UI_REDESIGN_PROGRESS.md`](design/UI_REDESIGN_PROGRESS.md).
+
 
 A full visual/UX audit of 1.124.0 scored the game 6.5/10 (consistency 5/10):
 the identity is right, the system behind it is unfinished. The owner approved

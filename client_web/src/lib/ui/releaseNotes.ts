@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.130.0',
+    date: '2026-11-30',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          "The sign-in screen has a proper title and says what the game is.",
+          "The Wardrobe's title is now the same size as every other screen's.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.129.0',
     date: '2026-11-30',
     headline: 'Tidier screens.',

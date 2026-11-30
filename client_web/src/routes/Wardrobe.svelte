@@ -409,8 +409,12 @@
     align-items: center;
   }
 
+  /* Task 138 (audit C-29): the size of every other screen's panel title.
+     The browser's default h1 (2em) made Wardrobe the one screen whose title
+     was twice the size of everyone else's. */
   .head h1 {
     margin: 0 0 0.25rem;
+    font-size: var(--fs-lg);
   }
 
   .head p {
