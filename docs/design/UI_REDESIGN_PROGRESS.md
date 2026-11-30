@@ -165,15 +165,33 @@ Branch `claude/ui-pr2-gear`. Brief: `UI_REDESIGN_PR2.md`.
   of band 3 carries its rank. A brighter Relic means moving `--warn` too - an
   owner call.
 
-**Status at hand-off (2026-11-30 ~02:30): NOT merged.** Measured on the dev
-box: check:contrast 21 / 120 (at baseline), clipping / overlap / touch 0,
-safearea 0 (after moving the Chronicle badge from -6px to -2px - it reached
-1-2px under the status bar whenever a claim count showed), vitest 919 passed,
-svelte-check 4. **Open: `check:perf` reports "Chest scroll: longest task
-448-477ms > 400ms"** (PR 1 was within budget). Suspects, in order: the band
-4/5 multi-layer box-shadow on every top-tier row of an 18k-row VirtualList,
-the band-5 `::after`, the bigger icons' decode. Next step: measure with the
-band shadows disabled; if that is it, draw band 4/5's rings with `outline`
-(or only in detail views) instead of `box-shadow` in lists. `exercise` was
-not run for PR 2. Then release 1.127.0 (notes already written), PR, CI,
-merge, deploy. PR 3's brief is `UI_REDESIGN_PR3.md`.
+**Perf, found and fixed.** `check:perf` reported "Chest scroll: longest task
+448-477ms > 400ms" (PR 1: within budget). Measured by elimination: with the
+band 4/5 `box-shadow` removed, 296ms. The three-layer shadow - two rings and a
+blurred gold sheen - painted on every top-tier row of an 18k-row VirtualList
+under the 4x CPU throttle. The outer ring is now an `outline` in the sheen's
+gold (no blur): 295ms, within budget on every screen. Preview PNGs
+regenerated.
+
+**`exercise` and the fixture.** The first PR 2 run failed on guild steps
+("the fixture is in no guild"), fusion rows (0) and a material filter - all
+steps that read fixture state earlier runs had spent. Re-seeded with
+`--seed-dev` (server stopped first) and re-run; result below.
+
+Re-run after the re-seed: one run stopped on the Workshop commission step
+(the button stayed disabled); the step passed on its own straight after, and
+the next full run was **485/485**. Recorded as fixture-order flakiness, not a
+PR 2 defect - the step reads affordability right after other steps spend
+materials.
+
+**Measured (final)**
+
+| Check | PR 1 | PR 2 |
+|---|---|---|
+| `check:contrast` 390, dark / light | 21 / 120 | 21 / 120 |
+| `check:clipping`, `overlap`, `touch` | 0 | 0 |
+| `check:safearea` | 0 | 0 (after moving the Chronicle badge from -6px to -2px: it reached under the status bar whenever a claim count showed) |
+| `check:perf` Chest scroll | within budget | 295ms, within budget (after the outline fix) |
+| `npm run exercise` | 486/486 | 485/485 |
+| vitest | 916 | 919 |
+| svelte-check ratchet | 4 | 4 |

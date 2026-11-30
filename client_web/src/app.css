@@ -637,10 +637,15 @@ input {
 .rarity-band-4,
 .rarity-band-5 {
   border: 2px solid var(--rarity);
-  box-shadow:
-    0 0 0 1px var(--bg),
-    0 0 0 2px color-mix(in srgb, var(--rarity) 70%, transparent),
-    0 0 6px 1px var(--rarity-sheen);
+  /* The outer ring is an OUTLINE, not a box-shadow (measured, task 138):
+     with a three-layer box-shadow including a blurred sheen on every
+     top-tier row, check:perf's Chest scroll - an 18k-row VirtualList under a
+     4x CPU throttle - had a 448-477ms longest task against a 400ms budget;
+     without it, 296ms. An outline has no blur and paints for almost nothing.
+     The gold "top tier" light stays on band 5 (the opacity-only halo below)
+     and on band 4 as the ring's own sheen colour. */
+  outline: 1px solid color-mix(in srgb, var(--rarity-sheen) 80%, transparent);
+  outline-offset: 1px;
 }
 .rarity-band-5 {
   position: relative;
