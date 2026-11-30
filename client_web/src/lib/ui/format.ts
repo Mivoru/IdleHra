@@ -74,6 +74,21 @@ export function formatExact(value: number | bigint | string): string {
   return sign + group(r.toLocaleString('en-US', { useGrouping: false }));
 }
 
+/**
+ * Modul: A SATURATED AMOUNT IS NOT A NUMBER TO SHOW (task 138, audit C-6b).
+ * The server clamps a runaway cost to long.MaxValue / 2 rather than let it
+ * overflow (NavRules.WorkshopCost, VillageManagementEngine, GoldRewardScale),
+ * and that guard is right. Printed, it read "4611686T" as the price of a Nav
+ * upgrade on the dev fixture. Nothing real in this game comes within orders of
+ * magnitude of 4.6e18, so anything at or above it is "beyond reach": the
+ * number formatters print a dash and the title says so.
+ */
+export const SATURATED_AMOUNT = 4.6e18;
+
+export function isSaturated(value: number | bigint | string): boolean {
+  return Math.abs(toNumber(value)) >= SATURATED_AMOUNT;
+}
+
 /** Whether this value would actually be shortened - i.e. whether the exact figure is worth publishing. */
 export function isCompacted(value: number | bigint | string, from: number = COMPACT_THRESHOLD): boolean {
   return Math.abs(toNumber(value)) > from;
@@ -96,6 +111,7 @@ export function isCompacted(value: number | bigint | string, from: number = COMP
  */
 export function formatNumber(value: number | bigint | string, compactFrom: number = COMPACT_THRESHOLD): string {
   const n = toNumber(value);
+  if (isSaturated(n)) return '-';
   if (!isCompacted(n, compactFrom)) return formatExact(n);
 
   const abs = Math.abs(n);
@@ -119,6 +135,7 @@ function roundSig(scaled: number): string {
 
 /** The `title` for a number: the exact figure when formatNumber shortened it, else undefined (no tooltip). */
 export function numberTitle(value: number | bigint | string, compactFrom: number = COMPACT_THRESHOLD): string | undefined {
+  if (isSaturated(value)) return 'Beyond reach';
   return isCompacted(value, compactFrom) ? formatExact(value) : undefined;
 }
 

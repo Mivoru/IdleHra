@@ -6,6 +6,7 @@
   // Vault existed. Here it is the page: where you stand, the road to twenty, the
   // Vault, and the terms. Every number is the server's (RebirthPanel).
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
+  import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import RebirthPanel from '../lib/ui/RebirthPanel.svelte';
   import { requestScreen } from '../lib/stores/navigation';
 </script>
@@ -14,13 +15,14 @@
   <ScreenBanner art="banner_rebirth" line="Every life ends. The blood goes on." />
   <section class="panel intro">
     <h2>Rebirth</h2>
-    <p class="dim small">
-      End this run whenever you choose and start again at level 1 - stronger. Every rebirth raises your
+    <ScreenIntro key="rebirth">
+      {#snippet lead()}End this run whenever you choose and start again at level 1 - stronger.{/snippet}
+      Every rebirth raises your
       <strong>bloodline ceiling</strong>, the highest an aptitude can be bred. The first ten also pay skill
       points, faster levelling and, at the milestones, avatars, a second pet slot and the Phoenix. Every rebirth
       pays Legacy Shards for the Ancestral Boons, and there is no last one. Who your bloodline keeps is decided in
       the Hall of Ancestors, and every rule is in the Wiki.
-    </p>
+    </ScreenIntro>
     <div class="links">
       <button type="button" onclick={() => requestScreen('ancestors')}>Hall of Ancestors</button>
       <button type="button" onclick={() => requestScreen('wiki')}>Wiki</button>

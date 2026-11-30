@@ -34,9 +34,13 @@
   /* On a phone the actions live at the bottom of a screen, so the toasts go
      to the top, under the status bar (fixed, so body's safe-area padding does
      not reach it - the inset is its own). */
+  /* Task 138 (audit C-32): just UNDER the header rather than over it. At the
+     top of the glass a toast sat on the purse, so "Done." hid the very gold
+     the action had just spent. --sticky-header-h is the header's measured
+     height (Game.svelte); 0 before sign-in, which is the old position. */
   @media (max-width: 40rem) {
     .toasts {
-      top: calc(0.5rem + var(--sa-top));
+      top: calc(0.5rem + var(--sa-top) + var(--sticky-header-h));
       bottom: auto;
       left: calc(0.5rem + var(--sa-left));
       right: calc(0.5rem + var(--sa-right));

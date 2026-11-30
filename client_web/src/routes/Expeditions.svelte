@@ -6,6 +6,7 @@
   // durations, the upgrade chance - is the server's (ExpeditionEngine); this
   // screen draws and sends, nothing else.
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
+  import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { queryKeys, fetchExpeditions, startExpedition, claimExpedition, buyExpeditionSlot, type ExpeditionCandidate } from '../lib/net/rest';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
@@ -198,11 +199,11 @@
 <ScreenBanner art="banner_expeditions" line="Beyond the bench, the roads are long." />
 <section class="panel expeditions" data-testid="expeditions">
   <h2>Expeditions</h2>
-  <p class="dim small">
-    Send a grown ancestor from the bench on an expedition. They come back with a loot chest of region
-    {data?.Region ?? '-'} - the longer the trip and the better their aptitudes, the better the chest. While away
+  <ScreenIntro key="expeditions">
+    {#snippet lead()}Send a grown ancestor from the bench; they come back with a loot chest of region {data?.Region ?? '-'}.{/snippet}
+    The longer the trip and the better their aptitudes, the better the chest. While away
     they cannot be fielded or bred.
-  </p>
+  </ScreenIntro>
 
   {#if board.isPending}
     <Skeleton rows={4} />

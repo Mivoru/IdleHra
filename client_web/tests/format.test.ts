@@ -142,3 +142,21 @@ describe('formatGold', () => {
     expect(formatGold(1_240_000)).toBe(`1.24${S}M gold`);
   });
 });
+
+import { isSaturated, SATURATED_AMOUNT } from '../src/lib/ui/format';
+
+describe('a saturated amount (task 138)', () => {
+  // long.MaxValue / 2, the server's clamp for a runaway cost.
+  const clamp = 4611686018427387903;
+
+  it('prints as a dash, not as "4611686T"', () => {
+    expect(formatNumber(clamp)).toBe('-');
+    expect(formatNumber(String(clamp))).toBe('-');
+    expect(numberTitle(clamp)).toBe('Beyond reach');
+  });
+
+  it('leaves every real amount alone', () => {
+    expect(isSaturated(SATURATED_AMOUNT - 1e17)).toBe(false);
+    expect(formatNumber(1_240_000)).not.toBe('-');
+  });
+});

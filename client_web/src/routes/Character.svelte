@@ -58,6 +58,8 @@
   import { pickerRows } from '../lib/ui/equipPicker';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import PetPanel from '../lib/ui/PetPanel.svelte';
+  import DetailSheet from '../lib/ui/DetailSheet.svelte';
+  import { isNarrow } from '../lib/ui/media';
   import { fetchPets, petKeys, isRarePet } from '../lib/net/pets';
   import { spriteUrl } from '../lib/ui/spriteUrl';
   import { assignCharacterActivity, EMPTY_GUID } from '../lib/net/commands';
@@ -487,6 +489,92 @@
 
 </script>
 
+{#snippet equipPicker(inSheet: boolean)}
+            {@const slot = EQUIPMENT_SLOTS.find((sl) => sl.index === pickerSlot)}
+            {@const worn = wornBy(selected.slot, pickerSlot)}
+            {@const candidates = candidatesBySlot.get(pickerSlot) ?? []}
+            {@const elsewhere = wornElsewhereBySlot.get(pickerSlot) ?? []}
+            {@const picked = pickerRows(candidates)}
+            <div class="picker" data-testid="equip-picker" data-slot-index={pickerSlot}>
+              {#if !inSheet}
+                <header>
+                  <strong>{slot?.label}</strong>
+                  <button class="tiny-btn" onclick={() => (pickerSlot = -1)}>Close</button>
+                </header>
+              {/if}
+
+              {#if worn}
+                <div class="wornrow">
+                  <span class="wornname">Wearing <span style="color: {rarityColor(worn.QualityTier)}">{prettifyBaseId(worn.BaseItemId)}</span> [{rarityName(worn.QualityTier)}]</span>
+                  <button class="tiny-btn" data-testid="take-off" data-piece-id={worn.Id} onclick={() => unequip(pickerSlot)}>Take off</button>
+                </div>
+                <Affixes affixes={worn.Affixes} baseItemId={worn.BaseItemId} qualityTier={worn.QualityTier} />
+              {/if}
+
+              {#if candidates.length === 0 && elsewhere.length === 0}
+                <p class="dim tiny">Nothing in the chest fits this slot.</p>
+              {:else if candidates.length === 0}
+                <p class="dim tiny">Nothing free in the chest fits this slot - but another character wears one:</p>
+              {:else}
+                <ul class="choices">
+                  {#each picked.rows as { piece: candidate, count }, candidateIndex (candidate.Id)}
+                    {@const req = requirementFor(candidate.BaseItemId)}
+                    <li>
+                      <ItemIcon baseItemId={candidate.BaseItemId} name={prettifyBaseId(candidate.BaseItemId)} qualityTier={candidate.QualityTier} size="sm" />
+                      <span class="cname">
+                        <span
+                          style="color: {rarityColor(candidate.QualityTier)}"
+                          class:rarity-glow={shouldGlow(candidate.QualityTier)}
+                        >{prettifyBaseId(candidate.BaseItemId)}</span>
+                        <span class="dim tiny">[{rarityName(candidate.QualityTier)}]</span>
+                        {#if count > 1}
+                          <span class="dim tiny">&times;{formatNumber(count)} identical</span>
+                        {/if}
+                        {#if req}
+                          <span class="req" class:unmet={!req.met}>needs {req.minimum} {req.label}</span>
+                        {/if}
+                        {#if vaultLocked(candidate)}
+                          <span class="req unmet" data-testid="vault-locked">Vault lock: reach region {candidate.VaultLockRegion} this life</span>
+                        {/if}
+                      </span>
+                      <button
+                        class="tiny-btn"
+                        data-guide={candidateIndex === 0 ? 'wear-first' : undefined}
+                        data-piece-id={candidate.Id}
+                        disabled={vaultLocked(candidate)}
+                        onclick={() => equipInstance(candidate.Id)}
+                      >Wear</button>
+                    </li>
+                  {/each}
+                </ul>
+                {#if picked.hiddenRows > 0}
+                  <p class="dim tiny">
+                    +{formatNumber(picked.hiddenPieces)} more -
+                    <button class="tiny-btn" onclick={() => requestScreen('chest')}>open the Chest</button>
+                    to filter them.
+                  </p>
+                {/if}
+              {/if}
+              {#if elsewhere.length > 0}
+                <ul class="choices elsewhere" data-testid="equip-elsewhere">
+                  {#each elsewhere as piece (piece.Id)}
+                    {@const owner = people.find((c) => c.slot - 1 === piece.EquippedByCharacterSlot)}
+                    <li>
+                      <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} qualityTier={piece.QualityTier} size="sm" />
+                      <span class="cname">
+                        <span style="color: {rarityColor(piece.QualityTier)}">{prettifyBaseId(piece.BaseItemId)}</span>
+                        <span class="dim tiny">[{rarityName(piece.QualityTier)}]</span>
+                        <span class="dim tiny">worn by {owner ? personName(owner.id, owner.raceId) : 'another character'}</span>
+                      </span>
+                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner} onclick={() => moveHere(piece)}>Move here</button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {/snippet}
+
+
 {#if !snap}
   <p class="dim pad">Waiting for the first state snapshot...</p>
 {:else}
@@ -652,86 +740,24 @@
           {#if pickerSlot === PET_PICKER}
             <PetPanel characterId={selected?.id ?? null} onClose={() => (pickerSlot = -1)} />
           {:else if pickerSlot >= 0}
-            {@const slot = EQUIPMENT_SLOTS.find((sl) => sl.index === pickerSlot)}
-            {@const worn = wornBy(selected.slot, pickerSlot)}
-            {@const candidates = candidatesBySlot.get(pickerSlot) ?? []}
-            {@const elsewhere = wornElsewhereBySlot.get(pickerSlot) ?? []}
-            {@const picked = pickerRows(candidates)}
-            <div class="picker" data-testid="equip-picker" data-slot-index={pickerSlot}>
-              <header>
-                <strong>{slot?.label}</strong>
-                <button class="tiny-btn" onclick={() => (pickerSlot = -1)}>Close</button>
-              </header>
-
-              {#if worn}
-                <div class="wornrow">
-                  <span class="wornname">Wearing <span style="color: {rarityColor(worn.QualityTier)}">{prettifyBaseId(worn.BaseItemId)}</span> [{rarityName(worn.QualityTier)}]</span>
-                  <button class="tiny-btn" data-testid="take-off" data-piece-id={worn.Id} onclick={() => unequip(pickerSlot)}>Take off</button>
-                </div>
-                <Affixes affixes={worn.Affixes} baseItemId={worn.BaseItemId} qualityTier={worn.QualityTier} />
-              {/if}
-
-              {#if candidates.length === 0 && elsewhere.length === 0}
-                <p class="dim tiny">Nothing in the chest fits this slot.</p>
-              {:else if candidates.length === 0}
-                <p class="dim tiny">Nothing free in the chest fits this slot - but another character wears one:</p>
-              {:else}
-                <ul class="choices">
-                  {#each picked.rows as { piece: candidate, count }, candidateIndex (candidate.Id)}
-                    {@const req = requirementFor(candidate.BaseItemId)}
-                    <li>
-                      <ItemIcon baseItemId={candidate.BaseItemId} name={prettifyBaseId(candidate.BaseItemId)} qualityTier={candidate.QualityTier} size="sm" />
-                      <span class="cname">
-                        <span
-                          style="color: {rarityColor(candidate.QualityTier)}"
-                          class:rarity-glow={shouldGlow(candidate.QualityTier)}
-                        >{prettifyBaseId(candidate.BaseItemId)}</span>
-                        <span class="dim tiny">[{rarityName(candidate.QualityTier)}]</span>
-                        {#if count > 1}
-                          <span class="dim tiny">&times;{formatNumber(count)} identical</span>
-                        {/if}
-                        {#if req}
-                          <span class="req" class:unmet={!req.met}>needs {req.minimum} {req.label}</span>
-                        {/if}
-                        {#if vaultLocked(candidate)}
-                          <span class="req unmet" data-testid="vault-locked">Vault lock: reach region {candidate.VaultLockRegion} this life</span>
-                        {/if}
-                      </span>
-                      <button
-                        class="tiny-btn"
-                        data-guide={candidateIndex === 0 ? 'wear-first' : undefined}
-                        data-piece-id={candidate.Id}
-                        disabled={vaultLocked(candidate)}
-                        onclick={() => equipInstance(candidate.Id)}
-                      >Wear</button>
-                    </li>
-                  {/each}
-                </ul>
-                {#if picked.hiddenRows > 0}
-                  <p class="dim tiny">
-                    +{formatNumber(picked.hiddenPieces)} more -
-                    <button class="tiny-btn" onclick={() => requestScreen('chest')}>open the Chest</button>
-                    to filter them.
-                  </p>
-                {/if}
-              {/if}
-              {#if elsewhere.length > 0}
-                <ul class="choices elsewhere" data-testid="equip-elsewhere">
-                  {#each elsewhere as piece (piece.Id)}
-                    {@const owner = people.find((c) => c.slot - 1 === piece.EquippedByCharacterSlot)}
-                    <li>
-                      <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} qualityTier={piece.QualityTier} size="sm" />
-                      <span class="cname">
-                        <span style="color: {rarityColor(piece.QualityTier)}">{prettifyBaseId(piece.BaseItemId)}</span>
-                        <span class="dim tiny">[{rarityName(piece.QualityTier)}]</span>
-                        <span class="dim tiny">worn by {owner ? personName(owner.id, owner.raceId) : 'another character'}</span>
-                      </span>
-                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner} onclick={() => moveHere(piece)}>Move here</button>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </div>
+            <!-- Modul: A PHONE GETS THE PICKER IN A SHEET (task 138, audit C-2).
+                 Inline, it opened BELOW the eleven-slot grid - off the bottom
+                 of a 390px screen - so a tap on a slot looked like it did
+                 nothing. DetailSheet is portalled and registered with the
+                 overlay stack, so back and Escape close it. A wider screen keeps
+                 it inline, where it is in view. The markup is one snippet, so the
+                 two placements cannot drift. -->
+            {#if $isNarrow}
+              <DetailSheet
+                title={EQUIPMENT_SLOTS.find((sl) => sl.index === pickerSlot)?.label ?? 'Equipment'}
+                onClose={() => (pickerSlot = -1)}
+                testid="equip-sheet"
+              >
+                {@render equipPicker(true)}
+              </DetailSheet>
+            {:else}
+              {@render equipPicker(false)}
+            {/if}
           {/if}
 
           <!-- The set line: one row per worn set, the detail behind a tap. -->

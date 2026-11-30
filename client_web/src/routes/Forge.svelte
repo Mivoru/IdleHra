@@ -1,5 +1,6 @@
 <script lang="ts">
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
+  import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import { formatNumber, formatGold } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { play } from '../lib/ui/audio';
@@ -984,12 +985,13 @@
   {:else}
   <section class="panel affixpanel">
     <h2>Affixes</h2>
-    <p class="dim small">
-      <b>Reroll</b> rolls one affix fresh - stat, rarity and value - and it can
-      come out worse. <b>Refine</b> keeps the stat and its rarity and moves only
+    <ScreenIntro key="forge-affixes">
+      {#snippet lead()}<b>Reroll</b> rolls one affix fresh; <b>Refine</b> only moves its value.{/snippet}
+      Reroll changes stat, rarity and value, and it can
+      come out worse. Refine keeps the stat and its rarity and moves only
       the value, up to 20% either way, for a quarter of the price. The price
       follows the item's region and rarity, never how many times you tried.
-    </p>
+    </ScreenIntro>
 
     <div class="affixlayout">
     <div class="picker">

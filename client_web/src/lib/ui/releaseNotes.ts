@@ -35,6 +35,31 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.126.0',
+    date: '2026-11-30',
+    headline: 'Less in the way on a phone.',
+    sections: [
+      {
+        title: 'On a phone',
+        items: [
+          'The chat button now sits in the top bar next to the menu, instead of floating over the bottom of every screen.',
+          'The hint at the bottom of the screen stays folded after you have seen it once, and no longer cuts its title short on small phones.',
+          'Choosing a piece of gear for a slot now opens in a panel from the bottom of the screen, right where you can see it.',
+          'Messages that pop up after an action now appear under the top bar, so they no longer cover your gold and diamonds.',
+          'The More menu fades at the bottom while there is more to scroll to.',
+        ],
+      },
+      {
+        title: 'Everywhere',
+        items: [
+          'Long explanations at the top of the Skill Tree, Auto-Eat, Rebirth, Expeditions, Forge and Codex show in full on your first visit and fold to one sentence after that. Tap More to read them again.',
+          'On a computer, a hint opens by itself only the first time you see it.',
+          'A price that can never be reached is shown as a dash instead of an enormous number.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.125.0',
     date: '2026-11-30',
     headline: 'A clearer look: one colour for every button, rarities you can tell apart.',

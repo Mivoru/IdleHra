@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatNumber } from '../lib/ui/format';
+  import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import { locationName } from '../lib/ui/locations';
   import { onMount } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -78,9 +79,9 @@
          level is FOR: CodexEngine.DamageMultiplierFor turns the level sum into
          damage against every monster, on a square root, so the first levels
          pay the most. -->
-    <p class="dim small">
-      Kills level each entry. Every codex level you hold, on any monster, adds
-      to your damage against all of them - the first levels add the most.
+    <ScreenIntro key="codex">
+      {#snippet lead()}Kills level each entry, and every level adds to your damage against all monsters.{/snippet}
+      The first levels add the most.
       {#if regions.length > 0}
         A region is complete at {formatNumber(regions[0].RequiredKills)} kills
         of each ordinary monster and {formatNumber(regions[0].RequiredBossKills)}
@@ -89,7 +90,7 @@
       {#if totalLootLuck > 0}
         <span class="earned">+{totalLootLuck}% loot luck earned</span>
       {/if}
-    </p>
+    </ScreenIntro>
 
     {#if codex.isPending}
       <Skeleton />

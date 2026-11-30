@@ -1078,6 +1078,11 @@
            instead of floating over the content (owner, 2026-11-19). -->
       <ChronicleBubble placement="header" />
 
+      <!-- Phone only: chat, one tap, in the row rather than over the page
+           (task 138). ChatBubble's header face is hidden on a desktop, which
+           has the Chat button above. -->
+      <ChatBubble covered={navOpen} />
+
       <!-- Phone only: the same sheet as the More tab, from the top of the
            screen for a player whose thumb is up there. -->
       <button
@@ -1217,9 +1222,6 @@
       </div>
       </Modal>
     {/if}
-
-    <!-- Phone only; the header's Chat button serves a desktop. -->
-    <ChatBubble covered={navOpen} />
 
     <TabBar
       current={screen}
@@ -1554,6 +1556,21 @@
       flex-shrink: 0;
     }
 
+    /* Modul: THE PURSE'S WORDS ARE FOR SCREEN READERS ON A PHONE (task 138).
+       The chat bubble joined this row so it would stop floating over the
+       page, and at 360px "gold" and "diamonds" were what pushed the menu off
+       the right edge. Each amount keeps its coin or gem icon beside it, so
+       the eye loses nothing; the word stays in the accessibility tree
+       (visually hidden, not display:none) because the icons' alt is empty. */
+    .wallet :global(.money .unit) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     .brand-word {
       display: none;
     }
@@ -1648,6 +1665,24 @@
       display: grid;
       align-content: start;
       gap: 0.85rem;
+    }
+
+    /* Modul: THE SHEET SAYS IT GOES ON (task 138, audit C-33). At 390px the
+       sheet is taller than the glass, and Mail, Progress, Wiki and Settings
+       sat below an edge that looked like the end - nothing said "scroll". A
+       fade pinned to the bottom of the scrolling card says it; it sits on the
+       end only over an empty row of its own, so it never hides anything for
+       good, and it takes no taps. */
+    .more-sheet::after {
+      content: '';
+      position: sticky;
+      bottom: 0;
+      display: block;
+      height: 1.75rem;
+      /* Its own empty row at the very end, so once scrolled down it fades
+         nothing but blank space. */
+      background: linear-gradient(transparent, var(--bg-panel));
+      pointer-events: none;
     }
 
     .sheet-head {
