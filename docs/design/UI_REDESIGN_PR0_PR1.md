@@ -159,7 +159,7 @@ the owner's eye on the swatch before merge.**
 | 6 | Epic | `#7a5cd6` | `#daa2ff` | `#5a3aa8` | `#624ef0` |
 | 7 | Legendary | `#9b4fd6` | `#f800bc` | `#7a2fa8` | `#a70082` |
 | 8 | Mythic | `#c44fd6` | `#ff90a5` | `#9c2fa8` | `#d50041` |
-| 9 | Relic | `#d64f9b` | `#9c8359` | `#a82f70` | `#5f562e` |
+| 9 | Relic | `#d64f9b` | `#bda27b` (1.131.0; was `#9c8359`) | `#a82f70` | `#5f562e` |
 | 10 | Ancient | `#e0553f` | `#ff895d` | `#b83a25` | `#ab5200` |
 | 11 | Divine | `#e8863a` | `#fffa72` | `#a85f1c` | `#273b00` |
 | 12 | Demonic | `#e8c13a` | `#ff2466` | `#8a6d0e` | `#7b133c` |

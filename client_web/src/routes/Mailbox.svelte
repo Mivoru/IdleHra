@@ -15,7 +15,7 @@
   import { prettifyBaseId } from '../lib/net/content';
   import { claimMailItem } from '../lib/net/commands';
   import { pushLocalNotice } from '../lib/stores/game';
-  import { rarityColor, rarityName, shouldGlow } from '../lib/ui/rarity';
+  import { isPrism, rarityColor, rarityName, shouldGlow } from '../lib/ui/rarity';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import { commandInFlight } from '../lib/ui/commandInFlight';
@@ -118,6 +118,7 @@
                   class="name"
                   style="color: {rarityColor(entry.QualityTier)}"
                   class:rarity-glow={shouldGlow(entry.QualityTier)}
+                  class:rarity-prism={isPrism(entry.QualityTier)}
                 >
                   {prettifyBaseId(entry.BaseItemId)}
                 </span>

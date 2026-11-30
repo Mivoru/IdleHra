@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.131.0',
+    date: '2026-11-30',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          "Transcendent gear finally looks like the rarest thing in the game: an opal frame with a glint that sweeps across it, and a name in shifting colours.",
+          "Relic is a brighter bronze, so it no longer looks duller than the tiers below it. Warnings moved to a clearer amber to make room.",
+          "Cosmetics and their chests now use the same colour for a rarity as gear does - Legendary is the same colour everywhere.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.130.0',
     date: '2026-11-30',
     sections: [

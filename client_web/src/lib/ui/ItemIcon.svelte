@@ -13,7 +13,7 @@
 
   import { itemIcon, initialsFor } from './sprites';
   import { formatNumber, numberTitle } from './format';
-  import { rarityBand, rarityColor, rarityName } from './rarity';
+  import { isPrism, rarityBand, rarityColor, rarityName } from './rarity';
   // Modul: the SHARED registry, not a per-instance load.
   //
   // This component used to call loadContent() from its own onMount and hold
@@ -58,7 +58,7 @@
   );
 </script>
 
-<span class="icon {band > 0 ? `rarity-band-${band}` : ''}" data-size={size} data-band={band} style="--rarity: {color}" {title}>
+<span class="icon {band > 0 ? `rarity-band-${band}` : ''}" class:prism={isPrism(qualityTier)} data-size={size} data-band={band} style="--rarity: {color}" {title}>
   {#if url && failedUrl !== url}
     <!-- Lazy because an inventory can render fifty of these at once, and
          decoding them all synchronously stalls the first paint. -->
@@ -148,6 +148,75 @@
 
   /* The top tiers' sheen moved to .rarity-band-4/5 in app.css (task 138),
      with the frame weight that now tells every band apart. */
+
+  /* Modul: TRANSCENDENT WEARS THE PRISM (owner, 2026-11-30: "boring white").
+     Tier 14's ramp colour is a near-white, the right answer for a text colour
+     and the dullest frame on the ramp for the rarest item in the game. So
+     its frame is opal instead: a conic gradient drawn in the border box
+     under a plain padding box (the transparent border lets it show), a halo
+     that slowly TURNS rather than breathes, and a glint that crosses the art
+     every few seconds.
+
+     Every infinite animation here moves only `transform` (gpuBudget.test.ts:
+     the compositor runs it without repainting), the gradients themselves are
+     static, and all of it stops under prefers-reduced-motion. Scoped here,
+     not in app.css, because this rule must out-rank `.icon`'s own
+     background - the same reason the bands' border lives outside it. */
+  .icon.prism {
+    border: 3px solid transparent;
+    background:
+      linear-gradient(var(--bg), var(--bg)) padding-box,
+      var(--prism-ring) border-box;
+    outline-color: color-mix(in srgb, var(--rarity) 60%, transparent);
+  }
+  .icon.prism::after {
+    background: var(--prism-ring);
+    mask-image: radial-gradient(closest-side, #000 30%, transparent);
+    opacity: 0.4;
+    animation: prism-turn 9s linear infinite;
+  }
+  .icon.prism::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 62%
+    );
+    transform: translateX(-140%);
+    animation: prism-glint 5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .icon.prism .qty,
+  .icon.prism .tier {
+    z-index: 2;
+  }
+  @keyframes prism-turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes prism-glint {
+    0%,
+    62% {
+      transform: translateX(-140%);
+    }
+    88%,
+    100% {
+      transform: translateX(140%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .icon.prism::after {
+      animation: none;
+    }
+    .icon.prism::before {
+      display: none;
+    }
+  }
 
   /* Modul: task 109 - the stack and tier badges were 0.58rem, 9.3 px, under
      the 11 px floor the rest of the client keeps. 0.68rem is the smallest

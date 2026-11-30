@@ -282,16 +282,16 @@
   }
 
   .common {
-    --c: #a9a9a9;
+    --c: var(--rarity-common);
   }
   .rare {
-    --c: #4f9be0;
+    --c: var(--rarity-rare);
   }
   .epic {
-    --c: #a66be0;
+    --c: var(--rarity-epic);
   }
   .legendary {
-    --c: #e0a526;
+    --c: var(--rarity-legendary);
   }
 
   .chips {

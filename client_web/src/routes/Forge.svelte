@@ -32,7 +32,7 @@
     type PendingFusion,
   } from '../lib/ui/fusionRows';
 
-  import { rarityColor, rarityName, shouldGlow, MAX_QUALITY_TIER } from '../lib/ui/rarity';
+  import { isPrism, rarityColor, rarityName, shouldGlow, MAX_QUALITY_TIER } from '../lib/ui/rarity';
   import {
     toDisplayAffixes,
     AFFIX_RARITY_NAMES,
@@ -1073,6 +1073,7 @@
           class="cardname"
           style="color: {rarityColor(rerollItem.QualityTier)}"
           class:rarity-glow={shouldGlow(rerollItem.QualityTier)}
+          class:rarity-prism={isPrism(rerollItem.QualityTier)}
         >
           {prettifyBaseId(rerollItem.BaseItemId)}
         </span>

@@ -437,10 +437,13 @@
     outline: none;
   }
 
-  .common { --c: #b9b9b9; }
-  .rare { --c: #4f9be0; }
-  .epic { --c: #b77cf0; }
-  .legendary { --c: #f0b52e; }
+  /* The item tiers' DARK-scheme colours for the same words (task 138 D3),
+     written out because this stage is always dark: the light scheme's
+     ramp is tuned for parchment and would sink into the black backdrop. */
+  .common { --c: #e7dbb9; }
+  .rare { --c: #00a7d9; }
+  .epic { --c: #daa2ff; }
+  .legendary { --c: #f800bc; }
 
   .top {
     position: relative;
