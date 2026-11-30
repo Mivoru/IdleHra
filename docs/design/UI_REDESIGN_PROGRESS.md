@@ -349,6 +349,9 @@ calls, "do what you recommend".
 
 ## PR 7 - the More sheet's fade, and titles that move (release 1.132.0)
 
+**Merged as PR #510 (00a6fabe), deployed 2026-11-30** - OTA bundle 1.0.2138,
+`/healthz` 200, production `smoke:screens` 33/33 clean, CI green.
+
 Branch `claude/ui-more-fade-title-fx`. The owner (2026-11-30): on a phone the
 dark fade at the bottom of the menu looks cut off with room under it; and
 titles from the world boss, the boards and the like should have an animated
@@ -388,7 +391,7 @@ font with effects, "like other games have".
 
 ## Where this leaves task 138
 
-All six planned PRs (#501-#506) plus PR 6 (#508) and PR 7 are merged and
+All six planned PRs (#501-#506) plus PR 6 (#508) and PR 7 (#510) are merged and
 deployed, 1.125.0 to 1.132.0. The follow-ups and the owner's three open calls are the "Still
 open" list in `UI_AUDIT_RESCORE_2026_11_30.md`; nothing is half-built on a
 branch.
