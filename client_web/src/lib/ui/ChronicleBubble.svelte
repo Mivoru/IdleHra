@@ -57,6 +57,7 @@
   const passReady = $derived(pass.isError ? 0 : (pass.data?.Claimable ?? 0));
   const claimable = $derived(missionsReady + passReady);
   const level = $derived(pass.data?.Level ?? 0);
+  const levels = $derived(pass.data?.Levels ?? 0);
 
   function open() {
     chronicleView.set(missionsReady > 0 && passReady === 0 ? 'missions' : 'pass');
@@ -78,7 +79,11 @@
         <path d="M8.5 8.5l1.5 1.5 3-3M8.5 14.5l1.5 1.5 3-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </span>
-    <span class="progress" aria-hidden="true">Lv {level}</span>
+    <!-- Modul: "29/50", NOT "Lv 29" (task 138, audit C-10). Beside the purse,
+         a gold "Lv 29" read as the player's level while the character was
+         Lv 40. The book glyph says Chronicle; the fraction says it is a track
+         with an end, which a character level is not. -->
+    <span class="progress" aria-hidden="true">{level}{#if levels > 0}<span class="of">/{levels}</span>{/if}</span>
     {#if claimable > 0}
       <span class="badge" data-testid={placement === 'header' ? 'chronicle-head-badge' : 'chronicle-badge'} aria-hidden="true">{claimable}</span>
     {/if}
@@ -118,6 +123,11 @@
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
+  }
+
+  .of {
+    font-weight: 600;
+    opacity: 0.8;
   }
 
   .badge {
@@ -196,7 +206,7 @@
     }
 
     .head .progress {
-      font-size: 0.55rem;
+      font-size: 0.6rem;
     }
 
     /* -2px, not -6px: the header button sits 4-5px below the status-bar

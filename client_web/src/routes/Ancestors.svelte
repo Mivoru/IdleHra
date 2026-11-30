@@ -271,8 +271,11 @@
           </span>
           <!-- Modul: the count of claims, so "more marked than slots" is a
                number before it is a surprise. -->
+          <!-- Task 138 (audit C-24): over the cap it also says so in words.
+               The warn colour alone sat one shade off the brass tallies
+               beside it on parchment. -->
           <span class="tally kept" class:over={claimed > data.Cap} data-testid="hall-kept">
-            Kept {claimed} / {data.Cap}
+            {#if claimed > data.Cap}<span aria-hidden="true">⚠ </span>{/if}Kept {claimed} / {data.Cap}{#if claimed > data.Cap}<span class="overby"> - {claimed - data.Cap} will not carry</span>{/if}
           </span>
           {#if data.NextSlotCostDiamonds > 0}
             <!-- Modul: beside the counter it raises, and no longer the biggest
@@ -595,6 +598,12 @@
   .tally.kept.over {
     border-color: var(--warn);
     color: var(--warn);
+    font-weight: 700;
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
+  }
+
+  .overby {
+    font-weight: 600;
   }
 
   .buy {

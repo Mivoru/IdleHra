@@ -35,6 +35,24 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.129.0',
+    date: '2026-11-30',
+    headline: 'Tidier screens.',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          "The Chronicle button in the top bar now shows your Chronicle progress as a fraction (for example 31/50), so it no longer looks like your character's level.",
+          "On a computer, each monster in the Combat list takes one compact row, so you see many more of them at once.",
+          "Monsters you have not met yet show as a grey silhouette in the Codex instead of an empty square.",
+          "Settings is a clean list: a section only gets its full frame when you open it.",
+          "In the light theme, guild ranks such as Chieftain are readable again.",
+          "In the Hall of Ancestors, marking more ancestors to keep than can carry through now says how many will not carry.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.128.0',
     date: '2026-11-30',
     headline: 'Clearer tabs and bars.',

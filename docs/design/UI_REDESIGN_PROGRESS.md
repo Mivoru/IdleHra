@@ -202,6 +202,10 @@ materials.
 
 ## PR 3 - design-system migration, first slice (release 1.128.0)
 
+**Merged as PR #504 (660cdd0f), deployed 2026-11-30** - OTA bundle 1.0.2126,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server 8m54s, client
+2m42s, both green.
+
 Branch `claude/ui-pr3-system`. Brief: `UI_REDESIGN_PR3.md`.
 
 **Shipped**
@@ -231,3 +235,39 @@ orders.
 | svelte-check ratchet | 4 | 4 |
 
 The light-scheme drop (120 -> 90) is the bar track and the selected-tab ink.
+
+## PR 4 - composition and small fixes (release 1.129.0)
+
+Branch `claude/ui-pr4-compose`. No separate brief: these are the audit's
+PR 4 findings, each small and checked on its own.
+
+| Finding | What landed | Where |
+|---|---|---|
+| C-10 Chronicle badge | "31/50" instead of "Lv 31" beside the purse; the fraction says it is a track, not the character's level. | `ChronicleBubble.svelte` |
+| C-22 Combat desktop | At >= 64rem the portrait and Fight sit side by side, keeping the owner's pairing (2026-10-28); a row is 67px instead of ~130. The Fight button's full width from the stacked layout spilled out of the row once side by side - measured and fixed. | `Combat.svelte` |
+| C-25 Guild ranks | Light-scheme inks for the three rank pills (CHIEFTAIN 5.2:1, was gold on cream). | `GuildOps.svelte` |
+| C-28 Settings | A closed fold drops the panel's corners, hem and title rule and its raised toggle: a list of rows; an open fold is a panel again. | `SettingsFold.svelte` |
+| C-31 Codex | Unmet monsters are a mid-grey silhouette (a black one at 35% was invisible on the dark panel). | `MonsterPortrait.svelte` |
+| C-24 Ancestors | Over the cap the tally adds a warning sign and "N will not carry". (The warn colour was already there; on parchment it sat one shade off the brass.) | `Ancestors.svelte` |
+
+**Not done, on purpose:**
+
+- **C-20 (map at the top of Home) contradicts an owner decision.** Task 73
+  and the owner's 2026-10-07 note put the answers first, the quest line
+  next, the map last ("the answer comes before the painting"). Left as is;
+  the owner can reopen it.
+- **C-27 (locked dungeon gates)** already render at `grayscale(0.6)` with
+  "Behind the lock:"; the audit overstated it.
+- **C-21 (tablet header)** - a three-row header at 768px needs its own
+  layout pass with the nav groups; not a small fix.
+
+**Measured**
+
+| Check | PR 3 | PR 4 |
+|---|---|---|
+| `check:contrast` 390, dark / light | 21 / 90 | 21 / 89 |
+| `check:clipping`, `overlap`, `touch`, `safearea` | 0 | 0 |
+| `check:perf` | within budget | within budget |
+| `npm run exercise` | 483/483 | 483/483 |
+| vitest | 919 | 919 |
+| svelte-check ratchet | 4 | 4 |

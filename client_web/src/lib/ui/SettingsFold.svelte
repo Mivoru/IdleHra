@@ -26,7 +26,7 @@
   const bodyId = $derived(`settings-${id}`);
 </script>
 
-<section class="panel fold" class:danger data-fold={id}>
+<section class="panel fold" class:danger class:closed={!open} data-fold={id}>
   <h2 class="fold-title">
     <button
       type="button"
@@ -59,6 +59,32 @@
 
   .fold.danger {
     border-color: var(--danger);
+  }
+
+  /* Modul: A CLOSED FOLD IS A LIST ROW, NOT A FRAMED PANEL (task 138, audit
+     C-28). Seven folds each wearing the panel's forged corners and stitched
+     hem made Settings a wall of frames. Closed, a fold drops the decoration
+     (the corner brackets, the hem and the grain are .panel's background
+     layers) and keeps its edge; open, it is a panel again. */
+  .fold.closed {
+    background-image: none !important;
+    padding-block: 0.35rem;
+  }
+
+  /* ...and its title row is flat: no panel-title rule under it, no raised
+     button inside the panel. A closed fold is one box, not two. */
+  .fold.closed > .fold-title {
+    border-image: none;
+    border-bottom: 0;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .fold.closed .fold-toggle {
+    background: none;
+    background-image: none;
+    box-shadow: none;
+    border-color: transparent;
   }
 
   .fold-title {

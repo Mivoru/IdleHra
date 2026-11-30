@@ -1439,6 +1439,12 @@
   .rank-3 { color: #e8c15a; border-color: #e8c15a; background: color-mix(in srgb, #e8c15a 12%, transparent); }
   .rank-2 { color: #c47fa6; border-color: #c47fa6; background: color-mix(in srgb, #c47fa6 12%, transparent); }
   .rank-1 { color: #57c7e3; border-color: #57c7e3; background: color-mix(in srgb, #57c7e3 12%, transparent); }
+  /* Task 138 (audit C-25): the three rank inks are pale - written for the
+     dark scheme - and on parchment CHIEFTAIN was gold on cream, unreadable.
+     The same hues, dark enough for >= 4.5:1 on the light panel. */
+  :global(:where(:root[data-scheme='light'])) .rank-3 { color: #7a5c00; border-color: #7a5c00; background: color-mix(in srgb, #7a5c00 10%, transparent); }
+  :global(:where(:root[data-scheme='light'])) .rank-2 { color: #8a3a64; border-color: #8a3a64; background: color-mix(in srgb, #8a3a64 10%, transparent); }
+  :global(:where(:root[data-scheme='light'])) .rank-1 { color: #1a6a89; border-color: #1a6a89; background: color-mix(in srgb, #1a6a89 10%, transparent); }
 
   .leave {
     margin-top: 0.9rem;

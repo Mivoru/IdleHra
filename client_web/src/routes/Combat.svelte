@@ -1654,6 +1654,29 @@
       align-items: center;
       gap: 0.8rem;
     }
+
+    /* Modul: A TABLE ROW ON A WIDE SCREEN (task 138, audit C-22). The
+       picture over its Fight button (owner, 2026-10-28) is right for a
+       phone's narrow card; across a 1150px desktop row it made every monster
+       ~130px tall, so a screen showed three or four. Beside each other, the
+       portrait and Fight keep the owner's pairing and the row drops to the
+       portrait's own height. */
+    .fightcol {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .fightcol > :global(.portrait) {
+      width: 3.25rem;
+      height: 3.25rem;
+    }
+
+    /* Full-width under the portrait, the button spilled out of the row
+       (measured 134px in a 148px column beside a 52px portrait). */
+    .fightcol .fight {
+      width: auto;
+    }
   }
 
   .verdict.safe {

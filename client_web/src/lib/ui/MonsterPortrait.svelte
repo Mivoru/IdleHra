@@ -121,9 +121,12 @@
 
   /* An unencountered codex entry is a silhouette rather than a blank: it says
      "there is something here you have not met" instead of "nothing here". */
+  /* Task 138 (audit C-31): a mid-grey shape, not black. A black silhouette
+     at 35% on the dark scheme's panel - inside a row the Codex already fades
+     to 50% - was an empty square. Grey reads on oak and on parchment. */
   .unknown img {
-    filter: brightness(0) saturate(0);
-    opacity: 0.35;
+    filter: brightness(0) invert(0.55);
+    opacity: 0.7;
   }
 
   img {
