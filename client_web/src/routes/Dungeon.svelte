@@ -281,7 +281,7 @@
     padding: 1rem;
     display: grid;
     gap: 1rem;
-    max-width: 60rem;
+    max-width: var(--page-standard);
     margin: 0 auto;
   }
   h2 {

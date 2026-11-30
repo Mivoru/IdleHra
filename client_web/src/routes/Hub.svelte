@@ -120,7 +120,7 @@
     display: grid;
     gap: 1rem;
     align-content: start;
-    max-width: 64rem;
+    max-width: var(--page-standard);
     margin: 0 auto;
     box-sizing: border-box;
   }

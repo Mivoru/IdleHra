@@ -97,10 +97,15 @@
     background: var(--bg-panel);
   }
 
+  /* Task 138 (audit C-15): the chosen tab's LABEL is ink, not --accent. On
+     the light scheme an --accent label on a tinted fill read as a disabled
+     tab - the opposite of "you are here". The section colour marks it
+     instead: edge, fill and the underline. */
   .pill button.active {
-    border-color: var(--accent);
-    background-color: var(--tint-selected);
-    color: var(--accent);
+    border-color: var(--section);
+    background-color: color-mix(in srgb, var(--section) 18%, var(--bg-panel));
+    box-shadow: inset 0 -3px 0 var(--section);
+    color: var(--text);
     font-weight: var(--fw-bold);
   }
 

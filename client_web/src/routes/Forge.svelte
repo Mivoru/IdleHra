@@ -1493,11 +1493,15 @@
   }
   /* The chosen tab is filled, not only outlined: two outlined tabs with one
      slightly browner label did not say which one you were on. */
+  /* Task 138 (audit C-15): the chosen tab's LABEL is ink, not --accent. On
+     the light scheme an --accent label on a tinted fill read as a disabled
+     tab - the opposite of "you are here". The section colour marks it
+     instead: edge, fill and the underline. */
   .tab.active {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    box-shadow: inset 0 -3px 0 var(--accent);
+    border-color: var(--section);
+    color: var(--text);
+    background: color-mix(in srgb, var(--section) 18%, transparent);
+    box-shadow: inset 0 -3px 0 var(--section);
   }
   .purse {
     margin-left: auto;

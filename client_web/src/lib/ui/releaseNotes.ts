@@ -35,6 +35,22 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.128.0',
+    date: '2026-11-30',
+    headline: 'Clearer tabs and bars.',
+    sections: [
+      {
+        title: 'Look and feel',
+        items: [
+          "The tab you are on is now marked the same way everywhere - a coloured underline and a tinted background - and its label is no longer faded, so it never looks switched off.",
+          "The tabs on the Character screen share one colour instead of four.",
+          "In the light theme, the numbers inside progress bars are readable again: the bars now have a dark channel, as in the dark theme.",
+          "Home, Character and the Dungeons use a little more of a wide screen, and Expeditions keeps a comfortable reading width.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.127.0',
     date: '2026-11-30',
     headline: 'Gear you can read at a glance.',
