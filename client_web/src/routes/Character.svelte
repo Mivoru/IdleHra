@@ -640,12 +640,12 @@
     </section>
 
     <div class="tabs" role="tablist" aria-label="Character">
-      <button role="tab" aria-selected={shownTab === 'gear'} class:on={shownTab === 'gear'} data-character-tab="gear" style="--tab: #d8b45a" onclick={() => chooseTab('gear')}>Gear</button>
-      <button role="tab" aria-selected={shownTab === 'attributes'} class:on={shownTab === 'attributes'} data-character-tab="attributes" style="--tab: var(--sec-hero)" onclick={() => chooseTab('attributes')}>
+      <button role="tab" aria-selected={shownTab === 'gear'} class:on={shownTab === 'gear'} data-character-tab="gear" onclick={() => chooseTab('gear')}>Gear</button>
+      <button role="tab" aria-selected={shownTab === 'attributes'} class:on={shownTab === 'attributes'} data-character-tab="attributes" onclick={() => chooseTab('attributes')}>
         Attributes{#if attributePoints > 0}<span class="badge" aria-label="{attributePoints} unspent">{formatNumber(attributePoints)}</span>{/if}
       </button>
-      <button role="tab" aria-selected={shownTab === 'stats'} class:on={shownTab === 'stats'} data-character-tab="stats" style="--tab: var(--sec-make)" onclick={() => chooseTab('stats')}>Stats</button>
-      <button role="tab" aria-selected={shownTab === 'work'} class:on={shownTab === 'work'} data-character-tab="work" style="--tab: var(--sec-gather)" onclick={() => chooseTab('work')}>Work &amp; orders</button>
+      <button role="tab" aria-selected={shownTab === 'stats'} class:on={shownTab === 'stats'} data-character-tab="stats" onclick={() => chooseTab('stats')}>Stats</button>
+      <button role="tab" aria-selected={shownTab === 'work'} class:on={shownTab === 'work'} data-character-tab="work" onclick={() => chooseTab('work')}>Work &amp; orders</button>
     </div>
 
     {#if shownTab === 'gear'}
@@ -903,7 +903,7 @@
     display: grid;
     gap: 0.75rem;
     padding: 1rem;
-    max-width: 60rem;
+    max-width: var(--page-standard);
     margin: 0 auto;
     align-content: start;
   }
@@ -1104,18 +1104,23 @@
     border-left: 0;
   }
 
+  /* Task 138 (audit C-11): one family, one colour. The four tabs each wore
+     a different hue (gold, hero purple, make blue, gather green) - a fifth
+     colour system on one screen, saying nothing. They take the screen's own
+     section colour now. */
+  .tabs button {
+    --tab: var(--section);
+  }
+
+  /* The chosen tab the way every tab row marks it (Tabs.svelte, the screen
+     tabs, the Forge): a section-tinted fill, the section underline, ink for
+     the label. The old white-on-purple label measured about 3:1. */
   .tabs button.on {
-    background-color: color-mix(in srgb, var(--tab) 45%, var(--bg-panel));
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--tab) 75%, #fff) 0%,
-      var(--tab) 40%,
-      color-mix(in srgb, var(--tab) 55%, #000) 100%
-    );
-    color: #fff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    background-color: color-mix(in srgb, var(--tab) 18%, var(--bg-panel));
+    background-image: none;
+    color: var(--text);
     font-weight: 700;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    box-shadow: inset 0 -3px 0 var(--tab);
   }
 
   .badge {

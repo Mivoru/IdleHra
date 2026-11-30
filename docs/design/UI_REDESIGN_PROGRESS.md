@@ -136,6 +136,10 @@ Branch `claude/ui-pr1-phone`. Brief: `UI_REDESIGN_PR0_PR1.md` section 4.
 
 ## PR 2 - equipment and inventory (release 1.127.0)
 
+**Merged as PR #503 (d5f6b68e), deployed 2026-11-30** - OTA bundle 1.0.2124,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server 8m59s, client
+3m05s, both green.
+
 Branch `claude/ui-pr2-gear`. Brief: `UI_REDESIGN_PR2.md`.
 
 **Shipped**
@@ -195,3 +199,35 @@ materials.
 | `npm run exercise` | 486/486 | 485/485 |
 | vitest | 916 | 919 |
 | svelte-check ratchet | 4 | 4 |
+
+## PR 3 - design-system migration, first slice (release 1.128.0)
+
+Branch `claude/ui-pr3-system`. Brief: `UI_REDESIGN_PR3.md`.
+
+**Shipped**
+
+| Brief item | What landed | Where |
+|---|---|---|
+| 3.2 selected tabs | Every selected tab - `Tabs.svelte` pill, the screen sub-tabs, the Forge, Character - is marked the same way: section-tinted fill, section underline, label in `--text`. The old `--accent` label on a tinted fill read as disabled on parchment; Character's white-on-purple label measured ~3:1. | `Tabs.svelte`, `Game.svelte`, `Forge.svelte`, `Character.svelte` |
+| 3.1 (part) one tab family | Character's four tab hues (gold, hero, make, gather) became the screen's section colour. The structural migration of hand-rolled rows onto `Tabs.svelte` was NOT done: Character's row carries a badge `Tabs` has no slot for, and the visual unification above gets the player-facing result without moving markup that `exercise` and the quest spotlight select by. | `Character.svelte` |
+| 3.4 light bar labels | The light scheme's `--bar-track` is a dark well (#3a2e20) like the dark scheme's: white labels 13:1 on the track and ~5:1 on the light fills (they measured 1.58:1). | `app.css` |
+| 3.6 page widths | `--page-reading` / `--page-standard` / `--page-wide`; Home, Character and Dungeon on standard (Character now fits four attribute columns at 1366), Expeditions on reading. Guild's narrow column comes from a flex basis, not a cap - left for PR 4's composition pass. | `app.css`, `Hub.svelte`, `Character.svelte`, `Dungeon.svelte`, `Expeditions.svelte` |
+
+**Deliberately left for a follow-up (each needs its own before/after):**
+3.3 one `Bar` component (Progress's thin bars and Codex's unlabelled bars are
+hand-drawn), 3.5 primary hierarchy (verify on a NEW account first), 3.7 the
+type scale on shared components, and Market's segmented Buy / Sell / My
+orders.
+
+**Measured**
+
+| Check | PR 2 | PR 3 |
+|---|---|---|
+| `check:contrast` 390, dark / light | 21 / 120 | 21 / **90** |
+| `check:clipping`, `overlap`, `touch`, `safearea` | 0 | 0 |
+| `check:perf` | within budget | within budget |
+| `npm run exercise` | 485/485 | 483/483 |
+| vitest | 919 | 919 |
+| svelte-check ratchet | 4 | 4 |
+
+The light-scheme drop (120 -> 90) is the bar track and the selected-tab ink.
