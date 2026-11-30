@@ -15,26 +15,42 @@
   // It fits UNDER the onboarding coach: on a phone the coach already stands
   // 4.25rem above the tab bar to leave the old handle's slot free
   // (OnboardingCoach.svelte), and a 3rem bubble 0.75rem up fits in it.
+  //
+  // Modul: IN THE HEADER, NOT OVER THE PAGE (task 138, 2026-11-30). The
+  // 2026-11-29 audit measured this bubble plus the onboarding coach covering
+  // ~90px above the tab bar on every phone screen - Fight buttons and chest
+  // rows passed under them mid-scroll. The owner's point stands (chat must be
+  // ONE tap, not behind the burger), so the bubble moved into the header row,
+  // beside the Chronicle and the menu, where it covers nothing.
+  // `placement="float"` is the old corner bubble, kept for a quick revert.
   import { chatDockOpen, chatUnread, setChatOpen } from '../stores/chatDock';
 
   interface Props {
     /** The More sheet is open: the bubble would sit inert under its scrim. */
     covered?: boolean;
+    placement?: 'header' | 'float';
   }
 
-  const { covered = false }: Props = $props();
+  const { covered = false, placement = 'header' }: Props = $props();
 
   const open = $derived($chatDockOpen);
   const unread = $derived($chatUnread);
+  const inHeader = $derived(placement === 'header');
 </script>
 
-{#if !open && !covered}
+<!-- In the header it stays while the chat is open, as the toggle that closes
+     it again; floating, it hid itself so two close controls never showed.
+     Either way it steps aside while the More sheet is open: the sheet's scrim
+     covers the header, and the sheet carries its own Chat tile. -->
+{#if !covered && (inHeader || !open)}
   <button
     class="chat-bubble"
+    class:in-header={inHeader}
     class:unread-waiting={unread > 0}
     data-testid="chat-bubble"
-    aria-label={`Show chat${unread > 0 ? `, ${unread} unread` : ''}`}
-    onclick={() => setChatOpen(true)}
+    aria-expanded={inHeader ? open : undefined}
+    aria-label={open && inHeader ? 'Hide chat' : `Show chat${unread > 0 ? `, ${unread} unread` : ''}`}
+    onclick={() => setChatOpen(inHeader ? !open : true)}
   >
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z" />
@@ -84,8 +100,30 @@
       opacity: 1;
     }
 
-    :global(html.typing) .chat-bubble {
+    :global(html.typing) .chat-bubble:not(.in-header) {
       display: none;
+    }
+
+    /* The header face: the Chronicle's 44px circle beside it sets the size,
+       so the row reads as one set of round controls. Full strength - it was
+       half-faded only because it sat over the content. */
+    .chat-bubble.in-header {
+      position: relative;
+      left: auto;
+      bottom: auto;
+      z-index: auto;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      opacity: 1;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .chat-bubble.in-header :global(svg) {
+      width: 20px;
+      height: 20px;
     }
   }
 

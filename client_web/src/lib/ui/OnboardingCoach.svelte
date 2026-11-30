@@ -108,7 +108,21 @@
   let viewportWidth = $state(typeof window === 'undefined' ? 1024 : window.innerWidth);
   let userToggled = $state<boolean | null>(null);
 
-  const collapsed = $derived(userToggled ?? viewportWidth < 560);
+  /*
+    Modul: OPEN ONCE, THEN FOLDED - ON A DESKTOP TOO (task 138, 2026-11-30).
+    A desktop used to start every cue expanded, and the 2026-11-29 audit
+    caught it sitting over Home's "Your road" and the quest's Claim button
+    on every visit. A cue now opens by itself only the first time this device
+    shows it (folkidle.coachShown.<id>); after that it is the one-line pill
+    until the player opens it. Tutorial STEPS keep the old rule - they are the
+    fence the first minutes are built on, not a hint.
+  */
+  const SHOWN_PREFIX = 'folkidle.coachShown.';
+  let shownBefore = $state(false);
+
+  const collapsed = $derived(
+    userToggled ?? (viewportWidth < 560 || (cue?.kind !== 'step' && shownBefore)),
+  );
 
   $effect(() => {
     if (typeof window === 'undefined') return;
@@ -127,6 +141,12 @@
       lastCueId = cue.id;
       lastScreen = $currentScreen;
       userToggled = null;
+      try {
+        shownBefore = localStorage.getItem(SHOWN_PREFIX + cue.id) === '1';
+        localStorage.setItem(SHOWN_PREFIX + cue.id, '1');
+      } catch {
+        shownBefore = false;
+      }
     }
   });
 
@@ -307,12 +327,10 @@
      reserves for its own handle further down this stylesheet, so the two
      cannot drift apart. Only on a phone: at desktop widths the centred panel
      never reaches the corner. */
-  @media (max-width: 40rem) {
-    .coach {
-      /* Above the chat handle, the gesture bar and the tab bar. */
-      bottom: calc(4.25rem + var(--sa-bottom) + var(--tabbar-h));
-    }
-  }
+  /* Task 138: the chat bubble left the bottom corner for the header, so the
+     4.25rem lift above (kept for the history) is gone and the phone coach
+     sits on the same baseline as everywhere else - 3.5rem less of every
+     screen under it. */
 
   /* Modul: COLLAPSED, IT KEEPS TO THE CORNER (owner, 2026-11-03). The
      one-line hint sat centred at the bottom of every screen and covered the
@@ -337,14 +355,16 @@
   .coach.compact .head {
     flex-wrap: nowrap;
   }
-  /* On a phone the chat handle owns the bottom-LEFT corner, so the pill takes
-     the right one, on the same baseline - inside the 4.5rem body padding
-     (app.css) that lets the last control on a screen scroll clear of both. */
+  /* On a phone the pill keeps to the right corner, inside the body padding
+     (app.css) that lets the last control on a screen scroll clear of it. With
+     the chat bubble gone from the left corner (task 138) it may use the whole
+     width, so "You have points waiting" no longer truncates at 360px. */
   @media (max-width: 40rem) {
     .coach.compact {
       left: auto;
       right: max(0.75rem, var(--sa-right, 0px));
       bottom: calc(0.75rem + var(--sa-bottom) + var(--tabbar-h));
+      max-width: calc(100vw - 1.5rem - var(--sa-left, 0px) - var(--sa-right, 0px));
     }
   }
   .coach.compact strong {

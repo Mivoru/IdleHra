@@ -28,6 +28,10 @@ Before/after screenshots: the "before" set is the audit's own capture
 
 ## PR 0 - foundation (release 1.125.0)
 
+**Merged as PR #501 (7d68c4ed), deployed 2026-11-30** - OTA bundle 1.0.2119,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server suite 9m35s,
+client checks 3m08s, both green.
+
 Branch `claude/ui-pr0-foundation`. Brief: `UI_REDESIGN_PR0_PR1.md` section 3.
 
 **Shipped**
@@ -82,3 +86,46 @@ Branch `claude/ui-pr0-foundation`. Brief: `UI_REDESIGN_PR0_PR1.md` section 3.
 | svelte-check ratchet | 4 | 4 |
 | `check:perf` | within budget | within budget |
 | `npm run exercise` | - | 488/488 |
+
+## PR 1 - phone UX (release 1.126.0)
+
+Branch `claude/ui-pr1-phone`. Brief: `UI_REDESIGN_PR0_PR1.md` section 4.
+
+**Shipped**
+
+| Brief item | What landed | Where |
+|---|---|---|
+| 1.1 one dock | The phone's chat bubble moved from the bottom-left corner into the header row, beside the Chronicle and the menu: still one tap (the owner's 2026-10-28 requirement), now covering nothing. To fit at 360px the purse's unit words are visually hidden on a phone (kept for screen readers; the coin and gem icons stay). The coach lost its 4.25rem lift (it was there to clear the bubble), may use the full width (no more "You have points ..." at 360px) and opens by itself only the first time a device sees a cue - on a desktop too, where it used to start every cue expanded over Home. | `ChatBubble.svelte`, `Game.svelte`, `OnboardingCoach.svelte` |
+| 1.2 picker in a sheet | Below 40rem the equipment picker opens in `DetailSheet` (Escape/back close it); wider screens keep it inline. One snippet, two placements. | `routes/Character.svelte` |
+| 1.3 Forge detail | **Not needed.** `pickItem` already scrolls the detail into view on a phone; the audit's full-page screenshot hid that. | - |
+| 1.4 intros | `ScreenIntro.svelte` + `screenIntro.ts`: the full text on a device's first visit, the first sentence after, "More" brings the rest back. On Skill Tree (both halves), Auto-Eat, Rebirth, Expeditions, Forge, Codex. Dungeon, Crafting, Mail and the Hall of Ancestors have intros of two or three lines and were left alone. | those screens, `tests/screenIntro.test.ts` |
+| 1.5 toasts | Phone toasts sit just under the header (`--sticky-header-h`) instead of on the purse; still at the top, as their own comment argues. | `Toasts.svelte` |
+| 1.6 More sheet | A fade pinned to the bottom of the scrolling sheet says there is more. **Icons were not added:** the tab bar has four, the sheet has twenty destinations - that is a new icon set, moved to PR 5. | `Game.svelte` |
+| 1.7 saturated amounts | `formatNumber` prints a dash and `numberTitle` "Beyond reach" for anything >= 4.6e18 (the server's `long.MaxValue / 2` clamp). One place, so Nav, Village and rewards are all covered. | `format.ts`, `tests/format.test.ts` |
+
+**Found while building**
+
+- An inline "More" button inside the intro sentence stretched that line to
+  the phone's 44px touch floor; it sits on its own line now.
+- Root cause of audit C-7 (Chest on desktop) found while reading for PR 2:
+  the loot chest shelf became the first child of a two-column LIST | DETAIL
+  grid. Briefed in `UI_REDESIGN_PR2.md` 2.5.
+- `check:contrast` caught a real regression: the Skill Tree draws a dark
+  panel even in the light scheme, and its scoped rule that lightens `.dim`
+  text could not reach into `ScreenIntro` (another component), so the intro
+  went dark-on-dark at 2.93:1. Fixed with a `:global(.intro ...)` rule.
+- `check:clipping` crashed on its "Chat dock" step: with the More sheet left
+  open, the first "Show chat" button was now the header bubble under the
+  sheet's scrim. The header bubble steps aside while the sheet is open (the
+  sheet has its own Chat tile).
+
+**Measured**
+
+| Check | PR 0 | PR 1 |
+|---|---|---|
+| `check:contrast` 390, dark / light | 21 / 122 | 21 / **120** |
+| `check:clipping`, `overlap`, `touch`, `safearea` | 0 | 0 |
+| `check:perf` | within budget | within budget |
+| `npm run exercise` | 488/488 | 486/486 (the count moves with fixture state) |
+| vitest | all passing | 916 passed |
+| svelte-check ratchet | 4 | 4 |

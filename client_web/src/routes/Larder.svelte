@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatNumber, numberTitle } from '../lib/ui/format';
+  import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { playerState } from '../lib/stores/game';
   import { requestScreen } from '../lib/stores/navigation';
@@ -188,13 +189,13 @@
 <div class="grid">
   <section class="panel">
     <h2>Auto-Eat</h2>
-    <p class="dim small">
-      Load up to three foods. When health drops below the threshold your
-      character eats the one that heals most, automatically. From region 2 a
+    <ScreenIntro key="larder">
+      {#snippet lead()}Load up to three foods; below the health threshold your character eats the one that heals most.{/snippet}
+      From region 2 a
       fighting character also eats a ration now and then, hurt or not - a fish
       of the region or later, or more of an older one. If the larder runs out
       you keep fighting, but without healing, and hungry: kills pay half.
-    </p>
+    </ScreenIntro>
 
     <!-- Modul: "there is none" is a claim, and it needs the answer to have
          arrived first. This read `availableFood.length === 0`, which is also

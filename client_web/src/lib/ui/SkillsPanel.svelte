@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useQueryClient } from '@tanstack/svelte-query';
+  import ScreenIntro from './ScreenIntro.svelte';
   import { invalidateAffixFamilies } from '../net/queryClient';
   // Modul: THE SKILL TREE SCREEN, docs/design/SKILL_TREE_REWORK.md. Phase 1
   // built it on today's tree; slice 2.5 drew the War half on it: four columns
@@ -441,22 +442,23 @@
         <button role="tab" class="half-tab" class:on={half === 'hearth'} aria-selected={half === 'hearth'} onclick={() => switchHalf('hearth')} data-testid="skills-half-hearth">Hearth</button>
       </div>
       {#if half === 'war'}
-        <p class="dim small">
-          Tap a rune to see what it does, hold it for a quick look. Four columns of eight rows: a row
+        <ScreenIntro key="skills-war">
+          {#snippet lead()}Tap a rune to see what it does, hold it for a quick look; nothing is spent until you confirm.{/snippet}
+          Four columns of eight rows: a row
           opens once its column holds enough points, a <strong>fork</strong> lets you take only one
           side, and a <strong>bridge</strong> joins two columns. Rows six to eight are each column's
           lane - farming, bosses, the world boss, the dungeon - and every column has three
           <strong>keystones</strong>: you hold only one at a time. An <strong>affinity</strong> (the glowing
           cut-corner rune) makes that column's affixes on your gear stronger - each affix shows its family.
-          Nothing is spent until you confirm.
-        </p>
+        </ScreenIntro>
       {:else}
-        <p class="dim small">
-          The Hearth: gathering, the workshop and your kin. It is paid with <strong>craft points</strong>,
+        <ScreenIntro key="skills-hearth">
+          {#snippet lead()}The Hearth: gathering, the workshop and your kin.{/snippet}
+          It is paid with <strong>craft points</strong>,
           one for every {def?.MasteryLevelsPerPoint ?? 10} levels of gathering mastery, never with skill
           points, and it survives a rebirth. Toolwright, the Workshop's <strong>affinity</strong>, makes your tools'
           affixes stronger. Runes marked "coming soon" are drawn but cannot be learned yet.
-        </p>
+        </ScreenIntro>
       {/if}
     </div>
     <span class="points" data-testid="skills-points">
@@ -977,10 +979,17 @@
   }
 
   .small { font-size: 0.9rem; max-width: 46rem; }
+  .panel :global(.intro) { max-width: 46rem; font-size: 0.9rem; }
   .tiny { font-size: 0.8rem; }
   /* The app's global .dim is a dark ink for parchment; on this panel it has to
      be a light one. */
   .panel .dim { color: #c9c0ad; opacity: 1; }
+  /* ScreenIntro (task 138) is its own component, so the scoped rule above no
+     longer reached the intro's text: on the light scheme it went dark brown on
+     this dark panel, 2.93:1 (check:contrast). The same light ink, reached
+     through :global, and the intro's toggle in the panel's lit gold. */
+  .panel :global(.intro .dim) { color: #c9c0ad; opacity: 1; }
+  .panel :global(.intro .more) { color: var(--glow-warm); }
 
   /* Modul: THE PANEL'S BUTTONS ARE ITS OWN, not the theme's. The panel is dark
      in either Appearance scheme, and the theme's buttons are not: forcing a
