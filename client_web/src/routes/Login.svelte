@@ -145,7 +145,13 @@
      whole layout shift (CLS 0.12 on a phone). Padding does not collapse. -->
 <main class="page">
 <div class="shell">
-  <h1>FolkIdle</h1>
+  <!-- Modul: A WORDMARK, NOT A HEADING (task 138, audit C-26). "FolkIdle" in
+       the panel's own 1.5rem was the weakest first impression in the game.
+       The display face, larger and tracked, with the line that says what the
+       game is - and no new image, because this page is the PageSpeed page
+       (100/100) and a big painting would become its LCP. -->
+  <h1 class="wordmark">FolkIdle</h1>
+  <p class="tagline">An idle RPG of Slavic folklore</p>
 
   {#if configError}
     <p class="config" role="alert">{configError}</p>
@@ -322,6 +328,10 @@
 <style>
   .page {
     padding-block: 12vh;
+    /* A warm hearth-light behind the panel instead of a flat page. */
+    background: radial-gradient(ellipse 70% 55% at 50% 30%, color-mix(in srgb, var(--glow-warm) 10%, transparent), transparent 70%);
+    min-height: 100dvh;
+    box-sizing: border-box;
   }
 
   .shell {
@@ -339,6 +349,30 @@
     margin: 0 0 0.25rem;
     font-size: 1.5rem;
     letter-spacing: 0.02em;
+  }
+
+  .wordmark {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 2.2rem;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-align: center;
+    color: var(--brass-lit);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  :global(:where(:root[data-scheme='light'])) .wordmark {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .tagline {
+    margin: 0 0 0.35rem;
+    text-align: center;
+    font-size: var(--fs-meta);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--text-dim);
   }
 
   .notice {

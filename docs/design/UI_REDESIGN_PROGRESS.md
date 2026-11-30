@@ -238,6 +238,10 @@ The light-scheme drop (120 -> 90) is the bar track and the selected-tab ink.
 
 ## PR 4 - composition and small fixes (release 1.129.0)
 
+**Merged as PR #505 (6bce1979), deployed 2026-11-30** - OTA bundle 1.0.2128,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server 9m36s, client
+3m24s, both green.
+
 Branch `claude/ui-pr4-compose`. No separate brief: these are the audit's
 PR 4 findings, each small and checked on its own.
 
@@ -271,3 +275,20 @@ PR 4 findings, each small and checked on its own.
 | `npm run exercise` | 483/483 | 483/483 |
 | vitest | 919 | 919 |
 | svelte-check ratchet | 4 | 4 |
+
+## PR 5 - polish and the re-score (release 1.130.0)
+
+Branch `claude/ui-pr5-polish`.
+
+- **Login (C-26):** a wordmark in the display face with a one-line tagline
+  and a warm glow behind the panel. No new image on purpose: this is the
+  PageSpeed page (100/100), and a large painting would become its LCP; the
+  loading screen's art is picked per viewport by a `<picture>`, so a CSS copy
+  could download a second variant.
+- **Wardrobe title (C-29):** the browser's 2em `h1` brought down to the size
+  of every other screen's title.
+- **The re-score:** [`UI_AUDIT_RESCORE_2026_11_30.md`](UI_AUDIT_RESCORE_2026_11_30.md)
+  - same method, overall 6.5 -> 7.5, consistency 5 -> 6.5, with the
+  measurements and the honest list of what is still open.
+- Deferred: More-sheet icons (needs an icon set), a bundled display font
+  (optional), and the follow-ups listed in the re-score.
