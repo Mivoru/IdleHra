@@ -86,10 +86,10 @@ something to learn:
 
 ## Open
 
-### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-4 DEPLOYED, PR 5 + follow-ups open
+### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-5 DEPLOYED, follow-ups open
 
 **State 2026-11-30:** PRs #501-#505 merged and deployed (1.125.0-1.129.0);
-PR 5 (login wordmark, Wardrobe title, the re-score) on its own branch. The
+PR 5 (#506, 1.130.0: login wordmark, Wardrobe title, the re-score) deployed too. The
 re-score - same method - is
 [`design/UI_AUDIT_RESCORE_2026_11_30.md`](design/UI_AUDIT_RESCORE_2026_11_30.md):
 overall 6.5 -> 7.5, consistency 5 -> 6.5. Its "still open" list is the next

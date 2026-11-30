@@ -278,6 +278,10 @@ PR 4 findings, each small and checked on its own.
 
 ## PR 5 - polish and the re-score (release 1.130.0)
 
+**Merged as PR #506 (f655bee1), deployed 2026-11-30** - OTA bundle 1.0.2130,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server 9m49s, client
+2m40s, both green.
+
 Branch `claude/ui-pr5-polish`.
 
 - **Login (C-26):** a wordmark in the display face with a one-line tagline
@@ -292,3 +296,10 @@ Branch `claude/ui-pr5-polish`.
   measurements and the honest list of what is still open.
 - Deferred: More-sheet icons (needs an icon set), a bundled display font
   (optional), and the follow-ups listed in the re-score.
+
+## Where this leaves task 138
+
+All six planned PRs (#501-#506) are merged and deployed, 1.125.0 to
+1.130.0. The follow-ups and the owner's three open calls are the "Still
+open" list in `UI_AUDIT_RESCORE_2026_11_30.md`; nothing is half-built on a
+branch.
