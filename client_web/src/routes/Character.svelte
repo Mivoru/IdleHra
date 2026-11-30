@@ -59,6 +59,8 @@
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import PetPanel from '../lib/ui/PetPanel.svelte';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
+  import { compareCandidate, comparisonLine, isUpgrade } from '../lib/ui/lootCompare';
+  import { summarizeAffixes } from '../lib/ui/itemRow';
   import { isNarrow } from '../lib/ui/media';
   import { fetchPets, petKeys, isRarePet } from '../lib/net/pets';
   import { spriteUrl } from '../lib/ui/spriteUrl';
@@ -519,6 +521,8 @@
                 <ul class="choices">
                   {#each picked.rows as { piece: candidate, count }, candidateIndex (candidate.Id)}
                     {@const req = requirementFor(candidate.BaseItemId)}
+                    {@const versus = compareCandidate(registry, candidate, worn, pickerSlot)}
+                    {@const affixLine = summarizeAffixes(candidate.Affixes, 2)}
                     <li>
                       <ItemIcon baseItemId={candidate.BaseItemId} name={prettifyBaseId(candidate.BaseItemId)} qualityTier={candidate.QualityTier} size="sm" />
                       <span class="cname">
@@ -535,6 +539,16 @@
                         {/if}
                         {#if vaultLocked(candidate)}
                           <span class="req unmet" data-testid="vault-locked">Vault lock: reach region {candidate.VaultLockRegion} this life</span>
+                        {/if}
+                        <!-- Task 138 (audit C-3): what wearing it changes, the
+                             loot row's own measure - base ATK/DEF by quality and
+                             the rarity step - and its first affixes, so two
+                             same-named pieces stop looking identical. -->
+                        {#if versus}
+                          <span class="versus" class:better={isUpgrade(versus)} data-testid="candidate-versus">{comparisonLine(versus)}</span>
+                        {/if}
+                        {#if affixLine}
+                          <span class="affixline dim tiny">{affixLine}</span>
                         {/if}
                       </span>
                       <button
@@ -1187,7 +1201,8 @@
 
   .gearname {
     max-width: 100%;
-    font-size: 0.66rem;
+    /* 0.66rem was 10.6px, under the client's 11px floor for any label. */
+    font-size: 0.72rem;
     line-height: 1.15;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1245,6 +1260,20 @@
     align-items: center;
     gap: 0.4rem;
     font-size: 0.85rem;
+  }
+
+  .versus,
+  .affixline {
+    flex-basis: 100%;
+    font-size: var(--fs-meta);
+  }
+
+  .versus {
+    color: var(--text-dim);
+  }
+
+  .versus.better {
+    color: var(--good);
   }
 
   .cname {
@@ -1418,7 +1447,13 @@
       min-height: 5.6rem;
     }
     .gearname {
-      font-size: 0.74rem;
+      font-size: 0.8rem;
+    }
+    /* Task 138 (audit C-18): a desktop tile is ~160px wide and drew a 42px
+       picture in it. The item is the point of the tile. */
+    .gearslot :global(.icon[data-size='md']) {
+      width: 3.75rem;
+      height: 3.75rem;
     }
   }
 </style>

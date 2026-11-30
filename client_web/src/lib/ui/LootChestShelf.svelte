@@ -124,9 +124,20 @@
             <button class="link" onclick={() => (showOdds = showOdds === chest.Tier ? null : chest.Tier)}>Odds</button>
           </div>
           {#if showOdds === chest.Tier}
-            <ul class="odds dim tiny">
-              {#each chest.Odds as line}<li>{line}</li>{/each}
-            </ul>
+            <!-- Task 138 (audit C-30): a table, not a bullet paragraph. Each
+                 server line is "what: chance", split at its first colon; a
+                 line without one keeps the whole text in the first cell. -->
+            <table class="odds" data-testid={`loot-chest-odds-${chest.Tier}`}>
+              <tbody>
+                {#each chest.Odds as line}
+                  {@const at = line.indexOf(':')}
+                  <tr>
+                    <th scope="row">{at > 0 ? line.slice(0, at) : line}</th>
+                    <td>{at > 0 ? line.slice(at + 1).trim() : ''}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
           {/if}
         </li>
       {/each}
@@ -190,7 +201,28 @@
   .actions { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .tier > .odds { flex-basis: 100%; }
   .actions button { min-height: 44px; }
-  .odds { grid-column: 1 / -1; margin: 0; padding-left: 18px; }
+  .odds {
+    grid-column: 1 / -1;
+    margin: 0;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: var(--fs-meta);
+  }
+  .odds th,
+  .odds td {
+    padding: 0.3rem 0.4rem;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+    text-align: left;
+  }
+  .odds th {
+    font-weight: 600;
+    color: var(--text);
+    width: 40%;
+  }
+  .odds td {
+    color: var(--text-dim);
+  }
   /* The vault the cosmetic chests open in, so a loot chest stands in a room
      rather than on a dark rectangle. */
   .stage-wrap {

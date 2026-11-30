@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareDrop, comparisonLine, isUpgrade, pieceTotals } from '../src/lib/ui/lootCompare';
+import { compareCandidate, compareDrop, comparisonLine, isUpgrade, pieceTotals } from '../src/lib/ui/lootCompare';
 import { powerMultiplier } from '../src/lib/ui/rarity';
 import type { ContentRegistry, ItemDefinition } from '../src/lib/net/content';
 
@@ -55,5 +55,28 @@ describe('compareDrop', () => {
 
   it('returns null for something with no slot', () => {
     expect(compareDrop(registry, 'raw_log', 1, [])).toBeNull();
+  });
+});
+
+describe('compareCandidate (task 138, the slot picker)', () => {
+  it('compares a candidate with the piece the slot holds, as a loot row would', () => {
+    const worn = { Id: 9, BaseItemId: helm.BaseId, QualityTier: 1 };
+    const c = compareCandidate(registry, { BaseItemId: helm.BaseId, QualityTier: 7 }, worn, 1)!;
+    expect(c.worn?.InstanceId).toBe(9);
+    expect(c.defenseDelta).toBeGreaterThan(0);
+    expect(isUpgrade(c)).toBe(true);
+    expect(comparisonLine(c)).toMatch(/^\+\d+ DEF · 6 tiers above your Normal$/);
+  });
+
+  it('tells two identical-looking candidates apart by rarity step', () => {
+    const worn = { Id: 9, BaseItemId: helm.BaseId, QualityTier: 9 };
+    const lower = compareCandidate(registry, { BaseItemId: helm.BaseId, QualityTier: 7 }, worn, 1)!;
+    expect(isUpgrade(lower)).toBe(false);
+    expect(comparisonLine(lower)).toContain('below your');
+  });
+
+  it('an empty slot is always an upgrade', () => {
+    const c = compareCandidate(registry, { BaseItemId: helm.BaseId, QualityTier: 1 }, null, 1)!;
+    expect(isUpgrade(c)).toBe(true);
   });
 });

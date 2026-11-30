@@ -13,7 +13,7 @@
 
   import { itemIcon, initialsFor } from './sprites';
   import { formatNumber, numberTitle } from './format';
-  import { rarityColor, rarityName, shouldGlow } from './rarity';
+  import { rarityBand, rarityColor, rarityName } from './rarity';
   // Modul: the SHARED registry, not a per-instance load.
   //
   // This component used to call loadContent() from its own onMount and hold
@@ -40,7 +40,10 @@
   // initials when it cannot load, rather than a broken-image icon.
   let failedUrl = $state<string | null>(null);
   const color = $derived(rarityColor(qualityTier));
-  const glow = $derived(shouldGlow(qualityTier));
+  // Task 138: the frame's weight carries the band (the second rarity
+  // channel, app.css .rarity-band-*), so a tier reads by line as well as hue.
+  // Bands 4-5 are the old "glow" tiers and carry the sheen themselves.
+  const band = $derived(rarityBand(qualityTier));
   const regionTier = $derived(
     contentRegistry.current?.itemsByBaseId.get(baseItemId)?.RegionTier ?? 0,
   );
@@ -55,7 +58,7 @@
   );
 </script>
 
-<span class="icon" data-size={size} style="--rarity: {color}" class:glow {title}>
+<span class="icon {band > 0 ? `rarity-band-${band}` : ''}" data-size={size} data-band={band} style="--rarity: {color}" {title}>
   {#if url && failedUrl !== url}
     <!-- Lazy because an inventory can render fifty of these at once, and
          decoding them all synchronously stalls the first paint. -->
@@ -89,20 +92,30 @@
     grid-template: 100% / 100%;
     place-items: center;
     flex: none;
-    border: 1px solid var(--rarity);
+    /* No border here: the scoped rule would out-rank the global
+       .rarity-band-* classes and pin every tier to 1px. The band draws it;
+       an item with no tier gets a plain edge below. */
     border-radius: var(--radius);
     background: var(--bg);
     overflow: hidden;
     line-height: 0;
   }
 
+  .icon[data-band='0'] {
+    border: 1px solid var(--border);
+  }
+
+  /* Task 138 (audit C-18): 1.6rem / 2.6rem read as form icons, and the item
+     is the reward in this game. 2rem fits every row that hosts a small icon -
+     Chest 46/56px, ItemBrowser 52px, the VirtualList contracts - with the
+     row's own padding to spare. */
   .icon[data-size='sm'] {
-    width: 1.6rem;
-    height: 1.6rem;
+    width: 2rem;
+    height: 2rem;
   }
   .icon[data-size='md'] {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 3rem;
+    height: 3rem;
   }
   .icon[data-size='lg'] {
     width: 4.5rem;
@@ -133,19 +146,8 @@
     font-size: 1.2rem;
   }
 
-  /* Only the top tiers glow, or the effect stops meaning anything - the same
-     threshold the text glow uses, so a legendary reads as legendary whichever
-     way it is drawn. Gold, like the text's sheen (task 110f): the border
-     already carries the tier's colour. */
-  .glow {
-    box-shadow: 0 0 6px var(--rarity-sheen);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .glow {
-      box-shadow: 0 0 4px var(--rarity-sheen);
-    }
-  }
+  /* The top tiers' sheen moved to .rarity-band-4/5 in app.css (task 138),
+     with the frame weight that now tells every band apart. */
 
   /* Modul: task 109 - the stack and tier badges were 0.58rem, 9.3 px, under
      the 11 px floor the rest of the client keeps. 0.68rem is the smallest

@@ -199,8 +199,11 @@
       font-size: 0.55rem;
     }
 
+    /* -2px, not -6px: the header button sits 4-5px below the status-bar
+       inset, and a badge 6px above it reached 1-2px under the clock
+       (check:safearea, task 138 - it only shows when there is a count). */
     .head .badge {
-      top: -6px;
+      top: -2px;
       right: -6px;
       min-width: 18px;
       height: 18px;

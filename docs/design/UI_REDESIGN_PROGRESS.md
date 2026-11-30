@@ -89,6 +89,10 @@ Branch `claude/ui-pr0-foundation`. Brief: `UI_REDESIGN_PR0_PR1.md` section 3.
 
 ## PR 1 - phone UX (release 1.126.0)
 
+**Merged as PR #502 (99926c0f), deployed 2026-11-30** - OTA bundle 1.0.2121,
+`/healthz` 200, production `smoke:screens` 0 FAIL. CI: server 9m52s, client
+2m47s, both green.
+
 Branch `claude/ui-pr1-phone`. Brief: `UI_REDESIGN_PR0_PR1.md` section 4.
 
 **Shipped**
@@ -129,3 +133,47 @@ Branch `claude/ui-pr1-phone`. Brief: `UI_REDESIGN_PR0_PR1.md` section 4.
 | `npm run exercise` | 488/488 | 486/486 (the count moves with fixture state) |
 | vitest | all passing | 916 passed |
 | svelte-check ratchet | 4 | 4 |
+
+## PR 2 - equipment and inventory (release 1.127.0)
+
+Branch `claude/ui-pr2-gear`. Brief: `UI_REDESIGN_PR2.md`.
+
+**Shipped**
+
+| Brief item | What landed | Where |
+|---|---|---|
+| 2.1 comparison | Each candidate in the slot picker shows `comparisonLine` against the piece worn there (base ATK/DEF by quality and the rarity step - the loot row's own measure, affixes deliberately not summed) in green when it is an upgrade, and its first two affixes. New `compareCandidate` in `lootCompare.ts`, tested. | `Character.svelte`, `lootCompare.ts`, `tests/lootCompare.test.ts` |
+| 2.2 frame bands | `ItemIcon` draws the band (`.rarity-band-1..5`) instead of a 1px border plus a tier-10 glow. Its scoped `border` had to go: it out-ranked the global band classes and pinned every tier to 1px. `ItemRow`'s own icon shadow went for the same reason. | `ItemIcon.svelte`, `ItemRow.svelte` |
+| 2.3 bigger icons | `sm` 1.6 -> 2rem, `md` 2.6 -> 3rem, desktop gear slots 3.75rem; gear names 10.6 -> 11.5px. Every VirtualList row that hosts an icon was checked against its `rowHeight` (Chest 46/56, ItemBrowser 52); ItemBrowser's rows cap `md` at 2.5rem so its 52px contract holds. | `ItemIcon.svelte`, `Character.svelte`, `ItemBrowser.svelte` |
+| 2.4 halo off text | `.rarity-glow` is `text-shadow: none`; the frame carries "top tier". The 110f test now pins the gold sheen on the band, not the letters. | `app.css`, `tests/` (110f) |
+| 2.5 Chest wide | Root cause fixed: the list and the detail name their grid columns; the loot-chest shelf (and anything else) spans both. Measured at 1366 and 1920: list 896px, detail 416px beside it (was list 416px, detail on a row of its own). | `Chest.svelte` |
+| 2.6 odds table | Each server line split at its first colon into a two-column table. | `LootChestShelf.svelte` |
+| 2.7 one item row | Not needed as briefed: Market's Sell list IS `ItemBrowser`, already de-slabbed in task 100; the grey seen in the audit was the light scheme's tint. Its rows only needed the icon cap from 2.3. | - |
+| 2.8 wording (D3) | Waiting for the owner's words. | - |
+
+**Found while building**
+
+- **Vite missed files written by a script.** The first PR 2 measurement read
+  the OLD Chest layout because the dev server never saw the Python-written
+  `Chest.svelte`; touching the files fixed it. Every scripted edit is now
+  followed by a `touch` before anything is measured. PR 0 and PR 1 were
+  re-checked: their screenshots show the new code (brass, the header chat),
+  so they were measured live.
+- **Relic stays bronze, for now.** Tier 9 at `#9c8359` reads duller than its
+  rank. Every brighter bronze tried (`#b98d5c` .. `#d6b08a`) collides with
+  `--warn` or a neighbour below the palette test's floors; the double frame
+  of band 3 carries its rank. A brighter Relic means moving `--warn` too - an
+  owner call.
+
+**Status at hand-off (2026-11-30 ~02:30): NOT merged.** Measured on the dev
+box: check:contrast 21 / 120 (at baseline), clipping / overlap / touch 0,
+safearea 0 (after moving the Chronicle badge from -6px to -2px - it reached
+1-2px under the status bar whenever a claim count showed), vitest 919 passed,
+svelte-check 4. **Open: `check:perf` reports "Chest scroll: longest task
+448-477ms > 400ms"** (PR 1 was within budget). Suspects, in order: the band
+4/5 multi-layer box-shadow on every top-tier row of an 18k-row VirtualList,
+the band-5 `::after`, the bigger icons' decode. Next step: measure with the
+band shadows disabled; if that is it, draw band 4/5's rings with `outline`
+(or only in detail views) instead of `box-shadow` in lists. `exercise` was
+not run for PR 2. Then release 1.127.0 (notes already written), PR, CI,
+merge, deploy. PR 3's brief is `UI_REDESIGN_PR3.md`.

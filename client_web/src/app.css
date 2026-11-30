@@ -574,7 +574,13 @@ input {
    layer whose only animated property is `opacity`, which the compositor runs
    without repainting the text. */
 .rarity-glow {
-  text-shadow: 0 0 4px var(--rarity-sheen);
+  /* Modul: NO HALO ON THE LETTERS (task 138, audit C-9). The gold
+     text-shadow blurred exactly the names it was meant to celebrate - red and
+     orange top tiers read soft and smudged on the dark scheme. "Top tier" is
+     now said by the item's frame (.rarity-band-4/5 on ItemIcon), and the name
+     stays sharp. The class stays on its call sites as the marker for a
+     top-tier name; .rarity-glow-live below still breathes in detail views. */
+  text-shadow: none;
 }
 
 .rarity-glow-live {
