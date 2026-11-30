@@ -26,7 +26,7 @@
 
   import { lootLogEquipment, lootLogMaterials, type LootEntry } from '../stores/game';
   import { itemName, type ContentRegistry } from '../net/content';
-  import { rarityColor, shouldGlow, rarityName, rarityTitle, killsPerRarity } from './rarity';
+  import { isPrism, rarityColor, shouldGlow, rarityName, rarityTitle, killsPerRarity } from './rarity';
   import Burst from './Burst.svelte';
   import DisabledReason from './DisabledReason.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -275,7 +275,7 @@
                  one thing - on a panel whose entire purpose is telling the
                  player how good a drop was. Colour alone also fails anyone who
                  cannot separate the fourteen hues. -->
-            <span class="name" style="color: {rarityColor(row.qualityTier)}" class:rarity-glow={isRare}>
+            <span class="name" style="color: {rarityColor(row.qualityTier)}" class:rarity-glow={isRare} class:rarity-prism={isPrism(row.qualityTier)}>
               {itemName(registry, row.itemId)}
             </span>
             <span class="tier" style="color: {rarityColor(row.qualityTier)}" title={rarityTitle(row.qualityTier)}>{rarityName(row.qualityTier)}</span>

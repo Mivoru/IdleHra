@@ -16,7 +16,7 @@
   import type { Snippet } from 'svelte';
   import type { AffixMap } from '../net/rest';
   import ItemIcon from './ItemIcon.svelte';
-  import { rarityColor, shouldGlow } from './rarity';
+  import { isPrism, rarityColor, shouldGlow } from './rarity';
   import { itemMetaLine } from './itemRow';
   import { formatNumber, numberTitle } from './format';
   import { contentRegistry } from '../net/registry.svelte';
@@ -74,6 +74,7 @@
       class="name"
       style={qualityTier > 0 ? `color: ${rarityColor(qualityTier)}` : undefined}
       class:rarity-glow={shouldGlow(qualityTier)}
+      class:rarity-prism={isPrism(qualityTier)}
     >{name}</span>
     <span class="meta">
       {#if chips}<span class="chips">{@render chips()}</span>{/if}
@@ -126,7 +127,7 @@
   /* The lit well behind the art. No shadow of its own any more (task 138):
      a scoped box-shadow here out-ranked the frame band's, so a top-tier
      piece lost its rings and sheen in every list. */
-  .tiered .iconframe :global(.icon) {
+  .tiered .iconframe :global(.icon:not(.prism)) {
     background: radial-gradient(circle, color-mix(in srgb, var(--rar) 28%, var(--bg)), var(--bg) 80%);
   }
 

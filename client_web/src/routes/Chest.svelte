@@ -34,7 +34,7 @@
   import { invalidateOwnedItems } from '../lib/net/queryClient';
   import VirtualList from '../lib/ui/VirtualList.svelte';
   import { prettifyBaseId, isFood, consumableKind } from '../lib/net/content';
-  import { rarityColor, rarityName, shouldGlow, MAX_QUALITY_TIER } from '../lib/ui/rarity';
+  import { isPrism, rarityColor, rarityName, shouldGlow, MAX_QUALITY_TIER } from '../lib/ui/rarity';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import { forgeOpen, FORGE_OPEN_LEVEL } from '../lib/ui/unlocks';
   import { connection } from '../lib/net/connection';
@@ -773,7 +773,7 @@
     <div class="detail-head">
       <ItemIcon baseItemId={item.BaseItemId} name={label} qualityTier={item.QualityTier} size="md" />
       <div class="detail-title">
-        <strong style="color: {rarityColor(item.QualityTier)}" class:rarity-glow={shouldGlow(item.QualityTier)}>{label}</strong>
+        <strong style="color: {rarityColor(item.QualityTier)}" class:rarity-glow={shouldGlow(item.QualityTier)} class:rarity-prism={isPrism(item.QualityTier)}>{label}</strong>
         <span class="dim tiny">
           {inspectedMeta(item)}
           {#if item.IsEquipped}<span class="chip worn">Worn</span>{/if}

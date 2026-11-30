@@ -116,6 +116,16 @@ export function rarityBand(qualityTier: number): 0 | 1 | 2 | 3 | 4 | 5 {
   return 5;
 }
 
+/**
+ * Transcendent, the last tier, wears the prism (task 138 follow-up): an opal
+ * frame with a passing glint on ItemIcon and `.rarity-prism` iridescent text
+ * on its name. Plain white was the dullest colour on the ramp for the rarest
+ * item in the game (owner, 2026-11-30).
+ */
+export function isPrism(qualityTier: number): boolean {
+  return qualityTier === MAX_QUALITY_TIER;
+}
+
 /** One drop in how many is this tier or better. For "Ultra Rare - 1 in 21". */
 /** CombatLootEngine.EquipmentDropChance - how often a kill drops gear at all. */
 export const EQUIPMENT_DROP_CHANCE = 0.15;

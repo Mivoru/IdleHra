@@ -449,18 +449,19 @@
     color: var(--on-accent);
   }
 
-  /* Rarity colours, the chest's own four - not the 14-tier item palette. */
+  /* The four words are item-tier words, so they take the item tiers'
+     colours (app.css --rarity-common..legendary, task 138 D3). */
   .common {
-    --c: #a9a9a9;
+    --c: var(--rarity-common);
   }
   .rare {
-    --c: #4f9be0;
+    --c: var(--rarity-rare);
   }
   .epic {
-    --c: #a66be0;
+    --c: var(--rarity-epic);
   }
   .legendary {
-    --c: #e0a526;
+    --c: var(--rarity-legendary);
   }
 
   .chest-row {

@@ -61,14 +61,15 @@ same artefact is counted twice on all 33 screens. Removing those 33 and the
   still hand-rolled in Character, Forge, Crafting, Market and the screen
   sub-tabs; Market's Buy/Sell/My orders wants a segmented control.
 - **One Bar component.** Progress and Codex still draw their own bars.
-- **Home composition (C-20)** is an owner decision (task 73): reopen it or
-  keep it.
+- **Home composition (C-20)**: kept as task 73 left it (owner, 2026-11-30:
+  "do what you recommend").
 - **Tablet header (C-21)** is still three rows at 768px.
 - **More-sheet icons** need a new icon set (20 destinations, 4 icons exist).
-- **Rarity wording for affixes and cosmetics (D3)** waits for the owner's
-  words; colours are already unified.
-- **Relic (tier 9)** reads duller than its rank; a brighter bronze collides
-  with `--warn`, so it needs `--warn` to move too - an owner call.
+- ~~Rarity wording for affixes and cosmetics (D3)~~ - resolved in 1.131.0:
+  the words already were item-tier words, so cosmetics and chests now take
+  those tiers' colours.
+- ~~Relic (tier 9) reads duller than its rank~~ - resolved in 1.131.0:
+  `#bda27b` with `--warn` moved to `#fdaa39`.
 - **States still not seen by any audit:** the chest opening and loot reveal,
   the shield wheel, death/victory cards, pet found, offline summary, daily
   login, the event shop, Store, a market with listings, a guild with members,

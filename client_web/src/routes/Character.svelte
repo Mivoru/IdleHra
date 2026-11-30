@@ -48,7 +48,7 @@
     SLOT_ROD,
     isSameKindOfWork,
   } from '../lib/ui/slots';
-  import { rarityColor, rarityName, shouldGlow } from '../lib/ui/rarity';
+  import { isPrism, rarityColor, rarityName, shouldGlow } from '../lib/ui/rarity';
   import Affixes from '../lib/ui/Affixes.svelte';
   import Bar from '../lib/ui/Bar.svelte';
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
@@ -529,6 +529,7 @@
                         <span
                           style="color: {rarityColor(candidate.QualityTier)}"
                           class:rarity-glow={shouldGlow(candidate.QualityTier)}
+                          class:rarity-prism={isPrism(candidate.QualityTier)}
                         >{prettifyBaseId(candidate.BaseItemId)}</span>
                         <span class="dim tiny">[{rarityName(candidate.QualityTier)}]</span>
                         {#if count > 1}

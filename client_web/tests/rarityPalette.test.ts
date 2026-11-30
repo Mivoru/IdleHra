@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rarityBand, shouldGlow } from '../src/lib/ui/rarity';
+import { isPrism, rarityBand, shouldGlow } from '../src/lib/ui/rarity';
 import { contrastRatio, distance, hexToRgb, simulateCvd, deltaE2000, rgbToLab } from './colorScience';
 
 const css = readFileSync(join(__dirname, '..', 'src', 'app.css'), 'utf8');
@@ -97,5 +97,32 @@ describe('rarity frame bands (the second channel)', () => {
 
   it('every band has a class in app.css', () => {
     for (let band = 1; band <= 5; band++) expect(css).toContain(`.rarity-band-${band}`);
+  });
+});
+
+// Task 138 D3: cosmetics and chests name four item tiers, so they wear those
+// tiers' colours. The chest-opening stage is always dark and writes the dark
+// values out by hand - this keeps that copy equal to the ramp.
+describe('cosmetic rarity words use the item tiers of the same name', () => {
+  const WORD_TIER: Record<string, number> = { common: 2, rare: 4, epic: 6, legendary: 7 };
+
+  it('app.css aliases each word to its tier', () => {
+    for (const [word, tier] of Object.entries(WORD_TIER)) {
+      expect(css).toContain(`--rarity-${word}: var(--rarity-${tier});`);
+    }
+  });
+
+  it('the chest-opening stage copies the dark ramp exactly', () => {
+    const stage = readFileSync(join(__dirname, '..', 'src', 'lib', 'ui', 'ChestOpening.svelte'), 'utf8');
+    for (const [word, tier] of Object.entries(WORD_TIER)) {
+      const m = stage.match(new RegExp(`\.${word} \{ --c: (#[0-9a-fA-F]{6}); \}`));
+      expect(m?.[1]?.toLowerCase(), `.${word}`).toBe(dark[`--rarity-${tier}`].toLowerCase());
+    }
+  });
+});
+
+describe('the prism', () => {
+  it('is Transcendent alone - the rarest tier, and no other', () => {
+    expect([...Array(16).keys()].filter(isPrism)).toEqual([14]);
   });
 });

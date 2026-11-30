@@ -297,6 +297,52 @@ Branch `claude/ui-pr5-polish`.
 - Deferred: More-sheet icons (needs an icon set), a bundled display font
   (optional), and the follow-ups listed in the re-score.
 
+## PR 6 - Transcendent, Relic and the three owner calls (release 1.131.0)
+
+Branch `claude/ui-transcendent-relic`. The owner (2026-11-30): Transcendent's
+plain white frame is boring - give it shine or motion; for the three open
+calls, "do what you recommend".
+
+- **Transcendent wears the prism.** `isPrism()` in `rarity.ts` (tier 14
+  only). ItemIcon: an opal conic gradient in the border box (3px), a halo
+  behind the art that turns (`transform: rotate`, 9s) instead of breathing,
+  and a glint that crosses the art every 5s (`transform: translateX`).
+  Every infinite animation moves only `transform`, so `gpuBudget.test.ts`
+  holds; the gradients are static; all of it stops under
+  prefers-reduced-motion. The name gets `.rarity-prism`: a static opal
+  gradient clipped to the text (`--prism-text`, every stop >= 8:1 on the
+  dark panel and >= 5.4:1 on the light one). The inline colour stays the
+  ramp's near-white, so contrast checks and browsers without
+  `background-clip: text` still see a legible name.
+  - Found on the way: ItemRow's lit well (`.tiered .iconframe .icon`)
+    out-ranked ItemIcon's own background, so the opal ring was painted
+    over in every list. It now skips `.prism`.
+- **Relic (D-open 3): brighter, and `--warn` moved.** An exhaustive search
+  over CIELCh (relic L 66-78, warn L 60-76) under every bound of
+  `rarityPalette.test.ts` - neighbours >= 18, any pair >= 12, >= 12 from
+  the semantic colours, >= 8 for deuteranopia, >= 4.5:1 - found nothing
+  brighter or more saturated than `#bda27b` (L 68, C 24, from `#9c8359`,
+  L 56). That needs `--warn` off `#d9a134`: `#fdaa39`, the same amber
+  family, brighter. The light ramp is unchanged.
+- **Rarity words (D3): no rename - the colours follow the words.** Cosmetics,
+  wardrobe chests and boss-challenge chests already use four of the item
+  tiers' own words (Common, Rare, Epic, Legendary), but each screen had its
+  own four hexes - Legendary was gold there and magenta on gear. New aliases
+  `--rarity-common/-rare/-epic/-legendary` point at tiers 2/4/6/7 and
+  Wardrobe, CosmeticMarket and BossChallenges use them. ChestOpening is a
+  dark stage in both schemes, so it writes the dark values out and a test
+  keeps that copy equal to the ramp. Villager traits (Common/Rare/
+  Legendary/Flaw) are a different system on a different screen and were
+  left alone.
+- **Checks:** vitest 922 pass, svelte-check ratchet 4, `check:contrast`
+  dark 21 -> **14** (the brighter Relic and `--warn` clear AA where the old
+  ones did not; baseline lowered), light 89 (one run read 63 - fixture data
+  moves the light count), clipping / overlap / touch / safearea 0,
+  `check:perf` within budget.
+- **Home map (D-open 2): kept last.** Task 73 was a deliberate owner call
+  and nothing measured since argues against it on a phone, where most
+  players are; reopening it is a layout change, not polish.
+
 ## Where this leaves task 138
 
 All six planned PRs (#501-#506) are merged and deployed, 1.125.0 to
