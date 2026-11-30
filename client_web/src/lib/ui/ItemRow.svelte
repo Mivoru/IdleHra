@@ -123,9 +123,11 @@
     display: contents;
   }
 
+  /* The lit well behind the art. No shadow of its own any more (task 138):
+     a scoped box-shadow here out-ranked the frame band's, so a top-tier
+     piece lost its rings and sheen in every list. */
   .tiered .iconframe :global(.icon) {
     background: radial-gradient(circle, color-mix(in srgb, var(--rar) 28%, var(--bg)), var(--bg) 80%);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--rar) 40%, transparent);
   }
 
   .item-row.selectable {

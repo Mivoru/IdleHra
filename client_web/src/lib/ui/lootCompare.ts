@@ -93,6 +93,26 @@ export function comparisonLine(c: DropComparison): string {
   return parts.join(' · ');
 }
 
+/**
+ * Task 138 (audit C-3): the same answer for a candidate in Character's slot
+ * picker, against the piece that slot holds now. The picker listed four
+ * "Sentry Helm [Relic]" rows that looked identical; this is the line that
+ * tells them apart, measured exactly as a loot row's (compareDrop): base
+ * ATK/DEF scaled by quality and the rarity step, affixes deliberately not
+ * folded into a sum.
+ */
+export function compareCandidate(
+  registry: ContentRegistry | null,
+  candidate: { BaseItemId: string; QualityTier: number },
+  worn: { Id: number; BaseItemId: string; QualityTier: number } | null,
+  slotIndex: number,
+): DropComparison | null {
+  const wornPieces: WornPiece[] = worn
+    ? [{ InstanceId: worn.Id, BaseItemId: worn.BaseItemId, QualityTier: worn.QualityTier, SlotIndex: slotIndex }]
+    : [];
+  return compareDrop(registry, candidate.BaseItemId, candidate.QualityTier, wornPieces);
+}
+
 /** Worth a green line: more power, or equal power and a rarer piece (more affixes). */
 export function isUpgrade(c: DropComparison): boolean {
   const power = c.attackDelta + c.defenseDelta;

@@ -35,6 +35,29 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.127.0',
+    date: '2026-11-30',
+    headline: 'Gear you can read at a glance.',
+    sections: [
+      {
+        title: 'Items and gear',
+        items: [
+          'When you pick gear for a slot, each piece now says what wearing it would change - attack, defence and how its rarity compares with what you have on - plus its first affixes, so pieces with the same name no longer look identical.',
+          "An item's frame now grows with its rarity: a thin line for the common tiers, a heavier one higher up, a double frame for Legendary to Relic, and a lit frame for the top tiers. You can tell a rarity by its frame as well as its colour.",
+          'Item pictures are bigger in lists and in the gear grid.',
+          'Top-tier item names are no longer blurred by a glow; the frame carries the shine instead.',
+        ],
+      },
+      {
+        title: 'Chest',
+        items: [
+          'On a computer, the item list in the Chest gets the wide column again, with the selected piece beside it.',
+          "A chest's odds are now a small table.",
+        ],
+      },
+    ],
+  },
+  {
     version: '1.126.0',
     date: '2026-11-30',
     headline: 'Less in the way on a phone.',

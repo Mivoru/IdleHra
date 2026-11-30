@@ -32,10 +32,15 @@ describe('app.css shared rules', () => {
     expect(floor![1]).toContain('(pointer: coarse)');
   });
 
-  it('draws the top-tier glow in gold, not in the tier colour (110f)', () => {
+  // 110f made the top-tier glow gold rather than the tier colour. Task 138
+  // moved it off the letters (it blurred red and orange names) onto the item's
+  // frame band; the sheen is still gold, never the tier's own colour.
+  it('draws the top-tier sheen in gold, on the frame, not on the name (110f, 138)', () => {
     const glow = /\.rarity-glow\s*\{([^}]*)\}/.exec(appCss);
-    expect(glow![1]).toContain('var(--rarity-sheen)');
-    expect(glow![1]).not.toContain('currentColor');
+    expect(glow![1]).toContain('text-shadow: none');
+    const band = /\.rarity-band-4,\s*\.rarity-band-5\s*\{([^}]*)\}/.exec(appCss);
+    expect(band![1]).toContain('var(--rarity-sheen)');
+    expect(band![1]).not.toContain('currentColor');
     const halo = /\.rarity-glow-live::after\s*\{([^}]*)\}/.exec(appCss);
     expect(halo![1]).toContain('var(--rarity-sheen)');
   });

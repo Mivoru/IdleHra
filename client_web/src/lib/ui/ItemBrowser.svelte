@@ -353,6 +353,14 @@
     }
   }
 
+  /* Task 138: ItemIcon's md grew to 3rem, which does not fit this 52px row
+     (the VirtualList's rowHeight contract) once the row's padding is taken.
+     2.5rem does, with the row's 0.3rem padding to spare. */
+  .row :global(.icon[data-size='md']) {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
   .row.selected {
     border-color: currentColor;
     background: rgba(127, 127, 127, 0.18);

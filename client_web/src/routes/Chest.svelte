@@ -842,7 +842,7 @@
 <div class="wrap" class:split={$isWide}>
   <!-- Loot chests: only shown while the player holds one (or is opening it). -->
   <LootChestShelf />
-  <section class="panel">
+  <section class="panel list">
     <header class="head">
       <h2>Village chest</h2>
       <span class="dim tiny">
@@ -1197,6 +1197,25 @@
     grid-template-columns: minmax(0, 56rem) minmax(18rem, 26rem);
     gap: 1rem;
     align-items: start;
+  }
+
+  /* Modul: EXPLICIT COLUMNS, BECAUSE AUTO-PLACEMENT GOT IT WRONG (task 138,
+     audit C-7). This grid was written for two children, LIST | DETAIL. The
+     loot chest shelf (2026-10-31) became the FIRST child, so auto-placement
+     put the shelf in the wide list column, the item list in the 26rem detail
+     column and the detail on a row of its own: at 1920px the list was 280px
+     wide beside a screen of empty space. The list and the detail now name
+     their columns, and anything else (the shelf, its load error) spans both. */
+  .wrap.split > .list {
+    grid-column: 1;
+  }
+
+  .wrap.split > .detail {
+    grid-column: 2;
+  }
+
+  .wrap.split > :global(:not(.list):not(.detail)) {
+    grid-column: 1 / -1;
   }
 
   .detail {
