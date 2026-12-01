@@ -2056,6 +2056,30 @@
     align-items: flex-start;
   }
 
+  .sidebar {
+    flex: 0 0 15rem;
+    position: sticky;
+    /* Task 95: below the sticky app header. */
+    top: calc(var(--sticky-header-h) + 1rem);
+    padding: 1.25rem 0.9rem;
+    min-width: 0;
+  }
+
+  /* Modul: THE BASE RULES COME BEFORE THE NARROW QUERIES. They used to sit
+     after them with the same specificity, so they won: on a phone the toggle
+     stayed display:none (no way to open the contents) and flex: 0 0 15rem,
+     meant as the desktop column's width, became the stacked sidebar's HEIGHT -
+     a 240px box holding a title and a search field. Only shown on a narrow
+     column, by the two queries below. */
+  .contents-toggle {
+    display: none;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+  }
+
   @container wiki (max-width: 52rem) {
     .wiki-layout {
       flex-direction: column;
@@ -2098,15 +2122,6 @@
     }
   }
 
-  .sidebar {
-    flex: 0 0 15rem;
-    position: sticky;
-    /* Task 95: below the sticky app header. */
-    top: calc(var(--sticky-header-h) + 1rem);
-    padding: 1.25rem 0.9rem;
-    min-width: 0;
-  }
-
   .sidebar h2 {
     margin: 0 0 0.75rem 0.4rem;
     font-size: 1.1rem;
@@ -2115,16 +2130,6 @@
   .search {
     width: 100%;
     margin-bottom: 0.75rem;
-  }
-
-  /* Only shown on a narrow column, by the two queries above. */
-  .contents-toggle {
-    display: none;
-    width: 100%;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 44px;
-    margin-bottom: 0.5rem;
   }
 
   .pager {

@@ -183,6 +183,12 @@
   .fx-gale .label {
     filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
   }
+  /* Modul: the flame row's bright tips sit right behind the letters' lower
+     half, and one hairline was not enough at 1x - a second, warmer and wider
+     shadow separates the cream letters from the yellow tips. Still static. */
+  .fx-ember .label {
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 2px rgba(50, 8, 0, 0.85));
+  }
 
   .under,
   .over {
