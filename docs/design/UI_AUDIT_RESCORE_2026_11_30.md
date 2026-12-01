@@ -57,20 +57,26 @@ same artefact is counted twice on all 33 screens. Removing those 33 and the
 
 - **Type scale.** 612 literal font sizes remain; the scale exists (PR 0) and
   no component has been migrated. 38% of text is still under 12px on a phone.
+  1.133.0 sets the floor: `--fs-xs` is 12px and no literal 0.7/0.72rem is left
+  outside ItemRow and the skill tree; the per-component scale migration is
+  still open.
 - **Tab markup.** Every selected tab now looks the same, but the rows are
   still hand-rolled in Character, Forge, Crafting, Market and the screen
   sub-tabs; Market's Buy/Sell/My orders wants a segmented control.
 - **One Bar component.** Progress and Codex still draw their own bars.
 - **Home composition (C-20)**: kept as task 73 left it (owner, 2026-11-30:
   "do what you recommend").
-- **Tablet header (C-21)** is still three rows at 768px.
-- **More-sheet icons** need a new icon set (20 destinations, 4 icons exist).
+- ~~**Tablet header (C-21)** is still three rows at 768px.~~ - two rows since
+  1.133.0.
+- ~~**More-sheet icons** need a new icon set (20 destinations, 4 icons exist).~~
+  `NavIcon` since 1.133.0, guarded by `navIcons.test.ts`.
 - ~~Rarity wording for affixes and cosmetics (D3)~~ - resolved in 1.131.0:
   the words already were item-tier words, so cosmetics and chests now take
   those tiers' colours.
 - ~~Relic (tier 9) reads duller than its rank~~ - resolved in 1.131.0:
   `#bda27b` with `--warn` moved to `#fdaa39`.
-- **States still not seen by any audit:** the chest opening and loot reveal,
-  the shield wheel, death/victory cards, pet found, offline summary, daily
+- **States still not seen by any audit** (1.133.0 looked at the chest opening and
+  loot reveal, the cosmetic chest, death/victory cards and the offline summary):
+  the shield wheel, pet found, daily
   login, the event shop, Store, a market with listings, a guild with members,
   and real Android/iOS WebViews.
