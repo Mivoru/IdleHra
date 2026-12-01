@@ -42,6 +42,7 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'Titles come alive',
         items: [
           "Rare titles are no longer just a coloured frame. Svarog's Hammer and the Zmey's legend burn with real flames, the top of every boss ladder crackles with lightning, Simargl's Wing has wind and blowing leaves, Serpent Bane has a small adder that crawls along it now and then, the Witch's legend is circled by will-o'-wisps, the frost titles have falling snow, the dark ones rising smoke, and the opal ones a turning rainbow ring.",
+          "The title picker in the Delve now shows the rare titles you can still earn, one of each look, and how to earn them.",
         ],
       },
       {

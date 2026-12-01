@@ -522,6 +522,10 @@ namespace FolkIdle.Server.Network
                 Result = result,
                 Titles = titles.Select(t => new { t.Slug, t.Name, t.EarnedAtUtc, t.Color, t.Effect }),
                 Active = active == null ? null : new { active.Slug, Name = active.DisplayName },
+                // One unearned title per animated look, with how to earn it (TitleRegistry.Showcase).
+                Showcase = FolkIdle.Server.Domain.Progression.TitleRegistry
+                    .Showcase(titles.Select(t => t.Slug).ToHashSet(StringComparer.Ordinal))
+                    .Select(s => new { s.Title.Slug, Name = s.Title.DisplayName, s.Title.Color, s.Title.Effect, How = s.How }),
             });
         }
 

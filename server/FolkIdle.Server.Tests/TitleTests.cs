@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -21,6 +22,24 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(slugs.Count, slugs.Distinct(StringComparer.Ordinal).Count());
             Assert.All(slugs, s => Assert.Matches(new Regex("^[a-z0-9_]{1,32}$"), s));
             Assert.All(TitleRegistry.All, t => Assert.False(string.IsNullOrWhiteSpace(t.DisplayName)));
+        }
+
+        [Fact]
+        public void TheShowcaseOffersOneUnearnedTitleOfEachLookWithAWayToEarnIt()
+        {
+            // 2026-12-01: the picker shows the rare looks a player can still earn.
+            var none = TitleRegistry.Showcase(new HashSet<string>());
+            Assert.Equal(none.Count, none.Select(s => s.Title.Effect).Distinct().Count());
+            Assert.All(none, s => Assert.False(string.IsNullOrWhiteSpace(s.How), s.Title.Slug));
+            Assert.DoesNotContain(none, s => s.Title.Slug == TitleRegistry.BetatesterSlug);
+            // Every look but the hand-given prism of Betatester has an earnable title.
+            Assert.True(none.Count >= TitleEffects.All.Count - 1, $"{none.Count} looks shown");
+            Assert.Contains(none, s => s.How == "110,000 damage to Chernobog in one week");
+
+            // Earning a look's title moves the showcase to the next title of that look, or drops the look.
+            var serpent = Domain.Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug;
+            var after = TitleRegistry.Showcase(new HashSet<string> { serpent });
+            Assert.DoesNotContain(after, s => s.Title.Slug == serpent);
         }
 
         [Fact]

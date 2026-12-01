@@ -31,6 +31,9 @@ namespace FolkIdle.Server.Domain.Combat.WorldBossStrike
         public string? AvatarName { get; set; }
         public string? AvatarArt { get; set; }
         public string? Title { get; set; }
+        /// <summary>The milestone title's colour and animated look, so the screen draws it as the chip it will be.</summary>
+        public string? TitleColor { get; set; }
+        public string? TitleEffect { get; set; }
         public string? PetName { get; set; }
         public string? PetArt { get; set; }
         /// <summary>Paid this week.</summary>
@@ -201,6 +204,8 @@ namespace FolkIdle.Server.Domain.Combat.WorldBossStrike
                     AvatarName = avatar?.Name,
                     AvatarArt = avatar?.Art,
                     Title = TitleRegistry.DisplayNameFor(m.TitleSlug),
+                    TitleColor = TitleRegistry.Find(m.TitleSlug)?.Color,
+                    TitleEffect = string.IsNullOrEmpty(TitleRegistry.Find(m.TitleSlug)?.Effect) ? null : TitleRegistry.Find(m.TitleSlug)!.Effect,
                     PetName = pet?.Name,
                     PetArt = pet?.Art,
                     Reached = (paidMask & (1 << m.Index)) != 0,

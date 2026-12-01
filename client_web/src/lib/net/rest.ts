@@ -2362,6 +2362,8 @@ export interface TitlesResponse {
   Result: string | null;
   Titles: EarnedTitle[];
   Active: { Slug: string; Name: string } | null;
+  /** One unearned title per animated look, with how it is earned (TitleRegistry.Showcase). */
+  Showcase?: { Slug: string; Name: string; Color: string; Effect: string; How: string }[];
 }
 
 export function fetchTitles(): Promise<TitlesResponse> {
@@ -2623,6 +2625,9 @@ export interface WorldBossMilestoneView {
   AvatarName: string | null;
   AvatarArt: string | null;
   Title: string | null;
+  /** The title's colour and animated look (TitleEffects), so it draws as its chip. */
+  TitleColor?: string | null;
+  TitleEffect?: string | null;
   PetName: string | null;
   PetArt: string | null;
   /** Paid this week. */

@@ -4115,6 +4115,19 @@ await go('The Delve');
           fxGrants.every((st) => st === 200) && fxOf('wb_serpent_bane') === 'serpent' && fxOf('ascension_r1_s10') === 'storm' && segs === 8 && bolts === 3,
           `grants ${fxGrants.join('/')}, effects ${fxOf('wb_serpent_bane')}/${fxOf('ascension_r1_s10')}, adder segments ${segs}, bolts ${bolts}`,
         );
+
+        // The picker's goals: one unearned title per look, with how to earn it.
+        // The fixture has earned the serpent now, so the adder is not offered.
+        const showcaseApi = (await apiGet('/api/v1/player/titles'))?.Showcase ?? [];
+        const showcaseRows = await page.locator('[data-testid="title-showcase"] li').count();
+        const showcaseFx = await page.locator('[data-testid="title-showcase"] [data-testid="title-chip"][data-effect]').count();
+        record(
+          'the title picker shows the rare looks still to earn',
+          showcaseApi.length === showcaseRows && showcaseFx === showcaseRows
+            && showcaseApi.every((t) => t.How && t.Slug !== 'wb_serpent_bane')
+            && new Set(showcaseApi.map((t) => t.Effect)).size === showcaseApi.length,
+          `${showcaseRows} rows, server ${showcaseApi.length}: ${showcaseApi.map((t) => `${t.Effect}=${t.Name}`).join(', ')}`,
+        );
       } else {
         record('a granted title appears in the picker', false, `grant status ${granted}, picker button ${await titleButton.count()}`);
       }

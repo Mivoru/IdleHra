@@ -799,7 +799,7 @@
                 {#if m.AvatarArt}
                   <span class="ms-cosmetic"><img src={avatarIcon(m.AvatarArt)} alt="" decoding="async" />{m.AvatarName} avatar</span>
                 {/if}
-                {#if m.Title}<span class="ms-cosmetic">title "{m.Title}"</span>{/if}
+                {#if m.Title}<span class="ms-cosmetic">title <TitleChip name={m.Title} color={m.TitleColor || null} effect={m.TitleEffect || null} /></span>{/if}
                 {#if m.PetArt}
                   <span class="ms-cosmetic"><img src={spriteUrl(m.PetArt)} alt="" decoding="async" />{m.PetName} pet</span>
                 {/if}

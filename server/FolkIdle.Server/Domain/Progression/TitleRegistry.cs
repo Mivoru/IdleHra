@@ -190,6 +190,63 @@ namespace FolkIdle.Server.Domain.Progression
             return map;
         }
 
+        /// <summary>
+        /// One title per animated look that the player has not earned yet, with
+        /// a line on how to earn it - the goals shown under the title picker.
+        /// Modul: THE RARE TITLES WERE INVISIBLE UNTIL EARNED (2026-12-01). The
+        /// looks exist to be wanted, and a player only ever saw the ones they
+        /// already wore. One of each look, in registry order, so the row stays
+        /// short; titles given by hand (Betatester, DEV) are never a goal.
+        /// </summary>
+        public static IReadOnlyList<(TitleDefinition Title, string How)> Showcase(IReadOnlySet<string> earned)
+        {
+            var shown = new List<(TitleDefinition, string)>();
+            var looks = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in All)
+            {
+                if (t.Effect == "" || earned.Contains(t.Slug) || t.Slug == BetatesterSlug || t.Slug == DevSlug) continue;
+                string how = HowToEarn(t.Slug);
+                if (how == "" || !looks.Add(t.Effect)) continue;
+                shown.Add((t, how));
+            }
+            return shown;
+        }
+
+        /// <summary>How a title with an effect is earned, in a player's words; "" when not one of those.</summary>
+        public static string HowToEarn(string slug)
+        {
+            switch (slug)
+            {
+                case Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug: return "First place against Chernobog in a week";
+                case Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug: return "Second place against Chernobog in a week";
+                case Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug: return "Third place against Chernobog in a week";
+                case NavRules.WeeklyTitleSlug: return "Deepest descent into Nav of the week";
+                case "deep_50": return "Clear floor 50 of the Deep";
+                case "nav_circle5": return "Reach the fifth Circle of Nav";
+                case Combat.SeasonalBossRegistry.FrostTitleSlug: return "Beat the Cailleach's third tier (winter event)";
+                case Combat.SeasonalBossRegistry.BreakerTitleSlug: return "Beat the Cailleach's last tier (winter event)";
+                case "expedition_100": return "100 expeditions";
+            }
+            // Numbers come from the lists that pay them, so a retuned milestone
+            // cannot leave this line telling an old story.
+            if (slug == RebirthTitleSlug) return $"{FolkIdle.Server.Engine.RebirthRules.RewardedRebirths} rebirths";
+            var rebirth = FolkIdle.Server.Engine.RebirthRules.TitleMilestones.FirstOrDefault(m => m.TitleSlug == slug);
+            if (rebirth != null) return $"{rebirth.Rebirths} rebirths";
+            var strike = Combat.WorldBossStrike.WorldBossRewards.Milestones.FirstOrDefault(m => m.TitleSlug == slug);
+            if (strike != null) return $"{strike.Damage.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} damage to Chernobog in one week";
+            foreach (var kind in Combat.DungeonBoss.All)
+            {
+                var boss = Combat.DungeonBoss.For(kind);
+                if (slug == boss.LegendTitleSlug) return $"Clear stage 20 of {boss.DungeonName}";
+            }
+            for (int region = Combat.BossAscensionRegistry.FirstRegion; region <= Combat.BossAscensionRegistry.LastRegion; region++)
+            {
+                if (slug == Combat.BossAscensionRegistry.TitleSlug(region, Combat.BossAscensionRegistry.MaxStep))
+                    return "The last step of a region boss's Ascension";
+            }
+            return "";
+        }
+
         public const string BetatesterSlug = "betatester";
         public const string DevSlug = "dev";
 
