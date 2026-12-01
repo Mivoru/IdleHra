@@ -49,6 +49,7 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'Look and feel',
         items: [
           'Small text is easier to read: only badges are smaller than 12 pixels now.',
+          'The quest line has a Claim all button when more than one reward is waiting.',
           'Every entry in the menu has its own icon.',
           'The top three on the leaderboards, the World Boss and Nav boards wear gold, silver and bronze medals.',
           'Opening a chest lists the haul neatly: the gold first, then the gear in its rarity colour, then the rest, one line after another.',
