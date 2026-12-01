@@ -35,7 +35,12 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug));
             Assert.Equal(TitleEffects.Frost, FxOf(NavRules.WeeklyTitleSlug));
             Assert.Equal("", FxOf("deep_10"));
-            Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, Domain.Combat.BossAscensionRegistry.MaxStep)));
+            Assert.Equal(TitleEffects.Storm, FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, Domain.Combat.BossAscensionRegistry.MaxStep)));
+            Assert.Equal(TitleEffects.Gale, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug));
+            Assert.Equal(TitleEffects.Serpent, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug));
+            Assert.Equal(TitleEffects.Spirit, FxOf(Domain.Combat.DungeonBoss.For(Domain.Combat.DungeonKind.Equipment).LegendTitleSlug));
+            // Every effect is worn by at least one title - a look nobody can earn is dead code.
+            Assert.All(TitleEffects.All, fx => Assert.Contains(TitleRegistry.All, t => t.Effect == fx));
             Assert.Equal("", FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, 1)));
             int withFx = TitleRegistry.All.Count(t => t.Effect != "");
             Assert.InRange(withFx, 5, TitleRegistry.All.Count / 3);

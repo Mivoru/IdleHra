@@ -27,7 +27,14 @@ namespace FolkIdle.Server.Domain.Progression
         public const string Frost = "frost";
         public const string Abyss = "abyss";
         public const string Prism = "prism";
-        public static readonly IReadOnlyList<string> All = new[] { Gilded, Ember, Frost, Abyss, Prism };
+        // Second set (owner, 2026-12-01: "not all of them just a frame - static
+        // energy with detailed lightning, fire, wind, particles, a snake that
+        // crawls by now and then").
+        public const string Storm = "storm";
+        public const string Gale = "gale";
+        public const string Serpent = "serpent";
+        public const string Spirit = "spirit";
+        public static readonly IReadOnlyList<string> All = new[] { Gilded, Ember, Frost, Abyss, Prism, Storm, Gale, Serpent, Spirit };
     }
 
     /// <summary>
@@ -136,8 +143,9 @@ namespace FolkIdle.Server.Domain.Progression
                         Combat.BossAscensionRegistry.TitleSlug(region, step),
                         Combat.BossAscensionRegistry.TitleName(region, step), 0,
                         AscensionColor(region),
-                        // The top of each boss's ladder is a rank worth showing off.
-                        step == Combat.BossAscensionRegistry.MaxStep ? TitleEffects.Gilded : ""));
+                        // The top of each boss's ladder is a rank worth showing off:
+                        // Perun's lightning, the god who beats the serpent of the deep.
+                        step == Combat.BossAscensionRegistry.MaxStep ? TitleEffects.Storm : ""));
                 }
             }
 
@@ -155,8 +163,10 @@ namespace FolkIdle.Server.Domain.Progression
                 // Chernobog's weekly top three: Svarog's forge, Dazhbog's sun, Simargl's wing.
                 [Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug] = TitleEffects.Ember,
                 [Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug] = TitleEffects.Gilded,
-                [Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug] = TitleEffects.Gilded,
+                [Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug] = TitleEffects.Gale,
                 [Combat.WorldBossStrike.WorldBossRewards.ChainerSlug] = TitleEffects.Abyss,
+                // The Black Serpent's bane wears the serpent it beat.
+                [Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug] = TitleEffects.Serpent,
                 // The weekly Deepest board's holder, and the bottom of the Deep and of Nav.
                 [NavRules.WeeklyTitleSlug] = TitleEffects.Frost,
                 ["deep_50"] = TitleEffects.Abyss,
@@ -172,9 +182,11 @@ namespace FolkIdle.Server.Domain.Progression
                 // Granted by hand to the people who tested the game before it was one.
                 [BetatesterSlug] = TitleEffects.Prism,
             };
-            // Each dungeon's stage-20 legend title.
-            foreach (var kind in Combat.DungeonBoss.All)
-                map[Combat.DungeonBoss.For(kind).LegendTitleSlug] = TitleEffects.Gilded;
+            // Each dungeon's stage-20 legend title wears its own boss: the
+            // witch's will-o'-wisps, Koschei's dark, the Zmey's fire.
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Equipment).LegendTitleSlug] = TitleEffects.Spirit;
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Xp).LegendTitleSlug] = TitleEffects.Abyss;
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Gold).LegendTitleSlug] = TitleEffects.Ember;
             return map;
         }
 
