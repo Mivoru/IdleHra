@@ -159,7 +159,7 @@
     height: 1.1rem;
     border: 1px solid var(--border);
     border-radius: 50%;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1;
     color: var(--text-dim);
     vertical-align: middle;

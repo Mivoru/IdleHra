@@ -423,7 +423,11 @@
           <button class="linkish" onclick={resetFilters}>Clear filters</button>
         </p>
       {:else}
-        <p class="dim" data-testid="market-empty">The market is empty - nobody has listed anything yet.</p>
+        <!-- An empty book is an opening, not a dead end: the first seller sets the price. -->
+        <p class="dim" data-testid="market-empty">
+          The market is empty - nobody has listed anything yet.
+          <button class="linkish" onclick={() => (seg = 'sell')}>Be the first to sell</button>
+        </p>
       {/if}
     {:else}
       <ul class="cards">
@@ -941,7 +945,7 @@
 
   .chiphead {
     margin: 0.3rem 0 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);

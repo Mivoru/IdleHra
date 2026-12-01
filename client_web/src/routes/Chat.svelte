@@ -858,7 +858,7 @@
   }
 
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     margin: 0.35rem 0 0;
   }
   .empty {

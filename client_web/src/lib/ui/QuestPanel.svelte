@@ -26,7 +26,7 @@
   // pointed at the same acts - see tutorialObjectives.ts.
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { fetchQuests, questKeys, type QuestStep } from '../net/quests';
-  import { claimQuestStep } from './questClaim';
+  import { claimAllQuestSteps, claimQuestStep } from './questClaim';
   import { prettifyBaseId } from '../net/content';
   import { tutorialPrompt } from '../stores/tutorial';
   import { questSpotlight, showMe, clearSpotlight } from '../stores/questSpotlight';
@@ -77,6 +77,16 @@
     claiming = step.Id;
     try {
       await claimQuestStep(client, step.Id);
+    } finally {
+      claiming = '';
+    }
+  }
+
+  async function claimAll() {
+    if (claiming || !line) return;
+    claiming = 'all';
+    try {
+      await claimAllQuestSteps(client, claimableSteps(line).map((s) => s.Id));
     } finally {
       claiming = '';
     }
@@ -139,6 +149,9 @@
             <div class="acts">
               {#if next.State === 'done'}
                 <button class="primary" data-testid="quest-claim" disabled={claiming !== ''} onclick={() => claim(next)}>Claim</button>
+                {#if waiting > 1}
+                  <button data-testid="quest-claim-all" disabled={claiming !== ''} onclick={claimAll}>Claim all {waiting}</button>
+                {/if}
               {:else if next.State === 'available'}
                 <button class="primary" data-testid="quest-show" onclick={() => showMe(next)}>Show me</button>
               {/if}

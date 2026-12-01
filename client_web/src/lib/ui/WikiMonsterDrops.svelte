@@ -90,6 +90,6 @@
     margin-left: 0.3rem;
   }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
 </style>

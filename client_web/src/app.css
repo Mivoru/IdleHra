@@ -151,7 +151,12 @@
   /* Type. Body is 14px while the root stays 16px, so --fs-base is 0.875rem.
      --fs-badge is for badges only (counts, tiers); never body copy. */
   --fs-badge: 0.68rem;
-  --fs-xs: 0.72rem;
+  /* Modul: 12px, the smallest size this client prints a word at (audit
+     2026-12-01). It was 0.72rem (11.5px), and 74 rules beside it wrote 0.7 or
+     0.72rem by hand - ten of them redefining .tiny back below the --fs-note
+     floor the utility exists to hold. Labels now take --fs-xs and reading
+     text --fs-note; only --fs-badge (counts, tiers) sits below 12px. */
+  --fs-xs: 0.75rem;
   --fs-sm: 0.8rem;
   /* Secondary TEXT (the .tiny / .small utilities below), kept apart from
      --fs-xs/--fs-sm so raising the reading floor never widens a button. */

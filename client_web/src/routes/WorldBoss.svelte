@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RankBadge from '../lib/ui/RankBadge.svelte';
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   // One title chip everywhere: TitleChip darkens the server's hex on the light
   // scheme, where Dazhbog's yellow on the pink panel was unreadable.
@@ -798,7 +799,7 @@
                 {#if m.AvatarArt}
                   <span class="ms-cosmetic"><img src={avatarIcon(m.AvatarArt)} alt="" decoding="async" />{m.AvatarName} avatar</span>
                 {/if}
-                {#if m.Title}<span class="ms-cosmetic">title "{m.Title}"</span>{/if}
+                {#if m.Title}<span class="ms-cosmetic">title <TitleChip name={m.Title} color={m.TitleColor || null} effect={m.TitleEffect || null} /></span>{/if}
                 {#if m.PetArt}
                   <span class="ms-cosmetic"><img src={spriteUrl(m.PetArt)} alt="" decoding="async" />{m.PetName} pet</span>
                 {/if}
@@ -821,7 +822,7 @@
         <ol class="places">
           {#each board.Places as place (place.Place)}
             <li>
-              <span class="rank">{place.Place}.</span>
+              <span class="rank"><RankBadge rank={place.Place} /></span>
               <TitleChip name={place.Title} color={place.TitleColor || null} effect={place.TitleEffect} />
               <span class="dim tiny">{goldHoursLabel(place.GoldHours)} of income{#if place.Holder} - worn by {place.Holder}{/if}</span>
             </li>
@@ -849,7 +850,7 @@
         <ol class="board">
           {#each board.Top.slice(0, 10) as row (row.PlayerId)}
             <li class:me={row.PlayerId === board.Me?.PlayerId}>
-              <span class="rank">{row.Rank}</span>
+              <span class="rank"><RankBadge rank={row.Rank} /></span>
               <span class="who"><PlayerAvatar playerId={row.PlayerId} size="sm" /> <button class="name-link" use:profileLink={{ playerId: row.PlayerId, name: row.Name }}>{row.Name}</button><PlayerTitle playerId={row.PlayerId} /></span>
               <span class="dmg" title={numberTitle(row.Damage)}>{formatNumber(row.Damage)}</span>
             </li>
@@ -1227,7 +1228,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0 0 0.2rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
@@ -1257,7 +1258,7 @@
   }
 
   .state {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     border-radius: 999px;
     padding: 0.05rem 0.5rem;
     border: 1px solid var(--border);
@@ -1351,7 +1352,7 @@
     padding: 0.35rem 0.2rem;
     border: 1px solid var(--border);
     border-radius: 6px;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     line-height: 1.2;
   }
 

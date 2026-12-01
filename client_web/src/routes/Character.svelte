@@ -1023,7 +1023,7 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--on-accent);
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.1rem;
   }
 
@@ -1130,7 +1130,7 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--on-accent);
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.2rem;
     font-weight: 700;
   }
@@ -1208,7 +1208,7 @@
   .gearname {
     max-width: 100%;
     /* 0.66rem was 10.6px, under the client's 11px floor for any label. */
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     line-height: 1.15;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1299,7 +1299,7 @@
   /* The requirement on a gear row - dim when met, loud when not, because the
      only time it needs attention is when it is the reason Wear will refuse. */
   .req {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     opacity: 0.6;
     white-space: nowrap;
   }
@@ -1436,7 +1436,7 @@
   }
 
   dt {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

@@ -161,3 +161,13 @@ export function formatDecimal(value: number, maxFractionDigits = 1): string {
   const sign = n < 0 && parseFloat(fixed) !== 0 ? '-' : '';
   return sign + group(whole) + (frac ? decimalMark() + frac : '');
 }
+
+/**
+ * "a" or "an" before a word, by its first letter's sound - "an Epic chest",
+ * "a Rare chest". Vowel letters only: the game's rarity and tier words
+ * (Common, Rare, Epic, Legendary, Uncommon, Ancient, Iron, Gold...) have no
+ * silent-h or "you"-sounding exceptions.
+ */
+export function aOrAn(word: string): string {
+  return /^[aeiou]/i.test(word.trim()) ? 'an' : 'a';
+}

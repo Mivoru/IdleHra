@@ -502,12 +502,12 @@
 
   .worntag {
     flex-shrink: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     opacity: 0.7;
   }
 
   .cmp {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     opacity: 0.85;
     overflow-wrap: anywhere;
   }
@@ -533,7 +533,7 @@
   }
 
   .tier {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     opacity: 0.85;
     flex: 0 0 auto;
     white-space: nowrap;

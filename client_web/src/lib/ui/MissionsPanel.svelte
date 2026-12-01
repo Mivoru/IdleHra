@@ -198,7 +198,7 @@
   }
 
   .tag {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 500;
     padding: 0 0.35rem;
     border-radius: 4px;

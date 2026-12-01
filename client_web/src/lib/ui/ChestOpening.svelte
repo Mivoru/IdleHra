@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { aOrAn } from './format';
   // Modul: THE CHEST OPENING (owner, 2026-10-08). A full-screen stage in the
   // dungeon: the chest stands on the floor, the player taps it three times -
   // each tap shakes it - and on the third it bursts open in the colour of what
@@ -224,7 +225,7 @@
     class="inner {resultClass}"
     role="dialog"
     aria-modal="true"
-    aria-label="Opening a {chestName} chest"
+    aria-label="Opening {aOrAn(chestName)} {chestName} chest"
     tabindex="-1"
     bind:this={inner}
   >
@@ -307,7 +308,7 @@
         <strong class="name" data-testid="chest-reveal-name">{opened.Name}</strong>
         <span class="kind">
           {rarityNames[opened.Rarity]} {opened.Kind === COSMETIC_KIND.Avatar ? 'avatar' : 'frame'}
-          &middot; from a {chestName} chest
+          &middot; from {aOrAn(chestName)} {chestName} chest
         </span>
         {#if opened.Duplicate}
           <!-- Owner, 2026-11-15: a piece already owned unravels into threads. -->
@@ -716,7 +717,7 @@
   }
 
   .haul-name {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.15;
     overflow-wrap: anywhere;
   }

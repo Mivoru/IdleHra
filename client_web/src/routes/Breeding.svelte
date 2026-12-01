@@ -655,7 +655,7 @@
   }
 
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     margin: 0.35rem 0 0;
   }
 
@@ -785,7 +785,7 @@
 
   .selection legend {
     padding: 0 0.35rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);

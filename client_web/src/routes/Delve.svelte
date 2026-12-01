@@ -587,6 +587,21 @@
             Next: clear floor {nextTitle.Floor} of the Deep to earn <strong>{nextTitle.Name}</strong>.
           </p>
         {/if}
+        <!-- Modul: THE RARE LOOKS, BEFORE THEY ARE YOURS (2026-12-01). One
+             unearned title of each animated look, drawn as it will be worn,
+             with how it is earned - the server picks them (TitleRegistry.
+             Showcase), so this keeps no list of titles. -->
+        {#if titles?.Showcase && titles.Showcase.length > 0}
+          <p class="picker-label" id="rare-titles-label">Rare titles still out there</p>
+          <ul class="showcase" aria-labelledby="rare-titles-label" data-testid="title-showcase">
+            {#each titles.Showcase as t (t.Slug)}
+              <li>
+                <TitleChip name={t.Name} color={t.Color || null} effect={t.Effect || null} />
+                <span class="muted small">{t.How}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if titleNotice}
           <p class="notice" role="status">{titleNotice}</p>
         {/if}
@@ -992,5 +1007,22 @@
 
   .sheet p {
     margin: 0;
+  }
+  .showcase {
+    list-style: none;
+    margin: 0.3rem 0 0.6rem;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+  .showcase li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.5rem;
+  }
+  /* The chip's own left margin is for sitting after a name; here it leads. */
+  .showcase li :global(.title-chip) {
+    margin-left: 0;
   }
 </style>

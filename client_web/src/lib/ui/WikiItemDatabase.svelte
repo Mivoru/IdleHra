@@ -139,6 +139,6 @@
   .def { color: #60a5fa; }
   .gold { color: #fbbf24; }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
 </style>

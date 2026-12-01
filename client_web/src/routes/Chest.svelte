@@ -1245,7 +1245,7 @@
   }
 
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
 
   .filters {

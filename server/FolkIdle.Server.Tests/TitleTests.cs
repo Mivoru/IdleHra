@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -24,6 +25,24 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void TheShowcaseOffersOneUnearnedTitleOfEachLookWithAWayToEarnIt()
+        {
+            // 2026-12-01: the picker shows the rare looks a player can still earn.
+            var none = TitleRegistry.Showcase(new HashSet<string>());
+            Assert.Equal(none.Count, none.Select(s => s.Title.Effect).Distinct().Count());
+            Assert.All(none, s => Assert.False(string.IsNullOrWhiteSpace(s.How), s.Title.Slug));
+            Assert.DoesNotContain(none, s => s.Title.Slug == TitleRegistry.BetatesterSlug);
+            // Every look but the hand-given prism of Betatester has an earnable title.
+            Assert.True(none.Count >= TitleEffects.All.Count - 1, $"{none.Count} looks shown");
+            Assert.Contains(none, s => s.How == "110,000 damage to Chernobog in one week");
+
+            // Earning a look's title moves the showcase to the next title of that look, or drops the look.
+            var serpent = Domain.Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug;
+            var after = TitleRegistry.Showcase(new HashSet<string> { serpent });
+            Assert.DoesNotContain(after, s => s.Title.Slug == serpent);
+        }
+
+        [Fact]
         public void EveryEffectIsOneTheChipCanDrawAndOnlyRareTitlesWearOne()
         {
             // Owner, 2026-11-30: the world boss and leaderboard titles get an
@@ -35,7 +54,12 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug));
             Assert.Equal(TitleEffects.Frost, FxOf(NavRules.WeeklyTitleSlug));
             Assert.Equal("", FxOf("deep_10"));
-            Assert.Equal(TitleEffects.Gilded, FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, Domain.Combat.BossAscensionRegistry.MaxStep)));
+            Assert.Equal(TitleEffects.Storm, FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, Domain.Combat.BossAscensionRegistry.MaxStep)));
+            Assert.Equal(TitleEffects.Gale, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug));
+            Assert.Equal(TitleEffects.Serpent, FxOf(Domain.Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug));
+            Assert.Equal(TitleEffects.Spirit, FxOf(Domain.Combat.DungeonBoss.For(Domain.Combat.DungeonKind.Equipment).LegendTitleSlug));
+            // Every effect is worn by at least one title - a look nobody can earn is dead code.
+            Assert.All(TitleEffects.All, fx => Assert.Contains(TitleRegistry.All, t => t.Effect == fx));
             Assert.Equal("", FxOf(Domain.Combat.BossAscensionRegistry.TitleSlug(Domain.Combat.BossAscensionRegistry.FirstRegion, 1)));
             int withFx = TitleRegistry.All.Count(t => t.Effect != "");
             Assert.InRange(withFx, 5, TitleRegistry.All.Count / 3);

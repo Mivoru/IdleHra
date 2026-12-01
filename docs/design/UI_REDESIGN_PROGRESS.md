@@ -389,9 +389,63 @@ font with effects, "like other games have".
     the registry failed to initialise (24 tests red) - the exact static-
     order trap the file already warns about; it sits above `All` now.
 
+## PR 8 - titles with real effects, the audit's leftovers, bots (release 1.133.0)
+
+Branch `claude/title-fx-v2`, an overnight run (2026-12-01, 01:00-09:00). The
+owner: titles should be more than a frame - static energy with detailed
+lightning, fire, wind, particles, a snake that crawls by now and then; then
+look again at everything not done yet (game loop, logic, layout, buttons,
+motion, type, spacing), fix it, and improve the bots and the automated tests.
+
+- **Title effects, second set.** Four new server effects (storm, gale,
+  serpent, spirit) beside the first five, assigned by meaning: every boss
+  ladder's step X wears Perun's lightning, Simargl's Wing the wind, Serpent
+  Bane an adder, and each dungeon legend its own boss (the Witch's
+  will-o'-wisps, Koschei's dark, the Zmey's fire). `TitleChip` draws every
+  look from its own moving pieces - pointed flame tongues and rising sparks,
+  falling snow, rising smoke, an opal ring that turns, three lightning forks
+  on their own clocks, wind streaks and tumbling leaves, a segmented adder
+  that slithers along the bottom edge every 11 seconds, wisps. Each piece is
+  one element with a transform/opacity animation (`gpuBudget.test.ts`); the
+  counts live in `titleEffects.ts` and `titleEffects.test.ts` caps them at ten
+  a chip. Anything that travels sideways runs in a clipped lane, so nothing
+  leaves the chip's width. `TitleTests` now also requires every effect to be
+  worn by at least one title; `exercise.mjs` checks a granted serpent and
+  storm title draw their pieces.
+- **Menu icons** (rescore "Still open"): `NavIcon`, one line icon per
+  destination in the tab bar's hand, in the More sheet and the desktop
+  dropdowns; `navIcons.test.ts` fails on a destination without one.
+- **Tablet header** (C-21): two rows at 768px, not three - the menus move
+  after the name, purse, chat and Sign out between the phone and desktop
+  breakpoints.
+- **Type floor**: `--fs-xs` 0.72rem -> 0.75rem (12px), and the 74 literal
+  0.7/0.72rem sizes take the scale (reading text `--fs-note`, labels
+  `--fs-xs`). Ten components had redefined `.tiny` back below the global
+  floor. `ItemRow` (virtual-list row height) and the skill tree's pad labels
+  keep theirs.
+- **States no audit had seen**, now looked at: the loot chest reveal (a
+  zig-zag of centred lines; now money as the headline, gear first in its
+  rarity colour, staggered rows), the cosmetic chest ("from a Epic chest",
+  now `aOrAn`), the death and first-clear cards (now show the monster), the
+  welcome-back window (its crew table ended 40px short because app.css turns
+  every phone table into a block, and its cell was a flex box; "Slot 0" now
+  counts from 1).
+- **Smaller fixes**: podium medals for the top three on the Leaderboards,
+  World Boss and Nav boards (`RankBadge`); empty build slots are one line;
+  the attribute +1/+10 stay right-aligned when a milestone button wraps; the
+  empty market links to Sell.
+- **Bots** (`server/FolkIdle.Bots`): they never sent an expedition, never
+  claimed the daily login reward and never put a found pet on anyone, so
+  every measurement left three faucets at zero. All three are chores now
+  (`ExpeditionsAsync`, `LoginBonusAsync`, `PetsAsync`); the trip length rule
+  is `BotRules.ExpeditionHours`, pinned by `BotExpeditionTests`.
+- **Left alone, owner decisions**: late gold still has no sink (prod top
+  account 15 B), see `PLAYER_PATH.md` "Open findings"; Home stays as task 73
+  left it.
+
 ## Where this leaves task 138
 
-All six planned PRs (#501-#506) plus PR 6 (#508) and PR 7 (#510) are merged and
-deployed, 1.125.0 to 1.132.0. The follow-ups and the owner's three open calls are the "Still
+All six planned PRs (#501-#506) plus PR 6 (#508), PR 7 (#510) and PR 8 are merged and
+deployed, 1.125.0 to 1.133.0. The follow-ups and the owner's three open calls are the "Still
 open" list in `UI_AUDIT_RESCORE_2026_11_30.md`; nothing is half-built on a
 branch.

@@ -1135,7 +1135,7 @@
      cannot be the orphaned last token of a wrapped line. */
   .chip {
     flex: none;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.4;
     border: 1px solid currentColor;
     border-radius: 999px;

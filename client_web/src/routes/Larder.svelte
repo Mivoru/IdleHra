@@ -386,7 +386,7 @@
     margin: 0 0 0.7rem;
   }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     margin: 0.35rem 0 0;
   }
 
@@ -448,7 +448,7 @@
 
   .heal {
     display: block;
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
 
   .add-food {

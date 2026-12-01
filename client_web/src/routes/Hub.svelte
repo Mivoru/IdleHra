@@ -227,7 +227,7 @@
     background: rgba(23, 17, 10, 0.82);
     border: 1px solid rgba(201, 162, 39, 0.55);
     color: #f4e6c4;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.03em;

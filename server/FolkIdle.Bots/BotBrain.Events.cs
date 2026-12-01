@@ -25,6 +25,60 @@ namespace FolkIdle.Bots
             if (Due("dungeon", 60)) await DungeonsAsync(token);
             if (Due("delve", 360)) await DelveAsync(token);
             if (Due("ascension", 180)) await AscensionAsync(token);
+            if (Due("expeditions", 120)) await ExpeditionsAsync(token);
+        }
+
+        // ------------------------------------------------------------------
+        // Expeditions
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Claims every ancestor who is back, then sends the best benched adults
+        /// out on every free slot.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE BOTS NEVER SENT ANYONE (audit 2026-12-01). Expeditions
+        /// have been live since 2026-11-13 and pay a loot chest per return, a
+        /// check-in goal by design - and no bot ever called
+        /// /api/v1/expeditions, so every measurement run left that faucet at
+        /// zero and read the chest economy without it. The trip length follows
+        /// the persona the way a person would choose it: one who checks in
+        /// every few hours picks the longest trip that is back by then (a
+        /// 24-hour idler takes the 12-hour one), one who is always around
+        /// takes the 8-hour middle. No provisions: they cost gold the bots'
+        /// other sinks are measured against.
+        /// </remarks>
+        private async Task ExpeditionsAsync(CancellationToken token)
+        {
+            var board = await _client.GetAsync("/api/v1/expeditions", token);
+            if (board is not { } b || b.Int("Slots") <= 0) return;
+
+            int away = 0;
+            foreach (var trip in b.Arr("Active"))
+            {
+                if (!trip.Bool("Returned")) { away++; continue; }
+                var (_, claim) = await _client.PostAsync("/api/v1/expeditions/claim", new { Id = trip.Long("Id") }, token);
+                if (claim is { } c)
+                {
+                    Event($"expedition: {trip.Str("Name")} back after {trip.Int("Hours")} h ({c.Str("Result")}, {c.Str("ChestName")})");
+                    Count("expeditions_claimed");
+                }
+            }
+
+            int free = b.Int("Slots") - away;
+            if (free <= 0) return;
+            int hours = BotRules.ExpeditionHours(_persona.CheckInEveryGameHours, b.Arr("Durations").Select(e => e.GetInt32()).ToList());
+            if (hours <= 0) return;
+
+            foreach (var cand in b.Arr("Candidates").OrderByDescending(c => c.Int("AptitudeTotal")).Take(free))
+            {
+                var (_, started) = await _client.PostAsync("/api/v1/expeditions/start",
+                    new { CharacterId = cand.Str("CharacterId"), Hours = hours }, token);
+                string result = started is { } st ? st.Str("Result") : "no answer";
+                if (result != "Started") { Event($"expedition: {cand.Str("Name")} not sent ({result})"); break; }
+                Event($"expedition: sent {cand.Str("Name")} (aptitude {cand.Int("AptitudeTotal")}) for {hours} h");
+                Count("expeditions_sent");
+            }
         }
 
         // ------------------------------------------------------------------

@@ -94,7 +94,7 @@
   }
 
   .small {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     padding: 0.15rem 0.5rem;
   }
 

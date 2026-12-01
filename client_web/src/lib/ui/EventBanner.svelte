@@ -80,7 +80,7 @@
   }
 
   .effect {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     opacity: 0.8;
   }
 

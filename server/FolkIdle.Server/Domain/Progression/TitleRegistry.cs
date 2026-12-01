@@ -27,7 +27,14 @@ namespace FolkIdle.Server.Domain.Progression
         public const string Frost = "frost";
         public const string Abyss = "abyss";
         public const string Prism = "prism";
-        public static readonly IReadOnlyList<string> All = new[] { Gilded, Ember, Frost, Abyss, Prism };
+        // Second set (owner, 2026-12-01: "not all of them just a frame - static
+        // energy with detailed lightning, fire, wind, particles, a snake that
+        // crawls by now and then").
+        public const string Storm = "storm";
+        public const string Gale = "gale";
+        public const string Serpent = "serpent";
+        public const string Spirit = "spirit";
+        public static readonly IReadOnlyList<string> All = new[] { Gilded, Ember, Frost, Abyss, Prism, Storm, Gale, Serpent, Spirit };
     }
 
     /// <summary>
@@ -136,8 +143,9 @@ namespace FolkIdle.Server.Domain.Progression
                         Combat.BossAscensionRegistry.TitleSlug(region, step),
                         Combat.BossAscensionRegistry.TitleName(region, step), 0,
                         AscensionColor(region),
-                        // The top of each boss's ladder is a rank worth showing off.
-                        step == Combat.BossAscensionRegistry.MaxStep ? TitleEffects.Gilded : ""));
+                        // The top of each boss's ladder is a rank worth showing off:
+                        // Perun's lightning, the god who beats the serpent of the deep.
+                        step == Combat.BossAscensionRegistry.MaxStep ? TitleEffects.Storm : ""));
                 }
             }
 
@@ -155,8 +163,10 @@ namespace FolkIdle.Server.Domain.Progression
                 // Chernobog's weekly top three: Svarog's forge, Dazhbog's sun, Simargl's wing.
                 [Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug] = TitleEffects.Ember,
                 [Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug] = TitleEffects.Gilded,
-                [Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug] = TitleEffects.Gilded,
+                [Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug] = TitleEffects.Gale,
                 [Combat.WorldBossStrike.WorldBossRewards.ChainerSlug] = TitleEffects.Abyss,
+                // The Black Serpent's bane wears the serpent it beat.
+                [Combat.WorldBossStrike.WorldBossRewards.SerpentBaneSlug] = TitleEffects.Serpent,
                 // The weekly Deepest board's holder, and the bottom of the Deep and of Nav.
                 [NavRules.WeeklyTitleSlug] = TitleEffects.Frost,
                 ["deep_50"] = TitleEffects.Abyss,
@@ -172,10 +182,69 @@ namespace FolkIdle.Server.Domain.Progression
                 // Granted by hand to the people who tested the game before it was one.
                 [BetatesterSlug] = TitleEffects.Prism,
             };
-            // Each dungeon's stage-20 legend title.
-            foreach (var kind in Combat.DungeonBoss.All)
-                map[Combat.DungeonBoss.For(kind).LegendTitleSlug] = TitleEffects.Gilded;
+            // Each dungeon's stage-20 legend title wears its own boss: the
+            // witch's will-o'-wisps, Koschei's dark, the Zmey's fire.
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Equipment).LegendTitleSlug] = TitleEffects.Spirit;
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Xp).LegendTitleSlug] = TitleEffects.Abyss;
+            map[Combat.DungeonBoss.For(Combat.DungeonKind.Gold).LegendTitleSlug] = TitleEffects.Ember;
             return map;
+        }
+
+        /// <summary>
+        /// One title per animated look that the player has not earned yet, with
+        /// a line on how to earn it - the goals shown under the title picker.
+        /// Modul: THE RARE TITLES WERE INVISIBLE UNTIL EARNED (2026-12-01). The
+        /// looks exist to be wanted, and a player only ever saw the ones they
+        /// already wore. One of each look, in registry order, so the row stays
+        /// short; titles given by hand (Betatester, DEV) are never a goal.
+        /// </summary>
+        public static IReadOnlyList<(TitleDefinition Title, string How)> Showcase(IReadOnlySet<string> earned)
+        {
+            var shown = new List<(TitleDefinition, string)>();
+            var looks = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in All)
+            {
+                if (t.Effect == "" || earned.Contains(t.Slug) || t.Slug == BetatesterSlug || t.Slug == DevSlug) continue;
+                string how = HowToEarn(t.Slug);
+                if (how == "" || !looks.Add(t.Effect)) continue;
+                shown.Add((t, how));
+            }
+            return shown;
+        }
+
+        /// <summary>How a title with an effect is earned, in a player's words; "" when not one of those.</summary>
+        public static string HowToEarn(string slug)
+        {
+            switch (slug)
+            {
+                case Combat.WorldBossStrike.WorldBossRewards.FirstPlaceSlug: return "First place against Chernobog in a week";
+                case Combat.WorldBossStrike.WorldBossRewards.SecondPlaceSlug: return "Second place against Chernobog in a week";
+                case Combat.WorldBossStrike.WorldBossRewards.ThirdPlaceSlug: return "Third place against Chernobog in a week";
+                case NavRules.WeeklyTitleSlug: return "Deepest descent into Nav of the week";
+                case "deep_50": return "Clear floor 50 of the Deep";
+                case "nav_circle5": return "Reach the fifth Circle of Nav";
+                case Combat.SeasonalBossRegistry.FrostTitleSlug: return "Beat the Cailleach's third tier (winter event)";
+                case Combat.SeasonalBossRegistry.BreakerTitleSlug: return "Beat the Cailleach's last tier (winter event)";
+                case "expedition_100": return "100 expeditions";
+            }
+            // Numbers come from the lists that pay them, so a retuned milestone
+            // cannot leave this line telling an old story.
+            if (slug == RebirthTitleSlug) return $"{FolkIdle.Server.Engine.RebirthRules.RewardedRebirths} rebirths";
+            var rebirth = FolkIdle.Server.Engine.RebirthRules.TitleMilestones.FirstOrDefault(m => m.TitleSlug == slug);
+            if (rebirth != null) return $"{rebirth.Rebirths} rebirths";
+            var strike = Combat.WorldBossStrike.WorldBossRewards.Milestones.FirstOrDefault(m => m.TitleSlug == slug);
+            if (strike != null) return $"{strike.Damage.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} damage to Chernobog in one week";
+            foreach (var kind in Combat.DungeonBoss.All)
+            {
+                var boss = Combat.DungeonBoss.For(kind);
+                if (slug == boss.LegendTitleSlug) return $"Clear stage 20 of {boss.DungeonName}";
+            }
+            for (int region = Combat.BossAscensionRegistry.FirstRegion; region <= Combat.BossAscensionRegistry.LastRegion; region++)
+            {
+                if (slug == Combat.BossAscensionRegistry.TitleSlug(region, Combat.BossAscensionRegistry.MaxStep))
+                    return "The last step of a region boss's Ascension";
+            }
+            return "";
         }
 
         public const string BetatesterSlug = "betatester";

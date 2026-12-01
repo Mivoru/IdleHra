@@ -4,6 +4,7 @@
   import ChatButton from './lib/ui/ChatButton.svelte';
   import ChatBubble from './lib/ui/ChatBubble.svelte';
   import { screenRequest, signOutRequest, publishCurrentScreen } from './lib/stores/navigation';
+  import NavIcon from './lib/ui/NavIcon.svelte';
   import TabBar from './lib/ui/TabBar.svelte';
   import { hotkeyTab, MAIN_TABS } from './lib/ui/tabs';
   import { connectionChip } from './lib/ui/connectionMessage';
@@ -975,6 +976,7 @@
           openGroup = '';
         }}
       >
+        <span class="entry-icon"><NavIcon name={item.key} size={inSheet ? 20 : 16} /></span>
         <span class="entry-label">{item.label}</span>
         {#if locked}<span class="lock-req">{locked}</span>{/if}
         <!-- Only the header's copy chimes when mail arrives; see MailBadge. -->
@@ -1521,6 +1523,23 @@
     }
   }
 
+  /* Modul: A TABLET HEADER IS TWO ROWS, NOT THREE (audit C-21). At 768px the
+     forced full-width nav put the name alone on row one, the menus on row
+     two and the purse, chat and Sign out on row three - 140px of header over
+     every screen. The name, purse, chat and Sign out now share the top row and
+     the menus (with the event pill after them) take the second: the same
+     items, reordered, so nothing is added or hidden. */
+  @media (min-width: 40.01rem) and (max-width: 52rem) {
+    nav {
+      order: 10;
+      width: auto;
+      flex: 1 1 auto;
+    }
+    .event-slot {
+      order: 11;
+    }
+  }
+
   .brand-mark {
     display: none;
   }
@@ -1781,6 +1800,22 @@
       outline-offset: 1px;
       animation: coachpulse 1.6s ease-in-out infinite;
     }
+  }
+
+  /* The destination's icon, in its section's colour where the entry has one
+     (the More sheet's --grp), muted otherwise; the label stays text-coloured. */
+  .entry-icon {
+    display: inline-flex;
+    flex: none;
+    color: color-mix(in srgb, var(--grp, var(--brass-lit)) 85%, var(--text));
+    opacity: 0.9;
+  }
+  button.active .entry-icon,
+  button:hover .entry-icon {
+    opacity: 1;
+  }
+  button.locked .entry-icon {
+    opacity: 0.45;
   }
 
   .halt {

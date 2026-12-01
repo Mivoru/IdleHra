@@ -1434,7 +1434,7 @@
     flex-wrap: wrap;
     gap: 0.2rem 0.5rem;
     align-items: center;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

@@ -69,7 +69,7 @@
      what a player reads. */
   .detail {
     display: block;
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     color: var(--text-dim);
     overflow-wrap: anywhere;
   }

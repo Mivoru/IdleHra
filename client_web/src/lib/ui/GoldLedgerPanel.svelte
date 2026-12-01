@@ -267,7 +267,7 @@
 
   .flow .head {
     color: var(--text-dim);
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
   }
 
   .flow .head > span {

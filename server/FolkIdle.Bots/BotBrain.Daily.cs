@@ -29,6 +29,63 @@ namespace FolkIdle.Bots
             if (Due("missions", 90)) await MissionsAsync(token);
             if (Due("nav", 20)) await NavAsync(token);
             if (_state.CurrentLevel >= AutomationRules.UnlockLevels[0] && Due("automation", 240)) await AutomationAsync(token);
+            if (Due("loginbonus", 180)) await LoginBonusAsync(token);
+            if (Due("pets", 240)) await PetsAsync(token);
+        }
+
+        // ------------------------------------------------------------------
+        // The login week and pets (audit 2026-12-01)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// The day's login reward. Modul: EVERY PLAYER TAKES THIS ONE - the
+        /// window opens by itself on the first visit of the day - and no bot
+        /// ever did, so measured gold, diamonds, chests and tickets lacked a
+        /// faucet each real account has.
+        /// </summary>
+        private async Task LoginBonusAsync(CancellationToken token)
+        {
+            var state = await _client.GetAsync("/api/v1/login-bonus/state", token);
+            if (state is not { } s || !s.Bool("ClaimableToday")) return;
+            var (_, claimed) = await _client.PostAsync("/api/v1/login-bonus/claim", new { }, token);
+            if (claimed is not { } c) return;
+            Event($"login bonus: day {s.Int("Day")} ({c.Str("Outcome")}, {c.Long("Gold")} gold, {c.Int("Diamonds")} diamonds)");
+            Count("login_bonus_days");
+            _inventoryDirty = true;
+        }
+
+        /// <summary>
+        /// Puts an owned pet on the main character when it has none. Modul: a
+        /// pet's bonuses count only on a character (PetEngine), and the bots
+        /// found pets on kills and left every one in the stable, so their
+        /// power curve was a player's who never opened the Wardrobe. The pet
+        /// with the most bonuses goes first; the second slot (five rebirths)
+        /// takes the next one.
+        /// </summary>
+        private async Task PetsAsync(CancellationToken token)
+        {
+            if (_state.Slot1_CharacterId == Guid.Empty) return;
+            var view = await _client.GetAsync("/api/v1/pets", token);
+            if (view is not { } v) return;
+            string main = _state.Slot1_CharacterId.ToString();
+            var owned = v.Arr("Pets").Where(p => p.Bool("Owned")).ToList();
+            int slots = v.Bool("SecondSlotOpen") ? 2 : 1;
+            for (int slot = 0; slot < slots; slot++)
+            {
+                bool filled = owned.Any(p => string.Equals(p.Str("CharacterId"), main, StringComparison.OrdinalIgnoreCase) && p.Int("Slot") == slot);
+                if (filled) continue;
+                var pick = owned
+                    .Where(p => p.Str("CharacterId") == "")
+                    .OrderByDescending(p => p.Arr("Bonuses").Count())
+                    .FirstOrDefault();
+                if (pick.ValueKind != JsonValueKind.Object) return;
+                var (_, assigned) = await _client.PostAsync("/api/v1/pets/assign", new { PetId = pick.Str("Id"), CharacterId = main, Slot = slot }, token);
+                string result = assigned is { } a ? a.Str("Result") : "no answer";
+                Event($"pets: {pick.Str("Name")} to the main character, slot {slot} ({result})");
+                if (result != "Ok") return;
+                Count("pets_placed");
+                owned = assigned!.Value.Arr("Pets").Where(p => p.Bool("Owned")).ToList();
+            }
         }
 
         // ------------------------------------------------------------------

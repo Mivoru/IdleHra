@@ -2387,7 +2387,7 @@
 
   .slot-n {
     font-family: monospace;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
     border: 1px solid var(--border);
     border-radius: 3px;
@@ -2500,7 +2500,7 @@
   }
 
   .rate {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--accent);
     font-variant-numeric: tabular-nums;
   }

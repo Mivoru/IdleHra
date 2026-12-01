@@ -33,3 +33,29 @@ export async function claimQuestStep(client: QueryClient, stepId: string): Promi
     pushLocalNotice('The reward could not be claimed. Nothing was lost - try again.', 'error');
   }
 }
+
+/**
+ * Claims every finished step in turn and says so once. Modul: TWELVE CLAIMS,
+ * ONE TAP (audit 2026-12-01). A player back after a few days - or one who
+ * skipped the panel - met "12 to claim" and a single Claim button that paid
+ * one step a press, twelve toasts deep. The server still pays step by step
+ * (each claim is its own transaction); only the pressing and the telling are
+ * folded.
+ */
+export async function claimAllQuestSteps(client: QueryClient, stepIds: readonly string[]): Promise<void> {
+  let paid = 0;
+  let failed = 0;
+  for (const id of stepIds) {
+    try {
+      const answer: QuestLine = await claimQuest(id);
+      client.setQueryData(questKeys.all, answer);
+      if (answer.Result === 'Ok') paid++;
+      else failed++;
+    } catch {
+      failed++;
+    }
+  }
+  if (paid > 0) invalidateOwnedItems(client);
+  if (paid > 0) pushLocalNotice(`Claimed ${paid} quest reward${paid === 1 ? '' : 's'}.`, 'info');
+  if (failed > 0) pushLocalNotice(`${failed} reward${failed === 1 ? ' was' : 's were'} not paid - try again.`, 'error');
+}

@@ -8,6 +8,21 @@ namespace FolkIdle.Bots
     public static class BotRules
     {
         /// <summary>
+        /// The expedition length a persona picks: someone who checks in every
+        /// N hours takes the longest trip that is back by then (never shorter
+        /// than the shortest one), someone who is always around takes the
+        /// middle one. See BotBrain.ExpeditionsAsync.
+        /// </summary>
+        public static int ExpeditionHours(double checkInEveryGameHours, IReadOnlyList<int> durations)
+        {
+            if (durations.Count == 0) return 0;
+            var sorted = durations.OrderBy(h => h).ToList();
+            if (checkInEveryGameHours <= 0) return sorted[sorted.Count / 2];
+            double reach = Math.Max(checkInEveryGameHours, sorted[0]);
+            return sorted.Where(h => h <= reach).DefaultIfEmpty(sorted[^1]).Max();
+        }
+
+        /// <summary>
         /// Modul: A REFUSAL NEEDS AN ANSWER, NOT JUST A CLOCK (night
         /// 2026-11-05). The window was 8 game seconds, which is 0.4 wall
         /// seconds at x20 - shorter than a command's round trip plus the next

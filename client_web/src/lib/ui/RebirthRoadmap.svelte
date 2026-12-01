@@ -161,7 +161,7 @@
   }
 
   .tag {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

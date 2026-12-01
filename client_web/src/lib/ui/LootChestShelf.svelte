@@ -161,16 +161,11 @@
              material in the Rare colour, a piece in its rarity's colour - so
              the best line of a five-chest haul is found without reading. -->
         <ul>
-          {#if totalGold > 0}<li class="gold" data-kind="gold">{formatGold(totalGold)}</li>{/if}
-          {#if totalDiamonds > 0}<li class="diamonds" data-kind="diamonds">{formatNumber(totalDiamonds)} diamonds</li>{/if}
+          {#if totalGold > 0}<li class="gold headline" data-kind="gold">{formatGold(totalGold)}</li>{/if}
+          {#if totalDiamonds > 0}<li class="diamonds headline" data-kind="diamonds">{formatNumber(totalDiamonds)} diamonds</li>{/if}
           {#if upgraded > 0}<li class="diamonds" data-kind="upgraded">Inheritance: {upgraded === 1 ? 'a chest' : `${upgraded} chests`} opened one tier higher</li>{/if}
-          {#each tickets as t, i (i)}<li data-kind="ticket">{#if ticketIconForName(t)}<img class="ticket" src={ticketIconForName(t)} alt="" width="24" height="24" />{/if}A dungeon ticket for {t}</li>{/each}
-          {#each materials as [item, qty]}
-            <li class="mat" class:rare={isRareMaterial(item)} data-kind={isRareMaterial(item) ? 'rare-material' : 'material'}>
-              <ItemIcon baseItemId={item} name={prettifyBaseId(item)} size="sm" />
-              <span>{formatNumber(qty)} × {prettifyBaseId(item)}</span>
-            </li>
-          {/each}
+          <!-- Gear before materials: a piece is the line a player opens a chest
+               hoping for, so it comes straight after the money. -->
           {#each pieces.slice(0, PIECES_SHOWN) as r}
             <li class="piece" data-kind="piece" style={`--line: ${rarityColor(r.Piece!.QualityTier)}`}>
               <ItemIcon baseItemId={r.Piece!.BaseItemId} name={prettifyBaseId(r.Piece!.BaseItemId)} qualityTier={r.Piece!.QualityTier} size="sm" />
@@ -180,6 +175,13 @@
           {#if pieces.length > PIECES_SHOWN}
             <li class="dim" data-kind="more-pieces">and {pieces.length - PIECES_SHOWN} more pieces - all in your Village Chest</li>
           {/if}
+          {#each tickets as t, i (i)}<li data-kind="ticket">{#if ticketIconForName(t)}<img class="ticket" src={ticketIconForName(t)} alt="" width="24" height="24" />{/if}A dungeon ticket for {t}</li>{/each}
+          {#each materials as [item, qty]}
+            <li class="mat" class:rare={isRareMaterial(item)} data-kind={isRareMaterial(item) ? 'rare-material' : 'material'}>
+              <ItemIcon baseItemId={item} name={prettifyBaseId(item)} size="sm" />
+              <span>{formatNumber(qty)} × {prettifyBaseId(item)}</span>
+            </li>
+          {/each}
         </ul>
         <button class="primary" onclick={close} data-testid="loot-chest-collect">Collect</button>
       </div>
@@ -201,7 +203,10 @@
   .actions { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .tier > .odds { flex-basis: 100%; }
   .actions button { min-height: 44px; }
+  /* display: table beats app.css's phone rule (every table a scrolling
+     block), under which the odds stopped at their text instead of the row. */
   .odds {
+    display: table;
     grid-column: 1 / -1;
     margin: 0;
     border-collapse: collapse;
@@ -237,8 +242,30 @@
      from the words, so it is dropped here (and its padding with it). */
   .reveal h3 { padding-left: 0; }
   .reveal h3::before { display: none; }
-  .reveal ul { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 6px; justify-items: center; max-height: 46dvh; overflow-y: auto; }
-  .reveal li { display: inline-flex; align-items: center; gap: 8px; }
+  /* Modul: A HAUL READS AS A LIST, NOT A POEM (2026-12-01 audit). Every line
+     was centred on its own, so the icons zig-zagged down the card at a
+     different x per line and the eye had to find each one. The money stays
+     centred as the headline; everything else is a left-aligned row, gear in
+     its rarity's colour with a matching edge, and the rows arrive one after
+     another (a one-shot entrance, off under reduced motion). */
+  .reveal ul { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 4px; max-height: 38dvh; overflow-y: auto; text-align: left; }
+  .reveal li { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg-raised) 70%, transparent); animation: reveal-row 0.32s ease-out both; }
+  .reveal li.headline { justify-content: center; background: none; font-size: 1.2rem; padding: 2px 0 6px; }
+  .reveal li.piece { border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 12%, var(--bg-raised)); }
+  .reveal li:nth-child(2) { animation-delay: 70ms; }
+  .reveal li:nth-child(3) { animation-delay: 140ms; }
+  .reveal li:nth-child(4) { animation-delay: 210ms; }
+  .reveal li:nth-child(5) { animation-delay: 280ms; }
+  .reveal li:nth-child(6) { animation-delay: 350ms; }
+  .reveal li:nth-child(7) { animation-delay: 420ms; }
+  .reveal li:nth-child(n + 8) { animation-delay: 490ms; }
+  @keyframes reveal-row {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal li { animation: none; }
+  }
   .reveal .gold { color: var(--gold); font-weight: 600; }
   .reveal .diamonds { color: var(--diamond); font-weight: 600; }
   .reveal img.ticket { width: 24px; height: 24px; }
