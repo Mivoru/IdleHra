@@ -35,6 +35,29 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.133.0',
+    date: '2026-12-01',
+    sections: [
+      {
+        title: 'Titles come alive',
+        items: [
+          "Rare titles are no longer just a coloured frame. Svarog's Hammer and the Zmey's legend burn with real flames, the top of every boss ladder crackles with lightning, Simargl's Wing has wind and blowing leaves, Serpent Bane has a small adder that crawls along it now and then, the Witch's legend is circled by will-o'-wisps, the frost titles have falling snow, the dark ones rising smoke, and the opal ones a turning rainbow ring.",
+        ],
+      },
+      {
+        title: 'Look and feel',
+        items: [
+          'Every entry in the menu has its own icon.',
+          'The top three on the leaderboards, the World Boss and Nav boards wear gold, silver and bronze medals.',
+          'Opening a chest lists the haul neatly: the gold first, then the gear in its rarity colour, then the rest, one line after another.',
+          'Empty build slots on the Character screen take one line each instead of a whole card.',
+          'On a tablet the top bar takes two rows instead of three.',
+          'The empty market offers a link to sell the first item.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.132.0',
     date: '2026-11-30',
     sections: [

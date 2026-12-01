@@ -153,6 +153,9 @@ The same decisions for every persona; only the attention differs.
 | Delve | The day's free run always; a paid run when the fee is under a fifth of the spare gold; the door with the best odds; banks under 65% | `BotBrain.Events.cs` |
 | Daily missions, Chronicle | Claims finished missions, the all-done bonus and every reached pass level every 90 game minutes; never swaps a mission | `BotBrain.Daily.cs` |
 | Nav | Every charge (checked every 20 game minutes) from the character with the best server-expected depth in the highest Circle; Souls into the cheapest open Workshop upgrade; no gold research | `BotBrain.Daily.cs` |
+| Expeditions | Every 2 game hours: claims returned trips, sends the best benched adults (by aptitude) on every free slot - the longest trip back by the next check-in, 8 h when always online; no provisions, no bought slots | `BotBrain.Events.cs` |
+| Login week | Claims the day's login reward every 3 game hours when it is claimable | `BotBrain.Daily.cs` |
+| Pets | Puts the owned pet with the most bonuses on the main character's empty pet slot(s) | `BotBrain.Daily.cs` |
 | Boss Ascension | The next step when the plain boss holds and dies inside a third of the time limit | `BotBrain.Events.cs` |
 | Roster | Benched members into open playable slots; characters 2 and 3 woodcut and mine | `BotBrain.Lineage.cs` |
 | Breeding | Main character x the best villager of the other sex and same race, when the preview says eligible | `BotBrain.Lineage.cs` |

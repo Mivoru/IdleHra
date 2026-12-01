@@ -4018,6 +4018,15 @@ await go('The Delve');
         selfId ? `#${selfId.Rank} ${selfId.Name}, floor ${selfId.Floor}; row "${(rowText ?? '').trim().replace(/\s+/g, ' ')}"` : `${board.length} rows, fixture not among them`,
       );
 
+      // --- 2026-12-01: the podium. Each board's first three rows wear a
+      // medal (RankBadge) and the fourth does not; counted on the Deepest
+      // board, which the fixture is always on.
+      {
+        const medals = await page.locator('.deepest .board li [data-testid="rank-medal"]').count();
+        const expect = Math.min(3, board.length);
+        record('the top three of a board wear medals', medals === expect, `${medals} medals for ${board.length} rows`);
+      }
+
       // --- the Fastest lives board (2026-11-13): the screen draws what the
       // server ranks - every timed life, fastest first, or the empty line.
       await page.getByRole('tab', { name: /Fastest lives/i }).first().click();
@@ -4085,6 +4094,27 @@ await go('The Delve');
         await page.waitForTimeout(1200);
         const bare = await apiGet('/api/v1/player/titles');
         record('a title can be taken off again', Boolean(bare) && bare.Active === null, bare?.Active ? bare.Active.Name : 'none worn');
+
+        // --- 2026-12-01: rare titles draw their own moving pieces. The effect
+        // is the server's (TitleEffects), so this asks the API which effect a
+        // title wears and checks the chip draws THAT look's pieces - an adder
+        // of eight segments for the serpent, three forks for the storm.
+        const fxGrants = await Promise.all(['wb_serpent_bane', 'ascension_r1_s10'].map((slug) => apiPostStatus('/api/v1/dev/titles/grant', { Slug: slug })));
+        await page.reload({ waitUntil: 'networkidle' });
+        await dismissOfflineSummary(3000);
+        await go('The Delve');
+        await page.waitForTimeout(1200);
+        const earned = (await apiGet('/api/v1/player/titles'))?.Titles ?? [];
+        const fxOf = (slug) => earned.find((t) => t.Slug === slug)?.Effect ?? '';
+        const serpentChip = page.locator('.titles .picker [data-testid="title-chip"][data-effect="serpent"]').first();
+        const stormChip = page.locator('.titles .picker [data-testid="title-chip"][data-effect="storm"]').first();
+        const segs = await serpentChip.locator('.snake .seg').count().catch(() => 0);
+        const bolts = await stormChip.locator('svg.bolt').count().catch(() => 0);
+        record(
+          'a rare title draws the look the server gives it',
+          fxGrants.every((st) => st === 200) && fxOf('wb_serpent_bane') === 'serpent' && fxOf('ascension_r1_s10') === 'storm' && segs === 8 && bolts === 3,
+          `grants ${fxGrants.join('/')}, effects ${fxOf('wb_serpent_bane')}/${fxOf('ascension_r1_s10')}, adder segments ${segs}, bolts ${bolts}`,
+        );
       } else {
         record('a granted title appears in the picker', false, `grant status ${granted}, picker button ${await titleButton.count()}`);
       }
