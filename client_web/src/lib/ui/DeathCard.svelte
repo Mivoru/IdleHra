@@ -20,6 +20,7 @@
   import { loadContent, monsterName, type ContentRegistry } from '../net/content';
   import { requestScreen } from '../stores/navigation';
   import Modal from './Modal.svelte';
+  import MonsterPortrait from './MonsterPortrait.svelte';
 
   // The monster table is content, not state - loaded once, the same way
   // Combat loads it. A card that says "monster 105" is not a card.
@@ -80,6 +81,13 @@
   <!-- Back and Escape reach it through App's deathSummary store, so it does
        not register a closer of its own (see Modal.svelte). -->
   <Modal label="Your character died" tone="danger" register={false}>
+      <!-- Modul: THE ONE WHO DID IT (2026-12-01 audit): the card named the
+           monster and never showed it, so the loudest bad moment in the game
+           was a paragraph. Its portrait, drained of colour, sits beside the
+           heading. -->
+      {#if death.monsterId > 0}
+        <span class="foe" aria-hidden="true"><MonsterPortrait monsterId={death.monsterId} name={monsterName(registry, death.monsterId)} size="lg" /></span>
+      {/if}
       <p class="kicker">Down</p>
       <h2>
         {#if death.monsterId > 0}
@@ -185,5 +193,14 @@
   .small {
     font-size: 0.82rem;
     margin: 0;
+  }
+  /* The card's body is a flex column, so the portrait is a centred block
+     above the kicker rather than a float above the heading. */
+  .foe {
+    display: block;
+    align-self: center;
+    width: fit-content;
+    margin: 0 auto 0.5rem;
+    filter: grayscale(0.85) brightness(0.8) sepia(0.35) hue-rotate(-20deg);
   }
 </style>

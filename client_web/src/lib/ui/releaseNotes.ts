@@ -53,6 +53,7 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Empty build slots on the Character screen take one line each instead of a whole card.',
           'On a tablet the top bar takes two rows instead of three.',
           'The empty market offers a link to sell the first item.',
+          'The death and first-clear cards show the monster you fought.',
         ],
       },
     ],

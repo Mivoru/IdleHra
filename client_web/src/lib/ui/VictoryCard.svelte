@@ -25,6 +25,7 @@
   import { requestScreen } from '../stores/navigation';
   import Burst from './Burst.svelte';
   import Modal from './Modal.svelte';
+  import MonsterPortrait from './MonsterPortrait.svelte';
 
   // The monster table is content, not state - loaded once, the same way
   // Combat loads it. A card that says "monster 105" is not a card.
@@ -57,6 +58,8 @@
          vocabulary the achievement toast uses, so a big moment looks like a
          bigger version of a small one rather than like a different game. -->
       <span class="crown"><Burst count={16} reach={4.5} /></span>
+      <!-- The beaten monster's portrait above the heading (2026-12-01). -->
+      <span class="foe" aria-hidden="true"><MonsterPortrait monsterId={victory.monsterId} name={monsterName(registry, victory.monsterId)} size="lg" /></span>
       <p class="kicker">First clear</p>
       <h2>{monsterName(registry, victory.monsterId)} is down</h2>
 
@@ -218,5 +221,13 @@
   .small {
     font-size: 0.82rem;
     margin: 0;
+  }
+  /* The card's body is a flex column, so the portrait is a centred block
+     above the kicker rather than a float above the heading. */
+  .foe {
+    display: block;
+    align-self: center;
+    width: fit-content;
+    margin: 0 auto 0.5rem;
   }
 </style>
