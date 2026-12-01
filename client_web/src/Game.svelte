@@ -1523,6 +1523,23 @@
     }
   }
 
+  /* Modul: A TABLET HEADER IS TWO ROWS, NOT THREE (audit C-21). At 768px the
+     forced full-width nav put the name alone on row one, the menus on row
+     two and the purse, chat and Sign out on row three - 140px of header over
+     every screen. The name, purse, chat and Sign out now share the top row and
+     the menus (with the event pill after them) take the second: the same
+     items, reordered, so nothing is added or hidden. */
+  @media (min-width: 40.01rem) and (max-width: 52rem) {
+    nav {
+      order: 10;
+      width: auto;
+      flex: 1 1 auto;
+    }
+    .event-slot {
+      order: 11;
+    }
+  }
+
   .brand-mark {
     display: none;
   }
