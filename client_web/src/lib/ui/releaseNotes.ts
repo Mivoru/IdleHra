@@ -54,6 +54,7 @@ export const RELEASE_NOTES: readonly Release[] = [
           'On a tablet the top bar takes two rows instead of three.',
           'The empty market offers a link to sell the first item.',
           'The death and first-clear cards show the monster you fought.',
+          'The welcome-back window and the chest odds use the full width on a phone, and the welcome-back window counts characters from 1.',
         ],
       },
     ],

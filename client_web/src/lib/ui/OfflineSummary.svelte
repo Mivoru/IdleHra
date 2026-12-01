@@ -128,10 +128,16 @@
             <tbody>
               {#each summary.perCharacter as worker (worker.slot)}
                 <tr class:idle={worker.gold === 0 && worker.xp === 0 && worker.drops === 0}>
+                  <!-- The flex row lives INSIDE the cell: a td set to display:
+                       flex stops being a table cell, and the whole table
+                       shrank away from the card's right edge. Slots count
+                       from 1 here, as everywhere a player reads them. -->
                   <td class="who">
-                    <RaceIcon raceId={worker.raceId} />
-                    <span>Slot {worker.slot}</span>
-                    <span class="dim">{raceName(worker.raceId)}</span>
+                    <span class="who-in">
+                      <RaceIcon raceId={worker.raceId} />
+                      <span>Slot {worker.slot + 1}</span>
+                      <span class="dim">{raceName(worker.raceId)}</span>
+                    </span>
                   </td>
                   <td title={numberTitle(worker.gold)}>{formatNumber(worker.gold)}</td>
                   <td title={numberTitle(worker.xp)}>{formatNumber(worker.xp)}</td>
@@ -181,7 +187,7 @@
         </div>
       {/if}
 
-      <button onclick={dismissOfflineSummary}>Continue</button>
+      <button class="primary" onclick={dismissOfflineSummary}>Continue</button>
     </div>
   </Modal>
 {/if}
@@ -216,7 +222,12 @@
     line-height: 1.4;
   }
 
+  /* display: table undoes app.css's phone rule that turns every table into a
+     scrolling block - a block table's rows stop at their content, so the
+     columns ended 40px short of the figures above them. Four short columns
+     fit a phone without scrolling. */
   .crew {
+    display: table;
     width: 100%;
     border-collapse: collapse;
     margin: 0.6rem 0 0.2rem;
@@ -243,6 +254,8 @@
 
   .crew td.who {
     text-align: left;
+  }
+  .who-in {
     display: flex;
     align-items: center;
     gap: 0.3rem;

@@ -203,7 +203,10 @@
   .actions { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .tier > .odds { flex-basis: 100%; }
   .actions button { min-height: 44px; }
+  /* display: table beats app.css's phone rule (every table a scrolling
+     block), under which the odds stopped at their text instead of the row. */
   .odds {
+    display: table;
     grid-column: 1 / -1;
     margin: 0;
     border-collapse: collapse;
