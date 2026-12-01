@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { aOrAn } from '../lib/ui/format';
   import ChestOpening from '../lib/ui/ChestOpening.svelte';
   import { oddsLine } from '../lib/ui/chestOpening';
   // Task 54: the Wardrobe - open cosmetic chests, and choose the face and the
@@ -175,7 +176,7 @@
     const price = priceOf(def);
     return def.Bound
       ? `${def.Name} is earned elsewhere in the game (the Boss Ascension ladder, a Great Work, an event or the Chronicle), never found in a chest.`
-      : `${def.Name} is most likely from a ${rarityNames[def.Rarity]} chest (any chest can give it), from the market, or for ${price} threads - you have ${threads}.`;
+      : `${def.Name} is most likely from ${aOrAn(rarityNames[def.Rarity])} ${rarityNames[def.Rarity]} chest (any chest can give it), from the market, or for ${price} threads - you have ${threads}.`;
   }
 
   // "×4" said nothing; spare copies are what the cosmetic market sells.
@@ -352,7 +353,7 @@
           disabled={busy}
           onclick={() => (owned ? wear(COSMETIC_KIND.Avatar, def.Id) : tapLocked(def))}
           data-testid="avatar-{def.Id}"
-          title={owned ? `Wear ${def.Name}` : `${def.Name} - from a ${rarityNames[def.Rarity]} chest`}
+          title={owned ? `Wear ${def.Name}` : `${def.Name} - from ${aOrAn(rarityNames[def.Rarity])} ${rarityNames[def.Rarity]} chest`}
         >
           <Avatar avatarId={def.Id} frameId={null} size="tile" />
           <span class="tile-name">{def.Name}</span>
@@ -386,7 +387,7 @@
           disabled={busy}
           onclick={() => (owned ? wear(COSMETIC_KIND.Frame, def.Id) : tapLocked(def))}
           data-testid="frame-{def.Id}"
-          title={owned ? `Wear ${def.Name}` : `${def.Name} - from a ${rarityNames[def.Rarity]} chest`}
+          title={owned ? `Wear ${def.Name}` : `${def.Name} - from ${aOrAn(rarityNames[def.Rarity])} ${rarityNames[def.Rarity]} chest`}
         >
           <Avatar avatarId={view?.EquippedAvatarId ?? null} frameId={def.Id} raceId={selfWorn?.RaceId ?? 0} female={selfWorn?.IsFemale ?? false} size="tile" />
           <span class="tile-name">{def.Name}</span>
