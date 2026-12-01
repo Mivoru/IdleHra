@@ -91,8 +91,21 @@ const measure = async () => {
   // near the bottom of the glass genuinely cannot be scrolled clear of it.
   stops.push(pageHeight);
 
-  for (const y of stops) {
-    await page.evaluate((to) => window.scrollTo(0, to), y);
+  for (const [n, y] of stops.entries()) {
+    // The last pass also takes every inner scroller to its end, so the
+    // genuinely-pinned case below (a scroller that can go no further) is
+    // still measured for a sheet's last row.
+    await page.evaluate(
+      ({ to, last }) => {
+        window.scrollTo(0, to);
+        if (!last) return;
+        for (const el of document.querySelectorAll('*')) {
+          const oy = getComputedStyle(el).overflowY;
+          if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) el.scrollTop = el.scrollHeight;
+        }
+      },
+      { to: y, last: n === stops.length - 1 },
+    );
     await page.waitForTimeout(90);
 
     const pass = await page.evaluate(
@@ -165,8 +178,22 @@ const measure = async () => {
           // never actually sticks, and a button inside it was flagged for a
           // pinning that does not happen. Computed style says what was asked
           // for; only moving the page says what occurs.
+          //
+          // Modul: A CONTROL IN ITS OWN SCROLLER IS NOT PINNED EITHER. The passes
+          // move the window, so a row inside a scrolling sheet (the More sheet,
+          // a Modal) stayed at the same spot in every pass and was reported as
+          // stuck to the glass - while one flick of the sheet moves it. If the
+          // nearest vertical scroller can still scroll down, scrolling cures it.
+          let innerScrollCures = false;
+          for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            const oy = getComputedStyle(p).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) {
+              innerScrollCures = p.scrollTop + p.clientHeight < p.scrollHeight - 1;
+              break;
+            }
+          }
           const atBottomOfGlass =
-            window.innerHeight - rect.bottom < safeBottom && rect.bottom <= window.innerHeight;
+            !innerScrollCures && window.innerHeight - rect.bottom < safeBottom && rect.bottom <= window.innerHeight;
 
           if (tooShort || tooNarrow || atBottomOfGlass) {
             results.push({
