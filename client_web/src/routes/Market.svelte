@@ -1048,7 +1048,12 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    /* Modul: 20rem, not 17. At 17 a 1366px desktop fitted three cards of
+       ~275px, and portrait + name + price + Buy did not fit in one: names
+       broke onto two lines and "Mythic · Leggings" onto three. The min()
+       keeps a 320px phone, whose column is narrower than 20rem, at one
+       card instead of overflowing. */
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
     gap: 0.4rem;
   }
 

@@ -140,7 +140,7 @@
           {#if claimed.Diamonds > 0}<li><Money amount={claimed.Diamonds} kind="diamond" icon /></li>{/if}
           {#if claimed.LootChest}<li>{claimed.LootChest} loot chest - open it in the Village Chest</li>{/if}
           {#if claimed.WardrobeChest}<li>{claimed.WardrobeChest} wardrobe chest - open it in the Wardrobe</li>{/if}
-          {#if claimed.TicketsGranted > 0}<li>{claimed.TicketsGranted} dungeon tickets</li>{/if}
+          {#if claimed.TicketsGranted > 0}<li>{claimed.TicketsGranted} dungeon {claimed.TicketsGranted === 1 ? 'ticket' : 'tickets'}</li>{/if}
         </ul>
         <p class="dim tiny">Come back tomorrow for day {claimed.Day === 7 ? 1 : claimed.Day + 1}.</p>
       </div>

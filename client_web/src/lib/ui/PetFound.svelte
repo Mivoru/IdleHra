@@ -263,7 +263,9 @@
   .row {
     display: flex;
     gap: 0.5rem;
-    justify-content: flex-end;
+    /* Modul: centred like everything above it (the pet, its name, its bonus).
+       Pushed right, the pair hung off the card's axis. */
+    justify-content: center;
   }
 
   .row button {

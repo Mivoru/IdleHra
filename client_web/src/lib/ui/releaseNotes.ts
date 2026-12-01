@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.135.0',
+    date: '2026-12-01',
+    sections: [
+      {
+        title: 'Polish',
+        items: [
+          'The Wiki on a phone has its Contents button back, so every page is one tap away again.',
+          'Market listings on a wide screen sit two to a row, each on one line, instead of three squeezed ones.',
+          'The Bloodline goal on Home says it plainly: how high all four aptitudes are, and how far breeding can reach until your next rebirth.',
+          'The pet-found window centres its buttons, the daily reward says "1 dungeon ticket", and flame titles are easier to read.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.134.0',
     date: '2026-12-01',
     sections: [
