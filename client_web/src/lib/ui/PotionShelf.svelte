@@ -178,7 +178,7 @@
     margin: 0 0 0.7rem;
   }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
   .block {
     display: block;

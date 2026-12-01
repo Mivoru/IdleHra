@@ -81,7 +81,7 @@
   }
 
   .desc {
-    font-size: 0.7rem;
+    font-size: var(--fs-note);
     color: var(--text-dim);
   }
 </style>

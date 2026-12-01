@@ -139,7 +139,7 @@
 
   .kicker {
     margin: 0;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--brass-lit);
@@ -152,7 +152,7 @@
 
   h3 {
     margin: 0.6rem 0 0.1rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);
@@ -171,7 +171,7 @@
   }
 
   dt {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

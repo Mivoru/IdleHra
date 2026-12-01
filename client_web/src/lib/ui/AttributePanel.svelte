@@ -276,7 +276,7 @@
     font-size: 1.4rem;
   }
   .pool span {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     opacity: 0.7;
   }
   .pool.ready {

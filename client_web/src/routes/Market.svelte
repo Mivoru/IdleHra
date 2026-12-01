@@ -945,7 +945,7 @@
 
   .chiphead {
     margin: 0.3rem 0 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);

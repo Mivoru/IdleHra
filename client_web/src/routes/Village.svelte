@@ -461,7 +461,7 @@
   }
 
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
   .pad {
     padding: 1rem;
@@ -521,7 +521,7 @@
   }
 
   .lvl {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     padding: 0 0.35rem;
     border: 1px solid var(--border);
     border-radius: 999px;

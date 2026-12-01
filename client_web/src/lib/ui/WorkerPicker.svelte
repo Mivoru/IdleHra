@@ -125,7 +125,7 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
     min-width: 0;
     overflow: hidden;

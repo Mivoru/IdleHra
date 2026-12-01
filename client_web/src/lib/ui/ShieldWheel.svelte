@@ -859,7 +859,7 @@
   }
 
   .chip {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     border: 1px solid var(--border);
     border-radius: 999px;
     padding: 0.05rem 0.45rem;
@@ -951,7 +951,7 @@
   }
 
   dt {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

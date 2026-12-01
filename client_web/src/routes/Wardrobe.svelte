@@ -591,7 +591,7 @@
   }
 
   .tile-rarity {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     color: var(--c, var(--text-dim));
   }
 </style>

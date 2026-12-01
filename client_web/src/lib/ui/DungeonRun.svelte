@@ -1033,7 +1033,7 @@
     position: absolute;
     right: -6px;
     bottom: -4px;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 800;
     background: var(--tone);
     color: #111;
@@ -1078,7 +1078,7 @@
   }
   .tg-hint {
     margin: 0;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     opacity: 0.8;
   }
   .due {

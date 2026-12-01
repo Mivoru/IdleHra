@@ -1228,7 +1228,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0 0 0.2rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
@@ -1258,7 +1258,7 @@
   }
 
   .state {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     border-radius: 999px;
     padding: 0.05rem 0.5rem;
     border: 1px solid var(--border);
@@ -1352,7 +1352,7 @@
     padding: 0.35rem 0.2rem;
     border: 1px solid var(--border);
     border-radius: 6px;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     line-height: 1.2;
   }
 

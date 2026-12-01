@@ -381,7 +381,7 @@
   }
 
   .over {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     font-weight: 700;
     margin-left: 0.25rem;
   }
@@ -585,7 +585,7 @@
     gap: 0.5rem;
     padding: 0 calc(0.5rem + 1px);
     margin-bottom: -0.2rem;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: color-mix(in srgb, var(--sec-make) 60%, var(--text));
@@ -596,7 +596,7 @@
     flex-wrap: wrap;
     gap: 0.15rem 0.7rem;
     margin: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     color: var(--text-dim);
   }
 

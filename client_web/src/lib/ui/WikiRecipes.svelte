@@ -224,7 +224,7 @@
   }
 
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
   }
   .err {
     color: var(--danger);

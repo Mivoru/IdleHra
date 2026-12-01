@@ -1158,7 +1158,7 @@
   }
 
   dt {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

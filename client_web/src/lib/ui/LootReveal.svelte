@@ -144,7 +144,7 @@
     padding: 0 0.3rem;
     border: 1px solid currentColor;
     border-radius: 3px;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }

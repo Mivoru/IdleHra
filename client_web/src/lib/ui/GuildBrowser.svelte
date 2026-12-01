@@ -146,7 +146,7 @@
     font-size: 1.05rem;
   }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     margin: 0 0 0.6rem;
   }
   .adder {

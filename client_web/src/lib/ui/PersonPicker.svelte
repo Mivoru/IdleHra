@@ -276,7 +276,7 @@
   .mark {
     margin-left: 0.3rem;
     padding: 0 0.3rem;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -286,7 +286,7 @@
   }
 
   .detail {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     color: var(--text-dim);
   }
 
@@ -370,7 +370,7 @@
 
   h4 {
     margin: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);
@@ -378,7 +378,7 @@
 
   .hint {
     margin: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     color: var(--text-dim);
   }
 
@@ -398,7 +398,7 @@
   }
 
   .reason {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     color: var(--warn, var(--danger));
   }
 

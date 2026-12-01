@@ -164,7 +164,7 @@
     white-space: nowrap;
   }
   .val s {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
   }
   .boosted {
     color: var(--good) !important;

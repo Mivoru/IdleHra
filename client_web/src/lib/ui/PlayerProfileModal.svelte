@@ -352,7 +352,7 @@
   }
   .kind {
     display: block;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: normal;
     text-transform: uppercase;
     letter-spacing: 0.05em;

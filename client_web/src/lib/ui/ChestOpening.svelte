@@ -717,7 +717,7 @@
   }
 
   .haul-name {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.15;
     overflow-wrap: anywhere;
   }

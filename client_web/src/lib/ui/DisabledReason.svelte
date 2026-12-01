@@ -23,7 +23,7 @@
   .why {
     display: block;
     flex: 1 1 100%;
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     line-height: 1.3;
     color: var(--text-dim);
     overflow-wrap: anywhere;

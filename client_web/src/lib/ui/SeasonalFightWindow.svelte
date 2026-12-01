@@ -216,7 +216,7 @@
 
   .kicker {
     margin: 0;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--event-accent, var(--brass));

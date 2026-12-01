@@ -1170,7 +1170,7 @@
     margin: 0 0 0.7rem;
   }
   .tiny {
-    font-size: 0.72rem;
+    font-size: var(--fs-note);
     margin: 0.35rem 0 0;
   }
   .pad {
@@ -1292,7 +1292,7 @@
      a different size. */
   .mat-name {
     color: var(--text-dim);
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1305,7 +1305,7 @@
   }
 
   .mat-stock {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     /* Holds its full width while the name beside it gives way. */
@@ -1563,7 +1563,7 @@
   }
 
   dt {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 
