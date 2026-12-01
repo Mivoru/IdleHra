@@ -408,10 +408,16 @@
   .gain {
     flex: 1 1 auto;
   }
+  /* Right-aligned even when the row wraps: a fourth button ("+21: reach
+     Prospector") used to drop the whole group to the left edge of its own
+     line, so one attribute's +1/+10 sat in a different place from the other
+     three. margin-left: auto keeps them under the thumb in every card. */
   .buttons {
     display: inline-flex;
     gap: 0.25rem;
     flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
   }
   .spend button {
     padding: 0.1rem 0.45rem;

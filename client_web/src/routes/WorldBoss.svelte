@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RankBadge from '../lib/ui/RankBadge.svelte';
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   // One title chip everywhere: TitleChip darkens the server's hex on the light
   // scheme, where Dazhbog's yellow on the pink panel was unreadable.
@@ -821,7 +822,7 @@
         <ol class="places">
           {#each board.Places as place (place.Place)}
             <li>
-              <span class="rank">{place.Place}.</span>
+              <span class="rank"><RankBadge rank={place.Place} /></span>
               <TitleChip name={place.Title} color={place.TitleColor || null} effect={place.TitleEffect} />
               <span class="dim tiny">{goldHoursLabel(place.GoldHours)} of income{#if place.Holder} - worn by {place.Holder}{/if}</span>
             </li>
@@ -849,7 +850,7 @@
         <ol class="board">
           {#each board.Top.slice(0, 10) as row (row.PlayerId)}
             <li class:me={row.PlayerId === board.Me?.PlayerId}>
-              <span class="rank">{row.Rank}</span>
+              <span class="rank"><RankBadge rank={row.Rank} /></span>
               <span class="who"><PlayerAvatar playerId={row.PlayerId} size="sm" /> <button class="name-link" use:profileLink={{ playerId: row.PlayerId, name: row.Name }}>{row.Name}</button><PlayerTitle playerId={row.PlayerId} /></span>
               <span class="dmg" title={numberTitle(row.Damage)}>{formatNumber(row.Damage)}</span>
             </li>

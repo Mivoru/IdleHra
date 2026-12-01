@@ -224,10 +224,7 @@
               {/each}
             </div>
           {:else}
-            <p class="dim tiny">Empty.</p>
-            <div class="row">
-              <button disabled={busy} onclick={() => save(slot)}>Save current build here</button>
-            </div>
+            <button disabled={busy} onclick={() => save(slot)}>Save current build here</button>
           {/if}
         </article>
       {/each}
@@ -265,8 +262,24 @@
     min-width: 0;
   }
 
+  /* Modul: AN EMPTY SLOT IS ONE LINE. Three empty cards - a name box, the
+     word "Empty." and a button each - were the tallest thing on a phone's
+     Attributes tab (about 480px of nothing saved yet). The name box and its
+     Save button share a row now and wrap only when the row is too narrow. */
   .build.empty {
-    opacity: 0.85;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0.5rem 0.6rem;
+    border-style: dashed;
+  }
+  .build.empty .name {
+    flex: 1 1 7rem;
+    width: auto;
+  }
+  .build.empty > button {
+    min-height: 44px;
+    flex: 0 0 auto;
   }
 
   .name {

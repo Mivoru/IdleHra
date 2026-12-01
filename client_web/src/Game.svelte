@@ -4,6 +4,7 @@
   import ChatButton from './lib/ui/ChatButton.svelte';
   import ChatBubble from './lib/ui/ChatBubble.svelte';
   import { screenRequest, signOutRequest, publishCurrentScreen } from './lib/stores/navigation';
+  import NavIcon from './lib/ui/NavIcon.svelte';
   import TabBar from './lib/ui/TabBar.svelte';
   import { hotkeyTab, MAIN_TABS } from './lib/ui/tabs';
   import { connectionChip } from './lib/ui/connectionMessage';
@@ -975,6 +976,7 @@
           openGroup = '';
         }}
       >
+        <span class="entry-icon"><NavIcon name={item.key} size={inSheet ? 20 : 16} /></span>
         <span class="entry-label">{item.label}</span>
         {#if locked}<span class="lock-req">{locked}</span>{/if}
         <!-- Only the header's copy chimes when mail arrives; see MailBadge. -->
@@ -1781,6 +1783,22 @@
       outline-offset: 1px;
       animation: coachpulse 1.6s ease-in-out infinite;
     }
+  }
+
+  /* The destination's icon, in its section's colour where the entry has one
+     (the More sheet's --grp), muted otherwise; the label stays text-coloured. */
+  .entry-icon {
+    display: inline-flex;
+    flex: none;
+    color: color-mix(in srgb, var(--grp, var(--brass-lit)) 85%, var(--text));
+    opacity: 0.9;
+  }
+  button.active .entry-icon,
+  button:hover .entry-icon {
+    opacity: 1;
+  }
+  button.locked .entry-icon {
+    opacity: 0.45;
   }
 
   .halt {

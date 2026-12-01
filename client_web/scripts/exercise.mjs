@@ -5246,7 +5246,8 @@ await go('Character');
         record('the world boss binding comes off again', unbound);
 
         await slot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
-        const cleared = await slot.locator('text=Empty.').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+        // An empty slot is one line now: its name box and "Save current build here".
+        const cleared = await slot.locator('button', { hasText: 'Save current build here' }).waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
         record('a build preset slot can be cleared again', cleared);
       }
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RankBadge from '../lib/ui/RankBadge.svelte';
   // Modul: PRICES COMPACT FROM 1,000 (owner, 2026-11-19: past 999 Souls the
   // rows went ragged). "+1 - 1 400" and "+1 - 999" were buttons of different
   // widths, so every Max button sat somewhere else; "1.4 k" keeps a price to
@@ -415,7 +416,7 @@
           <ol class="board-list" data-testid="nav-week-list">
             {#each data.WeekBoard.Top as b (b.Rank)}
               <li class:me={b.Me}>
-                <span class="rank">{b.Rank}</span>
+                <span class="rank"><RankBadge rank={b.Rank} /></span>
                 <span class="who">{b.Name}</span>
                 <span class="dim tiny">Circle {b.Circle}</span>
                 <strong class="small">depth {b.Depth}</strong>
@@ -432,7 +433,7 @@
         <ol class="board-list">
           {#each data.Board.Top as b (b.Rank)}
             <li class:me={b.Me}>
-              <span class="rank">{b.Rank}</span>
+              <span class="rank"><RankBadge rank={b.Rank} /></span>
               <span class="who">{b.Name}</span>
               <span class="dim tiny">Circle {b.Circle}</span>
               <strong class="small">depth {b.Depth}</strong>

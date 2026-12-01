@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RankBadge from '../lib/ui/RankBadge.svelte';
   import { formatNumber } from '../lib/ui/format';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
   import PlayerTitle from '../lib/ui/PlayerTitle.svelte';
@@ -85,7 +86,7 @@
         <ol class="board">
           {#each bloodline.data ?? [] as row (row.PlayerId)}
             <li class:self={row.PlayerId === connection.currentPlayerId}>
-              <span class="rank dim">#{row.Rank}</span>
+              <span class="rank dim"><RankBadge rank={row.Rank} /></span>
               <button class="who who-btn" use:profileLink={{ playerId: row.PlayerId, name: row.Name }}>
                 <PlayerAvatar playerId={row.PlayerId} size="sm" />
                 {row.Name}
@@ -119,7 +120,7 @@
         <ol class="board">
           {#each lives.data ?? [] as row (row.PlayerId)}
             <li class:self={row.PlayerId === connection.currentPlayerId}>
-              <span class="rank dim">#{row.Rank}</span>
+              <span class="rank dim"><RankBadge rank={row.Rank} /></span>
               <button class="who who-btn" use:profileLink={{ playerId: row.PlayerId, name: row.Name }}>
                 <PlayerAvatar playerId={row.PlayerId} size="sm" />
                 {row.Name}
@@ -151,7 +152,7 @@
         <ol class="board">
           {#each deepest.data ?? [] as row (row.PlayerId)}
             <li class:self={row.PlayerId === connection.currentPlayerId}>
-              <span class="rank dim">#{row.Rank}</span>
+              <span class="rank dim"><RankBadge rank={row.Rank} /></span>
               <button class="who who-btn" use:profileLink={{ playerId: row.PlayerId, name: row.Name }}>
                 <PlayerAvatar playerId={row.PlayerId} size="sm" />
                 {row.Name}
@@ -186,7 +187,7 @@
       <ol class="board players">
         {#each leaderboard.data ?? [] as row (row.PlayerId)}
           <li class:self={row.PlayerId === connection.currentPlayerId}>
-            <span class="rank dim">#{row.Rank}</span>
+            <span class="rank dim"><RankBadge rank={row.Rank} /></span>
             <!-- Modul: the colour and the glow come from the tier the SERVER
                  resolved, not from Rank read again here - see
                  lib/ui/leaderboardTiers.ts for why the thresholds are not
@@ -250,7 +251,7 @@
       <ol class="board">
         {#each guildBoard.data ?? [] as row (row.GuildId)}
           <li>
-            <span class="rank dim">#{row.Rank}</span>
+            <span class="rank dim"><RankBadge rank={row.Rank} /></span>
             <!-- A guild row opens the guild's public view (stores/profile.ts). -->
             <button class="who who-btn" use:guildLink={{ guildId: row.GuildId, name: row.Name }}>{row.Name}</button>
             <span class="dim tiny">tier {row.GuildTier}</span>
