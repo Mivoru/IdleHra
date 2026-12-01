@@ -83,8 +83,14 @@ namespace FolkIdle.Server.Engine
                 seals, DeedRegistry.ChapterCount, "progression", $"+{DeedRegistry.SkillPointsPerSeal} skill points a Seal, for good"));
 
             int ceiling = BreedingAptitudes.CeilingFor(player.RebirthCount);
-            rows.Add(new JourneyRow("bloodline", "Bloodline", $"best lowest aptitude {deeds.BestLowestAptitude} of {BreedingAptitudes.MaxValue}",
-                deeds.BestLowestAptitude, BreedingAptitudes.MaxValue, "breeding", $"ceiling {ceiling} now"));
+            // Modul: in the player's words (audit 2026-12-01). "best lowest
+            // aptitude 15 of 50 / ceiling 20 now" was the deed counter's own
+            // name and a design term; the number is one heir's weakest
+            // aptitude, so the bar says "all four at 15+", and the ceiling is
+            // what breeding can reach before the next rebirth raises it.
+            rows.Add(new JourneyRow("bloodline", "Bloodline", $"all four aptitudes at {deeds.BestLowestAptitude}+ of {BreedingAptitudes.MaxValue}",
+                deeds.BestLowestAptitude, BreedingAptitudes.MaxValue, "breeding",
+                ceiling >= BreedingAptitudes.MaxValue ? $"breeding can reach {ceiling}" : $"breeding reaches {ceiling} for now - each rebirth raises it"));
 
             int trialsDone = RebirthTrials.All.Count(t => RebirthTrials.IsCompleted(player.CompletedRebirthTrials, t.Id));
             var active = RebirthTrials.Find(player.ActiveRebirthTrial);
