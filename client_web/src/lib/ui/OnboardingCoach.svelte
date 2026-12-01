@@ -359,12 +359,26 @@
      (app.css) that lets the last control on a screen scroll clear of it. With
      the chat bubble gone from the left corner (task 138) it may use the whole
      width, so "You have points waiting" no longer truncates at 360px. */
+  /* Modul: ON A PHONE, COLLAPSED, IT IS A STRIP ON THE TAB BAR (owner,
+     2026-12-01). The corner pill floated 0.75rem above the bar, 48px tall and
+     most of the width, so while a list scrolled it sat on whatever was there -
+     the Delve row on Home, a Fight button on Combat. Docked flush on the bar,
+     full width, with the bar's own surface and border, it reads as the bar's
+     second line instead of a bubble over the content, and it is shorter. The
+     bottom inset it reserves (reserveBottom above) still lets the last control
+     scroll clear of it. */
   @media (max-width: 40rem) {
     .coach.compact {
-      left: auto;
-      right: max(0.75rem, var(--sa-right, 0px));
-      bottom: calc(0.75rem + var(--sa-bottom) + var(--tabbar-h));
-      max-width: calc(100vw - 1.5rem - var(--sa-left, 0px) - var(--sa-right, 0px));
+      left: 0;
+      right: 0;
+      bottom: calc(var(--sa-bottom) + var(--tabbar-h));
+      max-width: none;
+      width: auto;
+      padding: 0.3rem calc(0.9rem + var(--sa-right, 0px)) 0.3rem calc(0.9rem + var(--sa-left, 0px));
+      border-width: 1px 0 0;
+      border-radius: 0;
+      background: var(--bg-panel);
+      box-shadow: none;
     }
   }
   .coach.compact strong {

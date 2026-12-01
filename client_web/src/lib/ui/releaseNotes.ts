@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.134.0',
+    date: '2026-12-01',
+    sections: [
+      {
+        title: 'Polish',
+        items: [
+          "Svarog's Hammer and the Zmey's legend burn with a row of small flickering flames along the bottom instead of a few big blobs.",
+          'The lightning on the boss titles looks like real lightning: a jagged bolt with branches and a blue glow.',
+          'On a phone the onboarding hint sits as a thin strip on top of the bottom menu, so it no longer covers buttons while you scroll.',
+          'A village building that cannot be built yet says Locked and when it opens, instead of Lv 0 / 0.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.133.0',
     date: '2026-12-01',
     sections: [

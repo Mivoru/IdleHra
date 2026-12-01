@@ -50,22 +50,28 @@
         {#each over as i (i)}<i class="o" style:--i={i}></i>{/each}
       {/if}
       {#if fx === 'storm'}
-        <!-- Three forks of static: across the top, down the side, along the
-             bottom. Each flashes on its own clock, so the pattern never repeats
-             the same way twice in a row. -->
-        <svg class="bolt b0" viewBox="0 0 60 10" preserveAspectRatio="none">
-          <path class="halo" d="M0 6 L7 2 L11 7 L18 3 L22 8 L30 2 L35 6 L42 1 L47 7 L54 3 L60 5" />
-          <path class="core" d="M0 6 L7 2 L11 7 L18 3 L22 8 L30 2 L35 6 L42 1 L47 7 L54 3 L60 5" />
-          <path class="core thin" d="M22 8 L25 10 M42 1 L44 0" />
+        <!-- Three strikes: across the top, down the side, along the bottom.
+             Each is a real channel, not a zig-zag: a main stroke with many
+             small kinks (midpoint displacement, generated once and pasted),
+             branches that fork off it and twigs off those, each thinner and
+             dimmer, over a soft blue glow. Each flashes on its own clock. -->
+        <svg class="bolt b0" viewBox="0 0 120 16" preserveAspectRatio="none">
+          <path class="halo" d="M0 9 L3.8 9.7 L7.6 10.4 L11.3 11.5 L15 12.2 L18.7 10.7 L22.3 9.2 L26.2 9.2 L30 8.7 L33.8 7.8 L37.7 7.7 L41.7 8 L45.2 9.9 L49 10 L52.8 9.4 L56.1 7.1 L60 6.5 L63.2 8.9 L66.7 10.8 L70.6 11.8 L74 14 L78 13.1 L82 12.1 L86.2 12.3 L89.9 14.3 L92.8 11.4 L96.7 10.3 L100.5 9.2 L104.4 8.2 L108.3 8.5 L112.2 7.4 L116.1 7.2 L120 7" />
+          <path class="tw" d="M51.8 3.5 L54.2 2.5 L55.9 0.6 L58.5 0.6 L61 1.2 M74.6 16.1 L77.3 17.1 L80.2 16.7 L82.9 15.8 L85.8 16 M93.3 10.6 L95 11.1 L96.7 11.5 L97.3 13.2 L99.1 13.9" />
+          <path class="br" d="M45.2 9.9 L47.9 10 L49.9 8.1 L51.5 6.1 L51.8 3.5 L54 2.6 L56.4 2.5 L58.1 0.8 L60.4 0 M66.7 10.8 L69.4 10.6 L71.8 11.7 L72.4 14.4 L74.6 16.1 L77 17 L79.3 15.9 L81.7 15.7 L84 16 M86.2 12.3 L88.2 11.9 L90.1 12.8 L91.9 12 L93.3 10.6 L95.1 9.7 L96.9 8.8 L98.8 9.4 L100.7 10.1" />
+          <path class="core" d="M0 9 L3.8 9.7 L7.6 10.4 L11.3 11.5 L15 12.2 L18.7 10.7 L22.3 9.2 L26.2 9.2 L30 8.7 L33.8 7.8 L37.7 7.7 L41.7 8 L45.2 9.9 L49 10 L52.8 9.4 L56.1 7.1 L60 6.5 L63.2 8.9 L66.7 10.8 L70.6 11.8 L74 14 L78 13.1 L82 12.1 L86.2 12.3 L89.9 14.3 L92.8 11.4 L96.7 10.3 L100.5 9.2 L104.4 8.2 L108.3 8.5 L112.2 7.4 L116.1 7.2 L120 7" />
         </svg>
-        <svg class="bolt b1" viewBox="0 0 10 30" preserveAspectRatio="none">
-          <path class="halo" d="M6 0 L3 7 L7 10 L2 17 L6 20 L3 30" />
-          <path class="core" d="M6 0 L3 7 L7 10 L2 17 L6 20 L3 30" />
-          <path class="core thin" d="M7 10 L10 13 M2 17 L0 21" />
+        <svg class="bolt b1" viewBox="0 0 16 60" preserveAspectRatio="none">
+          <path class="halo" d="M9 0 L8 1.8 L7.1 3.7 L5.6 5 L3.9 6.3 L3.7 8.3 L2.8 10.1 L2.5 12.1 L1.7 14 L2.1 16 L2.3 17.9 L2.5 20 L1.8 21.9 L1.9 23.9 L2.4 25.9 L2 27.9 L1.4 29.8 L2.1 31.6 L1.9 33.6 L1.6 35.6 L1.8 37.5 L2.1 39.4 L2.8 41.3 L3.3 43.1 L4.1 44.9 L3.9 46.9 L4.2 48.9 L4.1 50.9 L3.7 52.8 L4.3 54.7 L5.2 56.5 L6.3 58.1 L7 60" />
+          <path class="tw" d="M5.9 13.6 L6.7 14.8 L6.5 16.3 L6.2 17.6 L5.3 18.7 M1.2 36.2 L0.4 37 L0.2 38.1 L0.4 39.2 L0 40.3" />
+          <path class="br" d="M3.7 8.3 L4.5 9.6 L4.5 11.1 L5.5 12.2 L5.9 13.6 L6.1 15.1 L7.1 16.2 L7.7 17.6 L7.5 19.1 M1.9 33.6 L1.9 34.3 L1.8 35 L1.4 35.5 L1.2 36.2 L1 36.8 L0.6 37.3 L0.5 38 L0 38.5" />
+          <path class="core" d="M9 0 L8 1.8 L7.1 3.7 L5.6 5 L3.9 6.3 L3.7 8.3 L2.8 10.1 L2.5 12.1 L1.7 14 L2.1 16 L2.3 17.9 L2.5 20 L1.8 21.9 L1.9 23.9 L2.4 25.9 L2 27.9 L1.4 29.8 L2.1 31.6 L1.9 33.6 L1.6 35.6 L1.8 37.5 L2.1 39.4 L2.8 41.3 L3.3 43.1 L4.1 44.9 L3.9 46.9 L4.2 48.9 L4.1 50.9 L3.7 52.8 L4.3 54.7 L5.2 56.5 L6.3 58.1 L7 60" />
         </svg>
-        <svg class="bolt b2" viewBox="0 0 60 10" preserveAspectRatio="none">
-          <path class="halo" d="M0 4 L6 8 L12 3 L17 7 L25 2 L29 8 L37 4 L43 9 L50 3 L60 6" />
-          <path class="core" d="M0 4 L6 8 L12 3 L17 7 L25 2 L29 8 L37 4 L43 9 L50 3 L60 6" />
+        <svg class="bolt b2" viewBox="0 0 120 16" preserveAspectRatio="none">
+          <path class="halo" d="M0 6 L3 8.6 L6.5 10.4 L10.3 11.9 L14.3 11.6 L18.1 10.9 L22.1 10.3 L25.5 12.3 L29.6 12.7 L33.5 12.9 L37.1 14.6 L40.9 14 L44.8 13.4 L48.5 12.6 L52.2 11.6 L56 11.9 L59.9 11.8 L63.7 10.5 L66.6 7.8 L70.6 7.1 L74.2 5.4 L78.1 4.8 L81.7 3 L85.8 2.4 L89.7 3.3 L93.7 2.6 L97.6 4 L100.8 6.5 L104.6 7.6 L108.6 7 L112.5 7.6 L116 9.8 L120 10" />
+          <path class="tw" d="M37.3 3.9 L39.2 1.5 L42.2 1.1 L45.1 0.8 L47.9 1.5 M49 4.1 L51.9 5.2 L54.7 4 L56.5 1.7 L58.8 0 M61.2 12.8 L64.4 13.8 L67.4 12.3 L69.2 9.7 L71.6 7.8" />
+          <path class="br" d="M29.6 12.7 L32.6 11.7 L35.1 9.8 L37.4 7.3 L37.3 3.9 L40.4 3.3 L43.4 3.9 L45.6 1.6 L48.3 0 M44.8 13.4 L45.1 10.8 L46.3 8.5 L48 6.5 L49 4.1 L51 2.4 L53.2 0.7 L55.7 -0.4 L58.4 0 M48.5 12.6 L51.8 11.5 L54.8 13.2 L57.9 11.7 L61.2 12.8 L64.5 14.1 L67.8 12.7 L71.1 13.6 L73.5 16" />
+          <path class="core" d="M0 6 L3 8.6 L6.5 10.4 L10.3 11.9 L14.3 11.6 L18.1 10.9 L22.1 10.3 L25.5 12.3 L29.6 12.7 L33.5 12.9 L37.1 14.6 L40.9 14 L44.8 13.4 L48.5 12.6 L52.2 11.6 L56 11.9 L59.9 11.8 L63.7 10.5 L66.6 7.8 L70.6 7.1 L74.2 5.4 L78.1 4.8 L81.7 3 L85.8 2.4 L89.7 3.3 L93.7 2.6 L97.6 4 L100.8 6.5 L104.6 7.6 L108.6 7 L112.5 7.6 L116 9.8 L120 10" />
         </svg>
       {:else if fx === 'serpent'}
         <!-- Now and then a small adder crawls along the bottom edge. -->
@@ -271,23 +277,43 @@
     transform-origin: 50% 100%;
     animation: title-flicker 1.4s ease-in-out infinite alternate;
   }
+  /* Modul: a ROW OF SMALL FLAMES along the bottom edge, not five big ones
+     (owner, 2026-12-01: "more, smaller, better spread"). Eight tongues
+     spaced evenly across the chip; their heights, lean and clocks break the
+     row up so it never reads as a comb. The odd ones stand a hair higher and
+     dimmer - a second row behind the first. Children start at 2 because the
+     glow is the first <i> in .under. */
   .fx-ember .u {
-    bottom: 30%;
-    left: calc(-4% + var(--i) * 21%);
-    width: max(0.95em, 22%);
-    height: calc(1.35em + var(--i) * 0.07em);
+    bottom: -0.08em;
+    left: calc(0.5% + var(--i) * 12.4%);
+    width: max(0.55em, 12%);
+    height: 1.25em;
     /* A tongue, not a dome: a pointed tip that leans, a wide base. */
     clip-path: polygon(52% 0, 62% 22%, 80% 45%, 96% 70%, 92% 92%, 75% 100%, 25% 100%, 8% 92%, 4% 70%, 22% 48%, 40% 30%, 44% 12%);
-    background: radial-gradient(ellipse 50% 100% at 50% 100%, #fff6c0 0%, #ffd04a 20%, #ff8a1a 45%, rgba(255, 60, 0, 0.75) 68%, rgba(255, 40, 0, 0) 92%);
+    background: radial-gradient(ellipse 60% 125% at 50% 100%, #fff6c0 0%, #ffd04a 24%, #ff8a1a 50%, rgba(255, 60, 0, 0.8) 74%, rgba(255, 40, 0, 0) 98%);
     transform-origin: 50% 100%;
     opacity: 0.9;
     animation: title-flame 0.8s ease-in-out infinite alternate;
-    animation-duration: calc(0.62s + var(--i) * 0.11s);
-    animation-delay: calc(var(--i) * -0.31s);
+    animation-duration: calc(0.55s + var(--i) * 0.07s);
+    animation-delay: calc(var(--i) * -0.37s);
+  }
+  .fx-ember .u:nth-child(odd) {
+    bottom: 0.1em;
+    height: 1em;
+    opacity: 0.7;
+  }
+  .fx-ember .u:nth-child(3n + 1) {
+    height: 1.5em;
+    /* The same tongue leaning the other way (a transform would be overwritten
+       by the flicker animation). */
+    clip-path: polygon(48% 0, 38% 22%, 20% 45%, 4% 70%, 8% 92%, 25% 100%, 75% 100%, 92% 92%, 96% 70%, 78% 48%, 60% 30%, 56% 12%);
+  }
+  .fx-ember .u:nth-child(4n + 2) {
+    height: 0.95em;
   }
   .fx-ember .o {
     bottom: 35%;
-    left: calc(12% + var(--i) * 23%);
+    left: calc(25% + var(--i) * 45%);
     width: 2px;
     height: 2px;
     border-radius: 50%;
@@ -443,16 +469,28 @@
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
+  /* The glow is the halo stroke blurred by a static drop-shadow - painted
+     once; only the bolt's opacity animates. */
+  .bolt {
+    filter: drop-shadow(0 0 2px var(--bolt-halo));
+  }
   .bolt .halo {
     stroke: var(--bolt-halo);
-    stroke-width: 3.2;
+    stroke-width: 3.5;
   }
   .bolt .core {
     stroke: var(--bolt);
-    stroke-width: 1.2;
+    stroke-width: 1.3;
   }
-  .bolt .thin {
+  .bolt .br {
+    stroke: var(--bolt);
     stroke-width: 0.8;
+    opacity: 0.85;
+  }
+  .bolt .tw {
+    stroke: var(--bolt);
+    stroke-width: 0.5;
+    opacity: 0.6;
   }
   .b0 {
     animation-duration: 1.7s;

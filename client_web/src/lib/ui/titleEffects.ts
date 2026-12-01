@@ -26,7 +26,7 @@ export type TitleEffect = (typeof TITLE_EFFECTS)[number];
  */
 export const FX_PIECES: Record<TitleEffect, { under: number; over: number }> = {
   gilded: { under: 0, over: 3 },
-  ember: { under: 5, over: 4 },
+  ember: { under: 8, over: 2 },
   frost: { under: 0, over: 6 },
   abyss: { under: 3, over: 4 },
   prism: { under: 0, over: 3 },

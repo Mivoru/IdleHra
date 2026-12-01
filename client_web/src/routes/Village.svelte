@@ -16,6 +16,7 @@
     absoluteMaxLevelFor,
     villageDurationLevelFor,
     TOWN_HALL_BUILDING_ID,
+    SHRINE_TOWN_HALL_LEVEL,
   } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
   import type { StateUpdate } from '../lib/net/protocol.generated';
@@ -140,7 +141,8 @@
   }
 
   /** "Maxed" only when nothing can raise it further; otherwise it is the Town Hall that caps it. */
-  function cappedLabel(buildingId: number, level: number): string {
+  function cappedLabel(buildingId: number, level: number, ceiling: number): string {
+    if (ceiling === 0) return `Opens at Town Hall ${SHRINE_TOWN_HALL_LEVEL}`;
     return level >= absoluteMaxLevelFor(buildingId) ? 'Maxed' : 'Town Hall cap';
   }
 
@@ -277,12 +279,17 @@
                   <Stopwatch size={12} label="Upgrade in progress" />
                 {/if}
                 <strong>{row.building.name}</strong>
-                <span class="lvl" data-testid="village-building-level">Lv {row.level} / {row.ceiling}</span>
+                <!-- Modul: a building whose ceiling is 0 (the Shrine before Town
+                     Hall 10) read "Lv 0 / 0" - a cap of zero looks like a bug.
+                     It says Locked, and the status says what opens it. -->
+                <span class="lvl" data-testid="village-building-level"
+                  >{row.ceiling === 0 ? 'Locked' : `Lv ${row.level} / ${row.ceiling}`}</span
+                >
               </span>
               {#if row.state === 'building'}
                 <span class="status">{pendingRemaining > 0 ? formatDuration(pendingRemaining) : 'finishing...'}</span>
               {:else if row.state === 'capped'}
-                <span class="status dim">{cappedLabel(row.building.id, row.level)}</span>
+                <span class="status dim">{cappedLabel(row.building.id, row.level, row.ceiling)}</span>
               {:else}
                 <button
                   type="button"

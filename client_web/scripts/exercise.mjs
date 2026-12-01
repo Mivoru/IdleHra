@@ -5855,7 +5855,7 @@ await go('Village');
     const pills = await page.locator('[data-testid="village-building-level"]').allInnerTexts();
     record(
       'every building row shows its level against its ceiling',
-      count > 0 && pills.length === count && pills.every((t) => /^Lv \d+ \/ \d+$/.test(t.trim())),
+      count > 0 && pills.length === count && pills.every((t) => /^(Lv \d+ \/ [1-9]\d*|Locked)$/.test(t.trim())),
       pills.slice(0, 3).join(', '),
     );
     const capped = page.locator('[data-testid="village-building"][data-state="capped"]');
