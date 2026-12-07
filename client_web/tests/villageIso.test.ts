@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depthOf, fits, stageOf, toGrid, toScreen, type Placement } from '../src/lib/village/iso';
+import { depthOf, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from '../src/lib/village/iso';
 
 const hall: Placement = { BuildingId: 9, X: 10, Y: 10, Size: 4 };
 const forge: Placement = { BuildingId: 1, X: 6, Y: 10, Size: 3 };
@@ -41,5 +41,32 @@ describe('village iso geometry', () => {
     expect(stageOf(10, 10)).toBe(4);
     expect(stageOf(3, 10)).toBe(2);
     expect(stageOf(25, 20)).toBe(4);
+  });
+});
+
+describe('paintOrder', () => {
+  const ids = (ps: Placement[]) => ps.map((p) => p.BuildingId);
+
+  it('draws a small hut beside a big hall after the hall, though its corner sum is smaller', () => {
+    const hall: Placement = { BuildingId: 9, X: 0, Y: 0, Size: 4 };
+    const hut: Placement = { BuildingId: 5, X: 4, Y: 0, Size: 1 };
+    expect(depthOf(hut)).toBeLessThan(depthOf(hall));
+    expect(ids(paintOrder([hut, hall]))).toEqual([9, 5]);
+    const below: Placement = { BuildingId: 7, X: 0, Y: 4, Size: 1 };
+    expect(ids(paintOrder([below, hall]))).toEqual([9, 7]);
+  });
+
+  it('keeps every building and orders the default-like layout back to front', () => {
+    const layout: Placement[] = [
+      { BuildingId: 9, X: 10, Y: 10, Size: 4 },
+      { BuildingId: 1, X: 6, Y: 10, Size: 3 },
+      { BuildingId: 2, X: 10, Y: 6, Size: 3 },
+      { BuildingId: 7, X: 15, Y: 15, Size: 2 },
+    ];
+    const order = ids(paintOrder(layout));
+    expect([...order].sort()).toEqual([1, 2, 7, 9]);
+    expect(order.indexOf(1)).toBeLessThan(order.indexOf(9));
+    expect(order.indexOf(2)).toBeLessThan(order.indexOf(9));
+    expect(order.indexOf(9)).toBeLessThan(order.indexOf(7));
   });
 });

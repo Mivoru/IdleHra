@@ -17,7 +17,7 @@
   import { queryKeys, fetchVillageLayout, saveVillageLayout } from '../net/rest';
   import { pushLocalNotice } from '../stores/game';
   import QueryError from '../ui/QueryError.svelte';
-  import { TILE_W, depthOf, fits, stageOf, toGrid, toScreen, type Placement } from './iso';
+  import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -102,7 +102,7 @@
     drawGround(ground);
     world.addChild(ground);
 
-    const sorted = [...placements].sort((a, b) => depthOf(a) - depthOf(b));
+    const sorted = paintOrder(placements);
     for (const p of sorted) {
       const level = levels[p.BuildingId] ?? 0;
       const stage = stageOf(level, maxLevels[p.BuildingId] ?? 20);

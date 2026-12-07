@@ -2478,6 +2478,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // Where the buildings stand on the village map - same file.
+            if (await TryHandleVillageLayoutAsync(context, requestPath))
+            {
+                return;
+            }
+
             // The Descent into Nav - see NetworkBroadcastSystem.Nav.cs (404 unless FOLKIDLE_NAV=on).
             if (await TryHandleNavAsync(context, requestPath))
             {

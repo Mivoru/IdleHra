@@ -3165,6 +3165,25 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("VillageInfrastructures");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.VillageLayoutPlacement", b =>
+                {
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BuildingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PlayerId", "BuildingId");
+
+                    b.ToTable("village_layout", (string)null);
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.VillageNewcomer", b =>
                 {
                     b.Property<long>("Id")

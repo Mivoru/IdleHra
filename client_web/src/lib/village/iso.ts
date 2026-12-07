@@ -44,11 +44,39 @@ export function fits(grid: number, layout: Placement[], moving: Placement): bool
 
 /**
  * Painter's order: a footprint further down the screen is drawn later. The
- * front corner of a footprint is (X + Size, Y + Size), so its sum orders
- * squares that never overlap - which the layout guarantees.
+ * front corner of a footprint is (X + Size, Y + Size), so its sum is the
+ * fallback order for footprints that never touch on screen.
  */
 export function depthOf(p: Placement): number {
   return p.X + p.Y + 2 * p.Size;
+}
+
+/** `a` lies wholly behind `b` along one grid axis while their spans on the other axis meet. */
+function behind(a: Placement, b: Placement): boolean {
+  const xMeet = a.X < b.X + b.Size && b.X < a.X + a.Size;
+  const yMeet = a.Y < b.Y + b.Size && b.Y < a.Y + a.Size;
+  return (a.X + a.Size <= b.X && yMeet) || (a.Y + a.Size <= b.Y && xMeet);
+}
+
+/**
+ * Modul: DRAW ORDER FOR MIXED FOOTPRINTS (2026-12-07 review). Sorting by the
+ * front-corner sum alone is wrong when sizes differ: a 1-tile hut right beside
+ * a 4-tile Town Hall (Hall at 0,0 size 4; hut at 4,0) has the smaller sum but
+ * stands IN FRONT of the Hall's right wall, so the Hall's sprite would cover
+ * it. Footprints that share a row or column are ordered by that axis instead
+ * (a topological sort over "behind" pairs); the sum only breaks the rest.
+ * Nine buildings make the O(n^2) pass free.
+ */
+export function paintOrder(placements: readonly Placement[]): Placement[] {
+  const rest = [...placements].sort((a, b) => depthOf(a) - depthOf(b) || a.BuildingId - b.BuildingId);
+  const out: Placement[] = [];
+  while (rest.length > 0) {
+    // The first footprint (in sum order) that nothing still undrawn stands behind of.
+    let i = rest.findIndex((p) => !rest.some((q) => q !== p && behind(q, p)));
+    if (i < 0) i = 0; // a cycle cannot happen on a legal layout; never stall on a bad one
+    out.push(rest.splice(i, 1)[0]);
+  }
+  return out;
 }
 
 /**

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -88,6 +89,78 @@ namespace FolkIdle.Server.Network
                 context.Response.Close();
             }
         }
+
+        // The village map (2026-12-07): GET the arrangement, POST a whole new one.
+        // VillageLayout checks it; a refusal answers 200 with a code and the map
+        // as it stands, so the editor can snap back.
+        private async Task<bool> TryHandleVillageLayoutAsync(HttpListenerContext context, string requestPath)
+        {
+            if (requestPath != "/api/v1/village/layout") return false;
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return true; }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                string method = context.Request.HttpMethod;
+                if (method == "GET")
+                {
+                    await WriteJsonAsync(context, VillageLayoutView(await VillageLayout.LoadAsync(db, playerId)));
+                    return true;
+                }
+                if (method != "POST") { context.Response.StatusCode = 405; return true; }
+
+                var layout = new Dictionary<int, (int X, int Y)>();
+                try
+                {
+                    string body = await ReadBodyAsync(context);
+                    using var parsed = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                    if (!parsed.RootElement.TryGetProperty("Placements", out var list) || list.ValueKind != JsonValueKind.Array)
+                    {
+                        context.Response.StatusCode = 400;
+                        return true;
+                    }
+                    foreach (var p in list.EnumerateArray())
+                    {
+                        int id = IntOf(p, "BuildingId");
+                        // A building twice is not a map; refuse it rather than keep either.
+                        if (!layout.TryAdd(id, (IntOf(p, "X"), IntOf(p, "Y"))))
+                        {
+                            await WriteJsonAsync(context, new { Refusal = "duplicate", Layout = VillageLayoutView(await VillageLayout.LoadAsync(db, playerId)) });
+                            return true;
+                        }
+                    }
+                }
+                catch (JsonException) { context.Response.StatusCode = 400; return true; }
+
+                string? refusal = await VillageLayout.SaveAsync(db, playerId, layout);
+                await WriteJsonAsync(context, new { Refusal = refusal, Layout = VillageLayoutView(await VillageLayout.LoadAsync(db, playerId)) });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Village layout error: {ex}");
+                context.Response.StatusCode = 500;
+                return true;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private static object VillageLayoutView(IReadOnlyDictionary<int, (int X, int Y)> layout) => new
+        {
+            GridSize = VillageLayout.GridSize,
+            Buildings = VillageLayout.BuildingIds.Select(id => new
+            {
+                BuildingId = id,
+                layout[id].X,
+                layout[id].Y,
+                Size = VillageLayout.FootprintOf(id),
+            }).ToList(),
+        };
 
         private static async Task<object> VillageBuildsViewAsync(FolkIdleDbContext db, long playerId)
         {
