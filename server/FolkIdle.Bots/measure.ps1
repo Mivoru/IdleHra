@@ -33,6 +33,13 @@ $env:FOLKIDLE_SIM_START_UTC = (Get-Date).ToUniversalTime().Date.AddHours(7).ToSt
 Remove-Item Env:FOLKIDLE_TICK_SPEED -ErrorAction SilentlyContinue
 $env:FOLKIDLE_VILLAGE_BUILDERS = $VillageBuilders; $env:FOLKIDLE_VILLAGE_QUEUE = $VillageQueue
 $env:FOLKIDLE_HTTP_PORT = "$Port"
+# Side-by-side runs must not share Redis: the login throttle and session keys
+# are per bot device id, and two runs started in the same second name their
+# bots alike - one run stalled for hours on 429s (2026-12-07). A Redis
+# database per port (0-15), emptied first.
+$redisDb = [Math]::Abs($Port - 8080) % 16
+docker exec folk-idle-redis redis-cli -n $redisDb FLUSHDB | Out-Null
+$env:REDIS_CONNECTION = "localhost:6379,defaultDatabase=$redisDb"
 # What this run was, for analyze-village.py (the bots write run.json themselves) and for whoever reads the folder later.
 @{ Mix = $Mix; Hours = $Hours; Seed = $Seed; Tag = $Tag; VillageBuilders = $VillageBuilders; VillageQueue = $VillageQueue; SimStartUtc = $env:FOLKIDLE_SIM_START_UTC } |
     ConvertTo-Json | Set-Content -Encoding utf8 "$out\village.json"
