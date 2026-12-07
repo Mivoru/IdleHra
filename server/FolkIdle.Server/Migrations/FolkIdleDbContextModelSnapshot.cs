@@ -3118,6 +3118,31 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("split_brain_incidents");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.VillageBuildQueueEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BuildingId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("QueuedAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId", "BuildingId")
+                        .IsUnique();
+
+                    b.ToTable("village_build_queue", (string)null);
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.VillageInfrastructure", b =>
                 {
                     b.Property<long>("PlayerId")

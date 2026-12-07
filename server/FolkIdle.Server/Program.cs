@@ -550,6 +550,12 @@ catch (Exception ex)
     Console.WriteLine($"Guild War unlock warm-up failed (the matchmaking pass will retry): {ex.Message}");
 }
 var villageManagementEngine = new VillageManagementEngine(serviceProvider, playerRegistry);
+// Builders and the build queue (2026-12-07): one builder and no queue unless
+// the flags say otherwise - the game as it was. See VillageBuilders.
+FolkIdle.Server.Domain.Progression.VillageBuilders.Configure(
+    Environment.GetEnvironmentVariable("FOLKIDLE_VILLAGE_BUILDERS"),
+    Environment.GetEnvironmentVariable("FOLKIDLE_VILLAGE_QUEUE"));
+Console.WriteLine($"Village: {FolkIdle.Server.Domain.Progression.VillageBuilders.Describe()}.");
 var guildMatchmakingEngine = new GuildMatchmakingEngine(serviceProvider);
 var legacyStoreEngine = new LegacyStoreEngine(serviceProvider, playerRegistry);
 var guildLogisticsDepotEngine = new GuildLogisticsDepotEngine(serviceProvider, playerRegistry);
@@ -692,6 +698,9 @@ missionProgressWorker.StartCron();
 var statSampler = new StatSampler(serviceProvider, playerRegistry);
 statSampler.StartCron();
 // Task 54: the level chest, one per five levels. Producers only enqueue.
+var villageBuildQueueWorker = new FolkIdle.Server.Domain.Progression.VillageBuildQueueWorker(serviceProvider, villageManagementEngine);
+if (simCrons == null) villageBuildQueueWorker.StartCron();
+else simCrons.Register("village-builds", FolkIdle.Server.Domain.Progression.VillageBuildQueueWorker.CyclePeriodMs, villageBuildQueueWorker.RunCycleAsync);
 var cosmeticGrantEngine = new CosmeticGrantEngine(serviceProvider, playerRegistry);
 if (simCrons == null) cosmeticGrantEngine.StartCron();
 else simCrons.Register("cosmetic-chests", 1000 * simCronScale, cosmeticGrantEngine.DrainOneCycleAsync);

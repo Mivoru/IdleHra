@@ -2472,6 +2472,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // Builders and the build queue - see NetworkBroadcastSystem.Village.cs.
+            if (await TryHandleVillageBuildsAsync(context, requestPath))
+            {
+                return;
+            }
+
             // The Descent into Nav - see NetworkBroadcastSystem.Nav.cs (404 unless FOLKIDLE_NAV=on).
             if (await TryHandleNavAsync(context, requestPath))
             {

@@ -70,6 +70,7 @@ namespace FolkIdle.Server.Models
         public DbSet<PlayerWardrobe> PlayerWardrobes { get; set; }
         public DbSet<Expedition> Expeditions { get; set; }
         public DbSet<NavProgress> NavProgress { get; set; }
+        public DbSet<VillageBuildQueueEntry> VillageBuildQueue { get; set; }
         public DbSet<PlayerLifetimeAchievement> PlayerLifetimeAchievements { get; set; }
         public DbSet<PlayerProductionRegistry> PlayerProductionRegistries { get; set; }
         public DbSet<PlayerChroniclePass> PlayerChroniclePasses { get; set; }
@@ -543,6 +544,13 @@ namespace FolkIdle.Server.Models
                 b.HasKey(c => new { c.PlayerId, c.DayKey, c.Action, c.Detail });
                 // The pruning delete walks by day.
                 b.HasIndex(c => c.DayKey);
+            });
+
+            modelBuilder.Entity<VillageBuildQueueEntry>(b =>
+            {
+                b.ToTable("village_build_queue");
+                b.HasKey(q => q.Id);
+                b.HasIndex(q => new { q.PlayerId, q.BuildingId }).IsUnique();
             });
 
             modelBuilder.Entity<NavProgress>(b =>
