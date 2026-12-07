@@ -3,21 +3,23 @@
   // village the list below shows: the server's layout (where each building
   // stands, /api/v1/village/layout), the snapshot's levels, and the builders'
   // running upgrades. Tap a building to jump to its row; "Arrange" lets the
-  // player drag buildings to other tiles and save. Buildings are grey-ish iso
-  // blocks until the painted art exists - the blocks are sized by footprint and
-  // grow with the four visual stages, so the map already reads correctly.
+  // player drag buildings to other tiles and save. A building with painted art
+  // (art.ts) is drawn as its sprite for the stage its level shows; the rest are
+  // coloured iso blocks sized by footprint that grow with the four stages, so
+  // the map reads correctly while the art lands one building at a time.
   //
   // PixiJS is imported inside onMount, so its ~450 kB is fetched only when
   // the Village screen opens, and nothing animates on a ticker: the map renders
   // when something changed (and once a second while an upgrade runs), which
   // keeps the main thread idle on a phone.
   import { onMount } from 'svelte';
-  import type { Application, Container, Graphics, FederatedPointerEvent } from 'pixi.js';
+  import type { Application, Container, Graphics, FederatedPointerEvent, Texture } from 'pixi.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { queryKeys, fetchVillageLayout, saveVillageLayout } from '../net/rest';
   import { pushLocalNotice } from '../stores/game';
   import QueryError from '../ui/QueryError.svelte';
   import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
+  import { VILLAGE_ART, artUrl } from './art';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -57,6 +59,28 @@
     5: 0x7a5c3a, 7: 0x6f7c8a, 8: 0x9c7f4f, 11: 0x6a7fc0,
   };
 
+  // Painted stages, loaded on first sight. Until a picture arrives (or if it
+  // fails) the building is drawn as its block, so the map never waits on art.
+  const textures = new Map<string, Texture | 'loading' | 'failed'>();
+  function textureFor(url: string): Texture | null {
+    const known = textures.get(url);
+    if (known && known !== 'loading' && known !== 'failed') return known;
+    if (!known && pixi) {
+      textures.set(url, 'loading');
+      const image = new Image();
+      image.src = url;
+      image
+        .decode()
+        .then(() => {
+          if (!pixi) return;
+          textures.set(url, pixi.Texture.from(image));
+          render();
+        })
+        .catch(() => textures.set(url, 'failed'));
+    }
+    return null;
+  }
+
   function shade(color: number, factor: number): number {
     const r = Math.min(255, Math.round(((color >> 16) & 255) * factor));
     const g = Math.min(255, Math.round(((color >> 8) & 255) * factor));
@@ -95,7 +119,7 @@
 
   function render() {
     if (!pixi || !app || !world) return;
-    const { Graphics: G, Text: T, Container: C } = pixi;
+    const { Graphics: G, Text: T, Container: C, Sprite: S } = pixi;
     world.removeChildren().forEach((child) => child.destroy({ children: true }));
 
     const ground = new G();
@@ -122,7 +146,27 @@
 
       const color = HUES[p.BuildingId] ?? 0x999999;
       const height = stage === 0 ? 0 : 14 + stage * 16 + p.Size * 6;
-      if (height > 0) {
+      const art = VILLAGE_ART[p.BuildingId];
+      const texture = art && stage !== 0 ? textureFor(artUrl(art, stage)) : null;
+      let spriteTop: number | null = null;
+      if (art && texture) {
+        // The block's volume stays as an invisible hit shape: a sprite's hit
+        // box is its whole frame, transparent corners included, which would
+        // steal taps meant for the neighbours behind it.
+        const ic = corners({ X: p.X + 0.18, Y: p.Y + 0.18, Size: p.Size - 0.36 });
+        g.poly([
+          ic.left.x, ic.left.y, ic.bottom.x, ic.bottom.y, ic.right.x, ic.right.y,
+          ic.right.x, ic.right.y - height * 1.6, ic.top.x, ic.top.y - height * 1.6, ic.left.x, ic.left.y - height * 1.6,
+        ]).fill({ color: 0x000000, alpha: 0.001 });
+        const sprite = new S(texture);
+        sprite.anchor.set(art.anchorX / art.width, art.anchorY / art.height);
+        const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
+        sprite.position.set(centre.x, centre.y);
+        sprite.eventMode = 'none';
+        if (moving) sprite.alpha = 0.8;
+        node.addChild(g, sprite);
+        spriteTop = centre.y - art.anchorY + (stage !== 0 ? art.tops[stage - 1] : 0);
+      } else if (height > 0) {
         // Inset the block from the footprint edge so neighbours read apart.
         const inset = 0.18;
         const ic = corners({ X: p.X + inset, Y: p.Y + inset, Size: p.Size - 2 * inset });
@@ -138,18 +182,22 @@
 
       // Scaffolding and a progress bar on a building under construction.
       const progress = building[p.BuildingId];
-      const topY = c.top.y - height;
+      const topY = spriteTop ?? c.top.y - height;
+      // Over a sprite the scaffolding needs its own layer: `g` holds the
+      // footprint, which must stay UNDER the painting.
+      const fx = spriteTop !== null ? new G() : g;
       if (progress !== undefined) {
         const poles = [c.left, c.bottom, c.right];
-        for (const pole of poles) g.moveTo(pole.x, pole.y).lineTo(pole.x, pole.y - height - 18);
-        g.moveTo(c.left.x, c.left.y - height - 10).lineTo(c.bottom.x, c.bottom.y - height - 10)
+        for (const pole of poles) fx.moveTo(pole.x, pole.y).lineTo(pole.x, pole.y - height - 18);
+        fx.moveTo(c.left.x, c.left.y - height - 10).lineTo(c.bottom.x, c.bottom.y - height - 10)
           .lineTo(c.right.x, c.right.y - height - 10);
-        g.stroke({ width: 3, color: 0xd9b26f });
+        fx.stroke({ width: 3, color: 0xd9b26f });
         const barW = TILE_W * 0.9;
-        g.roundRect(c.top.x - barW / 2, topY - 34, barW, 8, 4).fill({ color: 0x000000, alpha: 0.55 });
-        g.roundRect(c.top.x - barW / 2, topY - 34, barW * Math.max(0.03, progress), 8, 4).fill({ color: 0xf2c94c });
+        fx.roundRect(c.top.x - barW / 2, topY - 34, barW, 8, 4).fill({ color: 0x000000, alpha: 0.55 });
+        fx.roundRect(c.top.x - barW / 2, topY - 34, barW * Math.max(0.03, progress), 8, 4).fill({ color: 0xf2c94c });
       }
-      node.addChild(g);
+      if (!node.children.includes(g)) node.addChild(g);
+      if (fx !== g) node.addChild(fx);
 
       const label = new T({
         text: `${names[p.BuildingId] ?? p.BuildingId} ${level > 0 ? level : ''}`.trim(),
@@ -344,6 +392,8 @@
       disposed = true;
       observer?.disconnect();
       app?.destroy(true, { children: true });
+      for (const t of textures.values()) if (typeof t !== 'string') t.destroy(true);
+      textures.clear();
       app = null;
       world = null;
     };
