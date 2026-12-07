@@ -33,6 +33,7 @@
   import Stopwatch from '../lib/ui/Stopwatch.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
+  import VillageMap from '../lib/village/VillageMap.svelte';
 
 
 
@@ -245,6 +246,24 @@
     levelTotal = total;
   });
 
+  // What the map draws: the same levels and running upgrades as the list.
+  const mapLevels = $derived(
+    snap ? Object.fromEntries(BUILDINGS.map((b) => [b.id, levelOf(snap!, b.stateField)])) : {},
+  );
+  const mapMaxLevels = Object.fromEntries(BUILDINGS.map((b) => [b.id, absoluteMaxLevelFor(b.id)]));
+  const mapNames = Object.fromEntries(BUILDINGS.map((b) => [b.id, b.name]));
+  const mapBuilding = $derived(Object.fromEntries(active.map((a) => [a.BuildingId, progressOf(a)])));
+
+  /** A tap on the map is a tap on the building's row: bring it into view and mark it. */
+  function selectFromMap(buildingId: number) {
+    const row = document.querySelector<HTMLElement>(`[data-testid="village-building"][data-building-id="${buildingId}"]`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.remove('picked');
+    void row.offsetWidth;
+    row.classList.add('picked');
+  }
+
   function upgrade(buildingId: number) {
     const outcome = upgradeBuilding(buildingId);
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
@@ -342,6 +361,14 @@
           {/if}
         </div>
       {/if}
+
+      <VillageMap
+        levels={mapLevels}
+        maxLevels={mapMaxLevels}
+        names={mapNames}
+        building={mapBuilding}
+        onSelect={selectFromMap}
+      />
 
       {#if quote.isError && quote.data === undefined}
         <!-- Without the quote every cost reads "..." and nothing says why. -->
@@ -504,6 +531,18 @@
 <style>
   /* Modul: the build timer's own furniture. See the markup for why a line of
      text and a raw second count stopped being enough. */
+  .buildings :global(li.picked) {
+    animation: picked 1.6s ease-out;
+  }
+  @keyframes picked {
+    0%,
+    30% {
+      box-shadow: 0 0 0 2px var(--accent, #f2c94c);
+    }
+    100% {
+      box-shadow: 0 0 0 2px transparent;
+    }
+  }
   .queue {
     margin: 0.4rem 0 0.2rem;
     padding-left: 0;

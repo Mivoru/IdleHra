@@ -42,6 +42,7 @@ export const queryKeys = {
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
   villageBuilds: ['village', 'builds'] as const,
+  villageLayout: ['village', 'layout'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
   missions: ['meta', 'missions'] as const,
   chronicle: ['meta', 'chronicle'] as const,
@@ -1336,6 +1337,40 @@ export async function queueVillageBuild(buildingId: number): Promise<VillageQueu
 
 export async function unqueueVillageBuild(buildingId: number): Promise<VillageQueueAnswer | null> {
   return authedPost<VillageQueueAnswer>('/api/v1/village/queue/remove', { BuildingId: buildingId });
+}
+
+/** One building on the village map: top-left tile of a Size x Size footprint. */
+export interface VillagePlacement {
+  BuildingId: number;
+  X: number;
+  Y: number;
+  Size: number;
+}
+
+export interface VillageLayoutView {
+  GridSize: number;
+  Buildings: VillagePlacement[];
+}
+
+/**
+ * Modul: THE VILLAGE MAP (2026-12-07). Where each building stands is server
+ * state (VillageLayout): the grid size and every footprint come from here, so
+ * the client never keeps its own copy of either.
+ */
+export function fetchVillageLayout(): Promise<VillageLayoutView> {
+  return authedGet<VillageLayoutView>('/api/v1/village/layout');
+}
+
+/** Refusal: null, or out_of_bounds / overlap / incomplete / unknown_building / duplicate. */
+export interface VillageLayoutAnswer {
+  Refusal: string | null;
+  Layout: VillageLayoutView;
+}
+
+export async function saveVillageLayout(
+  placements: { BuildingId: number; X: number; Y: number }[],
+): Promise<VillageLayoutAnswer | null> {
+  return authedPost<VillageLayoutAnswer>('/api/v1/village/layout', { Placements: placements });
 }
 
 export function fetchAchievements(): Promise<AchievementEntry[]> {
