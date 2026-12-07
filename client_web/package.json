@@ -21,6 +21,7 @@
     "check:overlap": "node scripts/overlap-check.mjs",
     "check:touch": "node scripts/touch-check.mjs",
     "check:clipping": "node scripts/clipping-check.mjs",
+    "check:village-map": "node scripts/village-map-check.mjs",
     "check:perf": "node scripts/perf-check.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "screenshots:store": "node scripts/store-screenshots.mjs",

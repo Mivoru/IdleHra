@@ -191,6 +191,8 @@
       const [a, b] = [...pointers.values()];
       pinchStart = { distance: Math.hypot(a.x - b.x, a.y - b.y), scale: world.scale.x };
       panning = null;
+      // A pinch is never a tap, even when both fingers lift off one building.
+      travelled = Infinity;
       return;
     }
     if (!dragging) panning = { x: event.global.x, y: event.global.y };
@@ -227,7 +229,10 @@
   function onStageUp(event: FederatedPointerEvent) {
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinchStart = null;
-    panning = null;
+    // One finger left after a pinch keeps panning from where it is, instead of
+    // freezing the map until it lifts too.
+    const [left] = [...pointers.values()];
+    panning = left && !dragging ? { x: left.x, y: left.y } : null;
     if (dragging && draft) {
       const moved = draft.find((d) => d.BuildingId === dragging!.id);
       // A drop on an occupied or off-map spot goes back where it came from.

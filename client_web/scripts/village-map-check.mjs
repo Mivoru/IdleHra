@@ -1,0 +1,211 @@
+// Modul: THE VILLAGE MAP UNDER A FINGER (2026-12-07). The map is a canvas, so
+// none of the DOM geometry checkers can see into it, and the questions a phone
+// asks of it are about GESTURES: does a tap open a building, does a drag pan
+// instead of tapping, does a pinch zoom, does a dragged building land where the
+// finger left it and survive a reload. This drives real touch events through
+// CDP on a 390px touch viewport and asserts what the server stored.
+//
+// Round-trips: the layout it moves is saved back to what it found, so the
+// check passes the second time too. Dev box only (signs in as the dev fixture).
+import { chromium } from 'playwright';
+import { BASE, signIn, go } from './screens.mjs';
+
+const TILE_W = 128;
+const TILE_H = 64;
+const toScreen = (gx, gy) => ({ x: (gx - gy) * (TILE_W / 2), y: (gx + gy) * (TILE_H / 2) });
+
+const failures = [];
+const check = (ok, what) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+  deviceScaleFactor: 2,
+});
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+
+let layout = null;
+page.on('response', async (response) => {
+  if (response.url().endsWith('/api/v1/village/layout') && response.request().method() === 'GET') {
+    try {
+      layout = await response.json();
+    } catch {}
+  }
+});
+
+await signIn(page);
+await go(page, 'Village');
+const canvas = page.locator('[data-testid="village-map"] canvas');
+await canvas.waitFor({ timeout: 20000 });
+// The canvas resizes while the screen settles, which Playwright's stability
+// wait can read as "not stable" forever: scroll the wrapper by hand instead.
+async function bringMapIntoView() {
+  await page.evaluate(() => document.querySelector('[data-testid="village-map"]')?.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+}
+for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
+check(layout !== null && layout.Buildings?.length === 9, 'layout arrives with all nine buildings');
+if (!layout) {
+  await browser.close();
+  process.exit(1);
+}
+const original = layout.Buildings.map(({ BuildingId, X, Y }) => ({ BuildingId, X, Y }));
+
+await bringMapIntoView();
+const box = await canvas.boundingBox();
+
+// The view as fitView frames it (mirrors VillageMap.svelte).
+function view(placements) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of placements) {
+    const X = p.X - 1, Y = p.Y - 1, S = p.Size + 2;
+    minX = Math.min(minX, toScreen(X, Y + S).x);
+    maxX = Math.max(maxX, toScreen(X + S, Y).x);
+    minY = Math.min(minY, toScreen(X, Y).y - 150);
+    maxY = Math.max(maxY, toScreen(X + S, Y + S).y);
+  }
+  const scale = Math.max(0.15, Math.min(1.2, box.width / (maxX - minX), box.height / (maxY - minY)));
+  return { scale, ox: box.width / 2 - ((minX + maxX) / 2) * scale, oy: box.height / 2 - ((minY + maxY) / 2) * scale };
+}
+const v = view(layout.Buildings);
+/** Page coordinates of a grid point. */
+const at = (gx, gy) => {
+  const s = toScreen(gx, gy);
+  return { x: box.x + v.ox + s.x * v.scale, y: box.y + v.oy + s.y * v.scale };
+};
+/** The middle of a footprint's ground diamond: always on the building, whatever its height. */
+const centre = (p) => at(p.X + p.Size / 2, p.Y + p.Size / 2);
+
+const cdp = await context.newCDPSession(page);
+const touch = (type, points) =>
+  cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id, radiusX: 2, radiusY: 2, force: 1 })),
+  });
+async function drag(from, to, steps = 12) {
+  await touch('touchStart', [from]);
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+    await page.waitForTimeout(16);
+  }
+  await touch('touchEnd', []);
+  await page.waitForTimeout(150);
+}
+const pickedName = () =>
+  page.evaluate(() => document.querySelector('.picked')?.textContent?.trim().slice(0, 40) ?? null);
+// The app scrolls inside its own containers, not only the window: sum every scroller above the map.
+const scrollY = () =>
+  page.evaluate(() => {
+    let total = window.scrollY;
+    for (let el = document.querySelector('[data-testid="village-map"]'); el && el !== document.documentElement; el = el.parentElement) total += el.scrollTop;
+    return total;
+  });
+
+// 1. A tap on the Forge picks its row in the list below.
+const forge = layout.Buildings.find((b) => b.BuildingId === 1);
+await touch('touchStart', [centre(forge)]);
+await touch('touchEnd', []);
+await page.waitForTimeout(400);
+const picked = await pickedName();
+check(picked !== null && /forge/i.test(picked), `a tap on the Forge picks its row (picked: ${picked})`);
+
+// 2. A drag that starts on a building pans the map and picks nothing, and does not scroll the page.
+await bringMapIntoView();
+await page.waitForTimeout(1200); // let the .picked flash end
+// The tap scrolled the page to the Forge's row: measure the map again where it is now.
+Object.assign(box, await canvas.boundingBox());
+const before = await scrollY();
+await page.evaluate(() => document.querySelectorAll('.picked').forEach((e) => e.classList.remove('picked')));
+const inn = layout.Buildings.find((b) => b.BuildingId === 2);
+const innAt = centre(inn);
+await drag(innAt, { x: innAt.x + 60, y: innAt.y + 50 });
+check((await pickedName()) === null, 'a drag over a building is a pan, not a tap');
+const afterPan = await scrollY();
+check(Math.abs(afterPan - before) < 2, `panning the map does not scroll the page (${before} -> ${afterPan})`);
+
+// 3. Pinch out zooms in: the shot changes and nothing breaks.
+const shotBefore = await canvas.screenshot();
+const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+await touch('touchStart', [{ x: mid.x - 30, y: mid.y }, { x: mid.x + 30, y: mid.y }]);
+for (let i = 1; i <= 10; i++) {
+  await touch('touchMove', [{ x: mid.x - 30 - i * 8, y: mid.y }, { x: mid.x + 30 + i * 8, y: mid.y }]);
+  await page.waitForTimeout(16);
+}
+await touch('touchEnd', []);
+await page.waitForTimeout(300);
+check(Buffer.compare(shotBefore, await canvas.screenshot()) !== 0, 'a pinch changes the view');
+check((await pickedName()) === null, 'a pinch picks nothing');
+
+// Back to the framed view for the arrange step: a reload re-frames it.
+layout = null;
+await page.reload({ waitUntil: 'networkidle' });
+await go(page, 'Village');
+await canvas.waitFor({ timeout: 20000 });
+for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
+await bringMapIntoView();
+await page.waitForTimeout(500);
+Object.assign(box, await canvas.boundingBox());
+Object.assign(v, view(layout.Buildings));
+
+// Steps 4-6 change the stored layout; whatever happens, put back what was found.
+try {
+  // 4. Arrange: drag the Shrine two tiles along +X onto free ground and save.
+  await page.getByTestId('village-map-arrange').click();
+  const shrine = layout.Buildings.find((b) => b.BuildingId === 11);
+  const free = (x, y, size) =>
+    x >= 0 && y >= 0 && x + size <= layout.GridSize && y + size <= layout.GridSize &&
+    layout.Buildings.every((o) => o.BuildingId === 11 || x >= o.X + o.Size || o.X >= x + size || y >= o.Y + o.Size || o.Y >= y + size);
+  const target = [[-2, 0], [0, 2], [-3, 0], [0, 3], [2, 2]].map(([dx, dy]) => ({ X: shrine.X + dx, Y: shrine.Y + dy }))
+    .find((t) => free(t.X, t.Y, shrine.Size));
+  check(Boolean(target), 'a free spot near the Shrine exists');
+  await drag(centre(shrine), centre({ ...shrine, ...target }), 16);
+  await page.getByTestId('village-map-save').click();
+  await page.waitForTimeout(800);
+
+  // 5. The move survives a reload: the server stored it.
+  layout = null;
+  await page.reload({ waitUntil: 'networkidle' });
+  await go(page, 'Village');
+  for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
+  const moved = layout?.Buildings.find((b) => b.BuildingId === 11);
+  check(moved?.X === target?.X && moved?.Y === target?.Y, `the dragged Shrine is stored at ${target?.X},${target?.Y} (got ${moved?.X},${moved?.Y})`);
+
+  // 6. A drop onto the Town Hall snaps back and saves nothing new.
+  await canvas.waitFor({ timeout: 20000 });
+  await bringMapIntoView();
+  await page.waitForTimeout(500);
+  Object.assign(box, await canvas.boundingBox());
+  Object.assign(v, view(layout.Buildings));
+  await page.getByTestId('village-map-arrange').click();
+  const hall = layout.Buildings.find((b) => b.BuildingId === 9);
+  await drag(centre(moved), centre(hall), 16);
+  await page.getByTestId('village-map-save').click();
+  await page.waitForTimeout(800);
+  layout = null;
+  await page.reload({ waitUntil: 'networkidle' });
+  await go(page, 'Village');
+  for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
+  const after = layout?.Buildings.find((b) => b.BuildingId === 11);
+  check(after?.X === moved?.X && after?.Y === moved?.Y, 'a drop on the Town Hall snaps back');
+} finally {
+  // Restore what was found, through the same endpoint the client uses.
+  const restored = await page.evaluate(async (placements) => {
+    const { saveVillageLayout } = await import('/src/lib/net/rest.ts');
+    const answer = await saveVillageLayout(placements);
+    return answer?.Refusal ?? 'ok';
+  }, original);
+  check(restored === 'ok', `original layout restored (${restored})`);
+}
+
+check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+await page.screenshot({ path: process.env.VILLAGE_SHOT ?? 'village-map-check.png' });
+await browser.close();
+console.log(failures.length === 0 ? 'village map: all checks passed' : `village map: ${failures.length} failed`);
+process.exit(failures.length === 0 ? 0 : 1);
