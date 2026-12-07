@@ -290,7 +290,10 @@ namespace FolkIdle.Bots
                 int id = b.Int("BuildingId");
                 int level = b.Int("CurrentLevel");
                 if (_buildingSentAt.TryGetValue(id, out double sentAt) && Now - sentAt < 0.25) continue;
-                if (busy.Contains(id) || queued.Contains(id)) continue;
+                // A queued building stays an option: it can still be the one
+                // the bot gathers for (WantMaterial below), or the queue would
+                // stop the bot gathering - the worker starts it once it is paid for.
+                if (busy.Contains(id)) continue;
                 // Modul: THE QUOTE PRICES A LEVEL THE SERVER WILL NOT BUILD
                 // (measurement 2026-11-21). /village/quote lists every building's
                 // next level, including Town Hall 6 and the Workshop 6 past
@@ -321,6 +324,7 @@ namespace FolkIdle.Bots
             foreach (var o in options.OrderBy(o => o.Rank).ThenBy(o => o.Id))
             {
                 if (free <= 0 && queueRoom <= 0) break;
+                if (queued.Contains(o.Id)) continue;
                 if (free > 0 && o.Rank <= wanted.Rank + 1 && Affordable(o.Lines))
                 {
                     free--;
