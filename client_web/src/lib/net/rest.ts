@@ -41,6 +41,7 @@ export const queryKeys = {
   achievements: ['meta', 'achievements'] as const,
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
+  villageBuilds: ['village', 'builds'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
   missions: ['meta', 'missions'] as const,
   chronicle: ['meta', 'chronicle'] as const,
@@ -1285,6 +1286,56 @@ export interface VillageQuoteBuilding {
  */
 export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[] }> {
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
+}
+
+/** An upgrade a builder is working on (VillageInfrastructures). */
+export interface VillageActiveBuild {
+  BuildingId: number;
+  TargetLevel: number;
+  CompletesAtEpoch: number;
+  DurationSeconds: number;
+}
+
+/** A planned upgrade waiting for a builder; nothing is paid until one starts it. */
+export interface VillageQueuedBuild {
+  BuildingId: number;
+  TargetLevel: number;
+  QueuedAtEpoch: number;
+}
+
+export interface VillageBuilds {
+  NowEpoch: number;
+  Builders: number;
+  /** The Town Hall level that adds a builder, or 0. */
+  NextBuilderAtTownHall: number;
+  QueueEnabled: boolean;
+  QueueCapacity: number;
+  Active: VillageActiveBuild[];
+  Queue: VillageQueuedBuild[];
+}
+
+/**
+ * Modul: WHAT THE BUILDERS ARE DOING (2026-12-07). Its own endpoint, not the
+ * quote: the quote prices the next level of every building, this is what is
+ * running and what is planned. The snapshot still carries one pending upgrade
+ * for the in-tick completion; with more builders it is only the last of them.
+ */
+export function fetchVillageBuilds(): Promise<VillageBuilds> {
+  return authedGet<VillageBuilds>('/api/v1/village/builds');
+}
+
+/** Refusal is null on success, or a reason code (queue_full, already_queued, maxed, upgrading, queue_disabled). */
+export interface VillageQueueAnswer {
+  Refusal: string | null;
+  Builds: VillageBuilds;
+}
+
+export async function queueVillageBuild(buildingId: number): Promise<VillageQueueAnswer | null> {
+  return authedPost<VillageQueueAnswer>('/api/v1/village/queue', { BuildingId: buildingId });
+}
+
+export async function unqueueVillageBuild(buildingId: number): Promise<VillageQueueAnswer | null> {
+  return authedPost<VillageQueueAnswer>('/api/v1/village/queue/remove', { BuildingId: buildingId });
 }
 
 export function fetchAchievements(): Promise<AchievementEntry[]> {

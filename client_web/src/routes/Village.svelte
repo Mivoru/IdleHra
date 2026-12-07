@@ -2,9 +2,17 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { play } from '../lib/ui/audio';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { playerState, pushLocalNotice } from '../lib/stores/game';
-  import { queryKeys, fetchVillageQuote, type VillageQuoteLine } from '../lib/net/rest';
+  import {
+    queryKeys,
+    fetchVillageQuote,
+    fetchVillageBuilds,
+    queueVillageBuild,
+    unqueueVillageBuild,
+    type VillageQuoteLine,
+    type VillageActiveBuild,
+  } from '../lib/net/rest';
   import { prettifyBaseId } from '../lib/net/content';
   import {
     BUILDINGS,
@@ -43,6 +51,19 @@
     queryFn: fetchVillageQuote,
     enabled: levelSignature !== '',
     refetchInterval: 20_000,
+  }));
+
+  // Modul: WHAT THE BUILDERS ARE DOING (2026-12-07). The snapshot carries one
+  // pending upgrade - enough when the village had one builder, and still what
+  // the tick completes in memory - so with more builders and a queue the list
+  // comes from /api/v1/village/builds. Same key as the quote, so a finished or
+  // started upgrade asks again; the interval catches the queue's own starts.
+  const queryClient = useQueryClient();
+  const builds = createQuery(() => ({
+    queryKey: [...queryKeys.villageBuilds, levelSignature] as const,
+    queryFn: fetchVillageBuilds,
+    enabled: levelSignature !== '',
+    refetchInterval: 15_000,
   }));
 
   function linesFor(buildingId: number): VillageQuoteLine[] | null {
@@ -99,7 +120,55 @@
     return () => clearInterval(timer);
   });
 
-  const pendingRemaining = $derived(Math.max(0, pendingUntil - nowSeconds));
+
+  // Before the first builds answer the snapshot's one pending upgrade stands
+  // in, so the screen never shows a free builder that is not.
+  const active = $derived.by((): VillageActiveBuild[] => {
+    if (builds.data) return builds.data.Active;
+    if (pendingId === 0) return [];
+    return [{ BuildingId: pendingId, TargetLevel: 0, CompletesAtEpoch: pendingUntil, DurationSeconds: pendingTotal }];
+  });
+  const builders = $derived(builds.data?.Builders ?? 1);
+  const freeBuilders = $derived(Math.max(0, builders - active.length));
+  const queueOn = $derived(builds.data?.QueueEnabled ?? false);
+  const queue = $derived(builds.data?.Queue ?? []);
+  const queueFull = $derived(queue.length >= (builds.data?.QueueCapacity ?? 0));
+
+  function activeOf(buildingId: number): VillageActiveBuild | undefined {
+    return active.find((a) => a.BuildingId === buildingId);
+  }
+
+  function remainingOf(build: VillageActiveBuild): number {
+    return Math.max(0, build.CompletesAtEpoch - nowSeconds);
+  }
+
+  function progressOf(build: VillageActiveBuild): number {
+    return build.DurationSeconds > 0
+      ? Math.max(0, Math.min(1, (build.DurationSeconds - remainingOf(build)) / build.DurationSeconds))
+      : 0;
+  }
+
+  function nameOf(buildingId: number): string {
+    return BUILDINGS.find((b) => b.id === buildingId)?.name ?? `building ${buildingId}`;
+  }
+
+  const QUEUE_REFUSALS: Record<string, string> = {
+    queue_full: 'The build queue is full.',
+    already_queued: 'That building is already queued.',
+    upgrading: 'That building is already being upgraded.',
+    maxed: 'That building is maxed.',
+    queue_disabled: 'There is no build queue.',
+  };
+
+  async function changeQueue(buildingId: number, add: boolean) {
+    try {
+      const answer = add ? await queueVillageBuild(buildingId) : await unqueueVillageBuild(buildingId);
+      if (answer?.Refusal) pushLocalNotice(QUEUE_REFUSALS[answer.Refusal] ?? 'The queue did not change.', 'error');
+    } catch {
+      pushLocalNotice('The queue did not change - try again.', 'error');
+    }
+    await queryClient.invalidateQueries({ queryKey: queryKeys.villageBuilds });
+  }
 
   // Modul: THE BAR NEEDS A START, AND THE WIRE ONLY CARRIES THE END.
   //
@@ -119,9 +188,6 @@
     pendingBuilding && snap
       ? villageUpgradeDurationSeconds(villageDurationLevelFor(pendingBuilding.id, levelOf(snap, pendingBuilding.stateField)))
       : 0,
-  );
-  const pendingProgress = $derived(
-    pendingTotal > 0 ? Math.max(0, Math.min(1, (pendingTotal - pendingRemaining) / pendingTotal)) : 0,
   );
 
   // Modul: AFFORDABLE FIRST (task 103). The list was in a fixed order with a
@@ -154,7 +220,7 @@
       const lines = linesFor(building.id);
       const missing = shortfall(lines);
       const state: RowState =
-        building.id === pendingId
+        activeOf(building.id) !== undefined
           ? 'building'
           : blocked !== null
             ? 'capped'
@@ -227,28 +293,53 @@
            not in it - so a player could never check a price against the row.
            Each cost line below says what is held of it instead. -->
 
-      {#if pendingId !== 0}
-        <!-- Modul: A BUILD TIMER HAS TO LOOK LIKE ONE.
-             This was a line of text and a raw second count, which was almost
-             readable while every upgrade took thirty seconds and is not now
-             that the top one takes three and a half hours - "12667s left" is
-             not a time anybody reads. A stopwatch, a real duration and a bar
-             that visibly fills are what say "this is running, come back". -->
-        <div class="pending" role="status">
-          <p class="pending-line">
-            <Stopwatch size={14} />
-            Upgrading <strong>{pendingBuilding?.name ?? `building ${pendingId}`}</strong>
-            &middot; {pendingRemaining > 0 ? `${formatDuration(pendingRemaining)} left` : 'finishing...'}
-          </p>
-          <div
-            class="progress"
-            role="progressbar"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow={Math.round(pendingProgress * 100)}
-          >
-            <div class="progress-fill" style="width: {pendingProgress * 100}%"></div>
-          </div>
+      <!-- Modul: A BUILD TIMER HAS TO LOOK LIKE ONE.
+           This was a line of text and a raw second count, which was almost
+           readable while every upgrade took thirty seconds and is not now
+           that the top one takes three and a half hours - "12667s left" is
+           not a time anybody reads. A stopwatch, a real duration and a bar
+           that visibly fills are what say "this is running, come back".
+           With builders (2026-12-07) there is one bar per running upgrade,
+           and the queue is listed under them. -->
+      {#if active.length > 0 || builders > 1 || queue.length > 0}
+        <div class="pending" role="status" data-testid="village-builders">
+          {#if builders > 1 || queueOn}
+            <p class="pending-line dim tiny">
+              Builders: {active.length} of {builders} at work{#if builds.data?.NextBuilderAtTownHall}
+                &middot; another at Town Hall {builds.data.NextBuilderAtTownHall}{/if}
+            </p>
+          {/if}
+          {#each active as build (build.BuildingId)}
+            <p class="pending-line" data-testid="village-active-build" data-building-id={build.BuildingId}>
+              <Stopwatch size={14} />
+              Upgrading <strong>{nameOf(build.BuildingId)}</strong>
+              &middot; {remainingOf(build) > 0 ? `${formatDuration(remainingOf(build))} left` : 'finishing...'}
+            </p>
+            <div
+              class="progress"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={Math.round(progressOf(build) * 100)}
+            >
+              <div class="progress-fill" style="width: {progressOf(build) * 100}%"></div>
+            </div>
+          {/each}
+          {#if queue.length > 0}
+            <!-- Nothing is paid while queued: a builder takes the price when it starts. -->
+            <ol class="queue tiny" data-testid="village-queue">
+              {#each queue as entry, index (entry.BuildingId)}
+                <li data-building-id={entry.BuildingId}>
+                  <span>{index + 1}. {nameOf(entry.BuildingId)} to {entry.TargetLevel}</span>
+                  {#if shortfall(linesFor(entry.BuildingId))}
+                    <span class="dim">waits for materials</span>
+                  {/if}
+                  <button type="button" class="link" onclick={() => changeQueue(entry.BuildingId, false)}>Remove</button>
+                </li>
+              {/each}
+            </ol>
+            <p class="dim tiny">A queued upgrade starts by itself when a builder is free and you can pay for it.</p>
+          {/if}
         </div>
       {/if}
 
@@ -287,18 +378,37 @@
                 >
               </span>
               {#if row.state === 'building'}
-                <span class="status">{pendingRemaining > 0 ? formatDuration(pendingRemaining) : 'finishing...'}</span>
+                {@const build = activeOf(row.building.id)}
+                <span class="status"
+                  >{build && remainingOf(build) > 0 ? formatDuration(remainingOf(build)) : 'finishing...'}</span
+                >
+              {:else if row.state !== 'capped' && queue.some((q) => q.BuildingId === row.building.id)}
+                <span class="status dim">Queued</span>
+              {:else if row.state !== 'capped' && freeBuilders === 0 && queueOn}
+                <!-- Every builder busy: plan it. Allowed while short of
+                     materials too - it waits in the queue until they are in. -->
+                <button
+                  type="button"
+                  class="upgrade"
+                  disabled={queueFull}
+                  title={queueFull ? 'The build queue is full' : 'Start this when a builder is free'}
+                  onclick={() => changeQueue(row.building.id, true)}
+                >
+                  Queue
+                </button>
               {:else if row.state === 'capped'}
                 <span class="status dim">{cappedLabel(row.building.id, row.level, row.ceiling)}</span>
               {:else}
                 <button
                   type="button"
                   class="upgrade"
-                  data-guide={row.state === 'ready' && pendingId === 0 ? 'village-upgrade' : undefined}
-                  class:primary={row.state === 'ready' && pendingId === 0}
-                  disabled={pendingId !== 0 || row.state !== 'ready'}
-                  title={pendingId !== 0
-                    ? 'Another upgrade is already in progress'
+                  data-guide={row.state === 'ready' && freeBuilders > 0 ? 'village-upgrade' : undefined}
+                  class:primary={row.state === 'ready' && freeBuilders > 0}
+                  disabled={freeBuilders === 0 || row.state !== 'ready'}
+                  title={freeBuilders === 0
+                    ? builders > 1
+                      ? 'Every builder is busy'
+                      : 'Another upgrade is already in progress'
                     : (row.missing ?? 'Upgrade to the next level')}
                   onclick={() => upgrade(row.building.id)}
                 >
@@ -331,7 +441,11 @@
               {#if row.blocked === null && row.state !== 'building'}
                 <DisabledReason
                   text={row.missing ??
-                    (pendingId !== 0 ? 'Another upgrade is already in progress.' : null)}
+                    (freeBuilders === 0 && !queueOn
+                      ? builders > 1
+                        ? 'Every builder is busy.'
+                        : 'Another upgrade is already in progress.'
+                      : null)}
                 />
               {/if}
             </span>
@@ -390,6 +504,22 @@
 <style>
   /* Modul: the build timer's own furniture. See the markup for why a line of
      text and a raw second count stopped being enough. */
+  .queue {
+    margin: 0.4rem 0 0.2rem;
+    padding-left: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .queue li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .queue .link {
+    margin-left: auto;
+  }
   .pending {
     display: grid;
     gap: 0.35rem;

@@ -72,7 +72,7 @@ namespace FolkIdle.Server.Network
                 using (var scope = _serviceProvider.CreateScope())
                 {
                     var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
-                    if (refusal != null) context.Response.StatusCode = 409;
+                    // 200 either way: a refusal is an answer the screen shows, not a failed request.
                     await WriteJsonAsync(context, new { Refusal = refusal, Builds = await VillageBuildsViewAsync(db, playerId) });
                 }
                 return true;

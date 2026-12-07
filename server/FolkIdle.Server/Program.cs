@@ -496,7 +496,15 @@ var broadcastLatencyProfiler = new BroadcastLatencyProfiler();
 // and the pod is killed and restarted in an infinite loop. The wildcard
 // bind still accepts loopback connections too, so this is not a regression
 // for local, non-containerized development.
-var networkSystem = new NetworkBroadcastSystem(serviceProvider, jwtSecretKey, "http://+:8080/");
+// FOLKIDLE_HTTP_PORT (default 8080) exists so several bot measurements can
+// run side by side on one machine (measure.ps1 -Port). Production and the
+// container keep 8080; Caddy proxies to it.
+// Another port binds localhost only: Windows lets a non-admin process listen
+// on "http://+:" only where a URL reservation exists, which is 8080 here.
+string httpPrefix = int.TryParse(Environment.GetEnvironmentVariable("FOLKIDLE_HTTP_PORT"), out int portFlag) && portFlag > 0 && portFlag < 65536 && portFlag != 8080
+    ? $"http://localhost:{portFlag}/"
+    : "http://+:8080/";
+var networkSystem = new NetworkBroadcastSystem(serviceProvider, jwtSecretKey, httpPrefix);
 var lootEngine = new LootTableEngine();
 var checkpointManager = new StateCheckpointManager(serviceProvider);
 var playerRegistry = new PlayerSessionRegistry();
