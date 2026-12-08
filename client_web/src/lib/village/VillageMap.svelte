@@ -293,8 +293,13 @@
 
   function noteLevels() {
     if (seenLevels) {
+      // Modul: only a building whose level was ALREADY KNOWN can rise. The
+      // levels arrive after the first render, and counting an unseen building
+      // as level 0 played the burst on all nine every time the screen opened
+      // (measured: 55% of a 4x-throttled main thread for the first 12 s).
       for (const [id, level] of Object.entries(levels)) {
-        if (level > (seenLevels[Number(id)] ?? 0) && !reducedMotion) celebrating.set(Number(id), performance.now());
+        const seen = seenLevels[Number(id)];
+        if (seen !== undefined && level > seen && !reducedMotion) celebrating.set(Number(id), performance.now());
       }
     }
     seenLevels = { ...levels };
