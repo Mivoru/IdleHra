@@ -1199,14 +1199,18 @@ async function forgeTab(name) {
   }
 }
 
+}
+
 // --- market ------------------------------------------------------------------
 // Every price-history request the market makes, for the cancel round-trip
 // below: the history query is cached for a minute, so the piece it picks may
 // not ask again - the earlier request for the same piece names it instead.
+// Modul: registered OUTSIDE every want() gate. It used to sit inside the forge
+// section, so EXERCISE_ONLY=market never recorded a request and the cancel
+// round-trip failed with "could not price the picked piece" on a working game.
 page.on('request', (r) => {
   if (r.url().includes('/api/v1/market/history')) marketHistoryUrls.push(r.url());
 });
-}
 if (want('market')) {
 await go('Market');
 {

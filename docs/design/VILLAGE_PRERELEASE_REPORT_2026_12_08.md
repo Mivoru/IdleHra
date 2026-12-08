@@ -55,10 +55,10 @@ regression; cards / decor / paths each with their own checks.
    side-by-side summary. Needs Docker up and the PC idle. It stops only processes
    started from `IdleHra-cards` / `IdleHra-vbuild`.
 2. **Market** "a listing can be cancelled back into the chest - could not price the
-   picked piece": read in the check (`exercise.mjs` ~1318) - the price comes from the
-   last `/market/history` request, and the message means none was made after the
-   click (most likely the history was already cached). Looks like a check fault, not
-   a game fault; the overnight run compares it with main.
+   picked piece": CHECK FAULT, fixed. The `/market/history` request listener sat
+   inside the `want('forge')` block of `exercise.mjs`, so a section-by-section run
+   (`EXERCISE_ONLY=market`) never registered it and the step had no piece to price.
+   The listener is now outside every gate. Same defect on main; not a game fault.
 3. `check:overlap` (and optionally `check:perf`, `check:clipping`).
 4. **Builders + queue on a test stack** (flags on): script ready at
    `%TEMP%\claude\s\843379367987\scratchpad\builders-e2e.mjs` (two builds at once,
@@ -83,7 +83,6 @@ paths and event decorations.
 
 ## Known issues
 
-- Market exercise step above (unconfirmed on main).
 - Cosmetic (no repaint planned): Forge stage 1 richer than stage 2, Mine stages
   alike.
 - During a live event its milestone decoration is listed with its goal ("Beat the
