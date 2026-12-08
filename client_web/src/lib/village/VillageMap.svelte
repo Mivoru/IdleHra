@@ -169,6 +169,8 @@
   let buildingLayer: Container | null = null;
   let frontLayer: Container | null = null;
   let fxLayer: Container | null = null;
+  let smokeLayer: Container | null = null;
+  let strokeLayer: Container | null = null;
   /** Names and timers, above every building and tree, so no roof hides one. */
   let labelLayer: Container | null = null;
   let envKey = '';
@@ -183,24 +185,84 @@
   // Painted stages, loaded on first sight. Until a picture arrives (or if it
   // fails) the building is drawn as its block, so the map never waits on art.
   const textures = new Map<string, Texture | 'loading' | 'failed'>();
+  const loads = new Map<string, Promise<void>>();
+  function requestTexture(url: string): Promise<void> {
+    const known = loads.get(url);
+    if (known) return known;
+    textures.set(url, 'loading');
+    const image = new Image();
+    image.src = url;
+    const load = image
+      .decode()
+      .then(() => {
+        if (!pixi) return;
+        textures.set(url, pixi.Texture.from(image));
+        envKey = '';
+        if (shown) render();
+      })
+      .catch(() => {
+        textures.set(url, 'failed');
+      });
+    loads.set(url, load);
+    return load;
+  }
   function textureFor(url: string): Texture | null {
     const known = textures.get(url);
     if (known && known !== 'loading' && known !== 'failed') return known;
-    if (!known && pixi) {
-      textures.set(url, 'loading');
-      const image = new Image();
-      image.src = url;
-      image
-        .decode()
-        .then(() => {
-          if (!pixi) return;
-          textures.set(url, pixi.Texture.from(image));
-          envKey = '';
-          render();
-        })
-        .catch(() => textures.set(url, 'failed'));
+    if (!known && pixi) void requestTexture(url);
+    return null;
+  }
+
+  /**
+   * A building's painting for `stage`; while that one is still loading (a
+   * level-up crossed into a new look), the nearest stage already loaded, so
+   * the building never drops to a placeholder block for a frame.
+   */
+  function stageTexture(art: (typeof VILLAGE_ART)[number], stage: 1 | 2 | 3 | 4): Texture | null {
+    const wanted = textureFor(artUrl(art, stage));
+    if (wanted) return wanted;
+    for (const s of [stage - 1, stage + 1, stage - 2, stage + 2, stage - 3, stage + 3]) {
+      if (s < 1 || s > 4) continue;
+      const t = textures.get(artUrl(art, s as 1 | 2 | 3 | 4));
+      if (t && t !== 'loading' && t !== 'failed') return t;
     }
     return null;
+  }
+
+  // Modul: NO PLACEHOLDER FLASH (task 139, 2026-12-08). The map used to draw
+  // its first frames before any painting had loaded, so opening Village showed
+  // coloured blocks and cone trees for a moment - the owner's first complaint.
+  // Nothing is drawn now until every texture the current layout needs has
+  // decoded (or REVEAL_CAP_MS passes, so a missing file never blanks the map),
+  // and the canvas fades in over the wood-green backdrop. The silhouettes
+  // remain only for art that failed or a stage the layout did not need yet.
+  const REVEAL_CAP_MS = 5000;
+  let shown = $state(false);
+  let revealing = false;
+  // Silhouettes drawn since the map was shown, on the wrapper as
+  // data-placeholders: opening the screen must leave it at 0
+  // (check:village-map reads it). Not $state - render() writes it.
+  let placeholders = 0;
+  function texturesNeeded(): string[] {
+    const urls = new Set<string>([ENV_ART.grass]);
+    for (const d of [...decor.back, ...decor.front]) urls.add(ENV_ART.decor[d.kind].url);
+    for (const p of placements) {
+      const art = VILLAGE_ART[p.BuildingId];
+      if (!art) continue;
+      const stage = stageOf(levels[p.BuildingId] ?? 0, art.visualMax ?? maxLevels[p.BuildingId] ?? 20);
+      if (stage !== 0) urls.add(artUrl(art, stage));
+    }
+    for (const piece of decorQuery.data?.Pieces ?? []) {
+      if (piece.X !== null && DECOR_ART[piece.Kind]) urls.add(decorArtUrl(piece.Kind));
+    }
+    return [...urls];
+  }
+  async function reveal(cap: Promise<void>) {
+    await Promise.race([Promise.all(texturesNeeded().map(requestTexture)), cap]);
+    if (!app || shown) return;
+    shown = true;
+    envKey = '';
+    render();
   }
 
   function shade(color: number, factor: number): number {
@@ -242,7 +304,7 @@
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${editing || decorating}|${hasPlayerPaths}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}|${textures.size}`;
+    const key = `${grid}|${editing || decorating}|${hasPlayerPaths}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -315,6 +377,7 @@
         layer.addChild(sprite);
       } else {
         // Until the painted decor loads: a plain silhouette in the same place.
+        placeholders++;
         const f = new G();
         const tall = d.kind.startsWith('pine') || d.kind === 'birch' || d.kind === 'oak';
         if (tall) {
@@ -539,6 +602,7 @@
       drawPathTile(g, kind, look.color, p);
       node.addChild(g);
     } else {
+      if (art) placeholders++;
       drawPiecePlaceholder(g, look, p, c, centre, rotation);
       node.addChild(g);
     }
@@ -574,8 +638,14 @@
   }
 
   /** The stroke being drawn: a light diamond per cell, red where the eraser passes. */
+  // Modul: THE STROKE HAS ITS OWN LAYER (task 139). It used to live in the
+  // fx layer, which the smoke timer empties 20 times a second, so a path
+  // being drawn blinked in and out under the finger - the flicker the owner
+  // saw. Smoke now owns smokeLayer and nothing else clears this one.
   function drawStroke() {
-    if (stroke.length === 0 || !pixi || !fxLayer) return;
+    if (!pixi || !strokeLayer) return;
+    strokeLayer.removeChildren().forEach((c) => c.destroy());
+    if (stroke.length === 0) return;
     const g = new pixi.Graphics();
     const color = pathTool?.mode === 'erase' ? 0xe53935 : lookOf(pathTool?.kind ?? '').color;
     for (const t of stroke) {
@@ -583,8 +653,7 @@
       g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({ color, alpha: 0.55 });
     }
     g.eventMode = 'none';
-    g.label = 'stroke';
-    fxLayer.addChild(g);
+    strokeLayer.addChild(g);
   }
 
   function strokeCell(event: FederatedPointerEvent) {
@@ -605,13 +674,20 @@
     stroke = next.slice(0, 120);
   }
 
+  // Modul: the stroke stays drawn until the server's answer is in the cache.
+  // Clearing it on lift left a gap - preview gone, tiles not yet there - that
+  // read as the path blinking out and back. A new stroke started meanwhile
+  // owns `stroke`, so only a stroke that is still this one is cleared.
   async function finishStroke() {
     const tiles = stroke;
     const tool = pathTool;
-    stroke = [];
-    if (!tool || tiles.length === 0) return;
+    if (!tool || tiles.length === 0) {
+      stroke = [];
+      return;
+    }
     if (tool.mode === 'erase') await decorWrite(() => erasePath(tiles));
     else await decorWrite(() => layPath(tool.kind, tiles));
+    if (stroke === tiles) stroke = [];
   }
 
   function drawPiecePlaceholder(
@@ -667,7 +743,7 @@
   let emitters: { x: number; y: number }[] = [];
 
   function render() {
-    if (!pixi || !app || !world || !buildingLayer) return;
+    if (!pixi || !app || !world || !buildingLayer || !shown) return;
     const { Graphics: G, Container: C, Sprite: S } = pixi;
     drawEnvironment();
     buildingLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
@@ -704,7 +780,7 @@
 
       const color = HUES[p.BuildingId] ?? 0x999999;
       const height = stage === 0 ? 0 : 14 + stage * 16 + p.Size * 6;
-      const texture = art && stage !== 0 ? textureFor(artUrl(art, stage)) : null;
+      const texture = art && stage !== 0 ? stageTexture(art, stage) : null;
       const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
       const celebration = celebrating.get(p.BuildingId);
       const t = celebration !== undefined ? Math.min(1, (now - celebration) / CELEBRATE_MS) : 1;
@@ -743,6 +819,7 @@
         for (const q of ring) g.moveTo(q.x, q.y).lineTo(q.x, q.y - 22);
         g.stroke({ width: 5, color: 0x6b4a2a, cap: 'round' });
       } else if (height > 0) {
+        if (art) placeholders++;
         // Inset the block from the footprint edge so neighbours read apart.
         const inset = 0.18;
         const ic = corners({ X: p.X + inset, Y: p.Y + inset, Size: p.Size - 2 * inset });
@@ -785,11 +862,11 @@
       buildingLayer.addChild(node);
     }
     placeBadges(badges);
-    fxLayer?.children.filter((c) => c.label === 'stroke').forEach((c) => c.destroy());
     drawStroke();
     updateAnchor();
     emitters = smoke;
     ensureSmoke();
+    host.parentElement?.setAttribute('data-placeholders', String(placeholders));
     app.render();
   }
 
@@ -831,13 +908,13 @@
     } else if (!want && smokeTimer) {
       clearInterval(smokeTimer);
       smokeTimer = null;
-      fxLayer?.removeChildren().forEach((c) => c.destroy());
+      smokeLayer?.removeChildren().forEach((c) => c.destroy());
     }
   }
 
   function smokeTick() {
-    if (!pixi || !app || !fxLayer || document.hidden) return;
-    fxLayer.removeChildren().forEach((c) => c.destroy());
+    if (!pixi || !app || !smokeLayer || document.hidden) return;
+    smokeLayer.removeChildren().forEach((c) => c.destroy());
     const f = new pixi.Graphics();
     const time = (performance.now() - smokeStart) / 1000;
     const PUFFS = 5;
@@ -851,7 +928,7 @@
         f.circle(x, y, 6 + k * 14).fill({ color: 0xd8d4cc, alpha: 0.45 * (1 - k) * Math.min(1, k * 6) });
       }
     });
-    fxLayer.addChild(f);
+    smokeLayer.addChild(f);
     app.render();
   }
 
@@ -980,6 +1057,34 @@
     );
   }
 
+  // The reveal starts once the layout, the levels and the decorations are all
+  // known - preloading for an empty layout would load nothing and show blocks
+  // a moment later. The cap starts at mount, so a slow answer still shows the map.
+  let revealCap: Promise<void> | null = null;
+  function startReveal() {
+    if (revealing || !app || !revealCap) return;
+    const ready = placements.length > 0 && Object.keys(levels).length > 0 && (decorQuery.data || decorQuery.isError);
+    if (!ready) {
+      // Whatever is still missing, the cap shows the map at the latest.
+      void revealCap.then(() => {
+        if (!revealing && app) {
+          revealing = true;
+          void reveal(Promise.resolve());
+        }
+      });
+      return;
+    }
+    revealing = true;
+    void reveal(revealCap);
+  }
+  $effect(() => {
+    void placements;
+    void levels;
+    void decorQuery.data;
+    void decorQuery.isError;
+    untrack(startReveal);
+  });
+
   // The first layout to arrive frames the view once; later changes keep the player's pan and zoom.
   let framed = false;
   $effect(() => {
@@ -1022,9 +1127,11 @@
         buildingLayer = new pixi.Container();
         frontLayer = new pixi.Container();
         fxLayer = new pixi.Container();
+        smokeLayer = new pixi.Container();
+        strokeLayer = new pixi.Container();
         labelLayer = new pixi.Container();
-        for (const layer of [groundLayer, backLayer, frontLayer, fxLayer, labelLayer]) layer.eventMode = 'none';
-        world.addChild(groundLayer, backLayer, buildingLayer, frontLayer, fxLayer, labelLayer);
+        for (const layer of [groundLayer, backLayer, frontLayer, fxLayer, smokeLayer, strokeLayer, labelLayer]) layer.eventMode = 'none';
+        world.addChild(groundLayer, backLayer, buildingLayer, frontLayer, fxLayer, smokeLayer, strokeLayer, labelLayer);
         instance.stage.eventMode = 'static';
         instance.stage.hitArea = instance.screen;
         instance.stage.on('pointerdown', onStageDown);
@@ -1061,7 +1168,8 @@
         observer.observe(host);
         window.addEventListener('scroll', onPageScroll, { capture: true, passive: true });
         fitView();
-        render();
+        revealCap = new Promise((resolve) => setTimeout(resolve, REVEAL_CAP_MS));
+        startReveal();
       } catch (error) {
         console.warn('village map failed to start', error);
         failed = true;
@@ -1076,9 +1184,10 @@
       app?.destroy(true, { children: true });
       for (const t of textures.values()) if (typeof t !== 'string') t.destroy(true);
       textures.clear();
+      loads.clear();
       app = null;
       world = null;
-      groundLayer = backLayer = buildingLayer = frontLayer = fxLayer = labelLayer = null;
+      groundLayer = backLayer = buildingLayer = frontLayer = fxLayer = smokeLayer = strokeLayer = labelLayer = null;
     };
   });
 
@@ -1094,9 +1203,19 @@
     void placing;
     void pickedPiece;
     void decorating;
-    void stroke;
     noteLevels();
     render();
+  });
+
+  // A stroke under the finger redraws only its own layer: rebuilding every
+  // building per cell cost frames on a phone and made the drag stutter.
+  $effect(() => {
+    void stroke;
+    untrack(() => {
+      if (!shown || !app) return;
+      drawStroke();
+      app.render();
+    });
   });
 
   function startEditing() {
@@ -1223,8 +1342,8 @@
   }
 </script>
 
-<div class="map-wrap" data-testid="village-map" data-bursts={bursts}>
-  <div class="map" bind:this={host} class:editing={editing || decorating}></div>
+<div class="map-wrap" data-testid="village-map" data-bursts={bursts} data-ready={shown}>
+  <div class="map" bind:this={host} class:editing={editing || decorating} class:shown></div>
   {#if builders && !editing && !decorating}
     <span class="builders-chip" data-testid="village-map-builders" title="Builders at work">
       Builders {builders.busy}/{builders.total}{builders.busy < builders.total ? ' \u00b7 free' : ''}
@@ -1320,6 +1439,19 @@
     color: var(--text);
     font-size: 0.8rem;
     pointer-events: none;
+  }
+  /* The canvas fades in once its paintings have loaded (see NO PLACEHOLDER FLASH). */
+  .map :global(canvas) {
+    opacity: 0;
+    transition: opacity 0.25s ease-out;
+  }
+  .map.shown :global(canvas) {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .map :global(canvas) {
+      transition: none;
+    }
   }
   .map.editing {
     outline: 2px dashed rgba(255, 255, 255, 0.35);

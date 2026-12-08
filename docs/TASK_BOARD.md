@@ -113,7 +113,14 @@ non-API path and keeps the real response headers (CSP included); sign in with
 Work, in three PRs (all in `client_web/src/lib/village/`, mostly
 `VillageMap.svelte`, 1354 lines):
 
-1. **No placeholder flash, no flicker.**
+1. **No placeholder flash, no flicker.** BUILT 2026-12-08 (branch
+   `claude/village-139-preload`): the map draws nothing until the layout's
+   textures decode (5 s cap) and fades in; `check:village-map` asserts
+   `data-placeholders` stays 0. The flicker was the smoke timer emptying the
+   fx layer - the stroke preview lived there and vanished ~50 ms after each
+   move (measured: 6 of 6 held frames bare grass before, 0 after); the stroke
+   has its own layer now and redraws alone, and stays until the server's
+   answer lands. Not yet done here: per-building partial redraw.
    - The map draws silhouettes (`drawPiecePlaceholder`, the decor fallback in
      `drawEnvironment`) until each texture loads, so opening Village shows
      coloured boxes first. Preload every texture the current layout needs

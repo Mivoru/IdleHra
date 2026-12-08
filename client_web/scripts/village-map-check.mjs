@@ -59,6 +59,11 @@ check(layout !== null && layout.Buildings?.length === 9, 'layout arrives with al
 const bursts = async () => page.locator('[data-testid="village-map"]').getAttribute('data-bursts');
 await page.waitForTimeout(1500);
 check((await bursts()) === '0', `opening the village plays no completion burst (bursts: ${await bursts()})`);
+// Task 139: the map is shown only once its paintings have decoded, so the
+// player never sees the coloured placeholder blocks first.
+await page.locator('[data-testid="village-map"][data-ready="true"]').waitFor({ timeout: 10000 }).catch(() => {});
+const placeholderCount = await page.locator('[data-testid="village-map"]').getAttribute('data-placeholders');
+check(placeholderCount === '0', `opening the village draws no placeholder (placeholders: ${placeholderCount})`);
 if (!layout) {
   await browser.close();
   process.exit(1);
@@ -291,7 +296,27 @@ try {
   page.on('response', async (r) => {
     if (r.url().includes('/decorations/path')) pathAnswer = `${r.request().postData()} -> ${(await r.text().catch(() => '')).slice(0, 40)}`;
   });
-  await drag(at(row[0][0] + 0.5, row[0][1] + 0.5), at(row[3][0] + 0.5, row[3][1] + 0.5), 10);
+  // Task 139: the stroke under a held finger must stay drawn. It lived in the
+  // layer the smoke timer empties 20 times a second, so a path being drawn
+  // blinked out ~50 ms after each move - the flicker the owner saw. Hold the
+  // finger still past several smoke frames and compare the first cell against
+  // the grass it covered before the stroke.
+  const first = at(row[0][0] + 0.5, row[0][1] + 0.5);
+  const last = at(row[3][0] + 0.5, row[3][1] + 0.5);
+  const cellClip = { x: first.x - 6, y: first.y - 3, width: 12, height: 6 };
+  const grassShot = await page.screenshot({ clip: cellClip });
+  await touch('touchStart', [first]);
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', [{ x: first.x + ((last.x - first.x) * i) / 10, y: first.y + ((last.y - first.y) * i) / 10 }]);
+    await page.waitForTimeout(16);
+  }
+  let blinked = 0;
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(70);
+    if (Buffer.compare(grassShot, await page.screenshot({ clip: cellClip })) === 0) blinked++;
+  }
+  check(blinked === 0, `a held stroke stays drawn (${blinked} of 6 frames showed bare grass)`);
+  await touch('touchEnd', []);
   await page.waitForTimeout(900);
   decor = await rest('fetch');
   const onRow = () => decor.Pieces.filter((p) => p.Kind === 'dirt_path' && p.X !== null && row.some(([x, y]) => p.X === x && p.Y === y));
