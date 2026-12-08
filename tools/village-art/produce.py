@@ -61,7 +61,7 @@ def painting_of(name, stage):
     return None
 
 
-def prompt_for(b, stage):
+def prompt_for(b, stage, use_prev=True):
     refs = [STYLE_REF, f'tools/assets/staging/village/{b["name"]}_{stage}_in.png']
     lines = [
         'The first image is the art-style reference: a painted Slavic fantasy village.',
@@ -75,7 +75,7 @@ def prompt_for(b, stage):
                      'outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, '
                      'so the two buildings could stand side by side. Do not copy its shape.')
         n += 1
-    if stage > 1:
+    if stage > 1 and use_prev:
         prev = painting_of(b['name'], stage - 1)
         if prev:
             refs.append(os.path.relpath(prev, REPO).replace('\\', '/'))
@@ -98,9 +98,9 @@ def prompt_for(b, stage):
     return refs, ' '.join(lines)
 
 
-def write_entry(b, stage):
+def write_entry(b, stage, use_prev=True):
     manifest = json.load(open(GEMINI_JSON, encoding='utf-8'))
-    refs, prompt = prompt_for(b, stage)
+    refs, prompt = prompt_for(b, stage, use_prev)
     asset_id = f'village_{b["name"]}_{stage}'
     manifest['assets'] = [a for a in manifest['assets'] if a['id'] != asset_id]
     manifest['assets'].append({
@@ -113,14 +113,14 @@ def write_entry(b, stage):
     return asset_id
 
 
-def paint(b, stage, force, dry):
+def paint(b, stage, force, dry, use_prev=True):
     existing = painting_of(b['name'], stage)
     if existing and not force:
         return True
     if existing:
         root, ext = os.path.splitext(existing)
         shutil.move(existing, f'{root}_prev{ext}')
-    asset_id = write_entry(b, stage)
+    asset_id = write_entry(b, stage, use_prev)
     cmd = ['node', os.path.join(REPO, 'tools', 'assets', 'gemini.mjs'), '--only', asset_id] + (['--dry'] if dry else [])
     run = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
     print('   ', (run.stdout.strip().splitlines() or [''])[0][:160])
@@ -174,6 +174,11 @@ def main():
     ap.add_argument('--stages', default='1,2,3,4')
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--dry', action='store_true')
+    # Modul: a stage that came back as a COPY of its predecessor (the
+    # Workshop's stage 2 repeated stage 1 nearly pixel for pixel) is repainted
+    # without the previous stage as a reference; the shared Forge still holds
+    # the style.
+    ap.add_argument('--no-prev', action='store_true')
     args = ap.parse_args()
 
     allb = json.load(open(os.path.join(HERE, 'buildings.json'), encoding='utf-8'))['buildings']
@@ -185,7 +190,7 @@ def main():
         print(b['name'])
         stylise.prep(args.render_dir, b['name'])
         for stage in stages:
-            if not paint(b, stage, args.force, args.dry):
+            if not paint(b, stage, args.force, args.dry, not args.no_prev):
                 print(f'    stop {b["name"]} at stage {stage}: later stages need this one as their reference')
                 break
         if args.dry:
