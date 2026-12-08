@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.140.0',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Village map',
+        items: [
+          'The only paths in your village are the ones you lay - the ready-made paths are gone.',
+          'Your paths blend softly into the grass instead of ending in a hard line.',
+          'The forest now surrounds the whole map, and the view stays over your village when you pan or zoom out.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.139.0',
     date: '2026-12-08',
     sections: [

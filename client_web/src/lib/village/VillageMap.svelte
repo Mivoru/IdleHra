@@ -32,7 +32,7 @@
   import QueryError from '../ui/QueryError.svelte';
   import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
   import { VILLAGE_ART, artUrl } from './art';
-  import { decorLayout, pathCurves, splitByDepth, streamPath, RING, STREAM_HALF, type Decor } from './decor';
+  import { decorLayout, splitByDepth, streamPath, RING, FAR, STREAM_HALF, type Decor } from './decor';
   import { ENV_ART, SMOKE } from './envArt';
   import type { CardAnchor, MapMark } from './buildingLinks';
   import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
@@ -126,11 +126,6 @@
   );
   const ghostFits = $derived(
     ghostPlacement !== null && fits(grid, [...placements, ...piecePlacements], ghostPlacement),
-  );
-  // Modul: the automatic door-to-hall paths stay until the player lays a
-  // path tile of their own (owner, 2026-12-08); from then the paths are theirs.
-  const hasPlayerPaths = $derived(
-    (decorQuery.data?.Pieces ?? []).some((p) => p.X !== null && decorQuery.data?.Catalog.find((k) => k.Id === p.Kind)?.Path),
   );
   // Recomputed only when something moves - not on the once-a-second redraw of a running upgrade.
   const drawOrder = $derived(paintOrder([...placements, ...piecePlacements, ...(ghostPlacement ? [ghostPlacement] : [])]));
@@ -304,7 +299,7 @@
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${editing || decorating}|${hasPlayerPaths}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
+    const key = `${grid}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -314,8 +309,14 @@
     const g = new G();
     // The wood floor outside the clearing, darker, then the clearing itself.
     const outer = diamond(-RING, -RING, grid + RING, grid + RING);
-    if (grass) g.poly(outer).fill(groundFill(grass, 4, 0x8a9a6a));
-    else g.poly(outer).fill({ color: 0x46602c });
+    const deep = diamond(-FAR, -FAR, grid + FAR, grid + FAR);
+    if (grass) {
+      g.poly(deep).fill(groundFill(grass, 4, 0x5d6b48));
+      g.poly(outer).fill(groundFill(grass, 4, 0x8a9a6a));
+    } else {
+      g.poly(deep).fill({ color: 0x34481f });
+      g.poly(outer).fill({ color: 0x46602c });
+    }
     const inner = diamond(0, 0, grid, grid);
     if (grass) g.poly(inner).fill(groundFill(grass, 4, 0xffffff));
     else g.poly(inner).fill({ color: 0x5f7f3a });
@@ -336,21 +337,10 @@
     for (const q of line.slice(1)) g.lineTo(q.x, q.y);
     g.stroke({ width: 3, color: 0xcfe8ee, alpha: 0.35 });
 
-    // Paths: a wider dark rim under a lighter trodden centre.
-    for (const curve of hasPlayerPaths ? [] : pathCurves(placements, 9)) {
-      const pts = curve.map((q) => toScreen(q.gx, q.gy));
-      for (const [width, color, alpha] of [[44, 0x6e5434, 0.55], [30, 0xa88a5a, 0.85]] as const) {
-        g.moveTo(pts[0].x, pts[0].y);
-        for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
-        g.stroke({ width, color, alpha, cap: 'round', join: 'round' });
-      }
-    }
-    // A trodden square before the Town Hall's door.
-    const hall = placements.find((p) => p.BuildingId === 9);
-    if (hall) {
-      const sq = toScreen(hall.X + hall.Size / 2, Math.min(hall.Y + hall.Size + 0.6, grid - 0.4));
-      g.ellipse(sq.x, sq.y, TILE_W * 1.1, TILE_W * 0.55).fill({ color: 0xa88a5a, alpha: 0.8 });
-    }
+    // Modul: NO AUTOMATIC PATHS (task 139, owner 2026-12-08). The map used
+    // to draw door-to-hall paths and a trodden oval before the Town Hall until
+    // the player laid a tile; they met buildings at odd angles and the owner
+    // wants no path he did not lay. Every path on the map is a player's tile.
 
     if (editing || decorating) {
       for (let i = 0; i <= grid; i++) {
@@ -626,15 +616,55 @@
    * same kind next door - that is all the joining a straight, corner, T or
    * crossing needs.
    */
+  // Modul: PAINTED PATHS WITH SOFT EDGES (task 139). A tile used to be a
+  // flat diamond with a hard dark rim - "barevné kosočtverce" to the owner.
+  // The fill is the kind's painted texture when ENV_ART.paths has one,
+  // aligned to the world (groundFill), so neighbouring tiles continue one
+  // picture with no seam. Each open side - no tile of the same kind next to
+  // it - is a wobbly line rather than a ruled edge: a faint shadow just
+  // inside gives the path a little depth, and grass-coloured strokes over
+  // the line let the grass grow into the path. The wobble is a hash of the
+  // edge's own grid coordinates, so the two tiles that could share an edge
+  // agree on it and it never changes between redraws.
+  function edgeLine(g: Graphics, a: { x: number; y: number }, b: { x: number; y: number }, seed: number, amp: number) {
+    const nx = -(b.y - a.y), ny = b.x - a.x;
+    const len = Math.hypot(nx, ny) || 1;
+    g.moveTo(a.x, a.y);
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      const h = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
+      const w = (h - Math.floor(h) - 0.5) * 2 * amp * Math.sin(t * Math.PI);
+      g.lineTo(a.x + (b.x - a.x) * t + (nx / len) * w, a.y + (b.y - a.y) * t + (ny / len) * w);
+    }
+    g.lineTo(b.x, b.y);
+  }
+
   function drawPathTile(g: Graphics, kind: string, color: number, p: Placement) {
     const c = corners(p);
-    g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({ color, alpha: 0.95 });
+    const url = ENV_ART.paths[kind];
+    const texture = url ? textureFor(url) : null;
+    const diamond = [c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y];
+    if (texture) g.poly(diamond).fill(groundFill(texture, 2, 0xffffff));
+    else g.poly(diamond).fill({ color });
     const same = (dx: number, dy: number) => pathAt.get(`${p.X + dx},${p.Y + dy}`) === kind;
-    const rim = { width: 4, color: shade(color, 0.6), alpha: 0.85, cap: 'round' as const };
-    if (!same(0, -1)) g.moveTo(c.top.x, c.top.y).lineTo(c.right.x, c.right.y).stroke(rim);
-    if (!same(1, 0)) g.moveTo(c.right.x, c.right.y).lineTo(c.bottom.x, c.bottom.y).stroke(rim);
-    if (!same(0, 1)) g.moveTo(c.bottom.x, c.bottom.y).lineTo(c.left.x, c.left.y).stroke(rim);
-    if (!same(-1, 0)) g.moveTo(c.left.x, c.left.y).lineTo(c.top.x, c.top.y).stroke(rim);
+    const open: [{ x: number; y: number }, { x: number; y: number }, number][] = [];
+    // Seeds from the edge's grid position: x*1000+y of its first end, and which axis it runs on.
+    if (!same(0, -1)) open.push([c.top, c.right, p.X * 1000 + p.Y * 2]);
+    if (!same(1, 0)) open.push([c.right, c.bottom, (p.X + 1) * 1000 + p.Y * 2 + 1]);
+    if (!same(0, 1)) open.push([c.bottom, c.left, p.X * 1000 + (p.Y + 1) * 2]);
+    if (!same(-1, 0)) open.push([c.left, c.top, p.X * 1000 + p.Y * 2 + 1]);
+    if (open.length === 0) return;
+    const grass = textureFor(ENV_ART.grass);
+    // Depth: a soft shadow just inside the open sides.
+    // Light comes from the upper left, so the shadow falls 3 px down.
+    for (const [a, b, seed] of open) edgeLine(g, { x: a.x, y: a.y + 3 }, { x: b.x, y: b.y + 3 }, seed, 4);
+    g.stroke({ width: 7, color: 0x2a1d10, alpha: 0.22, cap: 'round', join: 'round' });
+    // The grass growing over the edge: wide and faint, then narrow and solid.
+    for (const [width, alpha] of [[16, 0.45], [8, 0.9]] as const) {
+      for (const [a, b, seed] of open) edgeLine(g, a, b, seed, 5);
+      if (grass) g.stroke({ width, ...groundFill(grass, 4, 0xffffff), alpha, cap: 'round', join: 'round' });
+      else g.stroke({ width, color: 0x5f7f3a, alpha, cap: 'round', join: 'round' });
+    }
   }
 
   /** The stroke being drawn: a light diamond per cell, red where the eraser passes. */
@@ -996,6 +1026,7 @@
       travelled += Math.abs(event.global.x - panning.x) + Math.abs(event.global.y - panning.y);
       world.position.x += event.global.x - panning.x;
       world.position.y += event.global.y - panning.y;
+      clampView();
       panning = { x: event.global.x, y: event.global.y };
       updateAnchor();
       app.render();
@@ -1027,14 +1058,50 @@
     }
   }
 
+  // Modul: THE VIEW STAYS IN THE WOOD (task 139). Panning used to run off
+  // the map into plain CSS green. Two rules now: the middle of the screen
+  // stays over the clearing (plus one tile), and the zoom-out floor is set so
+  // that wherever that middle is, the visible rectangle stays inside the
+  // painted wood (FAR tiles, less a margin). On the iso projection both are
+  // rhombi round the grid's centre (half-width a, half-height b = a/2); a
+  // rectangle of half-size hw x hh centred at a point on the inner rhombus
+  // stays in the outer one when inner/outer + hw/a + hh/b <= 1.
+  function rhombus(halfTiles: number) {
+    const c = toScreen(grid / 2, grid / 2);
+    return { x: c.x, y: c.y, a: halfTiles * TILE_W, b: halfTiles * (TILE_W / 2) };
+  }
+  const innerHalf = () => grid / 2 + 1;
+  const outerHalf = () => grid / 2 + FAR - 2;
+  function minScale(): number {
+    if (!app) return 0.15;
+    const o = rhombus(outerHalf());
+    const room = 1 - innerHalf() / outerHalf();
+    return Math.max(0.15, (app.screen.width / 2 / o.a + app.screen.height / 2 / o.b) / room);
+  }
+  function clampView() {
+    if (!world || !app) return;
+    if (world.scale.x < minScale()) world.scale.set(minScale());
+    const s = world.scale.x;
+    const r = rhombus(innerHalf());
+    // The world point at the middle of the screen.
+    let cx = (app.screen.width / 2 - world.position.x) / s;
+    let cy = (app.screen.height / 2 - world.position.y) / s;
+    const d = Math.abs(cx - r.x) / r.a + Math.abs(cy - r.y) / r.b;
+    if (d <= 1) return;
+    cx = r.x + (cx - r.x) / d;
+    cy = r.y + (cy - r.y) / d;
+    world.position.set(app.screen.width / 2 - cx * s, app.screen.height / 2 - cy * s);
+  }
+
   function zoomTo(scale: number, cx: number, cy: number) {
     if (!world || !app) return;
-    const next = Math.max(0.15, Math.min(1.6, scale));
+    const next = Math.max(minScale(), Math.min(1.6, scale));
     const before = world.toLocal({ x: cx, y: cy });
     world.scale.set(next);
     const after = world.toGlobal(before);
     world.position.x += cx - after.x;
     world.position.y += cy - after.y;
+    clampView();
     render();
   }
 
@@ -1049,12 +1116,13 @@
       minY = Math.min(minY, c.top.y - 150); // room for the tallest block and its label
       maxY = Math.max(maxY, c.bottom.y);
     }
-    const scale = Math.max(0.15, Math.min(1.2, app.screen.width / (maxX - minX), app.screen.height / (maxY - minY)));
+    const scale = Math.max(minScale(), Math.min(1.2, app.screen.width / (maxX - minX), app.screen.height / (maxY - minY)));
     world.scale.set(scale);
     world.position.set(
       app.screen.width / 2 - ((minX + maxX) / 2) * scale,
       app.screen.height / 2 - ((minY + maxY) / 2) * scale,
     );
+    clampView();
   }
 
   // The reveal starts once the layout, the levels and the decorations are all

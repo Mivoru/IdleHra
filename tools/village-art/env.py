@@ -56,6 +56,20 @@ GRASS_PROMPT = ('A seamless, tileable top-down texture of a meadow ground for a 
                 'reference image, evenly lit, no strong shadows, no paths, no objects, no perspective - viewed straight from above, '
                 'filling the whole image edge to edge.')
 
+# Modul: PATH TEXTURES (task 139). Seamless top-down fills for the player's
+# path tiles, tiled across the path's shape by VillageMap like the grass;
+# the soft edge into the grass is drawn there, not baked here.
+PATHS = {
+    'path_dirt': ('A seamless, tileable top-down texture of a trodden earth footpath for a painted fantasy village game: packed warm '
+                  'brown dirt with faint cart ruts, a few small pebbles and dry grass blades, soft hand-painted brushwork in the palette '
+                  'of the reference image, evenly lit, no strong shadows, no borders, no grass edges, no objects, no perspective - viewed '
+                  'straight from above, filling the whole image edge to edge.'),
+    'path_stone': ('A seamless, tileable top-down texture of an old cobblestone village lane for a painted fantasy game: rounded grey '
+                   'and warm-grey cobbles of uneven size, earth and a little moss in the joints, soft hand-painted brushwork in the '
+                   'palette of the reference image, evenly lit, no strong shadows, no borders, no objects, no perspective - viewed '
+                   'straight from above, filling the whole image edge to edge.'),
+}
+
 
 def painting(asset_id):
     for ext in ('png', 'jpg', 'webp'):
@@ -105,15 +119,15 @@ def seamless(im):
     return Image.composite(im, shifted, mask)
 
 
-def finish_grass():
-    src = painting('village_env_grass')
+def finish_texture(name='grass'):
+    src = painting(f'village_env_{name}')
     if not src:
         return
     im = Image.open(src).convert('RGB').resize((512, 512), Image.LANCZOS)
     im = seamless(im)
     os.makedirs(OUT, exist_ok=True)
-    im.save(os.path.join(OUT, 'grass.webp'), 'WEBP', quality=82, method=6)
-    print('    grass.webp')
+    im.save(os.path.join(OUT, f'{name}.webp'), 'WEBP', quality=82, method=6)
+    print(f'    {name}.webp')
 
 
 def finish_piece(name, target_h):
@@ -146,14 +160,18 @@ def main():
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--dry', action='store_true')
     a = ap.parse_args()
-    names = ['grass', *PIECES]
+    names = ['grass', *PATHS, *PIECES]
     chosen = [n for n in names if not a.only or n in a.only.split(',')]
     for n in chosen:
         print(n)
         if n == 'grass':
             ok = paint('village_env_grass', GRASS_PROMPT, [STYLE_REF], None, a.force, a.dry)
             if ok and not a.dry:
-                finish_grass()
+                finish_texture()
+        elif n in PATHS:
+            ok = paint(f'village_env_{n}', PATHS[n], [STYLE_REF], None, a.force, a.dry)
+            if ok and not a.dry:
+                finish_texture(n)
         else:
             prompt, target = PIECES[n]
             ok = paint(f'village_env_{n}', f'Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. {prompt} {SHARED}',

@@ -83,8 +83,11 @@ function view(placements) {
     minY = Math.min(minY, toScreen(X, Y).y - 150);
     maxY = Math.max(maxY, toScreen(X + S, Y + S).y);
   }
-  const scale = Math.max(0.15, Math.min(1.2, box.width / (maxX - minX), box.height / (maxY - minY)));
-  return { scale, ox: box.width / 2 - ((minX + maxX) / 2) * scale, oy: box.height / 2 - ((minY + maxY) / 2) * scale };
+  const fitted = Math.max(0.15, Math.min(1.2, box.width / (maxX - minX), box.height / (maxY - minY)));
+  // VillageMap's zoom-out floor (clampView): the view must stay in the painted wood.
+  const GRID = 24, FAR = 20, outer = GRID / 2 + FAR - 2, inner = GRID / 2 + 1;
+  const floor = (box.width / 2 / (outer * TILE_W) + box.height / 2 / (outer * TILE_H)) / (1 - inner / outer);
+  const scale = Math.max(fitted, floor);  return { scale, ox: box.width / 2 - ((minX + maxX) / 2) * scale, oy: box.height / 2 - ((minY + maxY) / 2) * scale };
 }
 const v = view(layout.Buildings);
 /** Page coordinates of a grid point. */
