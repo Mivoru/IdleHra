@@ -3118,6 +3118,66 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("split_brain_incidents");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.VillageBuildQueueEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BuildingId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("QueuedAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId", "BuildingId")
+                        .IsUnique();
+
+                    b.ToTable("village_build_queue", (string)null);
+                });
+
+            modelBuilder.Entity("FolkIdle.Server.Models.VillageDecoration", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BoughtAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<short>("Rotation")
+                        .HasColumnType("smallint");
+
+                    b.Property<int?>("X")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Y")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("village_decoration", (string)null);
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.VillageInfrastructure", b =>
                 {
                     b.Property<long>("PlayerId")
@@ -3138,6 +3198,25 @@ namespace FolkIdle.Server.Migrations
                     b.HasKey("PlayerId", "BuildingId");
 
                     b.ToTable("VillageInfrastructures");
+                });
+
+            modelBuilder.Entity("FolkIdle.Server.Models.VillageLayoutPlacement", b =>
+                {
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BuildingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PlayerId", "BuildingId");
+
+                    b.ToTable("village_layout", (string)null);
                 });
 
             modelBuilder.Entity("FolkIdle.Server.Models.VillageNewcomer", b =>

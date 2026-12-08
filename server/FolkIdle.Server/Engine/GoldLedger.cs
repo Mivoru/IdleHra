@@ -27,6 +27,8 @@ namespace FolkIdle.Server.Engine
         Expedition = 14,
         /// <summary>The Volkhv's research in Nav (NavEngine.ResearchAsync) - the sink that grows with income.</summary>
         NavResearch = 15,
+        /// <summary>A village decoration bought (VillageDecorations.BuyAsync, 2026-12-08). Cosmetic only.</summary>
+        Decoration = 16,
     }
 
     /// <summary>Where a credit of gold came from (task 79, phase 2). Stored as a short - append only.</summary>

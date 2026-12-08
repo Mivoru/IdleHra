@@ -263,12 +263,37 @@ namespace FolkIdle.Bots
             // 15 game minutes instead; a refused one simply costs that wait.
             var quote = await _client.GetAsync("/api/v1/village/quote", token);
             if (quote is not { } q) return;
+
+            // Modul: BUILDERS AND THE QUEUE (2026-12-07). The bot reads what the
+            // builders are doing instead of pressing Upgrade and learning from a
+            // refusal: it fills every free builder with an affordable upgrade
+            // and, when the server keeps a queue, plans the next ones there - so
+            // they start while the bot is logged out, which is what the queue
+            // measurement has to see. With one builder and no queue (variant A,
+            // the game as it was) this sends exactly one upgrade when the
+            // builder is free.
+            int builders = 1, queueCapacity = 0;
+            bool queueOn = false;
+            var busy = new HashSet<int>();
+            var queued = new HashSet<int>();
+            if (await _client.GetAsync("/api/v1/village/builds", token) is { } bv)
+            {
+                builders = Math.Max(1, bv.Int("Builders"));
+                queueOn = bv.TryGetProperty("QueueEnabled", out var qe) && qe.ValueKind == System.Text.Json.JsonValueKind.True;
+                queueCapacity = bv.Int("QueueCapacity");
+                foreach (var a in bv.Arr("Active")) busy.Add(a.Int("BuildingId"));
+                foreach (var e in bv.Arr("Queue")) queued.Add(e.Int("BuildingId"));
+            }
             var options = new List<(int Id, int Level, int Rank, List<(string Item, long Need, long Held)> Lines)>();
             foreach (var b in q.Arr("Buildings"))
             {
                 int id = b.Int("BuildingId");
                 int level = b.Int("CurrentLevel");
                 if (_buildingSentAt.TryGetValue(id, out double sentAt) && Now - sentAt < 0.25) continue;
+                // A queued building stays an option: it can still be the one
+                // the bot gathers for (WantMaterial below), or the queue would
+                // stop the bot gathering - the worker starts it once it is paid for.
+                if (busy.Contains(id)) continue;
                 // Modul: THE QUOTE PRICES A LEVEL THE SERVER WILL NOT BUILD
                 // (measurement 2026-11-21). /village/quote lists every building's
                 // next level, including Town Hall 6 and the Workshop 6 past
@@ -292,16 +317,39 @@ namespace FolkIdle.Bots
                 => lines.All(l => l.Item == "gold" ? _state.Gold >= l.Need : l.Held >= l.Need);
 
             _goldReserve = wanted0(options).Lines.Where(l => l.Item == "gold").Sum(l => (long)l.Need);
-            var pick = options.Where(o => Affordable(o.Lines)).OrderBy(o => o.Rank).ThenBy(o => o.Id).FirstOrDefault();
             var wanted = options.OrderBy(o => o.Rank).ThenBy(o => o.Id).First();
-            if (pick.Lines != null && pick.Rank <= wanted.Rank + 1)
+            int free = builders - busy.Count;
+            int queueRoom = queueOn ? queueCapacity - queued.Count : 0;
+            bool sent = false;
+            foreach (var o in options.OrderBy(o => o.Rank).ThenBy(o => o.Id))
             {
-                _buildingSentAt[pick.Id] = Now;
-                Enqueue(new ClientCommandPacket { Command = CommandType.UpgradeBuilding, TargetBuildingId = (uint)pick.Id },
-                    $"upgrade {BuildingName(pick.Id)} to {pick.Level + 1} ({string.Join(", ", pick.Lines.Select(l => $"{l.Need} {l.Item}"))})", 30,
-                    () => { _inventoryDirty = true; Count("building_upgrades_sent"); });
-                return;
+                if (free <= 0 && queueRoom <= 0) break;
+                if (queued.Contains(o.Id)) continue;
+                if (free > 0 && o.Rank <= wanted.Rank + 1 && Affordable(o.Lines))
+                {
+                    free--;
+                    sent = true;
+                    _buildingSentAt[o.Id] = Now;
+                    var pick = o;
+                    Enqueue(new ClientCommandPacket { Command = CommandType.UpgradeBuilding, TargetBuildingId = (uint)pick.Id },
+                        $"upgrade {BuildingName(pick.Id)} to {pick.Level + 1} ({string.Join(", ", pick.Lines.Select(l => $"{l.Need} {l.Item}"))})", 30,
+                        () => { _inventoryDirty = true; Count("building_upgrades_sent"); });
+                    continue;
+                }
+                if (queueRoom > 0 && o.Rank <= wanted.Rank + 2)
+                {
+                    var (status, answer) = await _client.PostAsync("/api/v1/village/queue", new { BuildingId = o.Id }, token);
+                    bool refused = answer is { } ans && ans.TryGetProperty("Refusal", out var why) && why.ValueKind == System.Text.Json.JsonValueKind.String;
+                    if (status == 200 && !refused)
+                    {
+                        queueRoom--;
+                        _buildingSentAt[o.Id] = Now;
+                        Count("building_upgrades_queued");
+                        Event($"queued {BuildingName(o.Id)} to {o.Level + 1}");
+                    }
+                }
             }
+            if (sent) return;
 
             // The building that matters most is short of something gatherable.
             if (wanted.Lines.Where(l => l.Item == "gold").All(l => _state.Gold >= l.Need))

@@ -9,6 +9,8 @@ namespace FolkIdle.Server.Domain.Progression
     {
         Avatar = 1,
         Pet = 2,
+        /// <summary>A village decoration (VillageDecorations, package 4).</summary>
+        Decoration = 3,
     }
 
     /// <param name="Id">Stable string key - stored on rows, never a position.</param>
@@ -120,7 +122,7 @@ namespace FolkIdle.Server.Domain.Progression
         public const int YuleAvatarPrice = SamhainAvatarPrice;
         public const int YulePetPrice = SamhainPetPrice;
 
-        private static readonly IReadOnlyList<EventShopItem> SamhainShop = new[]
+        private static readonly IReadOnlyList<EventShopItem> SamhainShop = new EventShopItem[]
         {
             // Samhain's avatars sit in avatars_v2/: sprites are served
             // immutable, and the first set was replaced after launch.
@@ -137,7 +139,8 @@ namespace FolkIdle.Server.Domain.Progression
             Pet("pet_skeleton_dog", SamhainPetPrice),
             Pet("pet_black_cat", SamhainPetPrice),
             Pet("pet_wolf_pup", SamhainPetPrice),
-        };
+            // Village event decorations are appended (package 4): the client buys by position.
+        }.Concat(VillageDecorations.EventShopItems(SamhainId)).ToList();
 
         private static readonly IReadOnlyList<EventShopItem> YuleShop = new[]
         {

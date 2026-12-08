@@ -13,7 +13,7 @@ using FolkIdle.Server.Domain.Shared;
 
 namespace FolkIdle.Server.Domain.Progression
 {
-    public sealed class VillageManagementEngine
+    public sealed partial class VillageManagementEngine
     {
         public const int ForgeBuildingId = 1;
         public const int InnBuildingId = 2;
@@ -698,194 +698,81 @@ namespace FolkIdle.Server.Domain.Progression
             try
             {
                 long nowEpoch = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+                int buildingId = (int)targetBuildingId;
 
-                // Modul 16: lazily apply any upgrade that already matured
-                // before deciding whether the (single, village-wide) upgrade
-                // slot is free - a request arriving right as the previous
-                // upgrade's timer expires must not be spuriously rejected.
-                await ResolveMaturedUpgradesAsync(db, playerId, nowEpoch);
+                // Builders (2026-12-07): finish what matured - and, with the
+                // queue on, start what it holds - before deciding whether a
+                // builder is free. Default rules (one builder, no queue) make
+                // this exactly the old "single, village-wide upgrade slot".
+                await LockVillageAsync(db, playerId);
+                var pass = await ProcessBuildsAsync(db, playerId, nowEpoch);
 
-                bool slotOccupied = await db.VillageInfrastructures
-                    .AsNoTracking()
-                    .AnyAsync(v => v.PlayerId == playerId && v.UpgradeTargetLevel > 0);
+                var rows = await db.VillageInfrastructures.Where(v => v.PlayerId == playerId).ToListAsync();
+                int townHallLevel = rows.FirstOrDefault(r => r.BuildingId == TownHallBuildingId)?.CurrentLevel ?? 0;
+                int active = rows.Count(r => r.UpgradeTargetLevel > 0);
+                bool targetUpgrading = rows.Any(r => r.BuildingId == buildingId && r.UpgradeTargetLevel > 0);
 
-                if (slotOccupied)
+                if (targetUpgrading || active >= VillageBuilders.BuildersFor(townHallLevel))
                 {
-                    TelemetryStreamer.TryWrite(new TelemetryEvent { PlayerId = playerId, EventType = 3, Value1 = 29, Value2 = 2, Timestamp = Environment.TickCount64 });
-                    await transaction.SafeRollbackAsync();
+                    // Every builder busy: the press plans the upgrade instead,
+                    // when the queue is on. A building already upgrading is
+                    // refused either way - its next level waits for this one.
+                    string? queued = targetUpgrading ? "upgrading" : await EnqueueAsync(db, playerId, buildingId, nowEpoch);
+                    if (queued != null)
+                    {
+                        TelemetryStreamer.TryWrite(new TelemetryEvent { PlayerId = playerId, EventType = 3, Value1 = 29, Value2 = 2, Timestamp = Environment.TickCount64 });
+                    }
+                    if (queued == null || pass.Changed)
+                    {
+                        await CommitWithNotificationAsync(db, transaction, playerId, pass.GoldSpent);
+                    }
+                    else
+                    {
+                        await transaction.SafeRollbackAsync();
+                    }
                     return;
                 }
 
-                await db.Database.ExecuteSqlRawAsync(
-                    "INSERT INTO \"VillageInfrastructures\" (\"PlayerId\", \"BuildingId\", \"CurrentLevel\") VALUES ({0}, {1}, 0) ON CONFLICT (\"PlayerId\", \"BuildingId\") DO NOTHING",
-                    playerId,
-                    (int)targetBuildingId);
-
-                var infrastructure = await db.VillageInfrastructures
-                    .FromSqlRaw("SELECT * FROM \"VillageInfrastructures\" WHERE \"PlayerId\" = {0} AND \"BuildingId\" = {1} FOR UPDATE", playerId, (int)targetBuildingId)
-                    .SingleOrDefaultAsync();
-
-                // Modul: THE FIRST UPGRADE BUILDS IT, 2026-09-01.
-                //
-                // This used to roll back and return when a player had no row
-                // for the building, and the ONLY place a VillageInfrastructure
-                // row was ever created was DevFixtureSeeder. Real accounts were
-                // therefore born with no rows at all, and every building they
-                // had never somehow acquired a row was permanently
-                // unupgradable - silently, because the rollback said nothing.
-                //
-                // That included the TOWN HALL, which gates the level ceiling of
-                // every other building, so the whole village was frozen behind
-                // a building that could not be started. Measured on the live
-                // account that reported it: rows for Forge and Inn only, both
-                // at the level-0 Town Hall ceiling of 2, nothing else buildable
-                // and no way to raise the cap.
-                //
-                // A missing row now means "not built yet" rather than "does not
-                // exist": it is created at level 0 inside this same transaction
-                // and the upgrade proceeds to level 1. The row still has to be
-                // paid for and still has to clear the ceiling.
-                if (infrastructure == null)
+                var (outcome, goldSpent, started) = await TryStartUpgradeAsync(db, playerId, buildingId, nowEpoch);
+                if (outcome != StartOutcome.Started)
                 {
-                    infrastructure = new VillageInfrastructure
+                    // What the queue pass already did stays done; only this press is refused.
+                    if (pass.Changed) await CommitWithNotificationAsync(db, transaction, playerId, pass.GoldSpent);
+                    else await transaction.SafeRollbackAsync();
+
+                    switch (outcome)
                     {
-                        PlayerId = playerId,
-                        BuildingId = (int)targetBuildingId,
-                        CurrentLevel = 0
-                    };
-                    db.VillageInfrastructures.Add(infrastructure);
-                }
-
-                // Modul: Deferred Part 5 Implementation, Part 3. Town Hall
-                // structural gates: (a) the two structural buildings hard-cap
-                // at level 5; (b) every OTHER building's next level must stay
-                // within the Town Hall's ceiling (2 + TownHallLevel * 2), so
-                // the Town Hall stays on the village's critical path.
-                bool isStructuralBuilding = targetBuildingId == TownHallBuildingId || targetBuildingId == CraftingWorkshopBuildingId;
-                // Village 2: a building at its own last level (structural 10,
-                // Forge 14, the rest 20) is maxed, whatever the Town Hall says.
-                if (infrastructure.CurrentLevel >= AbsoluteMaxLevelFor((int)targetBuildingId))
-                {
-                    await transaction.SafeRollbackAsync();
-                    Reject(playerId, FolkIdle.Server.Network.CommandResultCode.MaxTierReached);
+                        case StartOutcome.Maxed:
+                            Reject(playerId, FolkIdle.Server.Network.CommandResultCode.MaxTierReached);
+                            break;
+                        case StartOutcome.CeilingBlocked:
+                            Console.WriteLine($"Village upgrade rejected: building {targetBuildingId} exceeds the Town Hall ceiling.");
+                            Reject(playerId, FolkIdle.Server.Network.CommandResultCode.TownHallCeilingReached);
+                            break;
+                        case StartOutcome.InsufficientMaterials:
+                            Reject(playerId, FolkIdle.Server.Network.CommandResultCode.InsufficientMaterials);
+                            break;
+                        case StartOutcome.InsufficientGold:
+                            Reject(playerId, FolkIdle.Server.Network.CommandResultCode.InsufficientGold);
+                            break;
+                        default:
+                            TelemetryStreamer.TryWrite(new TelemetryEvent { PlayerId = playerId, EventType = 3, Value1 = 29, Value2 = 2, Timestamp = Environment.TickCount64 });
+                            break;
+                    }
                     return;
                 }
 
-                if (!isStructuralBuilding && targetBuildingId != TownHallBuildingId)
+                // Started by hand: a queue entry for the same building is spent.
+                var stale = await db.VillageBuildQueue.Where(q => q.PlayerId == playerId && q.BuildingId == buildingId).ToListAsync();
+                if (stale.Count > 0)
                 {
-                    int townHallLevel = await db.VillageInfrastructures
-                        .AsNoTracking()
-                        .Where(v => v.PlayerId == playerId && v.BuildingId == TownHallBuildingId)
-                        .Select(v => (int?)v.CurrentLevel)
-                        .SingleOrDefaultAsync() ?? 0;
-
-                    if (infrastructure.CurrentLevel + 1 > MaxLevelFor((int)targetBuildingId, townHallLevel))
-                    {
-                        await transaction.SafeRollbackAsync();
-                        Console.WriteLine($"Village upgrade rejected: building {targetBuildingId} at level {infrastructure.CurrentLevel} exceeds the Town Hall ceiling.");
-                        Reject(playerId, FolkIdle.Server.Network.CommandResultCode.TownHallCeilingReached);
-                        return;
-                    }
+                    db.VillageBuildQueue.RemoveRange(stale);
+                    await db.SaveChangesAsync();
                 }
-
-                // Modul: STRUCTURAL BUILDINGS NEVER LEFT TIER 0.
-                //
-                // GetTierMaterials(currentLevel) clamps currentLevel / 5, which is
-                // right for a building whose level keeps climbing past 5 (a
-                // production/service building's ceiling reaches 12 at a maxed
-                // Town Hall) - level bands 0-4/5-9/10-12 walk tiers 0/1/2 exactly
-                // as CalculateProductionUpgradeCost's own "resets every five
-                // levels" comment describes.
-                //
-                // Town Hall and the Crafting Workshop are DIFFERENT: they hard-cap
-                // at MaxStructuralBuildingLevel (5), so infrastructure.CurrentLevel
-                // is only ever 0-4 for every upgrade either one will ever make -
-                // currentLevel / 5 is therefore always 0, and the two buildings
-                // that gate the whole village (Town Hall raises every other
-                // building's ceiling; the Workshop feeds crafted-item rarity)
-                // could be maxed on copper_ore/birch_log alone. A level-5 Town
-                // Hall unlocking the third character slot had never once asked
-                // for anything past the cheapest region's materials.
-                //
-                // ONE TIER PER TWO LEVELS, so the five structural levels span
-                // tiers 0,0,1,1,2 - reusing the same clamped table by passing
-                // (currentLevel / 2) * 5.
-                //
-                // A tier PER level was the other candidate and is deliberately
-                // not what this does. It would price the final Town Hall level
-                // in ebon_log/darksteel_ore, and Town Hall 5 is what unlocks the
-                // THIRD CHARACTER SLOT and raises every other building's ceiling
-                // to 12 - so the third character would become an endgame reward
-                // gated behind region 5, which is a re-pacing of the game rather
-                // than a fix to this bug. The comment on BaseUpgradeCost records
-                // a pass that deliberately CUT village costs because a wall had
-                // formed here; this is the smallest change that makes the tier
-                // ladder real without rebuilding that wall.
-                //
-                // The tier rule above lives in QuoteUpgrade now, which is also
-                // what /api/v1/village/quote shows - see its remarks.
-                var quote = QuoteUpgrade((int)targetBuildingId, infrastructure.CurrentLevel);
-
-                // ALL buildings consume tiered logs and ores now; the Workshop
-                // also takes its golden logs.
-                foreach (var line in quote)
-                {
-                    if (line.ItemId == GoldItemId) continue;
-                    if (!await InventoryAndStashSystem.TryConsumeUnifiedAsync(db, playerId, line.ItemId, line.Quantity))
-                    {
-                        await transaction.SafeRollbackAsync();
-                        Reject(playerId, FolkIdle.Server.Network.CommandResultCode.InsufficientMaterials);
-                        return;
-                    }
-                }
-
-                // Modul: GOLD IS PART OF EVERY UPGRADE NOW, 2026-09-01.
-                //
-                // It used to fund only the four service buildings, which left
-                // the production half priced in ore alone - and ore is the
-                // scarce half of the economy while gold is the abundant one.
-                // The account that reported the village as unupgradable was
-                // sitting on ELEVEN MILLION gold with no sink for it and 25 ore.
-                //
-                // Charging both means an upgrade is paid for out of the thing a
-                // player has too much of AND the thing they have to go and get,
-                // rather than gating everything on the scarcer one alone.
-                // Structural buildings keep their rare-log component above
-                // instead; they are the ones the whole village is gated behind
-                // and doubling their price would deepen the very wall this
-                // change exists to remove.
-                long goldSpent = 0L;
-                long goldCost = 0L;
-                foreach (var line in quote)
-                {
-                    if (line.ItemId == GoldItemId) goldCost += line.Quantity;
-                }
-                if (goldCost > 0L)
-                {
-                    var goldRecord = await db.CommodityRecords
-                        .FromSqlRaw("SELECT * FROM \"CommodityRecords\" WHERE \"PlayerId\" = {0} AND \"ItemId\" = 'gold' FOR UPDATE", playerId)
-                        .SingleOrDefaultAsync();
-
-                    if (goldRecord == null || goldRecord.Quantity < goldCost)
-                    {
-                        await transaction.SafeRollbackAsync();
-                        Reject(playerId, FolkIdle.Server.Network.CommandResultCode.InsufficientGold);
-                        return;
-                    }
-                    goldRecord.Quantity -= goldCost;
-                    await GoldLedger.RecordSpendAsync(db, playerId, GoldSpendCategory.Village, goldCost);
-                    goldSpent = goldCost;
-                }
-
-                infrastructure.UpgradeTargetLevel = infrastructure.CurrentLevel + 1;
-                infrastructure.UpgradeCompletesAtEpoch = nowEpoch + CalculateUpgradeDurationSeconds(DurationLevelFor((int)targetBuildingId, infrastructure.CurrentLevel));
-
-                await db.SaveChangesAsync();
-                var notification = await BuildInfrastructureNotificationAsync(db, playerId);
-                notification.GoldSpent = goldSpent;
-                await transaction.CommitAsync();
-
-                _playerRegistry.InfrastructureUpdateQueue.Enqueue(notification);
+                // The row TryStartUpgradeAsync returned: a building never built
+                // before has no row in the list read above.
+                LogBuild("start", playerId, buildingId, started!.UpgradeTargetLevel, nowEpoch, started.UpgradeCompletesAtEpoch, "command");
+                await CommitWithNotificationAsync(db, transaction, playerId, pass.GoldSpent + goldSpent);
             }
             catch (Exception ex) when (!FolkIdle.Server.Domain.Shared.TransientDbConflict.IsConflict(ex))
             {
@@ -893,6 +780,15 @@ namespace FolkIdle.Server.Domain.Progression
                 Console.WriteLine($"Village upgrade failed: {ex.Message}");
                 _playerRegistry?.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Domain.Shared.TransientDbConflict.RefusalFor(ex));
             }
+        }
+
+        private async Task CommitWithNotificationAsync(FolkIdleDbContext db, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction, long playerId, long goldSpent)
+        {
+            await db.SaveChangesAsync();
+            var notification = await BuildInfrastructureNotificationAsync(db, playerId);
+            notification.GoldSpent = goldSpent;
+            await transaction.CommitAsync();
+            _playerRegistry.InfrastructureUpdateQueue.Enqueue(notification);
         }
 
         // Modul 16: applies any upgrade whose timer has already matured
@@ -905,6 +801,11 @@ namespace FolkIdle.Server.Domain.Progression
         // transaction the caller already has open.
         public static async Task ResolveMaturedUpgradesAsync(FolkIdleDbContext db, long playerId, long nowEpoch)
         {
+            // With the queue on, completion belongs to ProcessBuildsAsync alone:
+            // finishing a row here would lose the moment its builder was freed,
+            // which is when the next queued upgrade has to start.
+            if (VillageBuilders.QueueEnabled) return;
+
             var maturedRows = await db.VillageInfrastructures
                 .Where(v => v.PlayerId == playerId && v.UpgradeTargetLevel > 0 && v.UpgradeCompletesAtEpoch <= nowEpoch)
                 .ToListAsync();
@@ -1064,7 +965,7 @@ namespace FolkIdle.Server.Domain.Progression
             return (long)Math.Ceiling(scaled);
         }
 
-        private static async Task<InfrastructureUpdateNotification> BuildInfrastructureNotificationAsync(FolkIdleDbContext db, long playerId)
+        internal static async Task<InfrastructureUpdateNotification> BuildInfrastructureNotificationAsync(FolkIdleDbContext db, long playerId)
         {
             await ResolveMaturedUpgradesAsync(db, playerId, GameClock.UtcNowOffset.ToUnixTimeSeconds());
 

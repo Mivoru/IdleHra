@@ -1965,6 +1965,845 @@
         "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
       ],
       "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Oak King: the Holly King's summer twin, a regal youthful bearded man with a crown of oak leaves and golden acorns, a cloak of green and gold leaves, warm golden solstice sunlight behind his head like a halo. Green, gold, sunlit amber."
+    },
+    {
+      "id": "village_forge_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/forge_1_in.png"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a humble village forge: a small log workshop with a thatched roof, a stone hearth with a short stone chimney built against its side, an anvil on a tree stump in front, a few glowing embers - it must clearly read as a smithy, not as a cottage. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys and posts in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved Slavic ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No grass, no plants, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_forge_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/forge_2_in.png",
+        "tools/assets/staging/village_forge_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a growing smithy: log walls and a thatched roof, a tall stone chimney, an open lean-to on wooden posts sheltering a stone hearth with a glowing fire, an anvil and a quench barrel under it. The third image is the SAME forge one stage earlier, already painted: keep its materials, colours, wood and stone tones and brushwork, so the stages read as one building that grew. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys and posts in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved Slavic ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No grass, no plants, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_forge_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/forge_3_in.png",
+        "tools/assets/staging/village_forge_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a craftsman's smithy: fieldstone lower walls with timber upper walls, a wooden shingle roof, a big stone chimney, a wide lean-to sheltering a bright glowing forge, a rack of tongs and hammers, crates of iron bars. The third image is the SAME forge one stage earlier, already painted: keep its materials, colours, wood and stone tones and brushwork, so the stages read as one building that grew. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys and posts in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved Slavic ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No grass, no plants, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_forge_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/forge_4_in.png",
+        "tools/assets/staging/village_forge_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a master forge, the pride of the village: a fieldstone ground floor with a massive glowing forge under a broad workshop porch, and a full SECOND STOREY BUILT OF HORIZONTAL ROUND LOGS with notched, interlocking corners (a Slavic log house, NOT half-timbered, no white plaster panels, no diagonal timber framing), small shuttered windows, a steep wooden shingle roof with carved gable boards and crossed horse-head finials, TWO tall stone chimneys with soot-darkened tops (the second rising behind the ridge), a red banner with a golden hammer on a pole by the porch, wrought-iron fittings. The building is the village smithy, whose level decides how rare an item can be fused. Image 3 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_town_hall_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/town_hall_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_town_hall_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a hall on a fieldstone footing with log walls and a shingle roof, a long porch, a square wooden watchtower with a pyramid roof at the back corner, a red pennant on a pole. The building is the seat of the village elders, whose level raises how far every other building may grow. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_town_hall_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/town_hall_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_town_hall_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the grand seat of the village: a two-storey log hall on a fieldstone base with carved gables, a tall stone-and-log tower crowned by a golden onion dome, a stone stair to a porch on carved posts, two red banners - the visual heart of the settlement. The building is the seat of the village elders, whose level raises how far every other building may grow. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_inn_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/inn_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a small roadside log hut that takes in travellers: a thatched roof, a warmly lit window, a bench by the door, a barrel. The building is the inn where newcomers arrive and stay before joining the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_inn_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/inn_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_inn_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a proper village inn: log walls, thatched roof, two lit windows, a porch on posts, a carved wooden sign hanging from a post (a tankard shape, no letters), a barrel by the wall. The building is the inn where newcomers arrive and stay before joining the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_inn_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/inn_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_inn_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a two-storey inn: a fieldstone ground floor and log upper floor, a wooden gallery balcony, many warmly lit windows, a shingle roof, a table with benches outside, a hanging tankard sign. The building is the inn where newcomers arrive and stay before joining the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_inn_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/inn_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_inn_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the great inn of the village: a long two-storey log hall on a stone base with a gallery, warm light in every window, a stone chimney, a thatched stable wing with a cart, tables and benches outside, a gilded tankard sign, lanterns by the door. The building is the inn where newcomers arrive and stay before joining the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_breeding_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/breeding_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_breeding_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: two joined log houses round a small yard with a shingle roof, a stone well with a wooden frame, the linden tree grown tall, the carved kin post. The building is the homesteads where the village's families raise children and pass on their talents (the bloodline). Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_breeding_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/breeding_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_breeding_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the kin hall: a long carved log house on a stone base, a great old linden tree hung with red ribbons, a tall carved Rod idol topped with gold, a cradle under a small thatched canopy, a tidy garden. The building is the homesteads where the village's families raise children and pass on their talents (the bloodline). Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_lumberjack_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/lumberjack_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_lumberjack_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a woodcutters' yard: a log hut with a shingle roof, an open saw shed on posts with a long two-man saw over a log, stacked logs and planks. The building is the woodcutters' yard that produces logs on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_lumberjack_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/lumberjack_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_lumberjack_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a timber mill: a two-level log hall on a stone base with a shingle roof, a wooden log crane with a hanging log, big neat stacks of logs and sawn planks. The building is the woodcutters' yard that produces logs on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_mine_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/mine_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a rocky grey hill with a small dark mine entrance propped by rough timber beams, a pick leaning on the rock, a small heap of iron ore. The building is the mine dug into a rocky hill that produces iron ore on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_mine_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/mine_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_mine_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a rocky hill with a timber-framed mine entrance, wooden rails leading out to a small ore cart, a heap of ore. The building is the mine dug into a rocky hill that produces iron ore on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_mine_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/mine_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_mine_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a rocky hill with a sturdy timber mine entrance, a wooden winch frame with a rope wheel beside it, a lantern glowing at the entrance, an ore cart on rails. The building is the mine dug into a rocky hill that produces iron ore on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_mine_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/mine_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_mine_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a rocky hill with a carved stone mine portal and iron-bound door, a tall wooden headframe with a big rope wheel, lanterns on both sides, carts full of glinting ore on rails. The building is the mine dug into a rocky hill that produces iron ore on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_warehouse_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/warehouse_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: an open thatched shed on four posts sheltering a few wooden crates and sacks, a barrel beside it. The building is the storehouse that keeps what the Lumberjack and the Mine make. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_warehouse_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/warehouse_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_warehouse_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a closed log barn with a thatched roof and wide plank double doors, barrels and a crate outside. The building is the storehouse that keeps what the Lumberjack and the Mine make. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_warehouse_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/warehouse_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_warehouse_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a big barn on a fieldstone base with log walls and a shingle roof, wide doors, a loading door high in the gable with a wooden hoist beam, stacked crates and barrels. The building is the storehouse that keeps what the Lumberjack and the Mine make. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_warehouse_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/warehouse_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_warehouse_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the village storehouse: a stone ground floor with iron-bound doors and an overhanging log granary storey on top, a covered loading dock on posts, a hoist beam with a rope, stacks of crates, sacks and barrels. The building is the storehouse that keeps what the Lumberjack and the Mine make. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_workshop_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/workshop_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_workshop_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a bigger workshop on a stone base with a loft and a shingle roof, a covered yard with two workbenches, a small clay kiln glowing beside it. The building is the crafters' workshop whose level unlocks higher crafting recipes. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_shrine_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/shrine_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_shrine_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the carved idol under a small four-post wooden canopy with a pyramid shingle roof, inside a ring of standing stones, a fire bowl and offerings before it. The building is the shrine of the old Slavic gods that blesses every warrior of the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_shrine_3",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/shrine_3_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_shrine_2.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a small carved log temple with a steep pyramid shingle roof and a warmly lit doorway, two carved idols guarding the front, a stone fire altar. The building is the shrine of the old Slavic gods that blesses every warrior of the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_town_hall_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/town_hall_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the elders' longhouse: one long log hall with a thatched roof, a tall carved wooden post with a face (a guardian idol) before the door, a short wattle fence. The building is the seat of the village elders, whose level raises how far every other building may grow. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_breeding_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/breeding_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a single small log cottage with a thatched roof, a wooden cradle bench by the door, a young linden tree, a low wattle fence. The building is the homesteads where the village's families raise children and pass on their talents (the bloodline). Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_breeding_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/breeding_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_breeding_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a family homestead: a log cottage with a thatched roof, a carved kin post (a wooden pillar with a carved face of Rod, the god of kin), a fenced vegetable garden, a growing linden tree. The building is the homesteads where the village's families raise children and pass on their talents (the bloodline). Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_lumberjack_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/lumberjack_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: NO house and NO cabin at all - only an open woodcutting spot in a small clearing: a big chopping block with an axe stuck in it, a small stack of round logs, a few wood chips, and one tiny open thatched lean-to (a sloped roof on two posts) sheltering split firewood. The building is the woodcutters' yard that produces logs on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_lumberjack_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/lumberjack_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_lumberjack_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a small, low woodcutter's log hut (smaller than a cottage) with a thatched roof, beside it a larger stack of round logs, a sawhorse with a log on it, a chopping block with an axe. The building is the woodcutters' yard that produces logs on its own. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_workshop_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/workshop_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: NO house and NO walls: only an open-air carpenter's corner - a single sturdy workbench with tools under a small thatched awning on four posts, a shaving horse and a pile of planks beside it. The building is the crafters' workshop whose level unlocks higher crafting recipes. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_workshop_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/workshop_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_workshop_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the crafters' guild hall: a two-storey log hall on a stone base with a steep wooden SHINGLE roof (the whole roof stays inside the image), carved gilded trade signs (a hammer, a needle, a pot - pictures only, no letters) under the eaves, a covered yard with benches, a glowing clay kiln. The building is the crafters' workshop whose level unlocks higher crafting recipes. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_shrine_1",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/shrine_1_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: an OPEN-AIR sacred spot with NO building, NO walls and NO roof: a single tall carved wooden idol with a stern bearded face standing in the middle of a ring of small standing stones on bare ground, a small fire burning in a stone bowl before it. The building is the shrine of the old Slavic gods that blesses every warrior of the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_shrine_4",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/shrine_4_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_shrine_3.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: the great Slavic shrine: a two-tiered carved LOG temple on a stone platform, each tier a steep straight-sided wooden shingle roof with carved horse-head finials and a small golden finial on top (straight eaves, NOT curved or upturned, nothing East Asian), four tall carved wooden idols at its corners, an eternal fire on a stone altar in front, warm light from the doorway. The building is the shrine of the old Slavic gods that blesses every warrior of the village. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_env_grass",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "A seamless, tileable top-down texture of a meadow ground for a painted fantasy village game: short green grass with subtle variation in tone, a few tiny wildflowers and small pebbles, soft hand-painted brushwork in the palette of the reference image, evenly lit, no strong shadows, no paths, no objects, no perspective - viewed straight from above, filling the whole image edge to edge.",
+      "noStyle": true
+    },
+    {
+      "id": "village_env_pine",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A tall dark-green spruce tree of the Slavic forest, a straight brown trunk, layered drooping branches, a pointed top. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_pine_b",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A younger, bushier fir tree, dense dark-green needles, slightly asymmetric, a short trunk visible at the base. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_birch",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A slender white birch tree with black bark markings and a light airy crown of yellow-green leaves. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_oak",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A broad old oak tree with a thick gnarled trunk and a rounded, full crown of deep green leaves. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_bush",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A low rounded green shrub with a few small red berries. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_rock",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A mossy grey boulder, rounded, with a few tufts of grass at its foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_rock_b",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A cluster of two or three smaller grey stones with moss. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_stump",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. An old tree stump with roots, an axe-cut top showing rings, a little moss. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_town_hall_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/town_hall_2_in.png",
+        "client_web/public/village/forge_3.webp",
+        "tools/assets/staging/village_town_hall_1.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a larger log meeting hall with a wooden shingle roof and a long porch on carved posts, a stone fire pit for gatherings in front. The building is the seat of the village elders, whose level raises how far every other building may grow. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Image 4 is the SAME building one stage earlier, already painted: keep its materials, colours and brushwork, so the stages read as one building that grew. This stage must look clearly more developed at a glance, following the blockout. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_workshop_2",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "tools/assets/staging/village/workshop_2_in.png",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a small one-room log workshop with a thatched roof and an open front on posts, a workbench and a pole lathe visible inside, tools hanging on the wall - modest, clearly smaller than the next stage. The building is the crafters' workshop whose level unlocks higher crafting recipes. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_decor_well",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A village well: a round stone wall, a wooden roof on two posts, a windlass with a rope and bucket. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_wattle_fence",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short straight section of a woven wattle fence of willow rods between three stakes, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_bench",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A simple rustic wooden bench of split logs on two stumps. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_hay_bales",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two round golden hay bales, one leaning on the other, a little loose straw at their foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_log_pile",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A neat stack of cut firewood logs, round ends facing the viewer, on two rails. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_cottage",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small Slavic peasant cottage of logs with a steep thatched roof, a little door and one shuttered window, a chimney. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_vegetable_patch",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A square vegetable garden bed seen from the high isometric angle: rows of cabbages, carrots and onions in dark soil, a low wattle edge. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_carved_idol",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A carved wooden pagan idol of a Slavic god: a tall post with a stern bearded face and a round cap, on a small mound. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_beehives",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two old straw skep beehives on a low wooden stand, a few bees. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_cart",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden peasant hay cart with two big spoked wheels, shafts resting on the ground, a little hay inside. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_pond",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small village pond seen from the high isometric angle: clear blue water, reeds and lily pads, a muddy grassy bank all round. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_footbridge",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short wooden plank footbridge with a simple rail on one side, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_palisade",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A section of a palisade wall of sharpened upright logs lashed together, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_wayside_shrine",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden wayside shrine: a carved post with a small gabled roof sheltering a painted icon niche, a few flowers at its foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_market_stall",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small market stall with a striped red-and-cream cloth awning on wooden poles and a counter of baskets with apples and bread. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_stone_wall",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A low dry-stone wall section of rough grey fieldstones with moss, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_watchtower",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A tall wooden watchtower of logs on four legs with a ladder, a railed lookout platform and a pointed shingle roof. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_founder_statue",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A weathered stone statue of the village founder, a bearded man in a cloak holding a staff, on a square plinth. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_fountain",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A round carved stone fountain basin with a central pillar, water spilling into the basin. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_flower_bed",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small round flower bed seen from the high isometric angle: red poppies, blue cornflowers and white daisies in a ring of stones. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_harvest_lantern",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp",
+        "client/Assets/Images/SpritesWeb/Events/samhain/currency/pumpkin.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A small Samhain lantern carved from a big turnip-like root vegetable, a grinning face cut into it glowing warm orange from a candle inside, standing on a flat stone. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_straw_guardian",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp",
+        "client/Assets/Images/SpritesWeb/Events/samhain/currency/pumpkin.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A tall straw harvest guardian figure: a scarecrow-like effigy bound from wheat sheaves on a wooden pole, arms of straw, a carved pumpkin head, a ragged dark cloak and a sickle at its belt, on a little mound of autumn earth with fallen leaves; folk-ritual, slightly eerie but friendly. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_harvest_bonfire",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp",
+        "client/Assets/Images/SpritesWeb/Events/samhain/currency/pumpkin.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A ring of stones around a crackling autumn harvest bonfire, flames rising from crossed logs, two small carved pumpkin lanterns and a sheaf of wheat beside it, a few fallen orange leaves; a festive gathering fire. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
     }
   ]
 }

@@ -35,6 +35,31 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.138.0',
+    date: '2026-12-10',
+    headline: 'Your village comes alive: a painted map you can arrange and decorate.',
+    sections: [
+      {
+        title: 'Village',
+        items: [
+          'The Village screen opens on a painted map of your village. Every building changes its look as you upgrade it.',
+          'Tap a building to see its level, what the next upgrade costs and how long it takes, and open its screen from there.',
+          'Arrange lets you move your buildings: drag one to a free spot and it stays there.',
+          'Decorate opens a shop of trees, fences, wells, ponds, statues and more, bought with gold. Bigger pieces unlock as your Town Hall grows. Place, turn, move or store any piece; decorations are purely for looks and stay through a rebirth.',
+          'Draw your own paths: pick a path and drag across the map, and the tiles join up by themselves. The eraser puts tiles back in storage.',
+        ],
+      },
+      {
+        title: 'Event decorations',
+        items: [
+          'Seasonal events now have village decorations. Samhain has three: a carved lantern and a straw guardian in its event shop, and a harvest bonfire for beating its boss on tier III.',
+          'If you beat that tier last Samhain, the bonfire is already waiting for you to claim under Decorate.',
+          'Event decorations are yours for good, even after the event ends.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.137.0',
     date: '2026-12-09',
     headline: 'Yule gets its own music and sounds.',

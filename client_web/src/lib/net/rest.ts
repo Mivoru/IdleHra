@@ -41,6 +41,9 @@ export const queryKeys = {
   achievements: ['meta', 'achievements'] as const,
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
+  villageBuilds: ['village', 'builds'] as const,
+  villageLayout: ['village', 'layout'] as const,
+  villageDecorations: ['village', 'decorations'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
   missions: ['meta', 'missions'] as const,
   chronicle: ['meta', 'chronicle'] as const,
@@ -1285,6 +1288,161 @@ export interface VillageQuoteBuilding {
  */
 export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[] }> {
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
+}
+
+/** An upgrade a builder is working on (VillageInfrastructures). */
+export interface VillageActiveBuild {
+  BuildingId: number;
+  TargetLevel: number;
+  CompletesAtEpoch: number;
+  DurationSeconds: number;
+}
+
+/** A planned upgrade waiting for a builder; nothing is paid until one starts it. */
+export interface VillageQueuedBuild {
+  BuildingId: number;
+  TargetLevel: number;
+  QueuedAtEpoch: number;
+}
+
+export interface VillageBuilds {
+  NowEpoch: number;
+  Builders: number;
+  /** The Town Hall level that adds a builder, or 0. */
+  NextBuilderAtTownHall: number;
+  QueueEnabled: boolean;
+  QueueCapacity: number;
+  Active: VillageActiveBuild[];
+  Queue: VillageQueuedBuild[];
+}
+
+/**
+ * Modul: WHAT THE BUILDERS ARE DOING (2026-12-07). Its own endpoint, not the
+ * quote: the quote prices the next level of every building, this is what is
+ * running and what is planned. The snapshot still carries one pending upgrade
+ * for the in-tick completion; with more builders it is only the last of them.
+ */
+export function fetchVillageBuilds(): Promise<VillageBuilds> {
+  return authedGet<VillageBuilds>('/api/v1/village/builds');
+}
+
+/** Refusal is null on success, or a reason code (queue_full, already_queued, maxed, upgrading, queue_disabled). */
+export interface VillageQueueAnswer {
+  Refusal: string | null;
+  Builds: VillageBuilds;
+}
+
+export async function queueVillageBuild(buildingId: number): Promise<VillageQueueAnswer | null> {
+  return authedPost<VillageQueueAnswer>('/api/v1/village/queue', { BuildingId: buildingId });
+}
+
+export async function unqueueVillageBuild(buildingId: number): Promise<VillageQueueAnswer | null> {
+  return authedPost<VillageQueueAnswer>('/api/v1/village/queue/remove', { BuildingId: buildingId });
+}
+
+/** One building on the village map: top-left tile of a Size x Size footprint. */
+export interface VillagePlacement {
+  BuildingId: number;
+  X: number;
+  Y: number;
+  Size: number;
+}
+
+export interface VillageLayoutView {
+  GridSize: number;
+  Buildings: VillagePlacement[];
+}
+
+/**
+ * Modul: THE VILLAGE MAP (2026-12-07). Where each building stands is server
+ * state (VillageLayout): the grid size and every footprint come from here, so
+ * the client never keeps its own copy of either.
+ */
+export function fetchVillageLayout(): Promise<VillageLayoutView> {
+  return authedGet<VillageLayoutView>('/api/v1/village/layout');
+}
+
+/** Refusal: null, or out_of_bounds / overlap / incomplete / unknown_building / duplicate. */
+export interface VillageLayoutAnswer {
+  Refusal: string | null;
+  Layout: VillageLayoutView;
+}
+
+export async function saveVillageLayout(
+  placements: { BuildingId: number; X: number; Y: number }[],
+): Promise<VillageLayoutAnswer | null> {
+  return authedPost<VillageLayoutAnswer>('/api/v1/village/layout', { Placements: placements });
+}
+
+// Modul: VILLAGE DECORATIONS (2026-12-08). The catalog and the player's
+// pieces are both the server's (VillageDecorations): prices, Town Hall locks,
+// limits and every placement are checked there. A piece with X null is in
+// storage. Refusals answer 200 with a code and the view as it stands.
+export interface DecorationKindView {
+  Id: string;
+  Name: string;
+  Size: number;
+  TownHall: number;
+  Gold: number;
+  Limit: number;
+  Path: boolean;
+  Owned: number;
+  /** Set on an event decoration: earned or bought with event currency, never gold. */
+  Event: DecorationEventView | null;
+}
+/** VillageDecorations.EventDecoration as the view serves it. Source 1 = event shop, 2 = milestone. */
+export interface DecorationEventView {
+  Collection: string;
+  EventName: string;
+  Source: 1 | 2;
+  Price: number;
+  MilestoneTier: number;
+  /** The milestone's boss tier is cleared. */
+  Earned: boolean;
+  /** The event's shop is open now (live or grace). */
+  Open: boolean;
+}
+export interface DecorationPiece {
+  Id: number;
+  Kind: string;
+  X: number | null;
+  Y: number | null;
+  Rotation: number;
+  Size: number;
+}
+export interface VillageDecorationsView {
+  TownHall: number;
+  Catalog: DecorationKindView[];
+  Pieces: DecorationPiece[];
+}
+export interface VillageDecorationsAnswer {
+  Refusal: string | null;
+  View: VillageDecorationsView;
+}
+
+export function fetchVillageDecorations(): Promise<VillageDecorationsView> {
+  return authedGet<VillageDecorationsView>('/api/v1/village/decorations');
+}
+export function buyDecoration(kind: string): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/buy', { Kind: kind });
+}
+export function placeDecoration(id: number, x: number, y: number, rotation: number): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/place', { Id: id, X: x, Y: y, Rotation: rotation });
+}
+export function storeDecoration(id: number): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/store', { Id: id });
+}
+/** Delivers an earned event milestone decoration into storage (once). */
+export function claimDecoration(kind: string): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/claim', { Kind: kind });
+}
+/** One drawn stroke of path tiles: stored tiles are used first, the rest bought; all or nothing. */
+export function layPath(kind: string, tiles: { X: number; Y: number }[]): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/path', { Kind: kind, Tiles: tiles });
+}
+/** The eraser: path tiles on these cells go back to storage. */
+export function erasePath(tiles: { X: number; Y: number }[]): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/path/erase', { Tiles: tiles });
 }
 
 export function fetchAchievements(): Promise<AchievementEntry[]> {

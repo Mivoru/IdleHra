@@ -126,7 +126,9 @@ export const COMMAND_RESULT_MESSAGES: Record<number, string> = {
 
   // Modul: the seasonal event shop. 63 is good news, sent once the purchase is
   // saved; 66 hands the price back.
-  63: 'Bought! Find it in your Wardrobe.',
+  // One answer for every kind: the command result does not say what was bought,
+  // and pets and village decorations are not in the Wardrobe.
+  63: 'Bought! Avatars wait in the Wardrobe, pets on the Character screen, decorations in village storage.',
   64: 'The event shop is closed.',
   65: 'Not enough of the event currency yet.',
   66: 'You already own that - nothing was spent.',

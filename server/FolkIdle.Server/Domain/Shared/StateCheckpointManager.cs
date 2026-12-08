@@ -1184,7 +1184,9 @@ namespace FolkIdle.Server.Domain.Shared
             // offline before hydrating the login payload, so a returning
             // player never sees a stale CurrentLevel or a queue slot that is
             // actually already free.
-            await VillageManagementEngine.ResolveMaturedUpgradesAsync(dbContext, playerId, GameClock.UtcNowOffset.ToUnixTimeSeconds());
+            // With the build queue on (2026-12-07) this also starts what the
+            // queue held while the player was away - before the gold below is read.
+            await VillageManagementEngine.SettleVillageOnLoadAsync(dbContext, playerId, GameClock.UtcNowOffset.ToUnixTimeSeconds());
 
             var villageRows = await dbContext.VillageInfrastructures
                 .AsNoTracking()

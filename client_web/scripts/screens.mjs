@@ -408,7 +408,7 @@ export async function signIn(page) {
  * reused guest (e2e-smoke-guest-v1) had not seen the new notes yet - and
  * passed on the rerun, which read as a flake twice (1.54.0, 1.54.1).
  */
-async function dismissLoginModals(page) {
+export async function dismissLoginModals(page) {
   // The offline summary ARRIVES LATE - built from the first state packet, so a
   // single count() straight after sign-in can run before it exists.
   const deadline = Date.now() + 8000;

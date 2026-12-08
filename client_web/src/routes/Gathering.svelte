@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatNumber, numberTitle } from '../lib/ui/format';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { playerState, pushLocalNotice } from '../lib/stores/game';
   import { loadContent, type ContentRegistry, type GatheringNodeDefinition } from '../lib/net/content';
   import { PROFESSIONS, isGatheringActivity, HALT_REASONS } from '../lib/ui/slots';
@@ -15,6 +15,7 @@
   import { prettifyBaseId, monsterName } from '../lib/net/content';
   import { workersOf, workerName, describeJob, kindTakenBy, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
+  import { screenRequest } from '../lib/stores/navigation';
   import { nodeYieldBaseId, nodeRareBaseId, masteryXpForLevel } from '../lib/ui/gatheringNodes';
 
   let registry = $state<ContentRegistry | null>(null);
@@ -88,6 +89,31 @@
   // wire had two tracks and the server routed Fishing and Herbalism into
   // Mining, so fishing raised your mining level and Fishing could not be shown
   // at all.
+  // Modul: OPENED ON ONE PROFESSION (2026-12-08). The village's Mine and
+  // Lumberjack cards send the player here with tab = 'Mining' / 'Woodcutting'.
+  // The screen has no tabs - every profession is a section of one page - so
+  // the request scrolls to that section once the content has rendered it.
+  // The store keeps its last value; the nonce stops a later visit being pulled
+  // back to the same section.
+  let appliedRequest = -1;
+  let wantedProfession = $state<string | null>(null);
+  $effect(() => {
+    const request = $screenRequest;
+    if (!request || request.screen !== 'gathering' || !request.tab || request.nonce === appliedRequest) return;
+    appliedRequest = request.nonce;
+    wantedProfession = request.tab;
+  });
+  $effect(() => {
+    const wanted = wantedProfession;
+    if (!wanted || byProfession.length === 0) return;
+    void tick().then(() => {
+      const section = document.querySelector<HTMLElement>(`[data-profession="${wanted}"]`);
+      if (!section) return;
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      wantedProfession = null;
+    });
+  });
+
   const MASTERY_TRACKS = [
     { id: 0, name: 'Woodcutting' },
     { id: 1, name: 'Mining' },
@@ -302,7 +328,7 @@
   <div class="professions">
     {#each byProfession as profession}
       {@const track = masteryFor(profession.id)}
-      <section class="panel trade" style="--prof: {PROFESSION_COLOUR[profession.name] ?? 'var(--sec-gather)'}">
+      <section class="panel trade" data-profession={profession.name} style="--prof: {PROFESSION_COLOUR[profession.name] ?? 'var(--sec-gather)'}">
         <h2>{profession.name}</h2>
         {#if track}
           <!-- Modul: data-mastery + data-exact are what exercise.mjs reads -

@@ -1,0 +1,122 @@
+{
+  "_comment": "One entry per building on the village map (VillageLayout.BuildingIds). id = server building id; footprint = VillageLayout.FootprintOf; stages = what each of the four looks shows, fed to Gemini with the blockout of that stage. produce.py reads this file; render_building.py holds the blockouts under the same names.",
+  "buildings": [
+    {
+      "id": 1,
+      "name": "forge",
+      "label": "Forge",
+      "footprint": 3,
+      "job": "the village smithy, whose level decides how rare an item can be fused",
+      "stages": [
+        "a humble village forge: a small log workshop with a thatched roof, a stone hearth with a short stone chimney built against its side, an anvil on a tree stump in front, a few glowing embers - it must clearly read as a smithy, not as a cottage",
+        "a growing smithy: log walls and a thatched roof, a tall stone chimney, an open lean-to on wooden posts sheltering a stone hearth with a glowing fire, an anvil and a quench barrel under it",
+        "a craftsman's smithy: fieldstone lower walls with log upper walls, a wooden shingle roof, a big stone chimney, a wide lean-to sheltering a bright glowing forge, a rack of tongs and hammers, crates of iron bars",
+        "a master forge, the pride of the village: a fieldstone ground floor with a massive glowing forge under a broad workshop porch, and a full SECOND STOREY BUILT OF HORIZONTAL ROUND LOGS with notched, interlocking corners (a Slavic log house, NOT half-timbered, no white plaster panels, no diagonal timber framing), small shuttered windows, a steep wooden shingle roof with carved gable boards and crossed horse-head finials, TWO tall stone chimneys with soot-darkened tops (the second rising behind the ridge), a red banner with a golden hammer on a pole by the porch, wrought-iron fittings"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "town_hall",
+      "label": "Town Hall",
+      "footprint": 4,
+      "job": "the seat of the village elders, whose level raises how far every other building may grow",
+      "stages": [
+        "the elders' longhouse: one long log hall with a thatched roof, a tall carved wooden post with a face (a guardian idol) before the door, a short wattle fence",
+        "a larger log meeting hall with a wooden shingle roof and a long porch on carved posts, a stone fire pit for gatherings in front",
+        "a hall on a fieldstone footing with log walls and a shingle roof, a long porch, a square wooden watchtower with a pyramid roof at the back corner, a red pennant on a pole",
+        "the grand seat of the village: a two-storey log hall on a fieldstone base with carved gables, a tall stone-and-log tower crowned by a golden onion dome, a stone stair to a porch on carved posts, two red banners - the visual heart of the settlement"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "inn",
+      "label": "Inn",
+      "footprint": 3,
+      "job": "the inn where newcomers arrive and stay before joining the village",
+      "stages": [
+        "a small roadside log hut that takes in travellers: a thatched roof, a warmly lit window, a bench by the door, a barrel",
+        "a proper village inn: log walls, thatched roof, two lit windows, a porch on posts, a carved wooden sign hanging from a post (a tankard shape, no letters), a barrel by the wall",
+        "a two-storey inn: a fieldstone ground floor and log upper floor, a wooden gallery balcony, many warmly lit windows, a shingle roof, a table with benches outside, a hanging tankard sign",
+        "the great inn of the village: a long two-storey log hall on a stone base with a gallery, warm light in every window, a stone chimney, a thatched stable wing with a cart, tables and benches outside, a gilded tankard sign, lanterns by the door"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "breeding",
+      "label": "Breeding Grounds",
+      "footprint": 3,
+      "job": "the homesteads where the village's families raise children and pass on their talents (the bloodline)",
+      "stages": [
+        "a single small log cottage with a thatched roof, a wooden cradle bench by the door, a young linden tree, a low wattle fence",
+        "a family homestead: a log cottage with a thatched roof, a carved kin post (a wooden pillar with a carved face of Rod, the god of kin), a fenced vegetable garden, a growing linden tree",
+        "two joined log houses round a small yard with a shingle roof, a stone well with a wooden frame, the linden tree grown tall, the carved kin post",
+        "the kin hall: a long carved log house on a stone base, a great old linden tree hung with red ribbons, a tall carved Rod idol topped with gold, a cradle under a small thatched canopy, a tidy garden"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "lumberjack",
+      "label": "Lumberjack",
+      "footprint": 2,
+      "job": "the woodcutters' yard that produces logs on its own",
+      "stages": [
+        "NO house and NO cabin at all - only an open woodcutting spot in a small clearing: a big chopping block with an axe stuck in it, a small stack of round logs, a few wood chips, and one tiny open thatched lean-to (a sloped roof on two posts) sheltering split firewood",
+        "a small, low woodcutter's log hut (smaller than a cottage) with a thatched roof, beside it a larger stack of round logs, a sawhorse with a log on it, a chopping block with an axe",
+        "a woodcutters' yard: a log hut with a shingle roof, an open saw shed on posts with a long two-man saw over a log, stacked logs and planks",
+        "a timber mill: a two-level log hall on a stone base with a shingle roof, a wooden log crane with a hanging log, big neat stacks of logs and sawn planks"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "mine",
+      "label": "Mine",
+      "footprint": 2,
+      "job": "the mine dug into a rocky hill that produces iron ore on its own",
+      "stages": [
+        "a rocky grey hill with a small dark mine entrance propped by rough timber beams, a pick leaning on the rock, a small heap of iron ore",
+        "a rocky hill with a timber-framed mine entrance, wooden rails leading out to a small ore cart, a heap of ore",
+        "a rocky hill with a sturdy timber mine entrance, a wooden winch frame with a rope wheel beside it, a lantern glowing at the entrance, an ore cart on rails",
+        "a rocky hill with a carved stone mine portal and iron-bound door, a tall wooden headframe with a big rope wheel, lanterns on both sides, carts full of glinting ore on rails"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "warehouse",
+      "label": "Warehouse",
+      "footprint": 3,
+      "job": "the storehouse that keeps what the Lumberjack and the Mine make",
+      "stages": [
+        "an open thatched shed on four posts sheltering a few wooden crates and sacks, a barrel beside it",
+        "a closed log barn with a thatched roof and wide plank double doors, barrels and a crate outside",
+        "a big barn on a fieldstone base with log walls and a shingle roof, wide doors, a loading door high in the gable with a wooden hoist beam, stacked crates and barrels",
+        "the village storehouse: a stone ground floor with iron-bound doors and an overhanging log granary storey on top, a covered loading dock on posts, a hoist beam with a rope, stacks of crates, sacks and barrels"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "workshop",
+      "label": "Crafting Workshop",
+      "footprint": 3,
+      "job": "the crafters' workshop whose level unlocks higher crafting recipes",
+      "stages": [
+        "NO house and NO walls: only an open-air carpenter's corner - a single sturdy workbench with tools under a small thatched awning on four posts, a shaving horse and a pile of planks beside it",
+        "a small one-room log workshop with a thatched roof and an open front on posts, a workbench and a pole lathe visible inside, tools hanging on the wall - modest, clearly smaller than the next stage",
+        "a bigger workshop on a stone base with a loft and a shingle roof, a covered yard with two workbenches, a small clay kiln glowing beside it",
+        "the crafters' guild hall: a two-storey log hall on a stone base with a steep wooden SHINGLE roof (the whole roof stays inside the image), carved gilded trade signs (a hammer, a needle, a pot - pictures only, no letters) under the eaves, a covered yard with benches, a glowing clay kiln"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "shrine",
+      "label": "Shrine",
+      "footprint": 2,
+      "job": "the shrine of the old Slavic gods that blesses every warrior of the village",
+      "stages": [
+        "an OPEN-AIR sacred spot with NO building, NO walls and NO roof: a single tall carved wooden idol with a stern bearded face standing in the middle of a ring of small standing stones on bare ground, a small fire burning in a stone bowl before it",
+        "the carved idol under a small four-post wooden canopy with a pyramid shingle roof, inside a ring of standing stones, a fire bowl and offerings before it",
+        "a small carved log temple with a steep pyramid shingle roof and a warmly lit doorway, two carved idols guarding the front, a stone fire altar",
+        "the great Slavic shrine: a two-tiered carved LOG temple on a stone platform, each tier a steep straight-sided wooden shingle roof with carved horse-head finials and a small golden finial on top (straight eaves, NOT curved or upturned, nothing East Asian), four tall carved wooden idols at its corners, an eternal fire on a stone altar in front, warm light from the doorway"
+      ]
+    }
+  ]
+}
