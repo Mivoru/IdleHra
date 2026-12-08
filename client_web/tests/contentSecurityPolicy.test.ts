@@ -31,4 +31,18 @@ describe('content security policy', () => {
     expect(policy![1]).toContain("object-src 'none'");
     expect(policy![1]).toContain("frame-ancestors 'none'");
   });
+
+  // Modul: the village map shipped dead in production (1.138.0) because Pixi v8
+  // compiles shader code with `new Function` and the policy has no
+  // 'unsafe-eval'. The dev server sends no CSP, so only this test can see it.
+  it('pixi loads its no-eval module while the policy forbids eval', () => {
+    const caddy = readFileSync(resolve(root, '..', 'ops', 'oracle', 'caddy', 'Caddyfile'), 'utf8');
+    const policy = caddy.match(/Content-Security-Policy "([^"]+)"/)![1];
+    const pixi = readFileSync(resolve(root, 'src', 'lib', 'village', 'pixi.ts'), 'utf8');
+    if (!policy.includes("'unsafe-eval'")) {
+      expect(pixi, "pixi.ts must import 'pixi.js/unsafe-eval' under script-src without 'unsafe-eval'").toMatch(
+        /^import 'pixi\.js\/unsafe-eval';$/m,
+      );
+    }
+  });
 });
