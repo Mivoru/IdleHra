@@ -63,7 +63,7 @@ after a page reload: the snapshot is already loaded when the map mounts. The gua
 correct for a mount without a snapshot, but the "every opening" claim was wrong, and the 55%
 was load and noise from the five measurement servers, not the burst.
 
-## Morning re-verification (2026-12-08, 10:00-13:00)
+## Morning re-verification (2026-12-08, 10:00-11:45)
 
 After the review, on an idle machine where it mattered, on branch HEAD (`18c00ef7`):
 
