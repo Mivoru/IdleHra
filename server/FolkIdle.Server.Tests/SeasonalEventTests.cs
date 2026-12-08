@@ -38,12 +38,13 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
-        public void Yule_runs_three_weeks_from_the_fourteenth_with_samhains_rates()
+        public void Yule_runs_from_the_tenth_to_january_with_samhains_rates()
         {
             var yule = SeasonalEventRegistry.Find(SeasonalEventRegistry.YuleId)!;
             Assert.Equal("yule", yule.Key);
             Assert.Equal(201, yule.CurrencyStamp);
-            Assert.Equal(new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero), yule.Start);
+            Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), yule.Start);
+            Assert.Equal(new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero), yule.End);
             Assert.Equal(new DateTimeOffset(2027, 1, 7, 0, 0, 0, TimeSpan.Zero), yule.ShopClose);
             Assert.Equal(Samhain.KillChance, yule.KillChance);
             Assert.Equal(Samhain.GatherChance, yule.GatherChance);

@@ -313,3 +313,10 @@ screen = 28 images, about $8-10 with variants.
     - Tests: `SeasonalGiftRulesTests` and `SeasonalGiftPostgresTests` (pays once, four parallel opens pay once, nothing outside the window).
   - **Client**: `EventGift.svelte`, a card on the event screen. Opening it shows a drawn SVG box that shakes, lifts its lid, then reveals the avatar and lists the rewards. The reveal waits for the server's answer.
   - Open: the four gift avatars' art, `yule_gift_avatar_*` in gemini.json (Gemini hit its monthly spend cap twice). Also open: SFX/music, and a badge on the event chip.
+
+## Owner, 2026-12-08 evening
+
+- **Start moved to 2026-12-10 00:00 UTC**, end kept at 2027-01-04 (grace to 01-07): 25 live days. Rates unchanged. Deploy 2026-12-09.
+- ElevenLabs SFX and music move to PR B, after the deploy. The present itself ships now, locked to Dec 24-26.
+- New: developer theme override `folkidle.devThemeOverride` (yule / samhain / off). Read by boot.js and eventTheme.ts, set from a Settings fold shown in dev builds, to admins, or after `?devTheme=`.
+- Browser checks run on our own ports. Never run run-dev.ps1 while the village session runs.

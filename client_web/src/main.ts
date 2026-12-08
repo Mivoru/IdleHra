@@ -4,11 +4,14 @@ import App from './App.svelte';
 import { applyAppearance } from './lib/ui/appearance';
 import { confirmBundleBooted } from './lib/net/liveUpdate';
 import { bootStep } from './lib/ui/boot';
+import { applyDevThemeFromUrl } from './lib/ui/eventTheme';
 
 // The bundle has downloaded and parsed - the longest wait on a phone is over.
 bootStep(35, 'Preparing the world…', 45);
 
 applyAppearance();
+// ?devTheme=yule|samhain|off - a developer's theme override (eventTheme.ts).
+applyDevThemeFromUrl();
 const app = mount(App, { target: document.getElementById('app')! });
 
 // Modul: AFTER the mount, and that ordering is the whole safety net.

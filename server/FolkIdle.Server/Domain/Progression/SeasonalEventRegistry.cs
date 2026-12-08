@@ -250,14 +250,16 @@ namespace FolkIdle.Server.Domain.Progression
                 CurrencyGeneration: 3),
 
             // Yule: The Long Night (owner, 2026-12-08). Rates and prices are
-            // Samhain's final ones (D2/D3), so the economy reasoning above holds:
-            // 21 live days, like Samhain's, and 3 days of shop after.
+            // Samhain's final ones (D2/D3), so the economy reasoning above holds.
+            // Owner, 2026-12-08: start moved from Dec 14 to Dec 10, end kept -
+            // 25 live days instead of 21 (+19% farming time), rates unchanged;
+            // the shop total (23,000) still caps the most active account.
             new SeasonalEventDefinition(
                 Id: YuleId,
                 Key: "yule",
                 Name: "Yule: The Long Night",
                 CurrencyName: "Hearth Embers",
-                Start: new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero),
+                Start: new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero),
                 End: new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero),
                 GraceDays: 3,
                 KillChance: 0.005,

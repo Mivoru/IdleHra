@@ -48,3 +48,15 @@ describe('drop chance wording', () => {
     expect(chancePct(0.0002)).toBe('0.02%');
   });
 });
+
+// The developer's theme override (owner, 2026-12-08): boot.js and
+// eventTheme.ts must read the same key, or the first frame and the bundle
+// disagree about which theme is on.
+import { DEV_THEME_OVERRIDE_KEY, DEV_THEME_VALUES } from '../src/lib/ui/eventTheme';
+describe('dev theme override', () => {
+  it('boot.js reads the key eventTheme.ts writes, and every value is a known theme or off', () => {
+    expect(boot).toContain(`localStorage.getItem('${DEV_THEME_OVERRIDE_KEY}')`);
+    const known = new Set([...Object.values(EVENT_KEYS), 'off']);
+    for (const value of DEV_THEME_VALUES) expect(known.has(value), value).toBe(true);
+  });
+});

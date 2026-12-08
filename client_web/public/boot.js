@@ -50,6 +50,11 @@
     // and the colours both stay ordinary then.
     // Only keys with loading art in public/loading/ (<key>-landscape-1920.avif ...).
     var known = { samhain: true, yule: true };
+    // A developer's override (eventTheme.ts, DEV_THEME_OVERRIDE_KEY) beats
+    // both the wire's key and the player's switch: 'off' or a known key.
+    var override = localStorage.getItem('folkidle.devThemeOverride');
+    if (override === 'off') eventKey = null;
+    else if (override && known[override] === true) { eventKey = override; seasonalOff = false; }
     if (eventKey && known[eventKey] === true && !seasonalOff) {
       document.documentElement.setAttribute('data-event', eventKey);
       var sources = root.querySelectorAll('source[type="image/avif"]');

@@ -26,10 +26,10 @@ AVATARS = {
 }
 # The Christmas Eve present's four (D10): Events/yule/gift/, same square fit.
 GIFT_AVATARS = {
-    'badnjak_bearer': 'yule_gift_avatar_badnjak_bearer_v1_key.png',
-    'star_singer': 'yule_gift_avatar_star_singer_v1_key.png',
+    'badnjak_bearer': 'yule_gift_avatar_badnjak_bearer_v2_key.png',
+    'star_singer': 'yule_gift_avatar_star_singer_v2_key.png',
     'lucia': 'yule_gift_avatar_lucia_v1_key.png',
-    'oak_king': 'yule_gift_avatar_oak_king_v1_key.png',
+    'oak_king': 'yule_gift_avatar_oak_king_v2_key.png',
 }
 SPRITES = {
     'boss/karachun': 'yule_boss_karachun_v2_key.png',

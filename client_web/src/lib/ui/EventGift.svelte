@@ -228,9 +228,10 @@
     text-align: center;
   }
 
-  .big-box {
+  .stage .big-box {
     background: none;
     border: none;
+    box-shadow: none;
     padding: 0;
     min-height: 44px;
     cursor: pointer;

@@ -222,6 +222,8 @@
     display: block;
     width: 100%;
     aspect-ratio: 21 / 6;
+    /* A strip, not a poster: on a wide desk 21:6 alone is ~380px tall. */
+    max-height: 13rem;
     object-fit: cover;
     object-position: 40% 60%;
     border-radius: var(--radius);

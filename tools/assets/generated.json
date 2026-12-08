@@ -7350,6 +7350,321 @@
       "estimatedUsd": 0.134,
       "seconds": 12,
       "at": "2026-12-08T13:11:53.692Z"
+    },
+    {
+      "id": "yule_pet_rimeclaw",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: Rimeclaw, a little white bear cub with sharp ice crystals growing from its shoulders and back, faintly glowing blue runes in its fur, small but brave. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_rimeclaw.jpg",
+      "bytes": 571345,
+      "usage": {
+        "promptTokenCount": 406,
+        "candidatesTokenCount": 1296,
+        "totalTokenCount": 1893,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 148
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 191,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:47:07.720Z"
+    },
+    {
+      "id": "yule_gift_avatar_badnjak_bearer_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Badnjak Bearer: a broad, kindly bearded Serbian villager in a sheepskin coat and a wool šubara hat, carrying a young oak log wrapped in red ribbon and golden straw on his shoulder, embers glinting on it, snowflakes on his beard. Warm browns, red, gold. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_badnjak_bearer_v1.jpg",
+      "bytes": 880544,
+      "usage": {
+        "promptTokenCount": 446,
+        "candidatesTokenCount": 1308,
+        "totalTokenCount": 1995,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 241,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:47:26.208Z"
+    },
+    {
+      "id": "yule_gift_avatar_badnjak_bearer_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Badnjak Bearer: a broad, kindly bearded Serbian villager in a sheepskin coat and a wool šubara hat, carrying a young oak log wrapped in red ribbon and golden straw on his shoulder, embers glinting on it, snowflakes on his beard. Warm browns, red, gold. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_badnjak_bearer_v2.jpg",
+      "bytes": 876711,
+      "usage": {
+        "promptTokenCount": 446,
+        "candidatesTokenCount": 1301,
+        "totalTokenCount": 1987,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 240,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 17,
+      "at": "2026-12-08T13:47:42.962Z"
+    },
+    {
+      "id": "yule_gift_avatar_star_singer_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Star Singer: a cheerful young carol singer in a white robe and a paper crown, holding up a large glowing eight-pointed paper star lantern on a pole, cheeks red from frost, mouth open mid-song. White, gold, deep blue. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_star_singer_v1.jpg",
+      "bytes": 755727,
+      "usage": {
+        "promptTokenCount": 434,
+        "candidatesTokenCount": 1315,
+        "totalTokenCount": 1943,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 176
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 194,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 16,
+      "at": "2026-12-08T13:47:59.398Z"
+    },
+    {
+      "id": "yule_gift_avatar_star_singer_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Star Singer: a cheerful young carol singer in a white robe and a paper crown, holding up a large glowing eight-pointed paper star lantern on a pole, cheeks red from frost, mouth open mid-song. White, gold, deep blue. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_star_singer_v2.jpg",
+      "bytes": 638742,
+      "usage": {
+        "promptTokenCount": 434,
+        "candidatesTokenCount": 1294,
+        "totalTokenCount": 1951,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 176
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 223,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 15,
+      "at": "2026-12-08T13:48:14.502Z"
+    },
+    {
+      "id": "yule_gift_avatar_lucia_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: Lucia of the Candles: a serene young woman in a white gown with a red sash, wearing a crown of lingonberry leaves with lit white candles on her head, long fair hair, candlelight glowing on her face. White, red, warm gold candlelight. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_lucia_v1.jpg",
+      "bytes": 635856,
+      "usage": {
+        "promptTokenCount": 435,
+        "candidatesTokenCount": 1301,
+        "totalTokenCount": 1968,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 177
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 232,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:48:28.737Z"
+    },
+    {
+      "id": "yule_gift_avatar_lucia_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: Lucia of the Candles: a serene young woman in a white gown with a red sash, wearing a crown of lingonberry leaves with lit white candles on her head, long fair hair, candlelight glowing on her face. White, red, warm gold candlelight. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_lucia_v2.jpg",
+      "bytes": 620832,
+      "usage": {
+        "promptTokenCount": 435,
+        "candidatesTokenCount": 1271,
+        "totalTokenCount": 1939,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 177
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 233,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 15,
+      "at": "2026-12-08T13:48:43.816Z"
+    },
+    {
+      "id": "yule_gift_avatar_oak_king_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Oak King: the Holly King's summer twin, a regal youthful bearded man with a crown of oak leaves and golden acorns, a cloak of green and gold leaves, warm golden solstice sunlight behind his head like a halo. Green, gold, sunlit amber. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_oak_king_v1.jpg",
+      "bytes": 894537,
+      "usage": {
+        "promptTokenCount": 437,
+        "candidatesTokenCount": 1306,
+        "totalTokenCount": 1909,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 179
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 166,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:48:57.629Z"
+    },
+    {
+      "id": "yule_gift_avatar_oak_king_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Oak King: the Holly King's summer twin, a regal youthful bearded man with a crown of oak leaves and golden acorns, a cloak of green and gold leaves, warm golden solstice sunlight behind his head like a halo. Green, gold, sunlit amber. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_gift_avatar_oak_king_v2.jpg",
+      "bytes": 871289,
+      "usage": {
+        "promptTokenCount": 437,
+        "candidatesTokenCount": 1291,
+        "totalTokenCount": 1930,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 179
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 202,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:49:11.409Z"
     }
   ]
 }

@@ -14,12 +14,69 @@ import { onSeasonalLookChange, seasonalLookEnabled } from './appearance';
 
 export const EVENT_THEME_STORAGE_KEY = 'folkidle.eventTheme';
 
+// Modul: A DEVELOPER'S THEME OVERRIDE (owner, 2026-12-08). Fixing the Yule
+// look must not wait for December or for a server-side event switch, so a
+// device can wear any event's theme - or none - whatever the wire says. It is
+// colour only: the event chip, shop and lore still follow the wire. Set from
+// the Developer fold in Settings (dev builds and admins), or by opening the
+// game with ?devTheme=yule|samhain|off (?devTheme= clears it). boot.js reads
+// the same key, so the first frame agrees.
+export const DEV_THEME_OVERRIDE_KEY = 'folkidle.devThemeOverride';
+export const DEV_THEME_VALUES = ['yule', 'samhain', 'off'] as const;
+export type DevThemeOverride = (typeof DEV_THEME_VALUES)[number] | null;
+
 let lastKey: string | null = null;
+
+function readOverride(): DevThemeOverride {
+  try {
+    const value = localStorage.getItem(DEV_THEME_OVERRIDE_KEY);
+    return (DEV_THEME_VALUES as readonly string[]).includes(value ?? '') ? (value as DevThemeOverride) : null;
+  } catch {
+    return null;
+  }
+}
 
 function paint(): void {
   const root = document.documentElement;
-  if (lastKey && seasonalLookEnabled()) root.dataset.event = lastKey;
+  const override = readOverride();
+  const key = override === 'off' ? null : override ?? (seasonalLookEnabled() ? lastKey : null);
+  if (key) root.dataset.event = key;
   else delete root.dataset.event;
+}
+
+export function devThemeOverride(): DevThemeOverride {
+  return readOverride();
+}
+
+export function setDevThemeOverride(value: DevThemeOverride): void {
+  try {
+    if (value) localStorage.setItem(DEV_THEME_OVERRIDE_KEY, value);
+    else localStorage.removeItem(DEV_THEME_OVERRIDE_KEY);
+  } catch {
+    // Blocked storage: nothing to remember, and nothing changes.
+  }
+  paint();
+}
+
+let unlockedByUrl = false;
+
+/** Whether this session was opened with ?devTheme= (shows the Settings switch to anyone). */
+export function devThemeUnlocked(): boolean {
+  return unlockedByUrl || readOverride() !== null;
+}
+
+/** Reads ?devTheme= once at start-up; true if the URL carried it (it also unlocks the Settings switch). */
+export function applyDevThemeFromUrl(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('devTheme')) return false;
+    unlockedByUrl = true;
+    const value = params.get('devTheme') ?? '';
+    setDevThemeOverride((DEV_THEME_VALUES as readonly string[]).includes(value) ? (value as DevThemeOverride) : null);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 onSeasonalLookChange(paint);
