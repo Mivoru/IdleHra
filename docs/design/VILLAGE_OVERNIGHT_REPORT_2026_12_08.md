@@ -120,10 +120,23 @@ All in `docs/design/screenshots/village/`:
 - `6c8b6795` test(village): count completion bursts; correct the 8f5da09f diagnosis
 - docs commit with this report
 
+## Afternoon (2026-12-08): pre-merge checks
+
+Done on HEAD `553995f4`; the full write-up is `VILLAGE_PREMERGE_REPORT_2026_12_08.md`.
+
+- Full server suite: 2493 of 2494 passed; the one failure (`DelveDeepTests`) is pre-existing on `main`.
+  The six fixed-port tests pass with the A-E runs stopped.
+- `npm run exercise`, section by section, `main` against the branch: no branch regression found.
+  Remaining on the branch: market cancel (not verified on `main`) and one crafting crash that passed
+  on the rerun.
+- `npm run build` passes; `vitest` 953 passed.
+- The A-E re-runs (`ra`-`re`) were stopped at the owner's request; the old `va`-`ve` runs stand.
+- `553995f4` makes the arrange-mode grid visible at the fit zoom (one screen pixel lines).
+
 ## Open for the owner
 
 - Look at the contact sheet and the map. The art is AI-painted and was reviewed only by me.
+- Decide on the merge after reading the pre-merge report.
 - Builder characters, a painted scaffolding set and more ambient life are not built.
-- Run the full server suite and `npm run exercise` before merging.
-- Re-run `npm run check:perf` on an idle machine (no measurement servers) for a clean Village figure.
-- At the fit-to-screen zoom only about four labels fit; the rest appear on zooming in.
+- At the fit-to-screen zoom only about four labels fit; the building cards on `claude/village-cards`
+  replace them with short level badges.
