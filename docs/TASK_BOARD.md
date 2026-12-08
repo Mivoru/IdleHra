@@ -156,7 +156,18 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
    - Clamp panning to the clearing plus a small margin, and replace the plain
      green beyond it with a forest/landscape backdrop so the player never
      scrolls over empty green.
-3. **One edit mode, long-press, animation, layout.**
+3. **One edit mode, long-press, animation, layout.** EDIT PART BUILT
+   2026-12-09 (branch `claude/village-139-edit`): one "Edit village" mode
+   (buildings saved by Done, decorations written as they change); placed
+   decorations drag like buildings and a tap shows Turn / Remove beside the
+   piece. Root cause of "decorations cannot be moved or removed": a placed
+   painted piece had NO hit area (its sprite ignores the pointer and nothing
+   else was drawn), so taps never reached it. Long press (450 ms) on a
+   building or decoration opens the editor with it lifted. Path kinds in the
+   shop arm the swipe tool ("Draw") instead of being bought per tile.
+   `check:village-map` covers drag, tap-Remove and long press. **Still open:**
+   bonfire/fountain animation, and the action-row spacing against the first
+   building card (check:overlap / check:touch).
    - Merge Arrange and Decorate into one "Edit" mode (accepted). Long-press
      on a building OR a placed decoration picks it up and drags it, as in
      similar games; placed decorations become movable like buildings.

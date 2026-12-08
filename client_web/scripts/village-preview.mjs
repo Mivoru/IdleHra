@@ -46,7 +46,7 @@ async function session(viewport, touch) {
   }
   await page.waitForTimeout(800);
   await map.screenshot({ path: join(out, 'village-desktop-zoomed.png') });
-  await page.getByTestId('village-map-arrange').click();
+  await page.getByTestId('village-map-edit').click();
   await page.waitForTimeout(600);
   await map.screenshot({ path: join(out, 'village-arrange.png') });
   await page.getByRole('button', { name: 'Cancel' }).click();

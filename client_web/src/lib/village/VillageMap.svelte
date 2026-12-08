@@ -451,7 +451,29 @@
   // Where each building's roof is in the world, for the card's anchor.
   const roofs = new Map<number, { x: number; y: number; left: number; right: number }>();
   let anchor = $state<CardAnchor | null>(null);
+  // Where the piece the toolbar acts on stands on screen: the ghost being
+  // placed, else the picked piece. Kept with the card's anchor, so both
+  // follow a pan.
+  let toolAnchor = $state<{ x: number; y: number } | null>(null);
+  function updateToolAnchor() {
+    let at: { gx: number; gy: number } | null = null;
+    if (placing) at = { gx: placing.x + placing.size / 2, gy: placing.y + placing.size / 2 };
+    else if (pickedPiece !== null) {
+      const piece = pieceById.get(pickedPiece);
+      if (piece && piece.X !== null && piece.Y !== null) at = { gx: piece.X + piece.Size / 2, gy: piece.Y + piece.Size / 2 };
+    }
+    if (!at || !world || pieceDrag?.moving) {
+      if (toolAnchor !== null) toolAnchor = null;
+      return;
+    }
+    const g = world.toGlobal(toScreen(at.gx, at.gy));
+    // Kept inside the map: the bar is ~13rem wide and stands above the piece.
+    const w = app?.screen.width ?? 400;
+    toolAnchor = { x: Math.min(Math.max(g.x, 110), w - 110), y: Math.max(g.y, 120) };
+  }
+
   function updateAnchor() {
+    updateToolAnchor();
     const roof = selected !== null && !editing ? roofs.get(selected) : undefined;
     if (!roof || !world || !app) {
       if (anchor !== null) anchor = null;
@@ -580,6 +602,17 @@
     if (ghost) g.poly(ground).fill({ color: ghostFits ? 0x4caf50 : 0xe53935, alpha: 0.55 });
     const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
     const art = DECOR_ART[kind];
+    // Modul: A PIECE NEEDS SOMETHING TO PRESS (task 139). The painted sprite
+    // ignores the pointer (its frame's transparent corners would steal taps)
+    // and a placed piece drew nothing else, so it had no hit area at all and
+    // could never be tapped, moved or stored - the owner's "decorations
+    // cannot be rearranged". An invisible footprint-plus-height shape is the
+    // hit area, as the buildings have.
+    if (!ghost) {
+      const rise = Math.max(24, art ? art.anchorY * 0.75 : look.height);
+      g.poly([c.left.x, c.left.y, c.bottom.x, c.bottom.y, c.right.x, c.right.y, c.right.x, c.right.y - rise, c.top.x, c.top.y - rise, c.left.x, c.left.y - rise])
+        .fill({ color: 0x000000, alpha: 0.001 });
+    }
     const texture = art ? textureFor(decorArtUrl(kind)) : null;
     if (art && texture) {
       const sprite = new S(texture);
@@ -603,11 +636,14 @@
       node.addChild(ring);
     }
     if (ghost) node.alpha = 0.85;
-    node.eventMode = decorating && !placing ? 'static' : 'none';
-    node.cursor = 'pointer';
-    node.on('pointertap', () => {
-      if (decorating && !placing && travelled < 8) pickedPiece = pickedPiece === id ? null : id;
-    });
+    // Modul: ONE EDIT MODE (task 139). A placed piece is pressed and dragged
+    // like a building (pressPiece); a tap picks it for the toolbar beside it.
+    // Path tiles are the path tool's, and with a tool chosen every piece lets
+    // the swipe through to the stage so it can paint across them.
+    const pathTile = pathKindIds.has(kind);
+    node.eventMode = !pathTool && !pathTile && (ghost || !placing) ? 'static' : 'none';
+    node.cursor = decorating ? 'grab' : 'default';
+    node.on('pointerdown', (event: FederatedPointerEvent) => pressPiece(event, p, ghost));
     buildingLayer!.addChild(node);
   }
 
@@ -888,7 +924,15 @@
       });
       roofs.set(p.BuildingId, { x: c.top.x, y: topY, left: c.left.x, right: c.right.x });
 
-      node.on('pointerdown', (event: FederatedPointerEvent) => startDrag(event, p));
+      node.on('pointerdown', (event: FederatedPointerEvent) => {
+        if (editing) startDrag(event, p);
+        else armLongPress(event, () => {
+          startEdit();
+          const at = worldPoint(event);
+          const g = toGrid(at.x, at.y);
+          dragging = { id: p.BuildingId, grabX: g.gx - p.X, grabY: g.gy - p.Y, from: { ...p } };
+        });
+      });
       node.on('pointertap', () => {
         if (!editing && !decorating && travelled < 8) onSelect(p.BuildingId);
       });
@@ -970,12 +1014,65 @@
   }
 
   function startDrag(event: FederatedPointerEvent, p: Placement) {
-    if (!editing) return;
+    // With a path tool chosen the press belongs to the stroke, and while a
+    // piece is being placed a tap anywhere - even on a tall roof's hit shape
+    // that rises over the tiles behind it - moves the ghost there.
+    if (!editing || pathTool || placing) return;
     event.stopPropagation();
     const at = worldPoint(event);
     const g = toGrid(at.x, at.y);
     dragging = { id: p.BuildingId, grabX: g.gx - p.X, grabY: g.gy - p.Y, from: { ...p } };
     render();
+  }
+
+  // Modul: LONG PRESS PICKS UP (task 139, owner). Holding a building or a
+  // decoration still for LONG_PRESS_MS outside the editor opens it and lifts
+  // what was held, as in similar builders; moving first is a pan, as before.
+  const LONG_PRESS_MS = 450;
+  let longPress: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+  function armLongPress(event: FederatedPointerEvent, lift: () => void) {
+    cancelLongPress();
+    if (failed || !layoutQuery.data || !decorQuery.data) return;
+    longPress = {
+      x: event.global.x,
+      y: event.global.y,
+      timer: setTimeout(() => {
+        longPress = null;
+        panning = null;
+        travelled = Infinity; // the release is not a tap that opens a card
+        navigator.vibrate?.(15);
+        lift();
+        render();
+      }, LONG_PRESS_MS),
+    };
+  }
+  function cancelLongPress() {
+    if (longPress) clearTimeout(longPress.timer);
+    longPress = null;
+  }
+
+  /**
+   * A press on a decoration. In the editor: a drag moves it (the ghost
+   * follows the finger; a placed piece is written where it is dropped, a
+   * piece from storage waits for "Place here"), a tap picks it. Outside the
+   * editor a long press opens the editor with the piece already lifted.
+   */
+  let pieceDrag: { id: number; startX: number; startY: number; grabX: number; grabY: number; moving: boolean; fromStore: boolean } | null = null;
+  function pressPiece(event: FederatedPointerEvent, p: Placement, ghost: boolean) {
+    const id = p.BuildingId - PIECE_BASE;
+    const at = worldPoint(event);
+    const g = toGrid(at.x, at.y);
+    const grab = { grabX: g.gx - p.X, grabY: g.gy - p.Y };
+    if (!decorating) {
+      armLongPress(event, () => {
+        startEdit();
+        beginPlacing(id, false);
+        pieceDrag = { id, startX: event.global.x, startY: event.global.y, ...grab, moving: true, fromStore: false };
+      });
+      return;
+    }
+    event.stopPropagation();
+    pieceDrag = { id, startX: event.global.x, startY: event.global.y, ...grab, moving: ghost, fromStore: ghost && placingFromStore };
   }
 
   function onStageDown(event: FederatedPointerEvent) {
@@ -1010,8 +1107,24 @@
       zoomTo(pinchStart.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart.distance), (a.x + b.x) / 2, (a.y + b.y) / 2);
       return;
     }
+    if (longPress && Math.abs(event.global.x - longPress.x) + Math.abs(event.global.y - longPress.y) > 8) cancelLongPress();
     if (stroking) {
       strokeCell(event);
+      return;
+    }
+    if (pieceDrag) {
+      if (!pieceDrag.moving) {
+        if (Math.abs(event.global.x - pieceDrag.startX) + Math.abs(event.global.y - pieceDrag.startY) <= 8) return;
+        pieceDrag.moving = true;
+        beginPlacing(pieceDrag.id, false);
+      }
+      if (placing) {
+        const at = worldPoint(event);
+        const g = toGrid(at.x, at.y);
+        const x = Math.round(g.gx - pieceDrag.grabX);
+        const y = Math.round(g.gy - pieceDrag.grabY);
+        if (placing.x !== x || placing.y !== y) placing = { ...placing, x, y };
+      }
       return;
     }
     if (dragging && draft) {
@@ -1038,6 +1151,21 @@
 
   function onStageUp(event: FederatedPointerEvent) {
     pointers.delete(event.pointerId);
+    cancelLongPress();
+    if (pieceDrag) {
+      const drop = pieceDrag;
+      pieceDrag = null;
+      travelled = Infinity;
+      if (!drop.moving) {
+        pickedPiece = pickedPiece === drop.id ? null : drop.id;
+      } else if (!drop.fromStore && placing) {
+        // A placed piece moved by hand is written where it was dropped; a
+        // drop on a taken spot puts it back where it stood.
+        if (ghostFits) void confirmPlacing();
+        else placing = null;
+      }
+      return;
+    }
     if (stroking) {
       stroking = false;
       travelled = Infinity; // the tap that ends a stroke picks nothing
@@ -1274,6 +1402,7 @@
     void placing;
     void pickedPiece;
     void decorating;
+    void pathTool;
     noteLevels();
     render();
   });
@@ -1289,15 +1418,35 @@
     });
   });
 
-  function startEditing() {
-    if (!layoutQuery.data) return;
+  // Modul: ONE EDIT MODE (task 139, owner). Arrange and Decorate were two
+  // editors the owner kept confusing - decorations could not be moved from
+  // Arrange and buildings not from Decorate. One "Edit" now does both:
+  // buildings drag freely and are saved together by Done; decorations and
+  // paths are written the moment they change, as before.
+  function startEdit() {
+    if (!layoutQuery.data || editing) return;
+    onDeselect?.();
     draft = layoutQuery.data.Buildings.map((b) => ({ ...b }));
     editing = true;
+    decorating = true;
+    pickedPiece = null;
+    placing = null;
   }
 
-  function cancelEditing() {
+  function cancelEdit() {
     draft = null;
     editing = false;
+    stopDecorating();
+  }
+
+  async function finishEdit() {
+    const before = layoutQuery.data?.Buildings ?? [];
+    const changed = (draft ?? []).some((d) => {
+      const b = before.find((o) => o.BuildingId === d.BuildingId);
+      return !b || b.X !== d.X || b.Y !== d.Y;
+    });
+    if (changed && !(await save())) return;
+    cancelEdit();
   }
 
   const REFUSALS: Record<string, string> = {
@@ -1336,13 +1485,6 @@
     }
   }
 
-  function startDecorating() {
-    onDeselect?.();
-    decorating = true;
-    pickedPiece = null;
-    placing = null;
-  }
-
   function stopDecorating() {
     pathTool = null;
     stroke = [];
@@ -1359,8 +1501,10 @@
     if (await decorWrite(() => buyDecoration(kind))) play('itemSold');
   }
 
-  /** Starts putting a piece down: the ghost appears in the middle of the map, a tap moves it. */
-  function beginPlacing(pieceId: number) {
+  /** Whether the ghost came from storage (waits for "Place here") or was lifted off the map. */
+  let placingFromStore = $state(false);
+  /** Starts putting a piece down: from storage the ghost appears in the middle of the map (a tap or a drag moves it). */
+  function beginPlacing(pieceId: number, fromStore = true) {
     const piece = pieceById.get(pieceId);
     if (!piece) return;
     pathTool = null;
@@ -1370,7 +1514,8 @@
       x: piece.X ?? mid, y: piece.Y ?? mid, rotation: piece.Rotation,
     };
     pickedPiece = null;
-    host?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    placingFromStore = fromStore;
+    if (fromStore) host?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   async function confirmPlacing() {
@@ -1391,25 +1536,33 @@
     if (await decorWrite(() => storeDecoration(id))) pickedPiece = null;
   }
 
-  async function save() {
-    if (!draft) return;
+  async function save(): Promise<boolean> {
+    if (!draft) return true;
     saving = true;
     try {
       const answer = await saveVillageLayout(draft.map(({ BuildingId, X, Y }) => ({ BuildingId, X, Y })));
       if (answer?.Refusal) {
         pushLocalNotice(REFUSALS[answer.Refusal] ?? 'The village was not rearranged.', 'error');
-        return;
+        return false;
       }
       if (answer) queryClient.setQueryData(queryKeys.villageLayout, answer.Layout);
       // A building moved onto decorations sent them to storage on the server.
       await queryClient.invalidateQueries({ queryKey: queryKeys.villageDecorations });
-      draft = null;
-      editing = false;
+      return answer !== null;
     } catch {
       pushLocalNotice('The village was not rearranged - try again.', 'error');
+      return false;
     } finally {
       saving = false;
     }
+  }
+
+  /** A path kind chosen from the shop: the tool is armed and the map brought into view to swipe on. */
+  function drawPath(kind: string) {
+    placing = null;
+    pickedPiece = null;
+    pathTool = pathTool?.mode === 'lay' && pathTool.kind === kind ? null : { mode: 'lay', kind };
+    if (pathTool) host?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 </script>
 
@@ -1429,46 +1582,53 @@
   {#if failed}
     <p class="dim tiny pad">The village map could not start on this device. The list below still works.</p>
   {/if}
+  {#if decorating && toolAnchor}
+    <!-- Modul: the toolbar stands beside the piece it acts on (task 139): the
+         owner never found Turn / Store in the row under the map. -->
+    <div class="piece-tools" style="left: {toolAnchor.x}px; top: {toolAnchor.y}px" data-testid="piece-tools">
+      {#if placing}
+        <button type="button" onclick={() => placing && (placing = { ...placing, rotation: placing.rotation + 1 })} data-testid="decor-turn-ghost">Turn</button>
+        <button type="button" onclick={() => (placing = null)} disabled={decorBusy} data-testid="decor-cancel">Cancel</button>
+        {#if placingFromStore}
+          <button type="button" class="primary" onclick={confirmPlacing} disabled={decorBusy || !ghostFits} data-testid="decor-confirm">Place</button>
+        {/if}
+      {:else}
+        <button type="button" onclick={turnPicked} disabled={decorBusy} data-testid="decor-turn">Turn</button>
+        <button type="button" class="danger" onclick={storePicked} disabled={decorBusy} title="Back to storage" data-testid="decor-store">Remove</button>
+      {/if}
+    </div>
+  {/if}
   <div class="map-actions">
     {#if editing}
-      <span class="dim tiny">Drag a building to a free spot.</span>
-      <button type="button" onclick={cancelEditing} disabled={saving}>Cancel</button>
-      <button type="button" class="primary" onclick={save} disabled={saving} data-testid="village-map-save">Save</button>
-    {:else if decorating}
-      {#if placing}
-        <span class="dim tiny">Tap a tile to move it.</span>
-        <button type="button" onclick={() => placing && (placing = { ...placing, rotation: placing.rotation + 1 })} data-testid="decor-turn-ghost">Turn</button>
-        <button type="button" onclick={() => (placing = null)} disabled={decorBusy}>Cancel</button>
-        <button type="button" class="primary" onclick={confirmPlacing} disabled={decorBusy || !ghostFits} data-testid="decor-confirm">Place here</button>
-      {:else if pickedPiece !== null}
-        <button type="button" onclick={() => pickedPiece !== null && beginPlacing(pickedPiece)} disabled={decorBusy} data-testid="decor-move">Move</button>
-        <button type="button" onclick={turnPicked} disabled={decorBusy} data-testid="decor-turn">Turn</button>
-        <button type="button" onclick={storePicked} disabled={decorBusy} data-testid="decor-store">Store</button>
-        <button type="button" class="primary" onclick={stopDecorating}>Done</button>
-      {:else}
-        <span class="dim tiny">Tap a decoration to move it, or place one from below.</span>
-        <button type="button" class="primary" onclick={stopDecorating} data-testid="decor-done">Done</button>
-      {/if}
+      <span class="dim tiny hint">
+        {#if pathTool}
+          Swipe on the map to {pathTool.mode === 'erase' ? 'lift path tiles' : 'lay the path'}; two fingers move the map.
+        {:else if placing && placingFromStore}
+          Drag it, or tap a tile, then Place.
+        {:else}
+          Drag buildings and decorations; tap a decoration to turn or remove it.
+        {/if}
+      </span>
+      <button type="button" onclick={cancelEdit} disabled={saving} data-testid="village-map-cancel">Cancel</button>
+      <button type="button" class="primary" onclick={finishEdit} disabled={saving || decorBusy} data-testid="village-map-done">Done</button>
     {:else}
-      <button type="button" onclick={startDecorating} disabled={!decorQuery.data || !layoutQuery.data || failed} data-testid="village-map-decorate">
-        Decorate
-      </button>
-      <button type="button" onclick={startEditing} disabled={!layoutQuery.data || failed} data-testid="village-map-arrange">
-        Arrange
+      <span class="dim tiny hint">Hold a building or decoration to move it.</span>
+      <button type="button" onclick={startEdit} disabled={!decorQuery.data || !layoutQuery.data || failed} data-testid="village-map-edit">
+        Edit village
       </button>
     {/if}
   </div>
-  {#if decorating && decorQuery.data && !placing}
+  {#if decorating && decorQuery.data}
     <div class="path-tools" role="group" aria-label="Paths" data-testid="path-tools">
-      <span class="dim tiny">Paths:</span>
+      <span class="dim tiny">Paths - pick one, then swipe on the map:</span>
       {#each pathKinds as kind (kind.Id)}
         {@const locked = decorQuery.data.TownHall < kind.TownHall}
         <button
           type="button"
           class:primary={pathTool?.mode === 'lay' && pathTool.kind === kind.Id}
           disabled={locked || decorBusy}
-          title={locked ? `Town Hall ${kind.TownHall}` : `Drag on the map to lay ${kind.Name.toLowerCase()} - stored tiles first, then ${formatGold(kind.Gold)} a tile`}
-          onclick={() => (pathTool = pathTool?.mode === 'lay' && pathTool.kind === kind.Id ? null : { mode: 'lay', kind: kind.Id })}
+          title={locked ? `Town Hall ${kind.TownHall}` : `Swipe on the map to lay ${kind.Name.toLowerCase()} - stored tiles first, then ${formatGold(kind.Gold)} a tile`}
+          onclick={() => drawPath(kind.Id)}
           data-testid="path-tool"
           data-kind={kind.Id}>{kind.Name}</button
         >
@@ -1477,14 +1637,14 @@
         type="button"
         class:primary={pathTool?.mode === 'erase'}
         disabled={decorBusy}
-        onclick={() => (pathTool = pathTool?.mode === 'erase' ? null : { mode: 'erase' })}
+        onclick={() => {
+          placing = null;
+          pathTool = pathTool?.mode === 'erase' ? null : { mode: 'erase' };
+        }}
         data-testid="path-eraser">Eraser</button
       >
-      {#if pathTool}
-        <span class="dim tiny">Drag on the map to {pathTool.mode === 'erase' ? 'lift tiles into storage' : 'draw'}; two fingers still zoom.</span>
-      {/if}
     </div>
-    <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={beginPlacing} onClaim={claim} />
+    <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={(id) => { pathTool = null; beginPlacing(id); }} onClaim={claim} onDrawPath={drawPath} activePath={pathTool?.mode === 'lay' ? pathTool.kind : null} />
   {/if}
 </div>
 
@@ -1537,6 +1697,25 @@
   }
   .map-actions button {
     white-space: nowrap;
+  }
+  .map-actions .hint {
+    margin-right: auto;
+  }
+  .piece-tools {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 2.5rem));
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    border-radius: 10px;
+    background: rgba(16, 13, 10, 0.88);
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    z-index: 3;
+  }
+  .piece-tools button {
+    min-height: 2.75rem;
+    min-width: 4.5rem;
   }
   .path-tools {
     display: flex;

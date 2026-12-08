@@ -185,10 +185,25 @@ await page.waitForTimeout(500);
 Object.assign(box, await canvas.boundingBox());
 Object.assign(v, view(layout.Buildings));
 
+// Task 139: holding a building still opens the editor with it lifted; the
+// release opens no card. Cancel leaves the layout as it was.
+{
+  const forgeAgain = layout.Buildings.find((b) => b.BuildingId === 1);
+  await touch('touchStart', [centre(forgeAgain)]);
+  await page.waitForTimeout(700);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  const editorOpen = await page.getByTestId('village-map-done').isVisible().catch(() => false);
+  check(editorOpen, 'holding a building opens the editor');
+  check((await pickedName()) === null, `the long press opens no card (card: ${await pickedName()})`);
+  await page.getByTestId('village-map-cancel').click().catch(() => {});
+  await page.waitForTimeout(300);
+}
+
 // Steps 4-6 change the stored layout; whatever happens, put back what was found.
 try {
-  // 4. Arrange: drag the Shrine two tiles along +X onto free ground and save.
-  await page.getByTestId('village-map-arrange').click();
+  // 4. Edit: drag the Shrine two tiles along +X onto free ground and press Done.
+  await page.getByTestId('village-map-edit').click();
   const shrine = layout.Buildings.find((b) => b.BuildingId === 11);
   const free = (x, y, size) =>
     x >= 0 && y >= 0 && x + size <= layout.GridSize && y + size <= layout.GridSize &&
@@ -197,7 +212,7 @@ try {
     .find((t) => free(t.X, t.Y, shrine.Size));
   check(Boolean(target), 'a free spot near the Shrine exists');
   await drag(centre(shrine), centre({ ...shrine, ...target }), 16);
-  await page.getByTestId('village-map-save').click();
+  await page.getByTestId('village-map-done').click();
   await page.waitForTimeout(800);
 
   // 5. The move survives a reload: the server stored it.
@@ -214,10 +229,10 @@ try {
   await page.waitForTimeout(500);
   Object.assign(box, await canvas.boundingBox());
   Object.assign(v, view(layout.Buildings));
-  await page.getByTestId('village-map-arrange').click();
+  await page.getByTestId('village-map-edit').click();
   const hall = layout.Buildings.find((b) => b.BuildingId === 9);
   await drag(centre(moved), centre(hall), 16);
-  await page.getByTestId('village-map-save').click();
+  await page.getByTestId('village-map-done').click();
   await page.waitForTimeout(800);
   layout = null;
   await reload();
@@ -247,7 +262,7 @@ try {
       return body === undefined ? m.fetchVillageDecorations() : m[path](...body);
     }, { path, body });
   await bringMapIntoView();
-  await page.getByTestId('village-map-decorate').click();
+  await page.getByTestId('village-map-edit').click();
   await page.getByTestId('decor-panel').waitFor({ timeout: 10000 });
   let decor = await rest('fetch');
   const storedBirch = () => decor.Pieces.find((p) => p.Kind === 'birch' && p.X === null);
@@ -259,15 +274,23 @@ try {
   const birch = storedBirch();
   check(Boolean(birch), 'a birch is bought into storage (or was already there)');
   await page.locator('[data-testid="decor-place"][data-kind="birch"]').click();
-  await page.waitForTimeout(600);
-  await bringMapIntoView();
+  // Place scrolls the map back smoothly; let that finish, then make sure.
+  await page.waitForTimeout(900);
+  await canvas.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
   Object.assign(box, await canvas.boundingBox());
   Object.assign(v, view(layout.Buildings));
   // A free corner tile of the map: tap it, then confirm.
   const occupied = (x, y) =>
     layout.Buildings.some((b) => x >= b.X && x < b.X + b.Size && y >= b.Y && y < b.Y + b.Size) ||
     decor.Pieces.some((p) => p.X !== null && x >= p.X && x < p.X + p.Size && y >= p.Y && y < p.Y + p.Size);
-  const spot = [[3, 12], [4, 12], [3, 13], [12, 3], [12, 20], [20, 12]].find(([x, y]) => !occupied(x, y));
+  // The ghost's toolbar floats over the map; a tap under it presses a button, not a tile.
+  const bar = await page.getByTestId('piece-tools').boundingBox().catch(() => null);
+  const underBar = (x, y) => {
+    const q = at(x + 0.5, y + 0.5);
+    return bar !== null && q.x > bar.x - 10 && q.x < bar.x + bar.width + 10 && q.y > bar.y - 10 && q.y < bar.y + bar.height + 10;
+  };
+  const spot = [[3, 12], [4, 12], [3, 13], [12, 3], [12, 20], [20, 12], [3, 16], [16, 3]].find(([x, y]) => !occupied(x, y) && !underBar(x, y));
   await touch('touchStart', [at(spot[0] + 0.5, spot[1] + 0.5)]);
   await touch('touchEnd', []);
   await page.waitForTimeout(300);
@@ -277,8 +300,25 @@ try {
   const placed = decor.Pieces.find((p) => p.Id === birch?.Id);
   check(placed?.X === spot[0] && placed?.Y === spot[1], `the birch stands where it was tapped (${spot}) - got ${placed?.X},${placed?.Y}`);
   await page.screenshot({ path: process.env.VILLAGE_DECOR_SHOT ?? join(tmpdir(), 'village-decor-check.png') });
-  const stored = await rest('storeDecoration', [birch.Id]);
-  check(stored?.Refusal === null && stored.View.Pieces.find((p) => p.Id === birch.Id)?.X === null, 'the birch goes back to storage');
+  // Task 139: a placed decoration is dragged like a building - pressed,
+  // moved, written where it is dropped - and a tap brings Turn / Remove up
+  // beside it. Remove sends it back to storage.
+  const next = [[spot[0] + 2, spot[1]], [spot[0], spot[1] + 2], [spot[0] - 2, spot[1]]].find(([x, y]) => x >= 0 && y >= 0 && !occupied(x, y));
+  await drag(at(spot[0] + 0.5, spot[1] + 0.5), at(next[0] + 0.5, next[1] + 0.5), 12);
+  await page.waitForTimeout(900);
+  decor = await rest('fetch');
+  const dragged = decor.Pieces.find((p) => p.Id === birch?.Id);
+  check(dragged?.X === next[0] && dragged?.Y === next[1], `a dragged birch is stored where it was dropped (${next}) - got ${dragged?.X},${dragged?.Y}`);
+  await touch('touchStart', [at(next[0] + 0.5, next[1] + 0.5)]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  const removeButton = page.getByTestId('decor-store');
+  check(await removeButton.isVisible().catch(() => false), 'a tap on the birch shows Remove beside it');
+  await removeButton.click().catch(() => {});
+  await page.waitForTimeout(800);
+  decor = await rest('fetch');
+  if (decor.Pieces.find((p) => p.Id === birch.Id)?.X !== null) await rest('storeDecoration', [birch.Id]);
+  check(decor.Pieces.find((p) => p.Id === birch.Id)?.X === null, 'Remove sends the birch back to storage');
 
   // 9. A drawn path: drag the dirt-path tool across four free tiles, check the
   // server laid exactly those, then lift them with the eraser. Erased tiles go
@@ -333,7 +373,7 @@ try {
   decor = await rest('fetch');
   check(onRow().length === 0, `the eraser lifts them into storage (left ${onRow().length})`);
   await page.getByTestId('path-eraser').click();
-  await page.getByTestId('decor-done').click().catch(() => {});
+  await page.getByTestId('village-map-done').click().catch(() => {});
 }
 
 // 7. The Mine's card opens Gathering scrolled to Mining, not a page that does not exist.
