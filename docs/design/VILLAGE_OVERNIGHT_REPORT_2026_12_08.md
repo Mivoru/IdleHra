@@ -63,6 +63,23 @@ after a page reload: the snapshot is already loaded when the map mounts. The gua
 correct for a mount without a snapshot, but the "every opening" claim was wrong, and the 55%
 was load and noise from the five measurement servers, not the burst.
 
+## Morning re-verification (2026-12-08, 10:00-13:00)
+
+After the review, on an idle machine where it mattered, on branch HEAD (`18c00ef7`):
+
+| Check | Result |
+|---|---|
+| `npm run check:perf` with no measurement servers running | PASSED. Village: 1 long task, longest 86 ms, **0.7% busy** (overnight: 37% with five servers running). Combat 4.1%, Chest 12.9%, World Boss 0%. |
+| `npm run check:village-map` with the new burst assertions | PASSED 13/13, including "opening/reopening the village plays no completion burst (bursts: 0)" |
+| `npm run check:touch` (`FOLKIDLE_NAV=on`) | PASSED, Village ok |
+| `npm run check:overlap` (`FOLKIDLE_NAV=on`) | PASSED, 0 overlapping pairs at 1500 and 390 px |
+| Full server suite | 2485 passed, 8 failed. **1 was this branch** and is fixed: `SafeRollbackTests` flagged a direct `tx.RollbackAsync()` in `RunBuildPassAsync` (`18c00ef7`); passes now. **6 were the environment**: `E2EGameLoopTest` (5) and one `HardenedEngineIntegrationTests` test listen on fixed ports 8081-8083, which the A-E re-runs (8081-8085) hold. Re-run them after the measurement. **1 is pre-existing**: `DelveDeepTests.ADeepDoorRollsAgainstTheDeepCurve` fails identically on `main` (`a5c82d9f`). |
+| `npm run exercise` | Village sections PASSED in all three runs that reached them (levels against cap, capped rows, sort, feast, send-on round-trip), as did new-player, forge (after `--seed-dev`) and 300+ other steps. NOT a clean full pass: every full run aborted on a 30 s navigation timeout outside the Village - the combat restore step (`worker-picker`), then the Leaderboards "Best blood" tab, then the Expeditions nav button - plus 429s on whisper-account registration after many registrations in one day, a market cancel that could not price its piece, and an empty "Fastest lives" board. None of these screens are touched by this branch; whether they fail on `main` too was not checked. |
+
+The A-E measurement is re-running on this build as `ra`-`re` (same mix, seed, hours and
+builder settings as `va`-`ve`), started 11:00, Release DLLs built 10:59-11:00 from `e368f1ad`.
+The `18c00ef7` change after it only swaps a rollback call and does not change what a run does.
+
 ## Gemini cost
 
 60 images with `gemini-3-pro-image` at the recorded estimate of $0.134 each: **about $8.04**
