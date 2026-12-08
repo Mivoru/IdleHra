@@ -31,7 +31,11 @@ namespace FolkIdle.Server.Tests
 
         public VillageBuildersTests(PostgresTestFixture fixture) => _fixture = fixture;
 
-        public void Dispose() => VillageBuilders.SetForTests(1, 1, 0, queueEnabled: false);
+        public void Dispose()
+        {
+            VillageBuilders.SetForTests(1, 1, 0, queueEnabled: false);
+            VillageManagementEngine.AfterQueueStartForTests = null;
+        }
 
         private static long Now => GameClock.UtcNowOffset.ToUnixTimeSeconds();
 
@@ -539,6 +543,46 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(3, rows[Forge].CurrentLevel);
             Assert.Equal(1, rows[Mine].CurrentLevel);
             Assert.Empty(await QueueAsync(p));
+        }
+
+        [Fact]
+        public async Task AFailureAfterAQueuedStartWasCharged_RollsBackGoldMaterialsQueueAndBuildings()
+        {
+            // Two builders, two entries: the first start is charged and saved,
+            // then the pass fails before the second. Nothing of it may stay.
+            VillageBuilders.SetForTests(2, 2, 0, queueEnabled: true);
+            const long p = 953_100_024L;
+            long now = Now;
+            await SeedAsync(p, 5, Array.Empty<VillageInfrastructure>(), new[] { (Warehouse, now - 200), (Mine, now - 100) });
+            var stockBefore = await StockAsync(p);
+            var rowsBefore = await RowsAsync(p);
+
+            VillageManagementEngine.AfterQueueStartForTests = _ => throw new InvalidOperationException("injected after the charge");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Engine().RunBuildPassAsync(p));
+
+            Assert.Equal(stockBefore, await StockAsync(p));
+            Assert.Equal(new[] { Warehouse, Mine }, await QueueAsync(p));
+            var rowsAfter = await RowsAsync(p);
+            Assert.Equal(rowsBefore.Keys.OrderBy(k => k), rowsAfter.Keys.OrderBy(k => k));
+            foreach (var (id, row) in rowsAfter)
+            {
+                Assert.Equal(rowsBefore[id].CurrentLevel, row.CurrentLevel);
+                Assert.Equal(0, row.UpgradeTargetLevel);
+            }
+
+            // The same failure on the login path is swallowed - and still leaves nothing behind.
+            await using (var db = new FolkIdleDbContext(_fixture.RetryingOptions.Options))
+            {
+                await VillageManagementEngine.SettleVillageOnLoadAsync(db, p, now);
+            }
+            Assert.Equal(stockBefore, await StockAsync(p));
+            Assert.Equal(new[] { Warehouse, Mine }, await QueueAsync(p));
+
+            // With the fault gone the same pass starts both and charges each once.
+            VillageManagementEngine.AfterQueueStartForTests = null;
+            await Engine().RunBuildPassAsync(p);
+            Assert.Empty(await QueueAsync(p));
+            AssertCharged(stockBefore, await StockAsync(p), CostOf((Warehouse, 0), (Mine, 0)));
         }
 
         [Fact]

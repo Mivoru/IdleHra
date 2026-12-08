@@ -234,6 +234,13 @@ namespace FolkIdle.Server.Domain.Progression
         /// Then fills any builder still free at <paramref name="nowEpoch"/>.
         /// The caller holds <see cref="LockVillageAsync"/> in a Serializable transaction.
         /// </summary>
+        /// <summary>
+        /// Tests only: runs after a queued start has been charged and saved, inside
+        /// the pass's transaction, so a test can fail the pass at its worst moment
+        /// and prove the charge is rolled back. Always null in the server.
+        /// </summary>
+        internal static Func<int, Task>? AfterQueueStartForTests;
+
         internal static async Task<BuildPassResult> ProcessBuildsAsync(FolkIdleDbContext db, long playerId, long nowEpoch)
         {
             var result = new BuildPassResult();
@@ -297,6 +304,7 @@ namespace FolkIdle.Server.Domain.Progression
                     result.GoldSpent += gold;
                     result.Started.Add(new BuildStart(entry.BuildingId, row!.UpgradeTargetLevel, start, row.UpgradeCompletesAtEpoch, FromQueue: true));
                     LogBuild("start", playerId, entry.BuildingId, row.UpgradeTargetLevel, start, row.UpgradeCompletesAtEpoch, "queue", entry.QueuedAtEpoch);
+                    if (AfterQueueStartForTests != null) await AfterQueueStartForTests(entry.BuildingId);
                     continue;
                 }
 
