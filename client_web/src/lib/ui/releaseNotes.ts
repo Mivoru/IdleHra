@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.139.0',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Village map',
+        items: [
+          'The map now appears only once it is fully painted - no more coloured boxes for a moment when you open the Village.',
+          'A path you are drawing no longer blinks under your finger, and it stays on screen until it is laid.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.138.0',
     date: '2026-12-10',
     headline: 'Your village comes alive: a painted map you can arrange and decorate.',
