@@ -2290,6 +2290,9 @@ input[type='radio']:disabled {
   z-index: 1;
   background-repeat: repeat-x;
   background-size: 96px 12px;
+  /* Its own compositor layer, so the twinkle is an opacity change on the
+     GPU, not a repaint of the header every frame (measured, check:perf). */
+  will-change: opacity;
 }
 
 :root[data-event='yule'] #app > header::before {
@@ -2371,7 +2374,19 @@ input[type='radio']:disabled {
   :root[data-event='yule'] .yule-snow.far {
     display: none;
   }
+
+  /* Owner, 2026-12-08: if the snow costs frames at 4x throttle, fall back
+     to a still layer. Measured (check:perf, 390px): the falling layers took
+     the duel from ~7% to ~30% main-thread busy. A phone sees still flakes. */
+  :root[data-event='yule'] .yule-snow.near {
+    animation: none;
+    top: 0;
+    height: 100vh;
+    background-size: 100% 100%;
+    will-change: auto;
+  }
 }
+
 
 /* The tree beside the wallet (D8): drawn inside EventChip, shown only here. */
 :root[data-event='yule'] .yule-tree {
@@ -2380,6 +2395,15 @@ input[type='radio']:disabled {
 
 :root[data-event='yule'] .yule-tree .bulb {
   animation: yule-twinkle 1.8s ease-in-out infinite;
+}
+
+/* Measured 2026-12-08 (check:perf, 4x throttle): animated SVG children repaint
+   on the main thread, so a phone gets a still tree; the header lights still
+   twinkle. */
+@media (max-width: 40rem), (pointer: coarse) {
+  :root[data-event='yule'] .yule-tree .bulb {
+    animation: none;
+  }
 }
 
 :root[data-event='yule'] .yule-tree .bulb:nth-of-type(2n) {
