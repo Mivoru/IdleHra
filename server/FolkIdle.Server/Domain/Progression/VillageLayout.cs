@@ -147,6 +147,12 @@ namespace FolkIdle.Server.Domain.Progression
                     row.Y = y;
                 }
             }
+            // Modul: a building moved onto decorations sends them back to
+            // storage rather than refusing the move: the player rearranging
+            // the village should not have to clear a lawn of trees first.
+            // Same transaction and lock, so a piece is never left inside a
+            // building (VillageDecorations).
+            await VillageDecorations.StoreCoveredAsync(db, playerId, layout);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return null;

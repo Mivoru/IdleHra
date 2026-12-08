@@ -150,6 +150,107 @@ namespace FolkIdle.Server.Network
             }
         }
 
+        // Decorations (2026-12-08): GET the catalog and the player's pieces;
+        // POST buy / place / store. A refusal answers 200 with a code and the
+        // view as it stands, like the layout. Gold spent is told to the live
+        // session the way a village upgrade tells it, or the header would
+        // show the old balance until the next checkpoint.
+        private async Task<bool> TryHandleVillageDecorationsAsync(HttpListenerContext context, string requestPath)
+        {
+            const string root = "/api/v1/village/decorations";
+            if (requestPath != root && !requestPath.StartsWith(root + "/", StringComparison.Ordinal)) return false;
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return true; }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                string method = context.Request.HttpMethod;
+                if (requestPath == root)
+                {
+                    if (method != "GET") { context.Response.StatusCode = 405; return true; }
+                    await WriteJsonAsync(context, await VillageDecorationsViewAsync(db, playerId));
+                    return true;
+                }
+                if (method != "POST") { context.Response.StatusCode = 405; return true; }
+
+                JsonElement body;
+                try
+                {
+                    string text = await ReadBodyAsync(context);
+                    using var parsed = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+                    body = parsed.RootElement.Clone();
+                }
+                catch (JsonException) { context.Response.StatusCode = 400; return true; }
+
+                long pieceId = body.TryGetProperty("Id", out var idEl) && idEl.TryGetInt64(out long id) ? id : 0;
+                string? refusal;
+                switch (requestPath[(root.Length + 1)..])
+                {
+                    case "buy":
+                    {
+                        string kind = body.TryGetProperty("Kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() ?? "" : "";
+                        var bought = await VillageDecorations.BuyAsync(db, playerId, kind, GameClock.UtcNowOffset.ToUnixTimeSeconds());
+                        refusal = bought.Refusal;
+                        if (bought.GoldSpent > 0 && _playerSessionRegistry != null)
+                        {
+                            var notification = await VillageManagementEngine.BuildInfrastructureNotificationAsync(db, playerId);
+                            notification.GoldSpent = bought.GoldSpent;
+                            _playerSessionRegistry.InfrastructureUpdateQueue.Enqueue(notification);
+                        }
+                        break;
+                    }
+                    case "place":
+                        refusal = await VillageDecorations.PlaceAsync(db, playerId, pieceId, IntOf(body, "X"), IntOf(body, "Y"), IntOf(body, "Rotation"));
+                        break;
+                    case "store":
+                        refusal = await VillageDecorations.StoreAsync(db, playerId, pieceId);
+                        break;
+                    default:
+                        context.Response.StatusCode = 404;
+                        return true;
+                }
+
+                db.ChangeTracker.Clear();
+                await WriteJsonAsync(context, new { Refusal = refusal, View = await VillageDecorationsViewAsync(db, playerId) });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Village decorations error: {ex}");
+                context.Response.StatusCode = 500;
+                return true;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private static async Task<object> VillageDecorationsViewAsync(FolkIdleDbContext db, long playerId)
+        {
+            int townHall = await db.VillageInfrastructures.AsNoTracking()
+                .Where(v => v.PlayerId == playerId && v.BuildingId == VillageManagementEngine.TownHallBuildingId)
+                .Select(v => (int?)v.CurrentLevel).FirstOrDefaultAsync() ?? 0;
+            var pieces = await db.VillageDecorations.AsNoTracking().Where(d => d.PlayerId == playerId).ToListAsync();
+            VillageDecorations.Settle(await VillageLayout.LoadAsync(db, playerId), pieces);
+            return new
+            {
+                TownHall = townHall,
+                Catalog = VillageDecorations.Catalog.Select(k => new
+                {
+                    k.Id, k.Name, k.Size, k.TownHall, k.Gold, k.Limit, k.Path,
+                    Owned = pieces.Count(p => p.Kind == k.Id),
+                }).ToList(),
+                Pieces = pieces.Where(p => VillageDecorations.KindOf(p.Kind) != null).OrderBy(p => p.Id).Select(p => new
+                {
+                    p.Id, p.Kind, p.X, p.Y, p.Rotation,
+                    Size = VillageDecorations.KindOf(p.Kind)!.Size,
+                }).ToList(),
+            };
+        }
+
         private static object VillageLayoutView(IReadOnlyDictionary<int, (int X, int Y)> layout) => new
         {
             GridSize = VillageLayout.GridSize,

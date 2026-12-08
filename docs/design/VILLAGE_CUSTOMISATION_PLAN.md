@@ -86,4 +86,37 @@ ever after. Reuses the existing event calendar (Samhain).
 - Building cards: built on `claude/village-cards` (stacked on `claude/village-map`).
   `BuildingCard.svelte`, `buildingLinks.ts`, map badges and indicators, Gathering section
   scroll. `tests/villageCards.test.ts` pins every link to a real screen key.
-- Decorations, paths, event pieces: not started.
+- Decorations: server and editor built on `claude/village-decor` (stacked on `claude/village-cards`),
+  drawn as coloured placeholder shapes until the art lands. Details below.
+- Paths (drawing by drag, auto-joining tiles) and event pieces: not started. Path tiles can already be
+  bought and placed one by one; the first one placed switches the automatic paths off.
+
+## Decorations as built (2026-12-08)
+
+Owner decisions on this package: one table; price of a one-tile piece is about ten minutes of the
+lowest measured gold income at its Town Hall level; art through the existing pipeline, at most $5.
+
+- **Prices** (`VillageDecorations.TierPrice`), from bot run `va` (one builder, no queue): the optimal
+  persona, which spends as it earns, banked 15k/h at TH1, 32k at TH2, 110k at TH3, 183k at TH4 and
+  513k at TH5. A one-tile piece costs 2,500 / 5,000 / 18,000 / 30,000 / 85,000 gold at TH1-5.
+  Nobody reached TH6, so TH6-8 (150k / 250k / 400k) are an extrapolation to re-measure. 2x2 pieces
+  cost four times their tier, path tiles a tenth.
+- **Catalog in code**, not `server/GameData`: every entry needs painted art with the same id, and
+  `VillageDecorationsCatalogTests` checks ids, sizes, limits and every price against the rule.
+  `tests/villageDecor.test.ts` checks the client has a look for every kind.
+- **Table** `village_decoration` (id, player, kind, x, y, rotation, bought at), migration
+  `AddVillageDecorations` (additive). Stored pieces have x/y null; the limit is the row count. Purged
+  with the account (`CompliancePurgeEngine`).
+- **Endpoints**: `GET /api/v1/village/decorations` (catalog with owned counts, pieces, Town Hall),
+  `POST .../buy {Kind}`, `.../place {Id, X, Y, Rotation}`, `.../store {Id}`. Refusals answer 200 with
+  a code. Gold is debited on the row under `FOR UPDATE`, recorded as `GoldSpendCategory.Decoration`,
+  and told to the live session through `InfrastructureUpdateNotification.GoldSpent`.
+- **Rules**: inside the grid, not on a building, not on another placed piece; placing, moving,
+  turning and storing are free; there is no selling. A building moved onto pieces sends them to
+  storage in the same transaction. All writes share the layout's per-player advisory lock.
+- **Rotation** is stored as quarter turns 0-3; painted pieces have one view, so odd turns are drawn
+  mirrored.
+- **Editor**: "Decorate" beside "Arrange" on the map. The shop and storage list sit under the map;
+  Place puts a ghost on the map, a tap moves it (green or red), "Place here" confirms. A tap on a
+  placed piece offers Move, Turn and Store. Checked by `check:village-map` step 8, which round-trips
+  one birch.

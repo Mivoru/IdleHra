@@ -39,6 +39,7 @@
     Refine: 'Affix refines',
     Expedition: 'Expedition slots and provisions',
     NavResearch: "The Volkhv's research (Nav)",
+    Decoration: 'Village decorations',
   };
 
   const INCOME_LABELS: Record<string, string> = {

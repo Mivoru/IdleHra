@@ -109,6 +109,7 @@ namespace FolkIdle.Server.Engine
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"VillageInfrastructures\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM village_build_queue WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM village_layout WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM village_decoration WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 // Modul: the mentorship tables are dropped, so a purge no
                 // longer has rows to delete there. Kept as raw SQL against a
                 // table that may still exist in an old database would fail the

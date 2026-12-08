@@ -484,6 +484,7 @@
         marks={mapMarks}
         builders={builders > 1 || queueOn ? { busy: active.length, total: builders } : null}
         overlay={cardOverlay}
+        gold={Number(snap.Gold)}
       />
       {#if card && !wide}
         <BuildingCard

@@ -43,6 +43,7 @@ export const queryKeys = {
   villageQuote: ['village', 'quote'] as const,
   villageBuilds: ['village', 'builds'] as const,
   villageLayout: ['village', 'layout'] as const,
+  villageDecorations: ['village', 'decorations'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
   missions: ['meta', 'missions'] as const,
   chronicle: ['meta', 'chronicle'] as const,
@@ -1371,6 +1372,51 @@ export async function saveVillageLayout(
   placements: { BuildingId: number; X: number; Y: number }[],
 ): Promise<VillageLayoutAnswer | null> {
   return authedPost<VillageLayoutAnswer>('/api/v1/village/layout', { Placements: placements });
+}
+
+// Modul: VILLAGE DECORATIONS (2026-12-08). The catalog and the player's
+// pieces are both the server's (VillageDecorations): prices, Town Hall locks,
+// limits and every placement are checked there. A piece with X null is in
+// storage. Refusals answer 200 with a code and the view as it stands.
+export interface DecorationKindView {
+  Id: string;
+  Name: string;
+  Size: number;
+  TownHall: number;
+  Gold: number;
+  Limit: number;
+  Path: boolean;
+  Owned: number;
+}
+export interface DecorationPiece {
+  Id: number;
+  Kind: string;
+  X: number | null;
+  Y: number | null;
+  Rotation: number;
+  Size: number;
+}
+export interface VillageDecorationsView {
+  TownHall: number;
+  Catalog: DecorationKindView[];
+  Pieces: DecorationPiece[];
+}
+export interface VillageDecorationsAnswer {
+  Refusal: string | null;
+  View: VillageDecorationsView;
+}
+
+export function fetchVillageDecorations(): Promise<VillageDecorationsView> {
+  return authedGet<VillageDecorationsView>('/api/v1/village/decorations');
+}
+export function buyDecoration(kind: string): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/buy', { Kind: kind });
+}
+export function placeDecoration(id: number, x: number, y: number, rotation: number): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/place', { Id: id, X: x, Y: y, Rotation: rotation });
+}
+export function storeDecoration(id: number): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/store', { Id: id });
 }
 
 export function fetchAchievements(): Promise<AchievementEntry[]> {

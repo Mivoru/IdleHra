@@ -2484,6 +2484,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // Decorations: catalog, pieces, buy / place / store - same file.
+            if (await TryHandleVillageDecorationsAsync(context, requestPath))
+            {
+                return;
+            }
+
             // The Descent into Nav - see NetworkBroadcastSystem.Nav.cs (404 unless FOLKIDLE_NAV=on).
             if (await TryHandleNavAsync(context, requestPath))
             {

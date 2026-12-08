@@ -10,7 +10,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { BASE, signIn, go } from './screens.mjs';
+import { BASE, signIn, go, dismissLoginModals } from './screens.mjs';
 
 const TILE_W = 128;
 const TILE_H = 64;
@@ -90,6 +90,15 @@ const at = (gx, gy) => {
 /** The middle of a footprint's ground diamond: always on the building, whatever its height. */
 const centre = (p) => at(p.X + p.Size / 2, p.Y + p.Size / 2);
 
+// Modul: a reload is a returning player: the welcome-back summary opens when
+// the workers earned anything in the seconds between, and its backdrop
+// swallowed the next nav click - a flake that depended on what gathering
+// happened to finish (2026-12-08).
+async function reload() {
+  await page.reload({ waitUntil: 'networkidle' });
+  await dismissLoginModals(page);
+}
+
 const cdp = await context.newCDPSession(page);
 const touch = (type, points) =>
   cdp.send('Input.dispatchTouchEvent', {
@@ -159,7 +168,7 @@ check((await pickedName()) === null, 'a pinch picks nothing');
 
 // Back to the framed view for the arrange step: a reload re-frames it.
 layout = null;
-await page.reload({ waitUntil: 'networkidle' });
+await reload();
 await go(page, 'Village');
 await canvas.waitFor({ timeout: 20000 });
 for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
@@ -185,7 +194,7 @@ try {
 
   // 5. The move survives a reload: the server stored it.
   layout = null;
-  await page.reload({ waitUntil: 'networkidle' });
+  await reload();
   await go(page, 'Village');
   for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
   const moved = layout?.Buildings.find((b) => b.BuildingId === 11);
@@ -203,7 +212,7 @@ try {
   await page.getByTestId('village-map-save').click();
   await page.waitForTimeout(800);
   layout = null;
-  await page.reload({ waitUntil: 'networkidle' });
+  await reload();
   await go(page, 'Village');
   for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
   const after = layout?.Buildings.find((b) => b.BuildingId === 11);
@@ -220,9 +229,54 @@ try {
   check(restored === 'ok', `original layout restored (${restored})`);
 }
 
+// 8. Decorating, round-tripped: buy a birch only if none waits in storage,
+// place it with a tap, check the server stored the spot, then store it again.
+// The fixture ends where it started apart from, once ever, one birch.
+{
+  const rest = async (path, body) =>
+    page.evaluate(async ({ path, body }) => {
+      const m = await import('/src/lib/net/rest.ts');
+      return body === undefined ? m.fetchVillageDecorations() : m[path](...body);
+    }, { path, body });
+  await bringMapIntoView();
+  await page.getByTestId('village-map-decorate').click();
+  await page.getByTestId('decor-panel').waitFor({ timeout: 10000 });
+  let decor = await rest('fetch');
+  const storedBirch = () => decor.Pieces.find((p) => p.Kind === 'birch' && p.X === null);
+  if (!storedBirch()) {
+    await page.locator('[data-testid="decor-buy"][data-kind="birch"]').click();
+    await page.waitForTimeout(800);
+    decor = await rest('fetch');
+  }
+  const birch = storedBirch();
+  check(Boolean(birch), 'a birch is bought into storage (or was already there)');
+  await page.locator('[data-testid="decor-place"][data-kind="birch"]').click();
+  await page.waitForTimeout(600);
+  await bringMapIntoView();
+  Object.assign(box, await canvas.boundingBox());
+  Object.assign(v, view(layout.Buildings));
+  // A free corner tile of the map: tap it, then confirm.
+  const occupied = (x, y) =>
+    layout.Buildings.some((b) => x >= b.X && x < b.X + b.Size && y >= b.Y && y < b.Y + b.Size) ||
+    decor.Pieces.some((p) => p.X !== null && x >= p.X && x < p.X + p.Size && y >= p.Y && y < p.Y + p.Size);
+  const spot = [[3, 12], [4, 12], [3, 13], [12, 3], [12, 20], [20, 12]].find(([x, y]) => !occupied(x, y));
+  await touch('touchStart', [at(spot[0] + 0.5, spot[1] + 0.5)]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  await page.getByTestId('decor-confirm').click();
+  await page.waitForTimeout(800);
+  decor = await rest('fetch');
+  const placed = decor.Pieces.find((p) => p.Id === birch?.Id);
+  check(placed?.X === spot[0] && placed?.Y === spot[1], `the birch stands where it was tapped (${spot}) - got ${placed?.X},${placed?.Y}`);
+  await page.screenshot({ path: process.env.VILLAGE_DECOR_SHOT ?? join(tmpdir(), 'village-decor-check.png') });
+  const stored = await rest('storeDecoration', [birch.Id]);
+  check(stored?.Refusal === null && stored.View.Pieces.find((p) => p.Id === birch.Id)?.X === null, 'the birch goes back to storage');
+  await page.getByTestId('decor-done').click().catch(() => {});
+}
+
 // 7. The Mine's card opens Gathering scrolled to Mining, not a page that does not exist.
 layout = null;
-await page.reload({ waitUntil: 'networkidle' });
+await reload();
 await go(page, 'Village');
 await canvas.waitFor({ timeout: 20000 });
 for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);

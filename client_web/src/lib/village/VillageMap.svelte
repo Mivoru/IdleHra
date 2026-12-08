@@ -15,7 +15,16 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { Application, Container, Graphics, FederatedPointerEvent, Texture } from 'pixi.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { queryKeys, fetchVillageLayout, saveVillageLayout } from '../net/rest';
+  import {
+    queryKeys,
+    fetchVillageLayout,
+    saveVillageLayout,
+    fetchVillageDecorations,
+    buyDecoration,
+    placeDecoration,
+    storeDecoration,
+    type VillageDecorationsAnswer,
+  } from '../net/rest';
   import { pushLocalNotice } from '../stores/game';
   import QueryError from '../ui/QueryError.svelte';
   import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
@@ -23,6 +32,9 @@
   import { decorLayout, pathCurves, splitByDepth, streamPath, RING, STREAM_HALF, type Decor } from './decor';
   import { ENV_ART, SMOKE } from './envArt';
   import type { CardAnchor, MapMark } from './buildingLinks';
+  import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
+  import DecorPanel from './DecorPanel.svelte';
+  import { play } from '../ui/audio';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -43,9 +55,11 @@
     builders?: { busy: number; total: number } | null;
     /** Drawn over the map beside the selected building (the card), given where its roof is on screen. */
     overlay?: Snippet<[CardAnchor]>;
+    /** Live gold, for the decoration shop's early refusals. */
+    gold?: number;
   }
   let {
-    levels, maxLevels, names, building, onSelect, onDeselect, selected = null, marks = {}, builders = null, overlay,
+    levels, maxLevels, names, building, onSelect, onDeselect, selected = null, marks = {}, builders = null, overlay, gold = 0,
   }: Props = $props();
 
   // Modul: NAMES WHEN THERE IS ROOM (2026-12-08). At the fitted zoom only
@@ -67,6 +81,46 @@
   let draft = $state<Placement[] | null>(null);
   const placements = $derived<Placement[]>(draft ?? layoutQuery.data?.Buildings ?? []);
   const grid = $derived(layoutQuery.data?.GridSize ?? 24);
+
+  // Modul: DECORATING (2026-12-08). A second editor beside Arrange: buy
+  // pieces, place them from storage with a tap on a tile, move, turn and
+  // store them. Every write goes to the server, which checks the spot against
+  // the buildings and the other pieces (VillageDecorations); the green/red
+  // here is only the live preview. A tap places rather than a drag, so it
+  // works the same under a finger and a mouse.
+  const decorQuery = createQuery(() => ({
+    queryKey: queryKeys.villageDecorations,
+    queryFn: fetchVillageDecorations,
+    staleTime: 60_000,
+  }));
+  let decorating = $state(false);
+  let decorBusy = $state(false);
+  /** The piece being put down: where its ghost stands now, and which way it faces. */
+  let placing = $state<{ id: number; kind: string; size: number; x: number; y: number; rotation: number } | null>(null);
+  /** A placed piece tapped while decorating: Move, Turn and Store act on it. */
+  let pickedPiece = $state<number | null>(null);
+  // Piece ids live beside building ids in one draw order.
+  const PIECE_BASE = 1_000_000;
+  const placedPieces = $derived(
+    (decorQuery.data?.Pieces ?? []).filter((p) => p.X !== null && p.Y !== null && p.Id !== placing?.id),
+  );
+  const piecePlacements = $derived<Placement[]>(
+    placedPieces.map((p) => ({ BuildingId: PIECE_BASE + p.Id, X: p.X!, Y: p.Y!, Size: p.Size })),
+  );
+  const ghostPlacement = $derived<Placement | null>(
+    placing ? { BuildingId: PIECE_BASE + placing.id, X: placing.x, Y: placing.y, Size: placing.size } : null,
+  );
+  const ghostFits = $derived(
+    ghostPlacement !== null && fits(grid, [...placements, ...piecePlacements], ghostPlacement),
+  );
+  // Modul: the automatic door-to-hall paths stay until the player lays a
+  // path tile of their own (owner, 2026-12-08); from then the paths are theirs.
+  const hasPlayerPaths = $derived(
+    (decorQuery.data?.Pieces ?? []).some((p) => p.X !== null && decorQuery.data?.Catalog.find((k) => k.Id === p.Kind)?.Path),
+  );
+  // Recomputed only when something moves - not on the once-a-second redraw of a running upgrade.
+  const drawOrder = $derived(paintOrder([...placements, ...piecePlacements, ...(ghostPlacement ? [ghostPlacement] : [])]));
+  const pieceById = $derived(new Map((decorQuery.data?.Pieces ?? []).map((p) => [p.Id, p])));
 
   let host: HTMLDivElement;
   let pixi: typeof import('./pixi') | null = null;
@@ -165,7 +219,7 @@
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${editing}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}|${textures.size}`;
+    const key = `${grid}|${editing || decorating}|${hasPlayerPaths}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}|${textures.size}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -198,7 +252,7 @@
     g.stroke({ width: 3, color: 0xcfe8ee, alpha: 0.35 });
 
     // Paths: a wider dark rim under a lighter trodden centre.
-    for (const curve of pathCurves(placements, 9)) {
+    for (const curve of hasPlayerPaths ? [] : pathCurves(placements, 9)) {
       const pts = curve.map((q) => toScreen(q.gx, q.gy));
       for (const [width, color, alpha] of [[44, 0x6e5434, 0.55], [30, 0xa88a5a, 0.85]] as const) {
         g.moveTo(pts[0].x, pts[0].y);
@@ -213,7 +267,7 @@
       g.ellipse(sq.x, sq.y, TILE_W * 1.1, TILE_W * 0.55).fill({ color: 0xa88a5a, alpha: 0.8 });
     }
 
-    if (editing) {
+    if (editing || decorating) {
       for (let i = 0; i <= grid; i++) {
         const a = toScreen(i, 0), b = toScreen(i, grid), d = toScreen(0, i), e = toScreen(grid, i);
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).moveTo(d.x, d.y).lineTo(e.x, e.y);
@@ -432,6 +486,99 @@
     }
   }
 
+  /** One decoration, placed or the ghost being put down, in the building layer's draw order. */
+  function drawPiece(p: Placement) {
+    const { Graphics: G, Container: C, Sprite: S } = pixi!;
+    const id = p.BuildingId - PIECE_BASE;
+    const ghost = placing?.id === id;
+    const piece = pieceById.get(id);
+    const kind = ghost ? placing!.kind : (piece?.Kind ?? '');
+    const rotation = ghost ? placing!.rotation : (piece?.Rotation ?? 0);
+    const look = lookOf(kind);
+    const c = corners(p);
+    const node = new C();
+    const g = new G();
+    const picked = pickedPiece === id;
+    const ground = [c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y];
+    if (ghost) g.poly(ground).fill({ color: ghostFits ? 0x4caf50 : 0xe53935, alpha: 0.55 });
+    const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
+    const art = DECOR_ART[kind];
+    const texture = art ? textureFor(decorArtUrl(kind)) : null;
+    if (art && texture) {
+      const sprite = new S(texture);
+      sprite.anchor.set(art.anchorX / art.width, art.anchorY / art.height);
+      sprite.position.set(centre.x, centre.y);
+      // A painted piece has one view; odd quarter turns show it mirrored.
+      sprite.scale.set(rotation % 2 === 1 ? -1 : 1, 1);
+      sprite.eventMode = 'none';
+      node.addChild(g, sprite);
+    } else {
+      drawPiecePlaceholder(g, look, p, c, centre, rotation);
+      node.addChild(g);
+    }
+    if (picked) {
+      const ring = new G();
+      ring.poly(ground).stroke({ width: 3 / world!.scale.x, color: 0xf2c94c, alpha: 0.95 });
+      node.addChild(ring);
+    }
+    if (ghost) node.alpha = 0.85;
+    node.eventMode = decorating && !placing ? 'static' : 'none';
+    node.cursor = 'pointer';
+    node.on('pointertap', () => {
+      if (decorating && !placing && travelled < 8) pickedPiece = pickedPiece === id ? null : id;
+    });
+    buildingLayer!.addChild(node);
+  }
+
+  function drawPiecePlaceholder(
+    g: Graphics,
+    look: ReturnType<typeof lookOf>,
+    p: Placement,
+    c: ReturnType<typeof corners>,
+    centre: { x: number; y: number },
+    rotation: number,
+  ) {
+    const s = p.Size;
+    const flip = rotation % 2 === 1 ? -1 : 1;
+    const inset = (k: number) => corners({ X: p.X + k, Y: p.Y + k, Size: s - 2 * k });
+    switch (look.shape) {
+      case 'flat': {
+        const ic = inset(0.04);
+        g.poly([ic.top.x, ic.top.y, ic.right.x, ic.right.y, ic.bottom.x, ic.bottom.y, ic.left.x, ic.left.y])
+          .fill({ color: look.color, alpha: 0.95 });
+        break;
+      }
+      case 'tree':
+      case 'conifer': {
+        g.rect(centre.x - 4, centre.y - look.height * 0.35, 8, look.height * 0.35).fill({ color: look.shape === 'tree' ? 0xe8e2d0 : 0x4a3420 });
+        if (look.shape === 'tree') g.ellipse(centre.x, centre.y - look.height * 0.65, 28 * s, 34).fill({ color: look.color });
+        else g.poly([centre.x, centre.y - look.height, centre.x + 30 * s, centre.y - look.height * 0.25, centre.x - 30 * s, centre.y - look.height * 0.25])
+          .fill({ color: look.color });
+        break;
+      }
+      case 'bush':
+      case 'round':
+        g.ellipse(centre.x, centre.y - look.height / 2, 30 * s, Math.max(10, look.height / 2 + 6)).fill({ color: look.color });
+        g.ellipse(centre.x - 8 * flip, centre.y - look.height * 0.7, 10 * s, 6).fill({ color: 0xffffff, alpha: 0.18 });
+        break;
+      case 'tall':
+        g.rect(centre.x - 9 * s, centre.y - look.height, 18 * s, look.height).fill({ color: look.color });
+        g.rect(centre.x - 9 * s + (flip > 0 ? 12 * s : 0), centre.y - look.height, 6 * s, look.height).fill({ color: 0x000000, alpha: 0.18 });
+        break;
+      default: {
+        const ic = inset(0.15);
+        const h = look.height;
+        g.poly([ic.left.x, ic.left.y, ic.bottom.x, ic.bottom.y, ic.bottom.x, ic.bottom.y - h, ic.left.x, ic.left.y - h])
+          .fill({ color: shade(look.color, flip > 0 ? 0.72 : 0.55) });
+        g.poly([ic.bottom.x, ic.bottom.y, ic.right.x, ic.right.y, ic.right.x, ic.right.y - h, ic.bottom.x, ic.bottom.y - h])
+          .fill({ color: shade(look.color, flip > 0 ? 0.55 : 0.72) });
+        g.poly([ic.top.x, ic.top.y - h, ic.right.x, ic.right.y - h, ic.bottom.x, ic.bottom.y - h, ic.left.x, ic.left.y - h])
+          .fill({ color: shade(look.color, 1.05) });
+      }
+    }
+    void c;
+  }
+
   /** Smoke emitters of the painted buildings now on the map, in world coordinates. */
   let emitters: { x: number; y: number }[] = [];
 
@@ -446,7 +593,11 @@
     const badges: Badge[] = [];
     roofs.clear();
 
-    for (const p of paintOrder(placements)) {
+    for (const p of drawOrder) {
+      if (p.BuildingId >= PIECE_BASE) {
+        drawPiece(p);
+        continue;
+      }
       const level = levels[p.BuildingId] ?? 0;
       const art = VILLAGE_ART[p.BuildingId];
       const stage = stageOf(level, art?.visualMax ?? maxLevels[p.BuildingId] ?? 20);
@@ -545,7 +696,7 @@
 
       node.on('pointerdown', (event: FederatedPointerEvent) => startDrag(event, p));
       node.on('pointertap', () => {
-        if (!editing && travelled < 8) onSelect(p.BuildingId);
+        if (!editing && !decorating && travelled < 8) onSelect(p.BuildingId);
       });
       buildingLayer.addChild(node);
     }
@@ -775,7 +926,17 @@
         instance.stage.on('pointerup', onStageUp);
         instance.stage.on('pointerupoutside', onStageUp);
         instance.stage.on('pointertap', (event: FederatedPointerEvent) => {
-          if (event.target === instance.stage && !editing && travelled < 8) onDeselect?.();
+          if (travelled >= 8) return;
+          if (placing) {
+            // The tapped tile becomes the ghost's middle.
+            const at = worldPoint(event);
+            const g = toGrid(at.x, at.y);
+            placing = { ...placing, x: Math.floor(g.gx - placing.size / 2 + 0.5), y: Math.floor(g.gy - placing.size / 2 + 0.5) };
+            return;
+          }
+          if (event.target !== instance.stage) return;
+          if (decorating) pickedPiece = null;
+          else if (!editing) onDeselect?.();
         });
         instance.canvas.addEventListener(
           'wheel',
@@ -823,6 +984,10 @@
     void editing;
     void selected;
     void marks;
+    void drawOrder;
+    void placing;
+    void pickedPiece;
+    void decorating;
     noteLevels();
     render();
   });
@@ -844,6 +1009,84 @@
     incomplete: 'The map was missing a building - reload and try again.',
   };
 
+  const DECOR_REFUSALS: Record<string, string> = {
+    unknown_kind: 'That decoration is not sold.',
+    locked: 'Your Town Hall is too low for that decoration.',
+    limit: 'You already own as many of those as you can.',
+    gold: 'Not enough gold.',
+    not_found: 'That piece is gone - the list has been refreshed.',
+    out_of_bounds: 'That spot is off the map.',
+    on_building: 'A building stands there.',
+    overlap: 'Another decoration stands there.',
+  };
+
+  /** One decoration write: the answer's view replaces the cached one, a refusal is said. */
+  async function decorWrite(call: () => Promise<VillageDecorationsAnswer | null>): Promise<boolean> {
+    decorBusy = true;
+    try {
+      const answer = await call();
+      if (answer) queryClient.setQueryData(queryKeys.villageDecorations, answer.View);
+      if (answer?.Refusal) {
+        pushLocalNotice(DECOR_REFUSALS[answer.Refusal] ?? 'The decoration did not change.', 'error');
+        return false;
+      }
+      return answer !== null;
+    } catch {
+      pushLocalNotice('The decoration did not change - try again.', 'error');
+      return false;
+    } finally {
+      decorBusy = false;
+    }
+  }
+
+  function startDecorating() {
+    onDeselect?.();
+    decorating = true;
+    pickedPiece = null;
+    placing = null;
+  }
+
+  function stopDecorating() {
+    decorating = false;
+    pickedPiece = null;
+    placing = null;
+  }
+
+  async function buy(kind: string) {
+    if (await decorWrite(() => buyDecoration(kind))) play('itemSold');
+  }
+
+  /** Starts putting a piece down: the ghost appears in the middle of the map, a tap moves it. */
+  function beginPlacing(pieceId: number) {
+    const piece = pieceById.get(pieceId);
+    if (!piece) return;
+    const mid = Math.floor(grid / 2 - piece.Size / 2);
+    placing = {
+      id: piece.Id, kind: piece.Kind, size: piece.Size,
+      x: piece.X ?? mid, y: piece.Y ?? mid, rotation: piece.Rotation,
+    };
+    pickedPiece = null;
+    host?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function confirmPlacing() {
+    if (!placing) return;
+    const { id, x, y, rotation } = placing;
+    if (await decorWrite(() => placeDecoration(id, x, y, rotation))) placing = null;
+  }
+
+  async function turnPicked() {
+    const piece = pickedPiece !== null ? pieceById.get(pickedPiece) : undefined;
+    if (!piece || piece.X === null || piece.Y === null) return;
+    await decorWrite(() => placeDecoration(piece.Id, piece.X!, piece.Y!, piece.Rotation + 1));
+  }
+
+  async function storePicked() {
+    if (pickedPiece === null) return;
+    const id = pickedPiece;
+    if (await decorWrite(() => storeDecoration(id))) pickedPiece = null;
+  }
+
   async function save() {
     if (!draft) return;
     saving = true;
@@ -854,6 +1097,8 @@
         return;
       }
       if (answer) queryClient.setQueryData(queryKeys.villageLayout, answer.Layout);
+      // A building moved onto decorations sent them to storage on the server.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.villageDecorations });
       draft = null;
       editing = false;
     } catch {
@@ -865,8 +1110,8 @@
 </script>
 
 <div class="map-wrap" data-testid="village-map" data-bursts={bursts}>
-  <div class="map" bind:this={host} class:editing></div>
-  {#if builders && !editing}
+  <div class="map" bind:this={host} class:editing={editing || decorating}></div>
+  {#if builders && !editing && !decorating}
     <span class="builders-chip" data-testid="village-map-builders" title="Builders at work">
       Builders {builders.busy}/{builders.total}{builders.busy < builders.total ? ' \u00b7 free' : ''}
     </span>
@@ -885,12 +1130,33 @@
       <span class="dim tiny">Drag a building to a free spot.</span>
       <button type="button" onclick={cancelEditing} disabled={saving}>Cancel</button>
       <button type="button" class="primary" onclick={save} disabled={saving} data-testid="village-map-save">Save</button>
+    {:else if decorating}
+      {#if placing}
+        <span class="dim tiny">Tap a tile to move it.</span>
+        <button type="button" onclick={() => placing && (placing = { ...placing, rotation: placing.rotation + 1 })} data-testid="decor-turn-ghost">Turn</button>
+        <button type="button" onclick={() => (placing = null)} disabled={decorBusy}>Cancel</button>
+        <button type="button" class="primary" onclick={confirmPlacing} disabled={decorBusy || !ghostFits} data-testid="decor-confirm">Place here</button>
+      {:else if pickedPiece !== null}
+        <button type="button" onclick={() => pickedPiece !== null && beginPlacing(pickedPiece)} disabled={decorBusy} data-testid="decor-move">Move</button>
+        <button type="button" onclick={turnPicked} disabled={decorBusy} data-testid="decor-turn">Turn</button>
+        <button type="button" onclick={storePicked} disabled={decorBusy} data-testid="decor-store">Store</button>
+        <button type="button" class="primary" onclick={stopDecorating}>Done</button>
+      {:else}
+        <span class="dim tiny">Tap a decoration to move it, or place one from below.</span>
+        <button type="button" class="primary" onclick={stopDecorating} data-testid="decor-done">Done</button>
+      {/if}
     {:else}
+      <button type="button" onclick={startDecorating} disabled={!decorQuery.data || !layoutQuery.data || failed} data-testid="village-map-decorate">
+        Decorate
+      </button>
       <button type="button" onclick={startEditing} disabled={!layoutQuery.data || failed} data-testid="village-map-arrange">
         Arrange
       </button>
     {/if}
   </div>
+  {#if decorating && decorQuery.data && !placing}
+    <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={beginPlacing} />
+  {/if}
 </div>
 
 <style>
@@ -921,10 +1187,17 @@
   }
   .map-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
     justify-content: flex-end;
     margin-top: 0.4rem;
+  }
+  .map-actions button {
+    white-space: nowrap;
+  }
+  .map-actions span {
+    flex: 1 1 12rem;
   }
   .pad {
     padding: 0.4rem 0;

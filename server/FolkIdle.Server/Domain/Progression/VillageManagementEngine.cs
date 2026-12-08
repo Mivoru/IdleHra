@@ -965,7 +965,7 @@ namespace FolkIdle.Server.Domain.Progression
             return (long)Math.Ceiling(scaled);
         }
 
-        private static async Task<InfrastructureUpdateNotification> BuildInfrastructureNotificationAsync(FolkIdleDbContext db, long playerId)
+        internal static async Task<InfrastructureUpdateNotification> BuildInfrastructureNotificationAsync(FolkIdleDbContext db, long playerId)
         {
             await ResolveMaturedUpgradesAsync(db, playerId, GameClock.UtcNowOffset.ToUnixTimeSeconds());
 

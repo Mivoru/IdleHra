@@ -68,13 +68,31 @@ function behind(a: Placement, b: Placement): boolean {
  * Nine buildings make the O(n^2) pass free.
  */
 export function paintOrder(placements: readonly Placement[]): Placement[] {
-  const rest = [...placements].sort((a, b) => depthOf(a) - depthOf(b) || a.BuildingId - b.BuildingId);
+  // Modul: Kahn's algorithm over the "behind" pairs, taking the smallest sum
+  // among what is ready (2026-12-08). The earlier pass re-scanned every
+  // undrawn footprint for every pick - O(n^3) - which was free for nine
+  // buildings and is not for a few hundred decorations. Same order out.
+  const items = [...placements].sort((a, b) => depthOf(a) - depthOf(b) || a.BuildingId - b.BuildingId);
+  const n = items.length;
+  const after: number[][] = items.map(() => []);
+  const waiting = new Array<number>(n).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      if (i !== j && behind(items[i], items[j])) {
+        after[i].push(j);
+        waiting[j]++;
+      }
+  const done = new Array<boolean>(n).fill(false);
   const out: Placement[] = [];
-  while (rest.length > 0) {
-    // The first footprint (in sum order) that nothing still undrawn stands behind of.
-    let i = rest.findIndex((p) => !rest.some((q) => q !== p && behind(q, p)));
-    if (i < 0) i = 0; // a cycle cannot happen on a legal layout; never stall on a bad one
-    out.push(rest.splice(i, 1)[0]);
+  for (let k = 0; k < n; k++) {
+    // The first ready footprint in sum order; a cycle cannot happen on a legal
+    // layout, but never stall on a bad one - take the first undrawn instead.
+    let pick = -1;
+    for (let i = 0; i < n; i++) if (!done[i] && waiting[i] === 0) { pick = i; break; }
+    if (pick < 0) pick = done.indexOf(false);
+    done[pick] = true;
+    out.push(items[pick]);
+    for (const j of after[pick]) waiting[j]--;
   }
   return out;
 }
