@@ -4,6 +4,8 @@
 // so the shop and the editor work before the art lands - the same rule as
 // the buildings' coloured blocks. Path tiles are always flat ground.
 
+import decorArtJson from './decorArt.json';
+
 export type DecorShape = 'tree' | 'conifer' | 'bush' | 'flat' | 'block' | 'round' | 'tall';
 
 export interface DecorLook {
@@ -55,7 +57,8 @@ export interface DecorArt {
   anchorX: number;
   anchorY: number;
 }
-export const DECOR_ART: Readonly<Record<string, DecorArt>> = {};
+// Written by tools/village-art/decor.py for every piece whose picture exists.
+export const DECOR_ART: Readonly<Record<string, DecorArt>> = decorArtJson;
 
 export function decorArtUrl(kind: string): string {
   return `/village/decor/${kind}.webp`;

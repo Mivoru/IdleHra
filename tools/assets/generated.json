@@ -8247,6 +8247,216 @@
       "estimatedUsd": 0.134,
       "seconds": 11,
       "at": "2026-12-08T00:14:55.951Z"
+    },
+    {
+      "id": "village_decor_well",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A village well: a round stone wall, a wooden roof on two posts, a windlass with a rope and bucket. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_well.jpg",
+      "bytes": 468407,
+      "usage": {
+        "promptTokenCount": 711,
+        "candidatesTokenCount": 1311,
+        "totalTokenCount": 2175,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 195
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 153,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 15,
+      "at": "2026-12-08T13:29:49.779Z"
+    },
+    {
+      "id": "village_decor_wattle_fence",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short straight section of a woven wattle fence of willow rods between three stakes, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_wattle_fence.jpg",
+      "bytes": 468904,
+      "usage": {
+        "promptTokenCount": 706,
+        "candidatesTokenCount": 1277,
+        "totalTokenCount": 2156,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 190
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 173,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 11,
+      "at": "2026-12-08T13:30:17.739Z"
+    },
+    {
+      "id": "village_decor_bench",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A simple rustic wooden bench of split logs on two stumps. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_bench.jpg",
+      "bytes": 384422,
+      "usage": {
+        "promptTokenCount": 698,
+        "candidatesTokenCount": 1270,
+        "totalTokenCount": 2179,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 182
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 211,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:30:32.130Z"
+    },
+    {
+      "id": "village_decor_hay_bales",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two round golden hay bales, one leaning on the other, a little loose straw at their foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_hay_bales.jpg",
+      "bytes": 394080,
+      "usage": {
+        "promptTokenCount": 706,
+        "candidatesTokenCount": 1275,
+        "totalTokenCount": 2172,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 190
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 191,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:30:46.569Z"
+    },
+    {
+      "id": "village_decor_log_pile",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A neat stack of cut firewood logs, round ends facing the viewer, on two rails. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_log_pile.jpg",
+      "bytes": 476628,
+      "usage": {
+        "promptTokenCount": 704,
+        "candidatesTokenCount": 1273,
+        "totalTokenCount": 2178,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 201,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:31:00.077Z"
+    },
+    {
+      "id": "village_decor_cottage",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small Slavic peasant cottage of logs with a steep thatched roof, a little door and one shuttered window, a chimney. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_cottage.jpg",
+      "bytes": 497170,
+      "usage": {
+        "promptTokenCount": 711,
+        "candidatesTokenCount": 1299,
+        "totalTokenCount": 2169,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 195
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 159,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:31:14.625Z"
     }
   ]
 }

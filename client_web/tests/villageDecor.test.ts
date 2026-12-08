@@ -38,3 +38,14 @@ describe('village decorations', () => {
     expect(right).toBeGreaterThan(hall);
   });
 });
+
+describe('village decoration art', () => {
+  it('ships a picture for every piece the manifest lists', async () => {
+    const { DECOR_ART } = await import('../src/lib/village/decorArt');
+    const { existsSync } = await import('node:fs');
+    for (const kind of Object.keys(DECOR_ART)) {
+      expect(existsSync(join(here, '..', 'public', 'village', 'decor', `${kind}.webp`)), kind).toBe(true);
+      expect(serverIds).toContain(kind);
+    }
+  });
+});

@@ -2265,6 +2265,246 @@
       ],
       "aspectRatio": "1:1",
       "prompt": "The first image is the art-style reference: a painted Slavic fantasy village. The second image is a rough 3D blockout of ONE building seen from an isometric game camera: a small one-room log workshop with a thatched roof and an open front on posts, a workbench and a pole lathe visible inside, tools hanging on the wall - modest, clearly smaller than the next stage. The building is the crafters' workshop whose level unlocks higher crafting recipes. Image 3 is a finished building from the SAME village sprite set: match its painting technique, outline weight, palette, warm lighting from the upper left, ground pad treatment and level of detail exactly, so the two buildings could stand side by side. Do not copy its shape. Repaint the blockout as a finished hand-painted building sprite for an isometric village-builder game, in the painting style, palette and warm light of the style reference. Slavic folk architecture: horizontal round logs with notched corners, thatch or wooden shingles, fieldstone, carved wooden ornaments - never German half-timbering with white plaster. Keep the camera angle, silhouette, proportions, position and size in the frame EXACTLY as in the blockout: the same diamond-shaped ground pad, the same roof lines, chimneys, posts and props in the same places. Every part stays inside the blockout's outline; small details may cross it by a few pixels. Add the detail the blockout lacks: hand-hewn logs, thatch or shingle texture, stone masonry, carved ornaments, soft painted shading. The whole building and its pad fit inside the image with a clear empty margin of the flat green background on every side; nothing touches or is cut by the edge of the image, and the background stays the flat green key everywhere, never black or dark. The ground under the building is a trodden dirt pad exactly the shape and size of the diamond in the blockout. No text or letters anywhere, no people, no animals, no smoke, no sky, nothing outside the pad."
+    },
+    {
+      "id": "village_decor_well",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A village well: a round stone wall, a wooden roof on two posts, a windlass with a rope and bucket. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_wattle_fence",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short straight section of a woven wattle fence of willow rods between three stakes, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_bench",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A simple rustic wooden bench of split logs on two stumps. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_hay_bales",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two round golden hay bales, one leaning on the other, a little loose straw at their foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_log_pile",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A neat stack of cut firewood logs, round ends facing the viewer, on two rails. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_cottage",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small Slavic peasant cottage of logs with a steep thatched roof, a little door and one shuttered window, a chimney. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_beehives",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two old straw skep beehives on a low wooden stand, a few bees. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_cart",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden peasant hay cart with two big spoked wheels, shafts resting on the ground, a little hay inside. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_pond",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small village pond seen from the high isometric angle: clear blue water, reeds and lily pads, a muddy grassy bank all round. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_footbridge",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short wooden plank footbridge with a simple rail on one side, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_palisade",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A section of a palisade wall of sharpened upright logs lashed together, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_wayside_shrine",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden wayside shrine: a carved post with a small gabled roof sheltering a painted icon niche, a few flowers at its foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_market_stall",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small market stall with a striped red-and-cream cloth awning on wooden poles and a counter of baskets with apples and bread. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_stone_wall",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A low dry-stone wall section of rough grey fieldstones with moss, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_watchtower",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A tall wooden watchtower of logs on four legs with a ladder, a railed lookout platform and a pointed shingle roof. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_founder_statue",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A weathered stone statue of the village founder, a bearded man in a cloak holding a staff, on a square plinth. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_fountain",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A round carved stone fountain basin with a central pillar, water spilling into the basin. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_flower_bed",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small round flower bed seen from the high isometric angle: red poppies, blue cornflowers and white daisies in a ring of stones. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_vegetable_patch",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A square vegetable garden bed seen from the high isometric angle: rows of cabbages, carrots and onions in dark soil, a low wattle edge. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_decor_carved_idol",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp",
+        "client_web/public/village/forge_3.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A carved wooden pagan idol of a Slavic god: a tall post with a stern bearded face and a round cap, on a small mound. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
+      "noStyle": true,
+      "key": "pure magenta (#FF00FF)"
     }
   ]
 }
