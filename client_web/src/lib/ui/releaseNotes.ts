@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.142.0',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Village map',
+        items: [
+          'One Edit button for everything: move buildings and decorations in the same mode, then press Done.',
+          'Decorations can be dragged to a new spot, and tapping one shows Turn and Remove right beside it.',
+          'Hold a building or decoration for a moment to pick it up straight away.',
+          'Paths in the shop are drawn with a swipe across the map instead of placed tile by tile.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.141.0',
     date: '2026-12-08',
     sections: [

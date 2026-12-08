@@ -18,8 +18,12 @@
     onBuy: (kind: string) => void;
     onPlace: (pieceId: number) => void;
     onClaim: (kind: string) => void;
+    /** A path kind chosen: the map's path tool is armed for swiping. */
+    onDrawPath: (kind: string) => void;
+    /** The path kind the tool lays now, if any. */
+    activePath: string | null;
   }
-  let { view, gold, busy, onBuy, onPlace, onClaim }: Props = $props();
+  let { view, gold, busy, onBuy, onPlace, onClaim, onDrawPath, activePath }: Props = $props();
 
   // Modul: EVENT DECORATIONS (package 4). The server lists one only while its
   // event's shop is open or once it is earned or owned, so an owned piece never
@@ -35,8 +39,12 @@
     return `${formatExact(e.Price)} in the ${e.EventName} shop`;
   }
 
+  // Modul: PATHS ARE SWIPED, NOT PLACED (task 139, owner). A path kind used
+  // to be bought tile by tile here and placed one at a time from storage.
+  // Its button now arms the path tool - the swipe buys what storage lacks -
+  // and stored path tiles are not listed, since a swipe uses them first.
   const stored = $derived(
-    view.Catalog.map((kind) => ({
+    view.Catalog.filter((kind) => !kind.Path).map((kind) => ({
       kind,
       pieces: view.Pieces.filter((p) => p.Kind === kind.Id && p.X === null),
     })).filter((s) => s.pieces.length > 0),
@@ -96,19 +104,33 @@
         <div class="info">
           <strong>{kind.Name}</strong>
           <span class="dim tiny">
-            {kind.Size}&times;{kind.Size}{kind.Path ? ' path' : ''} &middot; {kind.Owned}/{kind.Limit}
+            {#if kind.Path}path &middot; {formatGold(kind.Gold)} a tile{:else}{kind.Size}&times;{kind.Size} &middot; {kind.Owned}/{kind.Limit}{/if}
           </span>
         </div>
-        <button
-          type="button"
-          disabled={busy || why !== null}
-          title={why ?? `Buy one for ${formatGold(kind.Gold)}`}
-          onclick={() => onBuy(kind.Id)}
-          data-testid="decor-buy"
-          data-kind={kind.Id}
-        >
-          {view.TownHall < kind.TownHall ? `Town Hall ${kind.TownHall}` : formatGold(kind.Gold)}
-        </button>
+        {#if kind.Path}
+          <button
+            type="button"
+            class:primary={activePath === kind.Id}
+            disabled={busy || view.TownHall < kind.TownHall}
+            title={`Swipe on the map to lay it - ${formatGold(kind.Gold)} a tile beyond what is stored`}
+            onclick={() => onDrawPath(kind.Id)}
+            data-testid="decor-draw-path"
+            data-kind={kind.Id}
+          >
+            {view.TownHall < kind.TownHall ? `Town Hall ${kind.TownHall}` : activePath === kind.Id ? 'Drawing' : 'Draw'}
+          </button>
+        {:else}
+          <button
+            type="button"
+            disabled={busy || why !== null}
+            title={why ?? `Buy one for ${formatGold(kind.Gold)}`}
+            onclick={() => onBuy(kind.Id)}
+            data-testid="decor-buy"
+            data-kind={kind.Id}
+          >
+            {view.TownHall < kind.TownHall ? `Town Hall ${kind.TownHall}` : formatGold(kind.Gold)}
+          </button>
+        {/if}
       </li>
     {/each}
   </ul>
