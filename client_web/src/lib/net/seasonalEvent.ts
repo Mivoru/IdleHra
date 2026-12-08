@@ -1,4 +1,4 @@
-// The seasonal event (Samhain first): REST for the reading, the
+// The seasonal event (Samhain, then Yule): REST for the reading, the
 // BuyEventShopItem command (commands.ts) for the buying.
 //
 // Modul: THE CLIENT KEEPS NO COPY OF THE EVENT. Its dates, rates, prices and
@@ -73,6 +73,10 @@ export interface SeasonalEvent {
   /** The seasonal boss's pet, paid on the first clear of BossPetTier. */
   BossPet: EventPet | null;
   BossPetTier: number;
+  /** Sprite paths under /sprites/, and the boss's name - the server's. */
+  CurrencyArt: string;
+  BossName: string;
+  BossArt: string;
   Shop: EventShopEntry[];
 }
 
@@ -83,7 +87,15 @@ export async function fetchSeasonalEvent(): Promise<SeasonalEvent | null> {
   return answer.Event;
 }
 
-/** The theme key a wire event id wears. Ids are SeasonalEventRegistry's. */
+/**
+ * Event id -> key, as SeasonalEventRegistry declares them. The wire carries
+ * only SeasonalEventId, and the theme must go up before any REST answer, so
+ * this one map is unavoidable; serverMirrors.test.ts reads the registry and
+ * fails if the two ever differ.
+ */
+export const EVENT_KEYS: Readonly<Record<number, string>> = { 1: 'samhain', 2: 'yule' };
+
+/** The theme key a wire event id wears. */
 export function eventThemeKey(eventId: number): string | null {
-  return eventId === 1 ? 'samhain' : null;
+  return EVENT_KEYS[eventId] ?? null;
 }

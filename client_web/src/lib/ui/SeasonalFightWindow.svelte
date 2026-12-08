@@ -20,10 +20,13 @@
   import Bar from './Bar.svelte';
   import DisabledReason from './DisabledReason.svelte';
 
-  const NAME = 'The Cailleach';
+  import { eventThemeKey } from '../net/seasonalEvent';
+  import { loreFor, tierWordCap, currencyWord } from './eventContent';
 
   const fight = $derived($seasonalFight);
   const open = $derived(fight !== null && !fight.hidden);
+  const lore = $derived(loreFor(eventThemeKey(Number($playerState?.SeasonalEventId ?? 0))));
+  const Tier = $derived(tierWordCap(lore));
 
   const view = createQuery(() => ({
     queryKey: seasonalBossKeys.all,
@@ -31,6 +34,11 @@
     enabled: fight !== null,
   }));
   const tiers = $derived(view.data?.Tiers ?? []);
+  // The boss's name, picture and currency are the server's (the ladder
+  // answer); the tier word and the loss line are the event's prose.
+  const NAME = $derived(view.data?.Name || 'The seasonal boss');
+  const ART = $derived(view.data?.Art ?? '');
+  const COIN = $derived(currencyWord(view.data?.CurrencyName) || 'event currency');
   const tier = $derived(fight ? (tiers.find((t) => t.Tier === fight.tier) ?? null) : null);
   const next = $derived(fight ? (tiers.find((t) => t.Tier === fight.tier + 1) ?? null) : null);
 
@@ -70,10 +78,10 @@
     return () => clearTimeout(handle);
   });
 
-  const nextBlocked = $derived(next && fight ? seasonalTierBlocked(next, tiers, clearedMask, bossMask, live) : null);
+  const nextBlocked = $derived(next && fight ? seasonalTierBlocked(next, tiers, clearedMask, bossMask, live, lore.tierWord) : null);
 
   function rewardParts(t: SeasonalBossTier): string[] {
-    const parts = [`${t.Diamonds} diamonds`, `${formatNumber(t.Gold)} gold`, `${formatExact(t.Currency)} pumpkins`];
+    const parts = [`${t.Diamonds} diamonds`, `${formatNumber(t.Gold)} gold`, `${formatExact(t.Currency)} ${COIN}`];
     if (t.Title) parts.push(`the title “${t.Title}”`);
     if (t.Pet) parts.push(`the ${t.Pet}, a new pet`);
     return parts;
@@ -99,7 +107,7 @@
 
 {#if fight && open}
   <Modal
-    label="The Cailleach, winter {ROMAN[fight.tier]}"
+    label="{NAME}, {lore.tierWord} {ROMAN[fight.tier]}"
     tone={fight.phase === 'lost' ? 'danger' : 'brass'}
     width="28rem"
     onClose={close}
@@ -107,9 +115,9 @@
     testid="seasonal-fight"
   >
     <div class="head">
-      <img src={spriteUrl('Events/samhain/boss/cailleach.webp')} alt="" decoding="async" class:fallen={fight.phase === 'won'} />
+      {#if ART}<img src={spriteUrl(ART)} alt="" decoding="async" class:fallen={fight.phase === 'won'} />{/if}
       <div>
-        <p class="kicker">Winter {ROMAN[fight.tier]}</p>
+        <p class="kicker">{Tier} {ROMAN[fight.tier]}</p>
         <h2>
           {#if fight.phase === 'won'}
             {NAME} falls back
@@ -142,10 +150,10 @@
         <button type="button" onclick={close} data-testid="seasonal-fight-hide">Hide - the fight goes on</button>
       </div>
     {:else if fight.phase === 'won'}
-      <p class="congrats" data-testid="seasonal-fight-won">Congratulations - you broke winter {ROMAN[fight.tier]}!</p>
+      <p class="congrats" data-testid="seasonal-fight-won">Congratulations - you broke {lore.tierWord} {ROMAN[fight.tier]}!</p>
       {#if fight.firstClear && view.isError}
         <!-- The ladder failed to load: the reward is still paid, only the list is missing. -->
-        <p class="small">Her first fall here is paid - the pumpkins are yours and the rest is in your mail.</p>
+        <p class="small">The first fall here is paid - the {COIN} are yours and the rest is in your mail.</p>
       {:else if fight.firstClear && tier}
         <div class="reward">
           <p class="small"><strong>You got:</strong></p>
@@ -157,13 +165,13 @@
           </ul>
           <p class="tiny dim">
             {fight.rewardSealed
-              ? 'The pumpkins are yours already; the rest is waiting in your mail.'
+              ? `The ${COIN} are yours already; the rest is waiting in your mail.`
               : 'Sealing your reward…'}
           </p>
         </div>
       {:else}
         <p class="small dim">
-          This winter was already broken, so its first-fall reward is not paid again{fight.xp > 0
+          This {lore.tierWord} was already broken, so its first-fall reward is not paid again{fight.xp > 0
             ? ` - you earned ${formatNumber(fight.xp)} xp`
             : ''}.
         </p>
@@ -173,7 +181,7 @@
         {#if next}
           <div class="go">
             <button type="button" class="primary" disabled={nextBlocked !== null} onclick={goNext} data-testid="seasonal-fight-next">
-              Next: winter {ROMAN[next.Tier]}
+              Next: {lore.tierWord} {ROMAN[next.Tier]}
             </button>
             <DisabledReason text={nextBlocked} />
           </div>
@@ -182,7 +190,7 @@
       </div>
     {:else}
       <p class="small" data-testid="seasonal-fight-lost">
-        Her winter was too cold this time. You revived at full health; your character went back to what it was doing
+        {lore.lossLine} You revived at full health; your character went back to what it was doing
         before.
       </p>
       <p class="tiny dim">Better gear and a stocked larder help - you may try as often as you like.</p>

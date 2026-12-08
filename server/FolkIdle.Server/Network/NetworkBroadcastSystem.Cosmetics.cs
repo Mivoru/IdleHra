@@ -424,7 +424,9 @@ namespace FolkIdle.Server.Network
                 {
                     EventId = current.Id,
                     Phase = (int)phase,
-                    Name = "The Cailleach",
+                    Name = current.Boss?.Name ?? string.Empty,
+                    Art = current.Boss?.Art ?? string.Empty,
+                    current.CurrencyName,
                     Tiers = await FolkIdle.Server.Domain.Combat.SeasonalBossEngine.ViewAsync(db, playerId, current.Id),
                 });
             }
@@ -633,7 +635,13 @@ namespace FolkIdle.Server.Network
                         RarePet = DescribePet(rarePet),
                         RarePetChancePerCurrency = rarePet == null ? 0.0 : PetRegistry.RareDropPerCurrency,
                         BossPet = DescribePet(bossPet),
-                        BossPetTier = bossPet == null ? 0 : FolkIdle.Server.Domain.Combat.SeasonalBossRegistry.Tiers.FirstOrDefault(t => t.PetId == bossPet.Id)?.Tier ?? 0,
+                        BossPetTier = bossPet == null ? 0 : current.Boss?.Tiers.FirstOrDefault(t => t.PetId == bossPet.Id)?.Tier ?? 0,
+                        // Names and pictures the client used to hard-code for
+                        // Samhain; read from the definition so a new event needs
+                        // no client constant for them (Yule, 2026-12-08).
+                        current.CurrencyArt,
+                        BossName = current.Boss?.Name ?? string.Empty,
+                        BossArt = current.Boss?.Art ?? string.Empty,
                         Shop =current.Shop.Select((item, index) => new
                         {
                             Index = index,

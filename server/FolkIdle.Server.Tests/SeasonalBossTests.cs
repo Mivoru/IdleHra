@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using FolkIdle.Server.Domain.Combat;
@@ -32,22 +33,85 @@ namespace FolkIdle.Server.Tests
             ContentRegistry.Initialize();
         }
 
-        [Fact]
-        public void Six_tiers_on_the_region_ladder_paying_the_owners_diamonds()
+        public static IEnumerable<object[]> EventsWithABoss()
+            => SeasonalEventRegistry.All.Where(e => e.Boss != null).Select(e => new object[] { e.Id });
+
+        [Theory]
+        [MemberData(nameof(EventsWithABoss))]
+        public void Six_tiers_on_the_region_ladder_paying_the_owners_diamonds(int eventId)
         {
-            Assert.Equal(6, SeasonalBossRegistry.Tiers.Count);
+            var boss = SeasonalBossRegistry.BossOf(eventId)!;
+            Assert.Equal(SeasonalBossRegistry.MaxTier, boss.Tiers.Count);
             for (int t = 1; t <= 5; t++)
             {
-                Assert.Equal(t, SeasonalBossRegistry.Find(t)!.Region);
-                Assert.True(SeasonalBossRegistry.Find(t)!.Modifiers.IsNone, $"tier {t} is region {t}'s boss at its wall, nothing added");
+                Assert.Equal(t, boss.Find(t)!.Tier);
+                Assert.Equal(t, boss.Find(t)!.Region);
+                Assert.True(boss.Find(t)!.Modifiers.IsNone, $"tier {t} is region {t}'s boss at its wall, nothing added");
             }
-            var six = SeasonalBossRegistry.Find(6)!;
+            var six = boss.Find(6)!;
             Assert.Equal(5, six.Region);
             Assert.False(six.Modifiers.IsNone, "tier 6 is more than region 5's wall");
 
-            Assert.True(SeasonalBossRegistry.Tiers.Sum(t => t.Diamonds) >= 120, "owner: at least 120 diamonds in all");
-            Assert.All(SeasonalBossRegistry.Tiers.Where(t => t.TitleSlug != null), t => Assert.NotNull(TitleRegistry.Find(t.TitleSlug)));
-            Assert.Equal(PetRegistry.BossPetOf(SeasonalEventRegistry.SamhainId)!.Id, six.PetId);
+            Assert.True(boss.Tiers.Sum(t => t.Diamonds) >= 120, "owner: at least 120 diamonds in all");
+            Assert.All(boss.Tiers.Where(t => t.TitleSlug != null), t => Assert.NotNull(TitleRegistry.Find(t.TitleSlug)));
+            Assert.Equal(PetRegistry.BossPetOf(eventId)!.Id, six.PetId);
+            Assert.False(string.IsNullOrWhiteSpace(boss.Name));
+            Assert.False(string.IsNullOrWhiteSpace(boss.SenderName));
+            for (int t = 1; t <= SeasonalBossRegistry.MaxTier; t++)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(boss.LetterFor(t)));
+                Assert.DoesNotContain("{0}", boss.LetterFor(t));
+            }
+        }
+
+        [Fact]
+        public void Each_event_pays_its_own_titles_and_pet()
+        {
+            var samhain = SeasonalBossRegistry.BossOf(SeasonalEventRegistry.SamhainId)!;
+            var yule = SeasonalBossRegistry.BossOf(SeasonalEventRegistry.YuleId)!;
+            Assert.Equal("The Cailleach", samhain.Name);
+            Assert.Equal("Karachun", yule.Name);
+            Assert.Equal(SeasonalBossRegistry.HearthKeeperTitleSlug, yule.Find(3)!.TitleSlug);
+            Assert.Equal(SeasonalBossRegistry.WintersEndTitleSlug, yule.Find(6)!.TitleSlug);
+            Assert.Equal("pet_rimeclaw", yule.Find(6)!.PetId);
+            Assert.Equal("pet_mini_vampire", samhain.Find(6)!.PetId);
+            // Owner, 2026-12-08 (D4): the same measured strength and pay.
+            for (int t = 1; t <= SeasonalBossRegistry.MaxTier; t++)
+            {
+                Assert.Equal(samhain.Find(t)!.Modifiers, yule.Find(t)!.Modifiers);
+                Assert.Equal(samhain.Find(t)!.Diamonds, yule.Find(t)!.Diamonds);
+                Assert.Equal(samhain.Find(t)!.Currency, yule.Find(t)!.Currency);
+            }
+        }
+
+        // The fight reads FightLadder without the calendar; an event whose
+        // tiers drifted from it would fight one strength and advertise another.
+        [Theory]
+        [MemberData(nameof(EventsWithABoss))]
+        public void Every_events_tiers_fight_at_the_shared_ladders_strength(int eventId)
+        {
+            var boss = SeasonalBossRegistry.BossOf(eventId)!;
+            Assert.Equal(SeasonalBossRegistry.FightLadder.Count, boss.Tiers.Count);
+            for (int t = 1; t <= boss.Tiers.Count; t++)
+            {
+                Assert.Equal(SeasonalBossRegistry.FightTier(t)!.Region, boss.Find(t)!.Region);
+                Assert.Equal(SeasonalBossRegistry.FightTier(t)!.Modifiers, boss.Find(t)!.Modifiers);
+            }
+        }
+
+        [Fact]
+        public void A_samhain_clear_does_not_open_a_yule_tier()
+        {
+            var yule = SeasonalEventRegistry.Find(SeasonalEventRegistry.YuleId)!;
+            long live = yule.Start.AddDays(2).ToUnixTimeSeconds();
+            byte allBeaten = 0;
+            for (int r = 1; r <= 5; r++) allBeaten = BossFirstClearRules.MarkDefeated(allBeaten, RaceUnlockRegistry.GetRegionBossMonsterId(r));
+            // The login hydrates the CURRENT event's clears, so a payload in Yule
+            // starts at 0 even for an account that cleared all of Samhain.
+            var payload = new TickStatePayload { DefeatedRegionBossMask = allBeaten, SeasonalBossClearedMask = 0 };
+            Assert.Equal(CommandResultCode.Success, SeasonalBossRegistry.Validate(in payload, 1, yule.Id, live));
+            Assert.Equal(CommandResultCode.AscensionStepLocked, SeasonalBossRegistry.Validate(in payload, 2, yule.Id, live));
+            Assert.Equal(CommandResultCode.EventShopClosed, SeasonalBossRegistry.Validate(in payload, 1, SeasonalEventRegistry.SamhainId, live));
         }
 
         [Fact]
@@ -79,7 +143,7 @@ namespace FolkIdle.Server.Tests
             int boss3 = RaceUnlockRegistry.GetRegionBossMonsterId(3);
             byte allBeaten = 0;
             for (int r = 1; r <= 5; r++) allBeaten = BossFirstClearRules.MarkDefeated(allBeaten, RaceUnlockRegistry.GetRegionBossMonsterId(r));
-            byte wall = SeasonalBossRegistry.WallMaskFor(allBeaten, 3);
+            byte wall = SeasonalBossRegistry.WallMaskFor(allBeaten, SeasonalBossRegistry.Find(SeasonalEventRegistry.SamhainId, 3)!);
             Assert.False(BossFirstClearRules.IsDefeated(wall, boss3));
             Assert.True(BossFirstClearRules.IsDefeated(wall, RaceUnlockRegistry.GetRegionBossMonsterId(2)));
             Assert.True(BossFirstClearRules.MaxHpFor(wall, boss3, 0) > BossFirstClearRules.MaxHpFor(allBeaten, boss3, 0));
@@ -100,7 +164,7 @@ namespace FolkIdle.Server.Tests
                 BossGearBenchmark.ReferenceLevelForRegion(5), 5,
                 BossFirstClearRules.RequiredQualityTierFor(5), BossFirstClearRules.RequiredAffixRarityFor(5));
             var bestGear = new ReferenceLoadout(100, 5, RarityTier.Transcendent, AffixRarity.Legendary);
-            var six = SeasonalBossRegistry.Find(6)!.Modifiers;
+            var six = SeasonalBossRegistry.TopTierModifiers;
             var none = default(AscensionModifiers);
 
             var wall = BossGearBenchmark.ProjectFirstClearWithModifiers(boss5, in wallGear, in none);
@@ -139,8 +203,9 @@ namespace FolkIdle.Server.Tests
             Assert.False(await SeasonalBossEngine.SaveClearCoreAsync(db, new SeasonalBossClearNote(playerId, eventId, 6), DateTime.UtcNow));
 
             var mail = await db.MailboxInstances.AsNoTracking().Where(m => m.PlayerId == playerId).ToListAsync();
-            var six = SeasonalBossRegistry.Find(6)!;
+            var six = SeasonalBossRegistry.Find(eventId, 6)!;
             Assert.Single(mail);
+            Assert.Equal("The Cailleach", mail[0].SenderName);
             Assert.Equal(six.Diamonds, mail[0].DiamondAttachment);
             Assert.Equal(six.Gold, mail[0].GoldAttachment);
             Assert.Equal(six.TitleSlug, mail[0].TitleAttachment);

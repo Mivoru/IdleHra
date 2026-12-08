@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EVENT_THEME_STORAGE_KEY } from '../src/lib/ui/eventTheme';
-import { chancePct, eventThemeKey } from '../src/lib/net/seasonalEvent';
+import { chancePct, eventThemeKey, EVENT_KEYS } from '../src/lib/net/seasonalEvent';
 
 // The seasonal event's theme is read in two places that cannot share an
 // import: eventTheme.ts (the bundle) writes the key, boot.js (a classic script
@@ -17,23 +17,25 @@ describe('seasonal event theme', () => {
   });
 
   it('boot.js accepts the theme every known event wears', () => {
-    const key = eventThemeKey(1);
-    expect(key).toBe('samhain');
-    expect(boot).toContain(`eventKey === '${key}'`);
+    expect(eventThemeKey(1)).toBe('samhain');
+    expect(eventThemeKey(2)).toBe('yule');
+    for (const key of Object.values(EVENT_KEYS)) expect(boot).toContain(`${key}: true`);
   });
 
   it('every AVIF the loading screen names has an event copy', () => {
     const html = readFileSync(resolve(root, 'index.html'), 'utf8');
     const avifs = [...html.matchAll(/\/loading\/((?:portrait|landscape)-\d+)\.avif/g)].map((m) => m[1]);
     expect(avifs.length).toBeGreaterThan(0);
-    for (const name of avifs) {
-      expect(existsSync(resolve(root, 'public', 'loading', `samhain-${name}.avif`)), name).toBe(true);
+    for (const key of Object.values(EVENT_KEYS)) {
+      for (const name of avifs) {
+        expect(existsSync(resolve(root, 'public', 'loading', `${key}-${name}.avif`)), `${key}-${name}`).toBe(true);
+      }
     }
   });
 
   it('app.css themes the event', () => {
     const css = readFileSync(resolve(root, 'src', 'app.css'), 'utf8');
-    expect(css).toContain(":root[data-event='samhain']");
+    for (const key of Object.values(EVENT_KEYS)) expect(css).toContain(`:root[data-event='${key}']`);
   });
 });
 

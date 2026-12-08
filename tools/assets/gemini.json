@@ -1705,6 +1705,226 @@
       ],
       "noStyle": true,
       "prompt": "Draw a DIFFERENT creature that clearly belongs to the same volcanic desert set: an Ember Elemental - a humanoid being of living fire and glowing embers, a body of cracked black basalt shell with molten orange-red fire bursting through the cracks, flames streaming from its head and shoulders, sparks floating around it. It must NOT be a golden crystal golem like the reference - only the drawing style is shared. The whole creature fits inside the frame with a clear empty margin on every side - nothing is cut off by the edge of the image. Keep EXACTLY the art style of the reference: bold black ink outlines, hand-inked comic illustration with crisp cel shading, the same palette, line weight and level of detail, so it sits in the same set as the reference. No text, no watermark, no border, no ground shadow."
+    },
+    {
+      "id": "yule_boss_karachun",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_yule_cailleach.png"
+      ],
+      "prompt": "A seasonal boss character in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading and texture detail, the same full-body three-quarter view, the same small patch of snowy ground under the feet, nothing else in the picture. The character is a different one: Karachun, Lord of the Long Night, the Slavic dark spirit of the winter solstice. Very tall and gaunt, a heavy torn cloak of white bear fur over dark frost-cracked leather, a jagged crown of icicles, a long staff of frost-bitten oak with frozen runes, cold glowing blue eyes in a hollow grey face, a long frosted beard, breath of frost, a few icicles hanging from the fur. Cold blues and greys with bone white, menacing but majestic. Whole figure fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_holly_hound",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_yule_witch.png"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute chibi proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of ground, nothing else. The creature is a different one: the Holly Hound, a slender young white hunting sighthound puppy with friendly glowing red eyes, wearing a collar of prickly green holly leaves and bright red berries, sitting proudly on a small patch of snowy ground with a sprig of holly. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_avatar_holly_king",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_yule_vampire.png"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, no background scenery. The subject is a different character: the Holly King, the Celtic king of the dark half of the year. A stern old king with a long white beard rimed with frost, a crown of dark holly leaves and red berries, a heavy cloak of evergreen and fur over dark green and brown, a gold torc at his neck, wise grey eyes, faint snowflakes on his shoulders. Deep greens, crimson berries and winter white."
+    },
+    {
+      "id": "yule_avatar_perchta",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: Perchta, the Slavic-Alpine winter spirit: a pale woman in a long white veil, half her face behind a carved wooden mask, holding a small glowing lantern, frost on the veil. White, pale wood and warm lantern gold."
+    },
+    {
+      "id": "yule_avatar_turon_mask",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: a Turoň mummer: a Slavic Christmas caroler wearing a carved wooden mask of a horned aurochs bull with real curved horns, a shaggy fur collar, red ribbons and small bells on the horns. Dark fur, carved wood, red ribbons."
+    },
+    {
+      "id": "yule_avatar_mari_lwyd_mummer",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: the Mari Lwyd: an ornate horse skull carried as a winter caroling mask, decorated with bright ribbons, bells and holly, glass-bead eyes glowing with small blue flames, a white sheet draped below it like a cloak. Bone white, colourful ribbons, eerie blue light."
+    },
+    {
+      "id": "yule_avatar_frost_seer",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: the Frost Seer, Morozko: an ancient Slavic grandfather of frost in a long blue-and-white fur coat and a tall fur hat, a long white beard stiff with frost, piercing pale blue eyes, ice crystals on his eyebrows. Ice blue, white and silver."
+    },
+    {
+      "id": "yule_avatar_druid",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: a Mistletoe Druid: a Celtic druid in a deep hooded grey-green robe, a golden sickle held up near his face, a sprig of white-berried mistletoe, wise lined face, braided beard, a gold torc. Grey-green, gold and white berries."
+    },
+    {
+      "id": "yule_avatar_snow_maiden",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: Snegurochka, the Snow Maiden: a pale young woman with a long silver-blonde braid, wearing a tall traditional kokoshnik headdress decorated with ice crystals and pearls, a white-and-pale-blue embroidered fur-trimmed coat, gentle sad smile. White, pale blue, silver."
+    },
+    {
+      "id": "yule_avatar_fiend",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: a Winter Fiend, the Central European Slavic čert: a grinning horned devil with shaggy black fur, long curved horns, a long red tongue, rusty chains over his shoulders, glowing embers in a small iron basket. Black fur, rust, ember orange. Mischievous rather than gory."
+    },
+    {
+      "id": "yule_pet_badnjak_sprite",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Badnjak Sprite, a small living stump of charred oak log with glowing embers for eyes and a tiny smiling mouth, a little sprig of holly with red berries sprouting from its head, tiny sparks floating up. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_turon_calf",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Turoň Calf, a fluffy little black bull calf with carved wooden horns and a red ceremonial ribbon tied around its neck with a small bell. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_wren_king",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Wren King, a tiny round fluffed-up wren bird wearing a miniature crown of golden mistletoe, frost on the tips of its wings, perched on a small snowy twig. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_koleda_goat",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Koleda Goat, a small white mountain goat kid with a golden bell on its neck and horns wrapped in straw and red yarn, cheerful. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_mari_lwyd",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Mari Lwyd, a small floating horse skull with a tattered white cloak below it, colourful ribbons and tiny jingle bells, friendly soft blue light glowing in its eye sockets. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_pet_rimeclaw",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_pet_holly_hound_v1.jpg"
+      ],
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: Rimeclaw, a little white bear cub with sharp ice crystals growing from its shoulders and back, faintly glowing blue runes in its fur, small but brave. Whole creature fully inside the frame with margin on every side."
+    },
+    {
+      "id": "yule_currency_ember",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_yule_pumpkin.png"
+      ],
+      "prompt": "A game currency icon in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, a single object, nothing else. The object is a different one: a Hearth Ember, a glowing chunk of burning oak coal from the Yule log, deep orange and amber light glowing from the cracks, tiny sparks rising, a faint warm glow. Whole object centred with margin on every side."
+    },
+    {
+      "id": "yule_chest_bg_pc",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "noStyle": true,
+      "references": [
+        "client_web/public/chest/bg-pc-samhain.jpg"
+      ],
+      "prompt": "A game background painting in EXACTLY the same art style and composition as this reference image: the same inked comic linework, the same painted shading, the same open empty space in the lower middle where a treasure chest will stand. A different scene: a snowy forest clearing at night in deep winter, a faint green and violet aurora in the sky, frosted ancient rune stones around the clearing, snow-laden dark oaks and firs, warm light from a small campfire at one side, a few falling snowflakes. Midnight blue, ice teal and warm amber. No characters, no text."
+    },
+    {
+      "id": "yule_chest_bg_mobile",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "9:16",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_chest_bg_pc.jpg"
+      ],
+      "prompt": "Recompose this exact painting as a tall portrait image: the same snowy clearing, aurora, frosted rune stones, trees, campfire light and style, with the open empty space for a treasure chest in the lower middle. Do not change the style. No characters, no text."
+    },
+    {
+      "id": "yule_loading_landscape",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_samhain-landscape-1920.jpg"
+      ],
+      "prompt": "A game loading screen painting in EXACTLY the same art style as this reference image: the same inked comic linework, the same painted shading and mood. A different scene: a dark snowy oak forest under a huge winter full moon, in the foreground a great burning Yule log (Badnjak) on the snow with sparks flying up into the night, its warm orange light on the snow, and far away between the trees the tall gaunt silhouette of Karachun, the frost lord with an icicle crown, his eyes two small blue points. Keep the centre calm enough for a logo. Midnight blue, ice teal and warm ember orange. No text."
+    },
+    {
+      "id": "yule_loading_portrait",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "9:16",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_loading_landscape.jpg"
+      ],
+      "prompt": "Recompose this exact painting as a tall portrait image: the same moonlit snowy oak forest, the burning Yule log with rising sparks in the lower part, Karachun's distant silhouette between the trees, the same style and colours. Keep the middle calm enough for a logo. No text."
+    },
+    {
+      "id": "yule_hearth_bg",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "21:9",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/ref_samhain-landscape-1920.jpg"
+      ],
+      "prompt": "A wide game banner painting in EXACTLY the same art style as this reference image: the same inked comic linework and painted shading. A different scene, cozy and warm: the inside of an old Slavic timber hall on the longest night, a great hearth with a burning Yule log in the middle, garlands of fir and holly with red berries, straw ornaments and small candles, frost on the small window with snow falling outside under a blue night. Warm amber firelight against midnight blue. No characters, no text."
     }
   ]
 }

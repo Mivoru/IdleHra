@@ -18,6 +18,54 @@ namespace FolkIdle.Server.Tests
         private static long InGrace => Samhain.End.AddDays(1).ToUnixTimeSeconds();
         private static long AfterClose => Samhain.ShopClose.AddHours(1).ToUnixTimeSeconds();
 
+        // Modul: TWO EVENTS, ONE CALENDAR (Yule, 2026-12-08). Current() answers
+        // the FIRST event whose window holds the date, so an overlap would hide
+        // the second one's shop and boss without a single error.
+        [Fact]
+        public void No_two_events_overlap_and_no_shop_id_is_shared()
+        {
+            var ordered = SeasonalEventRegistry.All.OrderBy(e => e.Start).ToList();
+            for (int i = 1; i < ordered.Count; i++)
+            {
+                Assert.True(ordered[i].Start >= ordered[i - 1].ShopClose,
+                    $"{ordered[i].Key} starts before {ordered[i - 1].Key}'s shop closes");
+            }
+            Assert.Equal(SeasonalEventRegistry.All.Count, SeasonalEventRegistry.All.Select(e => e.Id).Distinct().Count());
+            Assert.Equal(SeasonalEventRegistry.All.Count, SeasonalEventRegistry.All.Select(e => e.Key).Distinct().Count());
+            var ids = SeasonalEventRegistry.All.SelectMany(e => e.Shop).Select(i => i.Id).ToList();
+            Assert.Equal(ids.Count, ids.Distinct().Count());
+            Assert.All(SeasonalEventRegistry.All, e => Assert.StartsWith($"Events/{e.Key}/", e.CurrencyArt));
+        }
+
+        [Fact]
+        public void Yule_runs_three_weeks_from_the_fourteenth_with_samhains_rates()
+        {
+            var yule = SeasonalEventRegistry.Find(SeasonalEventRegistry.YuleId)!;
+            Assert.Equal("yule", yule.Key);
+            Assert.Equal(201, yule.CurrencyStamp);
+            Assert.Equal(new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero), yule.Start);
+            Assert.Equal(new DateTimeOffset(2027, 1, 7, 0, 0, 0, TimeSpan.Zero), yule.ShopClose);
+            Assert.Equal(Samhain.KillChance, yule.KillChance);
+            Assert.Equal(Samhain.GatherChance, yule.GatherChance);
+            Assert.Equal(13, yule.Shop.Count);
+            Assert.Equal(8 * 1000 + 5 * 3000, yule.Shop.Sum(i => i.Price));
+            Assert.Equal("pet_mari_lwyd", PetRegistry.RareDropOf(yule.Id)!.Id);
+            Assert.Equal("pet_rimeclaw", PetRegistry.BossPetOf(yule.Id)!.Id);
+
+            Assert.Equal((yule, SeasonalEventPhase.Live), SeasonalEventRegistry.Current(yule.Start.AddDays(10)));
+            Assert.Equal((yule, SeasonalEventPhase.Grace), SeasonalEventRegistry.Current(yule.End.AddDays(1)));
+        }
+
+        [Fact]
+        public void Pumpkins_left_from_samhain_are_gone_in_yule()
+        {
+            var yule = SeasonalEventRegistry.Find(SeasonalEventRegistry.YuleId)!;
+            var payload = new TickStatePayload { EventCurrency = 5_000, EventCurrencyEventId = Samhain.CurrencyStamp };
+            SeasonalEventEarning.Normalise(ref payload, yule.Start.AddHours(1).ToUnixTimeSeconds());
+            Assert.Equal(0, payload.EventCurrency);
+            Assert.Equal(yule.CurrencyStamp, payload.EventCurrencyEventId);
+        }
+
         [Fact]
         public void The_calendar_has_a_live_phase_a_grace_and_an_end()
         {

@@ -2194,6 +2194,272 @@ input[type='radio']:disabled {
 }
 
 
+/* Modul: YULE, THE LONG NIGHT (owner, 2026-12-08: "not just a colour change -
+   cozy, good mood"). Unlike Samhain's recolour this is the WHOLE palette:
+   surfaces, borders, text, brass, the panel corners, the page wash and the
+   underground mood go midnight-blue and frost, while everything a player
+   ACTS on - primary buttons, the currency, the accent - turns warm amber, the
+   colour of the hearth. Cold room, warm fire: that is the cozy.
+
+   The decorations below (string lights, snow, the tree, the ember glow) are
+   all CSS on elements that exist anyway, or on two aria-hidden layers that
+   Game.svelte renders and that display only under this attribute. Every one
+   is pointer-events: none, animated by transform/opacity only (compositor,
+   no repaint per frame), and switched off for prefers-reduced-motion. The
+   "seasonal look" setting removes data-event and so removes all of it. */
+:root[data-event='yule'] {
+  --bg: #0b1320;
+  --bg-panel: #121d2e;
+  --bg-raised: #1a2840;
+  --border: #2c3f5c;
+  --text: #e8eef6;
+  --text-dim: #9fb2c8;
+  --accent: #f59e0b;
+  --brass: #8f5418;
+  --brass-lit: #f5b041;
+  --glow-warm: #ffcf7a;
+  --glow-soft: rgba(255, 190, 100, 0.28);
+  --glow-hot: #ffe2a8;
+  --event-accent: #f5b041;
+  --event-chip-bg: rgba(245, 158, 11, 0.13);
+  --event-chip-bg-hover: rgba(245, 158, 11, 0.24);
+  --section: #f5b041;
+  --section-deep: #8f5418;
+  --section-ink: #1a1206;
+  --frost: #7dd3fc;
+  --frost-soft: rgba(125, 211, 252, 0.18);
+  /* The underground mood (Delve, Nav) takes the night too. */
+  --ug-bg: #080e18;
+  --ug-panel: #111a29;
+  --ug-raised: #172336;
+  --ug-sunken: #142031;
+  --ug-track: #1a2638;
+  --ug-border: #26364f;
+  --ug-border-strong: #33476a;
+  --ug-edge: #4f6b8f;
+  --ug-text: #e3ebf5;
+  --ug-text-soft: #b3c2d4;
+  --ug-text-dim: #8a9bb0;
+  --ug-lamp: #f5c46b;
+  --ug-flame: #f5a742;
+  /* Frosted panel corners: the same shapes, ice instead of brass. */
+  --corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M1 17V5a4 4 0 014-4h12' fill='none' stroke='%237dd3fc' stroke-opacity='0.6' stroke-width='2'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='%23e0f6ff' fill-opacity='0.8'/%3E%3C/svg%3E");
+  --corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M17 17V5a4 4 0 00-4-4H1' fill='none' stroke='%237dd3fc' stroke-opacity='0.6' stroke-width='2'/%3E%3Ccircle cx='12' cy='6' r='1.6' fill='%23e0f6ff' fill-opacity='0.8'/%3E%3C/svg%3E");
+  --corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M1 1v12a4 4 0 004 4h12' fill='none' stroke='%237dd3fc' stroke-opacity='0.6' stroke-width='2'/%3E%3Ccircle cx='6' cy='12' r='1.6' fill='%23e0f6ff' fill-opacity='0.8'/%3E%3C/svg%3E");
+  --corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M17 1v12a4 4 0 01-4 4H1' fill='none' stroke='%237dd3fc' stroke-opacity='0.6' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23e0f6ff' fill-opacity='0.8'/%3E%3C/svg%3E");
+}
+
+/* The page wash: the scene under a midnight-blue night, a warm hearth glow
+   from below instead of candle-light from above. */
+:root[data-event='yule'] body::before {
+  background-image:
+    var(--grain),
+    radial-gradient(90% 55% at 50% 115%, rgba(245, 158, 11, 0.12), transparent 60%),
+    radial-gradient(120% 80% at 50% -10%, rgba(125, 211, 252, 0.07), transparent 60%),
+    linear-gradient(180deg, rgb(8 14 26 / 0.5), rgb(8 14 26 / 0.72) 45%, rgb(8 14 26 / 0.88)),
+    var(--scene, none);
+}
+
+:root[data-event='yule'] #app > header {
+  background-image:
+    var(--beam), var(--grain), linear-gradient(180deg, #172640, #0a121f) !important;
+  border-bottom-color: #3a5576 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(125, 211, 252, 0.16),
+    inset 0 -2px 0 rgba(245, 158, 11, 0.28),
+    0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-event='yule'] #app > header > strong {
+  color: #f5c46b;
+}
+
+/* String lights along the header's lower edge: a dark wire, and two sets of
+   bulbs (::before, ::after) that twinkle out of step. Bulbs are radial
+   gradients in a repeating tile, so the string is as long as the header with
+   no element per bulb. */
+:root[data-event='yule'] #app > header::before,
+:root[data-event='yule'] #app > header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 1;
+  background-repeat: repeat-x;
+  background-size: 96px 12px;
+}
+
+:root[data-event='yule'] #app > header::before {
+  background-image:
+    radial-gradient(circle at 12px 8px, #ffd36b 0 2.5px, rgb(255 211 107 / 0.35) 3.5px 5.5px, transparent 6px),
+    radial-gradient(circle at 60px 8px, #ff6b6b 0 2.5px, rgb(255 107 107 / 0.35) 3.5px 5.5px, transparent 6px),
+    linear-gradient(transparent 3px, rgb(20 28 40 / 0.9) 3px 4px, transparent 4px);
+  animation: yule-twinkle 2.6s ease-in-out infinite;
+}
+
+:root[data-event='yule'] #app > header::after {
+  background-image:
+    radial-gradient(circle at 36px 8px, #7dd3fc 0 2.5px, rgb(125 211 252 / 0.35) 3.5px 5.5px, transparent 6px),
+    radial-gradient(circle at 84px 8px, #9be27a 0 2.5px, rgb(155 226 122 / 0.35) 3.5px 5.5px, transparent 6px);
+  animation: yule-twinkle 2.6s ease-in-out -1.3s infinite;
+}
+
+@keyframes yule-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Snowfall: two layers of flakes (Game.svelte's .yule-snow), each a tile
+   twice the viewport tall, moved by transform like the forge embers above.
+   The far layer is smaller and slower; a phone draws only the near one. */
+.yule-snow {
+  display: none;
+}
+
+:root[data-event='yule'] .yule-snow {
+  display: block;
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: -100vh;
+  height: 200vh;
+  /* Under all content, over the painted scene (body::before): the snow
+     falls behind the panels, never across the text. */
+  z-index: -1;
+  pointer-events: none;
+  background-size: 100% 50%;
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+:root[data-event='yule'] .yule-snow.near {
+  background-image:
+    radial-gradient(circle at 8% 12%, rgb(255 255 255 / 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 27% 58%, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 46% 26%, rgb(255 255 255 / 0.8) 0 2px, transparent 3px),
+    radial-gradient(circle at 63% 77%, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 81% 41%, rgb(255 255 255 / 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 93% 88%, rgb(255 255 255 / 0.65) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 15% 90%, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 55% 4%, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px);
+  opacity: 0.55;
+  animation: yule-snow 30s linear infinite;
+}
+
+:root[data-event='yule'] .yule-snow.far {
+  background-image:
+    radial-gradient(circle at 4% 34%, rgb(220 240 255 / 0.7) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 19% 8%, rgb(220 240 255 / 0.6) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 35% 72%, rgb(220 240 255 / 0.7) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 52% 47%, rgb(220 240 255 / 0.6) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 70% 15%, rgb(220 240 255 / 0.7) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 86% 63%, rgb(220 240 255 / 0.6) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 97% 5%, rgb(220 240 255 / 0.6) 0 1px, transparent 1.8px);
+  opacity: 0.5;
+  animation: yule-snow 55s linear infinite;
+}
+
+@keyframes yule-snow {
+  from { transform: translateY(0); }
+  to { transform: translateY(50%); }
+}
+
+@media (max-width: 40rem) {
+  :root[data-event='yule'] .yule-snow.far {
+    display: none;
+  }
+}
+
+/* The tree beside the wallet (D8): drawn inside EventChip, shown only here. */
+:root[data-event='yule'] .yule-tree {
+  display: inline-block;
+}
+
+:root[data-event='yule'] .yule-tree .bulb {
+  animation: yule-twinkle 1.8s ease-in-out infinite;
+}
+
+:root[data-event='yule'] .yule-tree .bulb:nth-of-type(2n) {
+  animation-delay: -0.9s;
+}
+
+:root[data-event='yule'] .yule-tree .bulb:nth-of-type(3n) {
+  animation-delay: -0.45s;
+}
+
+/* The ember glows: a still warm halo behind the currency icon. Still on
+   purpose - an animated filter repaints every frame (gpuBudget.test.ts). */
+:root[data-event='yule'] .event-chip img {
+  filter: drop-shadow(0 0 4px rgb(255 175 70 / 0.75));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-event='yule'] .yule-snow,
+  :root[data-event='yule'] #app > header::before,
+  :root[data-event='yule'] #app > header::after,
+  :root[data-event='yule'] .yule-tree .bulb {
+    animation: none;
+  }
+
+  :root[data-event='yule'] .yule-snow {
+    display: none;
+  }
+}
+
+/* Light scheme: frost on parchment - pale ice surfaces, the same warm amber
+   for what is pressed, darker so it holds its contrast on the light ground. */
+:root[data-event='yule']:where([data-scheme='light']) {
+  --bg: #e4edf5;
+  --bg-panel: #f3f7fb;
+  --bg-raised: #e2ebf3;
+  --border: #a7bccf;
+  --text: #1c2838;
+  --text-dim: #4d5f74;
+  --accent: #b45309;
+  --brass: #8a4f12;
+  --brass-lit: #b8660c;
+  --event-accent: #b45309;
+  --event-chip-bg: rgba(180, 83, 9, 0.1);
+  --event-chip-bg-hover: rgba(180, 83, 9, 0.18);
+  --section: #b8660c;
+  --section-deep: #8a4f12;
+  --section-ink: #fff8ee;
+  --frost: #2a7fb0;
+}
+
+:root[data-event='yule']:where([data-scheme='light']) #app > header {
+  background-image:
+    var(--beam), var(--grain), linear-gradient(180deg, #eef4fa, #d4e1ee) !important;
+  border-bottom-color: #a7bccf !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 0 rgba(180, 83, 9, 0.3),
+    0 2px 10px rgba(40, 70, 100, 0.16);
+}
+
+:root[data-event='yule']:where([data-scheme='light']) #app > header > strong {
+  color: #8a4f12;
+}
+
+:root[data-event='yule']:where([data-scheme='light']) body::before {
+  background-image:
+    var(--grain),
+    linear-gradient(180deg, rgb(236 243 250 / 0.82), rgb(236 243 250 / 0.9)),
+    var(--scene, none);
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-size: auto, auto, cover;
+  background-position: 0 0, 0 0, center 30%;
+}
+
+:root[data-event='yule']:where([data-scheme='light']) .yule-snow.near,
+:root[data-event='yule']:where([data-scheme='light']) .yule-snow.far {
+  filter: invert(0.55) sepia(0.4) hue-rotate(170deg);
+  opacity: 0.35;
+}
+
 /* Owner, 2026-10-11: a player who has taken every rebirth has a glowing name.
    The name is whatever element sits right before the gold RebirthBadge
    (PlayerTitle renders the badge first), so no screen has to opt in. */

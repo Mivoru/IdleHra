@@ -473,7 +473,7 @@ export const SEASON_CARRIES: readonly string[] = [
   'Gathering masteries, the monster codex and your deeds.',
   'Renown - the permanent damage bonus a renowned rebirth raises.',
   'Your best leaderboard placement, and any paid respec grants.',
-  'Seasonal event currency (pumpkins) and everything bought in an event shop.',
+  'Seasonal event currency (pumpkins, hearth embers) and everything bought in an event shop.',
   'Every pet, and the slot each one sits in.',
   'Any gear you paid to keep: 5 million gold for the commonest piece up to 100 million for the rarest, paid from the gold the rebirth takes. It waits in your chest, unworn, and can be worn again once the new life has killed a monster in its region.',
 ];
@@ -977,8 +977,8 @@ export const WIKI_SEARCH_INDEX: readonly WikiSearchEntry[] = [
 
   { tab: 'events', anchor: 'worldboss', title: 'The world boss', keywords: 'chernobog svarog black serpent registration reveal milestone avatar title pet kill reward sandbag duel omen guard strike evade stance quick strike damage board' },
   { tab: 'events', anchor: 'worldboss-duel', title: 'Duel answers by build', keywords: 'duel answer right wrong fair build stance might precision guard balanced omen crushing blow black flame serpent coil curse shade venom tail death coil' },
-  { tab: 'events', anchor: 'seasonal', title: 'Seasonal events', keywords: 'samhain halloween pumpkins event currency shop avatar festival' },
-  { tab: 'events', anchor: 'cailleach', title: 'The seasonal boss', keywords: 'cailleach samhain boss tiers winter first clear diamonds mini vampire' },
+  { tab: 'events', anchor: 'seasonal', title: 'Seasonal events', keywords: 'samhain halloween pumpkins yule christmas solstice hearth embers event currency shop avatar festival' },
+  { tab: 'events', anchor: 'cailleach', title: 'The seasonal boss', keywords: 'cailleach karachun samhain yule boss tiers winter night first clear diamonds mini vampire rimeclaw' },
   { tab: 'events', anchor: 'pets', title: 'Pets', keywords: 'pet witch ghostie pixie skeleton dog black cat wolf pup mini vampire bonus slot rare drop monster kill hugin nisse cait cu sidhe ignis kikimora backahast llamhigyn ogham dagda cauldron duplicate diamonds' },
   { tab: 'events', anchor: 'daily', title: 'The daily bonus', keywords: 'login streak seven days gold diamonds utc midnight' },
   { tab: 'events', anchor: 'achievements', title: 'Achievements', keywords: 'treasury forging logistics tiers diamonds claim' },

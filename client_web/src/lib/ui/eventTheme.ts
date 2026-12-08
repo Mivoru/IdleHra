@@ -24,6 +24,11 @@ function paint(): void {
 
 onSeasonalLookChange(paint);
 
+/** The event key the wire last reported, whether or not the look is shown. */
+export function activeEventKey(): string | null {
+  return lastKey;
+}
+
 export function applyEventTheme(key: string | null): void {
   lastKey = key;
   paint();
