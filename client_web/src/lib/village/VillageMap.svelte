@@ -189,7 +189,10 @@
         const a = toScreen(i, 0), b = toScreen(i, grid), d = toScreen(0, i), e = toScreen(grid, i);
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).moveTo(d.x, d.y).lineTo(e.x, e.y);
       }
-      g.stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
+      // Modul: pixelLine - one screen pixel at any zoom. A 1-unit world line
+      // was a third of a pixel at the fit-to-screen zoom, so arrange mode
+      // showed no tiles at all until a building was picked up.
+      g.stroke({ width: 1, pixelLine: true, color: 0xffffff, alpha: 0.4 });
     }
     groundLayer.addChild(g);
 
