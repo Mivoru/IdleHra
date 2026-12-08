@@ -79,6 +79,22 @@ namespace FolkIdle.Server.Domain.Progression
                     SeasonalEventEarning.Refund(ref payload, refund.EventId, refund.Amount);
                 }
             }
+
+            // A present's embers (SeasonalGiftEngine) take the refund's road:
+            // the payload owns the balance. The opening required a live
+            // session, so a missing payload means it signed out in the tick
+            // between - logged, because those embers are gone.
+            while (SeasonalGiftEngine.Currency.TryDequeue(out var gift))
+            {
+                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, gift.PlayerId);
+                if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref payload))
+                {
+                    Console.WriteLine($"Seasonal gift currency dropped - player {gift.PlayerId} has no live session ({gift.Amount}).");
+                    continue;
+                }
+                SeasonalEventEarning.Normalise(ref payload, GameClock.UtcNowOffset.ToUnixTimeSeconds());
+                SeasonalEventEarning.Refund(ref payload, gift.CurrencyStamp, gift.Amount);
+            }
         }
     }
 }

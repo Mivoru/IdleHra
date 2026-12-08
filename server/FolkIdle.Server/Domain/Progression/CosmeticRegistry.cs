@@ -37,6 +37,8 @@ namespace FolkIdle.Server.Domain.Progression
         Threads = 12,
         /// <summary>Bought with Souls in Nav (2026-11-19).</summary>
         Nav = 13,
+        /// <summary>A seasonal event's present (Yule, 2026-12-08).</summary>
+        SeasonalGift = 14,
     }
 
     /// <param name="Art">For an avatar, the monster whose portrait it is (the
@@ -145,6 +147,13 @@ namespace FolkIdle.Server.Domain.Progression
             {
                 if (item.Kind != EventShopKind.Avatar) continue;
                 list.Add(new CosmeticDefinition(item.Id, CosmeticKind.Avatar, Epic, item.Name, item.Art, Bound: true));
+            }
+            // A seasonal present's avatars (Yule, 2026-12-08): Legendary, bound,
+            // never in a shop, a chest or on the market - and never salvaged,
+            // because owning one is the proof the present was opened.
+            foreach (var item in SeasonalEventRegistry.All.Where(e => e.Gift != null).SelectMany(e => e.Gift!.Avatars))
+            {
+                list.Add(new CosmeticDefinition(item.Id, CosmeticKind.Avatar, Legendary, item.Name, item.Art, Bound: true));
             }
             // The rebirth milestone avatars - bound like the event ones; the
             // last rebirth's is Legendary. Art is a sprite path.

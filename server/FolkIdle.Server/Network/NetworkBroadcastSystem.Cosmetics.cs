@@ -76,6 +76,12 @@ namespace FolkIdle.Server.Network
                 await HandleSeasonalEvent(context);
                 return true;
             }
+            // The event's present (Yule's Christmas Eve gift): opened once, by hand.
+            if (requestPath == "/api/v1/event/gift" && method == "POST")
+            {
+                await HandleSeasonalGift(context);
+                return true;
+            }
 
             if (requestPath == "/api/v1/great-works" && method == "GET")
             {
@@ -605,6 +611,7 @@ namespace FolkIdle.Server.Network
                     var ids = current.Shop.Select(i => i.Id).ToList();
                     if (rarePet != null) ids.Add(rarePet.Id);
                     if (bossPet != null) ids.Add(bossPet.Id);
+                    if (current.Gift != null) ids.AddRange(current.Gift.Avatars.Select(a => a.Id));
                     owned = await EventShopEngine.OwnedAsync(db, playerId, ids);
                 }
 
@@ -642,7 +649,22 @@ namespace FolkIdle.Server.Network
                         current.CurrencyArt,
                         BossName = current.Boss?.Name ?? string.Empty,
                         BossArt = current.Boss?.Art ?? string.Empty,
-                        Shop =current.Shop.Select((item, index) => new
+                        // The present, if this event has one. Open = can be
+                        // opened now; Opened = this account already has.
+                        Gift = current.Gift == null ? null : new
+                        {
+                            OpensUtc = current.Gift.Opens.ToUnixTimeSeconds(),
+                            ClosesUtc = current.Gift.Closes.ToUnixTimeSeconds(),
+                            Open = SeasonalGiftEngine.OpenGift(GameClock.UtcNowOffset) != null,
+                            Opened = current.Gift.Avatars.Any(a => owned.Contains(a.Id)),
+                            current.Gift.Diamonds,
+                            LootChest = current.Gift.LootChest.ToString(),
+                            WardrobeChest = CosmeticRegistry.RarityNames[current.Gift.WardrobeChestRarity],
+                            Currency = current.Gift.Currency,
+                            current.Gift.TicketsPerGate,
+                            Avatars = current.Gift.Avatars.Select(a => new { a.Id, a.Name, a.Art }),
+                        },
+                        Shop = current.Shop.Select((item, index) => new
                         {
                             Index = index,
                             item.Id,
@@ -665,6 +687,72 @@ namespace FolkIdle.Server.Network
             {
                 context.Response.Close();
             }
+        }
+
+        // POST /api/v1/event/gift - opens the event's present.
+        // Modul: A LIVE SESSION IS REQUIRED. The embers are credited by the tick
+        // to the live payload (SeasonalGiftEngine); with no session they would
+        // have nowhere to land, so the opening waits until the game is open.
+        private async Task HandleSeasonalGift(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+                if (_playerSessionRegistry == null || !_playerSessionRegistry.IsPlayerOnline(playerId))
+                {
+                    context.Response.StatusCode = 409;
+                    await WriteJsonBodyAsync(context, new { Outcome = "NoSession" });
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var result = await SeasonalGiftEngine.OpenAsync(db, playerId, GameClock.UtcNowOffset, Random.Shared);
+
+                if (result.Outcome == SeasonalGiftEngine.GiftOutcome.Ok && result.Diamonds > 0)
+                {
+                    _playerSessionRegistry.BillingSyncQueue.Enqueue(new BillingSyncNotification
+                    {
+                        PlayerId = playerId,
+                        PremiumDiamondsBalance = result.DiamondBalance,
+                    });
+                }
+
+                context.Response.StatusCode = result.Outcome switch
+                {
+                    SeasonalGiftEngine.GiftOutcome.Ok => 200,
+                    SeasonalGiftEngine.GiftOutcome.AlreadyOpened => 409,
+                    _ => 404,
+                };
+                await WriteJsonBodyAsync(context, new
+                {
+                    Outcome = result.Outcome.ToString(),
+                    result.AvatarId,
+                    result.AvatarName,
+                    result.AvatarArt,
+                    result.Diamonds,
+                    result.LootChest,
+                    result.WardrobeChest,
+                    result.Currency,
+                    result.TicketsGranted,
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Seasonal gift error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private static async Task WriteJsonBodyAsync(HttpListenerContext context, object body)
+        {
+            context.Response.ContentType = "application/json";
+            await System.Text.Json.JsonSerializer.SerializeAsync(context.Response.OutputStream, body);
         }
 
         private async Task HandleBossAscension(HttpListenerContext context)

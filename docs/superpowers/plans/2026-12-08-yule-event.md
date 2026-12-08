@@ -301,3 +301,15 @@ the tick, the claim survives a relogin.
 21 event images (section 8) + 4 gift avatars + present box (closed and open,
 made from one reference so they match) + hearth background for the event
 screen = 28 images, about $8-10 with variants.
+
+## Progress, 2026-12-08 afternoon
+
+- PR A (event, theme, art) committed on `claude/yule-event`. All Yule shop art is in except **Rimeclaw** (the boss pet).
+- PR B started on the same branch:
+  - **Server**: `SeasonalGiftDefinition` on the event, `SeasonalGiftEngine.OpenAsync`, `POST /api/v1/event/gift`, `Gift` in `/api/v1/event`.
+    - The gift avatar row, diamonds (ledger label `seasonal_gift`), Ancient loot chest, Epic wardrobe chest and dungeon tickets all go in ONE transaction under the PlayerRecords lock.
+    - Embers are the exception: the payload owns the balance. They go through `SeasonalGiftEngine.Currency` and the tick credits them. The endpoint refuses an opening without a live session (409 NoSession).
+    - The four gift avatars are Legendary and `Bound`, the one flag every removal path reads.
+    - Tests: `SeasonalGiftRulesTests` and `SeasonalGiftPostgresTests` (pays once, four parallel opens pay once, nothing outside the window).
+  - **Client**: `EventGift.svelte`, a card on the event screen. Opening it shows a drawn SVG box that shakes, lifts its lid, then reveals the avatar and lists the rewards. The reveal waits for the server's answer.
+  - Open: the four gift avatars' art, `yule_gift_avatar_*` in gemini.json (Gemini hit its monthly spend cap twice). Also open: SFX/music, and a badge on the event chip.

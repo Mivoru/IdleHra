@@ -9,6 +9,7 @@
   // balance is the wire's EventCurrency, so it moves while the screen is open.
   // A purchase is the BuyEventShopItem command; its answer is a command result,
   // which invalidates every query, so Owned flips by itself.
+  import EventGift from '../lib/ui/EventGift.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { buyEventShopItem } from '../lib/net/commands';
   import { chancePct, EVENT_PHASE, EVENT_SHOP_KIND, fetchSeasonalEvent, oneIn, seasonalEventKeys, type EventShopEntry } from '../lib/net/seasonalEvent';
@@ -89,6 +90,9 @@
     {@const banner = loreFor(ev.Key).banner}
     {#if banner}
       <img class="event-banner" src={spriteUrl(banner)} alt="" decoding="async" />
+    {/if}
+    {#if ev.Gift}
+      <EventGift gift={ev.Gift} currencyName={ev.CurrencyName} currencyArt={ev.CurrencyArt} />
     {/if}
     <header class="event-head">
       {#if ev.CurrencyArt}<img class="currency" src={spriteUrl(ev.CurrencyArt)} alt="" decoding="async" />{/if}

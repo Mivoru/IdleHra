@@ -43,7 +43,8 @@ namespace FolkIdle.Server.Domain.Progression
         IReadOnlyList<EventShopItem> Shop,
         int CurrencyGeneration = 1,
         string CurrencyArt = "",
-        Combat.SeasonalBossDefinition? Boss = null)
+        Combat.SeasonalBossDefinition? Boss = null,
+        SeasonalGiftDefinition? Gift = null)
     {
         public DateTimeOffset ShopClose => End.AddDays(GraceDays);
 
@@ -56,6 +57,24 @@ namespace FolkIdle.Server.Domain.Progression
         /// </summary>
         public int CurrencyStamp => Id * 100 + CurrencyGeneration;
     }
+
+    /// <summary>
+    /// A one-time present an event hands every player inside a short window
+    /// (Yule's Christmas Eve gift, owner 2026-12-08 D9-D11). Opened by hand on
+    /// the event screen; <see cref="SeasonalGiftEngine"/> pays it.
+    /// </summary>
+    /// <param name="Avatars">The present holds ONE of these, at random. They are
+    /// Legendary, bound and sold nowhere, and owning any of them is the proof
+    /// the present was opened - so no claim column is needed.</param>
+    public sealed record SeasonalGiftDefinition(
+        DateTimeOffset Opens,
+        DateTimeOffset Closes,
+        IReadOnlyList<EventShopItem> Avatars,
+        int Diamonds,
+        Economy.LootChestTier LootChest,
+        int WardrobeChestRarity,
+        int Currency,
+        int TicketsPerGate);
 
     /// <summary>
     /// The seasonal events (Samhain, later Christmas, spring, summer and the
@@ -164,6 +183,29 @@ namespace FolkIdle.Server.Domain.Progression
             },
             DefaultLetter: "You have outlasted the {0} of my long nights. The dark is patient.");
 
+        // The Christmas Eve present (D9-D11): open from Dec 24 00:00 to the end
+        // of Dec 26, UTC. Gift avatars live in their own folder, away from the
+        // shop's, because nothing sells them.
+        private static readonly SeasonalGiftDefinition YuleGift = new(
+            Opens: new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero),
+            Closes: new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero),
+            Avatars: new[]
+            {
+                GiftAvatar("yule", "badnjak_bearer", "Badnjak Bearer"),
+                GiftAvatar("yule", "star_singer", "Star Singer"),
+                GiftAvatar("yule", "lucia", "Lucia of the Candles"),
+                GiftAvatar("yule", "oak_king", "Oak King"),
+            },
+            Diamonds: 100,
+            LootChest: Economy.LootChestTier.Ancient,
+            WardrobeChestRarity: CosmeticRegistry.Epic,
+            Currency: 1000,
+            TicketsPerGate: 1);
+
+        /// <summary>A gift avatar: id avatar_{event}_gift_{slug}, art Events/{event}/gift/{slug}.webp, price 0 (never sold).</summary>
+        private static EventShopItem GiftAvatar(string eventKey, string slug, string name)
+            => new($"avatar_{eventKey}_gift_{slug}", EventShopKind.Avatar, name, 0, $"Events/{eventKey}/gift/{slug}.webp");
+
         public static readonly IReadOnlyList<SeasonalEventDefinition> All = new[]
         {
             new SeasonalEventDefinition(
@@ -224,7 +266,8 @@ namespace FolkIdle.Server.Domain.Progression
                 Shop: YuleShop,
                 CurrencyGeneration: 1,
                 CurrencyArt: "Events/yule/currency/ember.webp",
-                Boss: Karachun),
+                Boss: Karachun,
+                Gift: YuleGift),
         };
 
         // Name and art come from PetRegistry, the one place a pet is defined.

@@ -24,11 +24,18 @@ AVATARS = {
     'snow_maiden': 'yule_avatar_snow_maiden_v2_key.png',
     'fiend': 'yule_avatar_fiend_v1_key.png',
 }
+# The Christmas Eve present's four (D10): Events/yule/gift/, same square fit.
+GIFT_AVATARS = {
+    'badnjak_bearer': 'yule_gift_avatar_badnjak_bearer_v1_key.png',
+    'star_singer': 'yule_gift_avatar_star_singer_v1_key.png',
+    'lucia': 'yule_gift_avatar_lucia_v1_key.png',
+    'oak_king': 'yule_gift_avatar_oak_king_v1_key.png',
+}
 SPRITES = {
     'boss/karachun': 'yule_boss_karachun_v2_key.png',
     'pets/holly_hound': 'yule_pet_holly_hound_v1_key.png',
     'pets/badnjak_sprite': 'yule_pet_badnjak_sprite_v1_key.png',
-    'pets/turon_calf': 'yule_pet_turon_calf_v1_key.png',
+    'pets/turon_calf': 'yule_pet_turon_calf_v2_key.png',
     'pets/wren_king': 'yule_pet_wren_king_v1_key.png',
     'pets/koleda_goat': 'yule_pet_koleda_goat_v1_key.png',
     'pets/mari_lwyd': 'yule_pet_mari_lwyd_v1_key.png',
@@ -49,7 +56,8 @@ def save(im, dst):
     print('wrote', dst, im.size)
 
 
-for slug, src in AVATARS.items():
+for folder, table in (('avatars', AVATARS), ('gift', GIFT_AVATARS)):
+  for slug, src in table.items():
     if not (ST / src).exists():
         print('missing', src)
         continue
@@ -57,7 +65,7 @@ for slug, src in AVATARS.items():
     im.thumbnail((512, 512), Image.LANCZOS)
     canvas = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
     canvas.paste(im, ((512 - im.width) // 2, 512 - im.height), im)
-    save(canvas, OUT / 'avatars' / f'{slug}.webp')
+    save(canvas, OUT / folder / f'{slug}.webp')
 
 for name, src in SPRITES.items():
     if not (ST / src).exists():

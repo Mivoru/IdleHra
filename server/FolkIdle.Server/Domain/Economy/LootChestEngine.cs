@@ -30,6 +30,8 @@ namespace FolkIdle.Server.Domain.Economy
         Nav = 8,
         // The Delve (2026-11-20): the day's first walk to the bottom.
         DelveBottom = 9,
+        // A seasonal event's present (Yule, 2026-12-08).
+        SeasonalGift = 10,
     }
 
     /// <summary>

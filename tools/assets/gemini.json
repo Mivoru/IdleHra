@@ -1925,6 +1925,46 @@
         "tools/assets/staging/ref_samhain-landscape-1920.jpg"
       ],
       "prompt": "A wide game banner painting in EXACTLY the same art style as this reference image: the same inked comic linework and painted shading. A different scene, cozy and warm: the inside of an old Slavic timber hall on the longest night, a great hearth with a burning Yule log in the middle, garlands of fir and holly with red berries, straw ornaments and small candles, frost on the small window with snow falling outside under a blue night. Warm amber firelight against midnight blue. No characters, no text."
+    },
+    {
+      "id": "yule_gift_avatar_badnjak_bearer",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Badnjak Bearer: a broad, kindly bearded Serbian villager in a sheepskin coat and a wool šubara hat, carrying a young oak log wrapped in red ribbon and golden straw on his shoulder, embers glinting on it, snowflakes on his beard. Warm browns, red, gold."
+    },
+    {
+      "id": "yule_gift_avatar_star_singer",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Star Singer: a cheerful young carol singer in a white robe and a paper crown, holding up a large glowing eight-pointed paper star lantern on a pole, cheeks red from frost, mouth open mid-song. White, gold, deep blue."
+    },
+    {
+      "id": "yule_gift_avatar_lucia",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: Lucia of the Candles: a serene young woman in a white gown with a red sash, wearing a crown of lingonberry leaves with lit white candles on her head, long fair hair, candlelight glowing on her face. White, red, warm gold candlelight."
+    },
+    {
+      "id": "yule_gift_avatar_oak_king",
+      "model": "gemini-3-pro-image",
+      "key": "pure green (#00FF00)",
+      "noStyle": true,
+      "references": [
+        "tools/assets/staging/yule_avatar_holly_king_v2.jpg"
+      ],
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. This one is a rare LEGENDARY Christmas Eve gift, so make it warmer and more radiant, with a soft golden glow. The subject is a different character: the Oak King: the Holly King's summer twin, a regal youthful bearded man with a crown of oak leaves and golden acorns, a cloak of green and gold leaves, warm golden solstice sunlight behind his head like a halo. Green, gold, sunlit amber."
     }
   ]
 }

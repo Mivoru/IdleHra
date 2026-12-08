@@ -5,7 +5,7 @@
 // shop are SeasonalEventRegistry's; this file only types the answer. A shop
 // entry is bought by its `Index` in THIS answer, with the answer's event id
 // beside it, so a page left open across a rollover cannot buy the wrong thing.
-import { authedGet } from './auth';
+import { AuthError, authedGet, authedPost } from './auth';
 
 /**
  * A drop chance as a percentage, to two significant figures: 0.025 is "2.5%",
@@ -77,7 +77,54 @@ export interface SeasonalEvent {
   CurrencyArt: string;
   BossName: string;
   BossArt: string;
+  /** The event's present (Yule's Christmas Eve gift), or null. */
+  Gift: EventGift | null;
   Shop: EventShopEntry[];
+}
+
+/** A present: what it holds, its window, and whether this account opened it. */
+export interface EventGift {
+  OpensUtc: number;
+  ClosesUtc: number;
+  /** Can be opened right now (inside the window, or a dev-forced event). */
+  Open: boolean;
+  Opened: boolean;
+  Diamonds: number;
+  LootChest: string;
+  WardrobeChest: string;
+  Currency: number;
+  TicketsPerGate: number;
+  /** The present holds ONE of these, at random. */
+  Avatars: { Id: string; Name: string; Art: string }[];
+}
+
+export interface EventGiftOpened {
+  Outcome: 'Ok' | 'AlreadyOpened' | 'Closed' | 'PlayerNotFound' | 'NoSession';
+  AvatarId: string;
+  AvatarName: string;
+  AvatarArt: string;
+  Diamonds: number;
+  LootChest: string;
+  WardrobeChest: string;
+  Currency: number;
+  TicketsGranted: number;
+}
+
+/**
+ * Opens the present. The server answers 409 for "already opened" and for "no
+ * live session" and 404 for a closed window; each comes back as an Outcome
+ * rather than a throw, so the window can say what happened.
+ */
+export async function openEventGift(): Promise<EventGiftOpened> {
+  try {
+    return (await authedPost<EventGiftOpened>('/api/v1/event/gift', {}))!;
+  } catch (error) {
+    if (error instanceof AuthError && (error.status === 409 || error.status === 404)) {
+      const empty = { AvatarId: '', AvatarName: '', AvatarArt: '', Diamonds: 0, LootChest: '', WardrobeChest: '', Currency: 0, TicketsGranted: 0 };
+      return { ...empty, Outcome: error.status === 404 ? 'Closed' : 'AlreadyOpened' };
+    }
+    throw error;
+  }
 }
 
 export const seasonalEventKeys = { all: ['seasonalEvent'] as const };

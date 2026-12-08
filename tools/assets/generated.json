@@ -6930,6 +6930,426 @@
       "estimatedUsd": 0.134,
       "seconds": 13,
       "at": "2026-12-08T12:53:23.600Z"
+    },
+    {
+      "id": "yule_currency_ember",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game currency icon in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, a single object, nothing else. The object is a different one: a Hearth Ember, a glowing chunk of burning oak coal from the Yule log, deep orange and amber light glowing from the cracks, tiny sparks rising, a faint warm glow. Whole object centred with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_currency_ember.jpg",
+      "bytes": 578514,
+      "usage": {
+        "promptTokenCount": 384,
+        "candidatesTokenCount": 1275,
+        "totalTokenCount": 1826,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 126
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 167,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:09:24.478Z"
+    },
+    {
+      "id": "yule_avatar_fiend_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: a Winter Fiend, the Central European Slavic čert: a grinning horned devil with shaggy black fur, long curved horns, a long red tongue, rusty chains over his shoulders, glowing embers in a small iron basket. Black fur, rust, ember orange. Mischievous rather than gory. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_avatar_fiend_v1.jpg",
+      "bytes": 763209,
+      "usage": {
+        "promptTokenCount": 417,
+        "candidatesTokenCount": 1270,
+        "totalTokenCount": 1862,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 159
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 175,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:09:43.719Z"
+    },
+    {
+      "id": "yule_avatar_fiend_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A character portrait avatar in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same head-and-shoulders bust framing cut off at the chest, the same flat green background with no scenery. The subject is a different character: a Winter Fiend, the Central European Slavic čert: a grinning horned devil with shaggy black fur, long curved horns, a long red tongue, rusty chains over his shoulders, glowing embers in a small iron basket. Black fur, rust, ember orange. Mischievous rather than gory. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_avatar_fiend_v2.jpg",
+      "bytes": 784975,
+      "usage": {
+        "promptTokenCount": 417,
+        "candidatesTokenCount": 1310,
+        "totalTokenCount": 1941,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 159
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 214,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T13:09:57.514Z"
+    },
+    {
+      "id": "yule_pet_badnjak_sprite_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Badnjak Sprite, a small living stump of charred oak log with glowing embers for eyes and a tiny smiling mouth, a little sprig of holly with red berries sprouting from its head, tiny sparks floating up. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_badnjak_sprite_v1.jpg",
+      "bytes": 542431,
+      "usage": {
+        "promptTokenCount": 418,
+        "candidatesTokenCount": 1307,
+        "totalTokenCount": 1903,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 160
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 178,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 15,
+      "at": "2026-12-08T13:10:12.868Z"
+    },
+    {
+      "id": "yule_pet_badnjak_sprite_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Badnjak Sprite, a small living stump of charred oak log with glowing embers for eyes and a tiny smiling mouth, a little sprig of holly with red berries sprouting from its head, tiny sparks floating up. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_badnjak_sprite_v2.jpg",
+      "bytes": 507475,
+      "usage": {
+        "promptTokenCount": 418,
+        "candidatesTokenCount": 1307,
+        "totalTokenCount": 1919,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 160
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 194,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:10:26.142Z"
+    },
+    {
+      "id": "yule_pet_turon_calf_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Turoň Calf, a fluffy little black bull calf with carved wooden horns and a red ceremonial ribbon tied around its neck with a small bell. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_turon_calf_v1.jpg",
+      "bytes": 539723,
+      "usage": {
+        "promptTokenCount": 404,
+        "candidatesTokenCount": 1285,
+        "totalTokenCount": 1872,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 146
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 183,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:10:38.110Z"
+    },
+    {
+      "id": "yule_pet_turon_calf_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Turoň Calf, a fluffy little black bull calf with carved wooden horns and a red ceremonial ribbon tied around its neck with a small bell. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_turon_calf_v2.jpg",
+      "bytes": 547173,
+      "usage": {
+        "promptTokenCount": 404,
+        "candidatesTokenCount": 1296,
+        "totalTokenCount": 1895,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 146
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 195,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:10:50.925Z"
+    },
+    {
+      "id": "yule_pet_wren_king_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Wren King, a tiny round fluffed-up wren bird wearing a miniature crown of golden mistletoe, frost on the tips of its wings, perched on a small snowy twig. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_wren_king_v1.jpg",
+      "bytes": 532516,
+      "usage": {
+        "promptTokenCount": 412,
+        "candidatesTokenCount": 1277,
+        "totalTokenCount": 1853,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 154
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 164,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:11:03.568Z"
+    },
+    {
+      "id": "yule_pet_wren_king_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Wren King, a tiny round fluffed-up wren bird wearing a miniature crown of golden mistletoe, frost on the tips of its wings, perched on a small snowy twig. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_wren_king_v2.jpg",
+      "bytes": 624373,
+      "usage": {
+        "promptTokenCount": 412,
+        "candidatesTokenCount": 1291,
+        "totalTokenCount": 1896,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 154
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 193,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:11:16.048Z"
+    },
+    {
+      "id": "yule_pet_koleda_goat_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Koleda Goat, a small white mountain goat kid with a golden bell on its neck and horns wrapped in straw and red yarn, cheerful. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_koleda_goat_v1.jpg",
+      "bytes": 536166,
+      "usage": {
+        "promptTokenCount": 403,
+        "candidatesTokenCount": 1261,
+        "totalTokenCount": 1848,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 145
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 184,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:11:28.916Z"
+    },
+    {
+      "id": "yule_pet_koleda_goat_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Koleda Goat, a small white mountain goat kid with a golden bell on its neck and horns wrapped in straw and red yarn, cheerful. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_koleda_goat_v2.jpg",
+      "bytes": 537753,
+      "usage": {
+        "promptTokenCount": 403,
+        "candidatesTokenCount": 1292,
+        "totalTokenCount": 1885,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 145
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 190,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T13:11:41.563Z"
+    },
+    {
+      "id": "yule_pet_mari_lwyd_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A game pet in EXACTLY the same art style as this reference image: the same bold inked comic linework, the same painted shading, the same cute proportions with big expressive eyes, the same three-quarter view, a single whole creature on a small patch of snowy ground, nothing else. The creature is a different one: the Mari Lwyd, a small floating horse skull with a tattered white cloak below it, colourful ribbons and tiny jingle bells, friendly soft blue light glowing in its eye sockets. Whole creature fully inside the frame with margin on every side. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/yule_pet_mari_lwyd_v1.jpg",
+      "bytes": 533277,
+      "usage": {
+        "promptTokenCount": 411,
+        "candidatesTokenCount": 1284,
+        "totalTokenCount": 1914,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 153
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 219,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T13:11:53.692Z"
     }
   ]
 }
