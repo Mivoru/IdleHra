@@ -59,13 +59,19 @@ regression; cards / decor / paths each with their own checks.
    inside the `want('forge')` block of `exercise.mjs`, so a section-by-section run
    (`EXERCISE_ONLY=market`) never registered it and the step had no piece to price.
    The listener is now outside every gate. Same defect on main; not a game fault.
-3. `check:overlap` (and optionally `check:perf`, `check:clipping`).
-4. **Builders + queue on a test stack** (flags on): script ready at
-   `%TEMP%\claude\s\843379367987\scratchpad\builders-e2e.mjs` (two builds at once,
-   a third queued, both + queue restored after signing in again). Run the release
-   server with `FOLKIDLE_VILLAGE_BUILDERS=2 FOLKIDLE_VILLAGE_QUEUE=on` on
-   `folkidle_relcheck`, port 8091, vite 5191 with `VITE_FOLKIDLE_SERVER`.
-   (The scratchpad can be cleared by a reboot; the script is short to rewrite.)
+3. `check:overlap` (and optionally `check:perf`, `check:clipping`): still open. One
+   attempt on the release stack ran past 10 minutes and was cut off by the tool
+   limit with no output (a game was running on the PC). Run it in the overnight
+   window, logging to a file rather than through `tail`.
+4. **Builders + queue on a test stack (flags on): PASSED 2026-12-08 evening** on
+   `folkidle_relcheck` (:8091 / :5191, `FOLKIDLE_VILLAGE_BUILDERS=2`,
+   `FOLKIDLE_VILLAGE_QUEUE=on`): two builds at once, "2 of 2 at work", a third
+   offers Queue and waits, both builds and the queue survive signing in again, and
+   when the first build finished the queued one started in the same second
+   (`[village-build] start ... via=queue`). The script's own start loop raced once
+   (clicked before the first build re-rendered, got 1 of 2); a manual second click
+   started at once, so the fault was the script. Its `go(page, 'Village')` also
+   timed out on that account; navigate via the Make menu's `data-label="Village"`.
 5. Screenshot set for the owner: whole village (desktop + phone), building stages
    (contact sheet in `docs/design/screenshots/village`), decorations (event preview
    `event-decor-samhain.jpg`).
