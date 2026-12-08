@@ -49,3 +49,17 @@ describe('village decoration art', () => {
     }
   });
 });
+
+describe('event decorations', () => {
+  it('uses the server number for a decoration in the event shop', async () => {
+    const { EVENT_SHOP_KIND } = await import('../src/lib/net/seasonalEvent');
+    const registry = readFileSync(join(here, '../../server/FolkIdle.Server/Domain/Progression/SeasonalEventRegistry.cs'), 'utf8');
+    expect(registry).toMatch(new RegExp(`Decoration = ${EVENT_SHOP_KIND.Decoration},`));
+  });
+
+  it('knows how every event decoration looks', () => {
+    const events = [...catalogSource.matchAll(/EventPiece\("([a-z_]+)"/g)].map((m) => m[1]);
+    expect(events).toHaveLength(12);
+    for (const id of events) expect(DECOR_LOOK[id], id).toBeDefined();
+  });
+});

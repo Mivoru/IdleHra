@@ -20,7 +20,7 @@ export function chancePct(chance: number): string {
 export const EVENT_PHASE = { None: 0, Live: 1, Grace: 2 } as const;
 
 /** EventShopKind on the server. */
-export const EVENT_SHOP_KIND = { Avatar: 1, Pet: 2 } as const;
+export const EVENT_SHOP_KIND = { Avatar: 1, Pet: 2, Decoration: 3 } as const;
 
 export interface EventShopEntry {
   Index: number;

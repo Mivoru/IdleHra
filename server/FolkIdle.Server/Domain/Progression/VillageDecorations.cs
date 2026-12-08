@@ -15,7 +15,23 @@ namespace FolkIdle.Server.Domain.Progression
     /// <param name="Gold">Price of one piece.</param>
     /// <param name="Limit">Most pieces of this kind one player may own, placed and stored together.</param>
     /// <param name="Path">A path tile: drawn by dragging, joins its neighbours (package 3).</param>
-    public sealed record DecorationKind(string Id, string Name, int Size, int TownHall, long Gold, int Limit, bool Path = false);
+    /// <param name="Event">Set on an event decoration: earned or bought with event currency, never with gold.</param>
+    public sealed record DecorationKind(string Id, string Name, int Size, int TownHall, long Gold, int Limit, bool Path = false, EventDecoration? Event = null);
+
+    public enum EventDecorationSource : byte
+    {
+        /// <summary>Sold in the event's own shop for its currency.</summary>
+        Shop = 1,
+        /// <summary>Earned by an event milestone (the seasonal boss's first clear of a tier).</summary>
+        Milestone = 2,
+    }
+
+    /// <param name="Collection">Collection key (samhain, winter, spring, kupala).</param>
+    /// <param name="EventId">SeasonalEventRegistry id the collection belongs to; 0 = no such event exists yet.</param>
+    /// <param name="Price">Event currency, for Source = Shop.</param>
+    /// <param name="MilestoneTier">Seasonal boss tier whose first clear earns it, for Source = Milestone.</param>
+    /// <param name="Enabled">False for a collection whose art, prices or event is not ready: it is never sold, claimable or shown unless owned.</param>
+    public sealed record EventDecoration(string Collection, int EventId, EventDecorationSource Source, int Price, int MilestoneTier, bool Enabled);
 
     /// <summary>
     /// Village decorations (village customisation package 2, 2026-12-08).
@@ -54,6 +70,30 @@ namespace FolkIdle.Server.Domain.Progression
         private static DecorationKind Piece(string id, string name, int townHall, int limit, int size = 1) =>
             new(id, name, size, townHall, Price(townHall, size), limit);
 
+        // Modul: EVENT DECORATIONS (package 4, owner spec 2026-12-08). Three per
+        // seasonal collection: one earned by the event's milestone, two sold in
+        // the event's existing shop for its existing currency. Owned forever,
+        // one of each per account, no bonus of any kind. Only a collection whose
+        // event really exists and is ready is Enabled; the rest are data that
+        // waits for its event, so nothing pretends a future event is running.
+        //
+        // Prices (spec: small 20% and large 45% of B, B = what an ordinary
+        // active player earns from one event's free progression). B is measured,
+        // not guessed: for Samhain the owner's target, checked on production
+        // (Tomda, 2026-10-10, SeasonalEventRegistry), is ~10,400 pumpkins -
+        // ~8,900 from drops plus 1,500 from The Cailleach's winters I-III. 20% =
+        // 2,080 and 45% = 4,680, rounded to the shop's hundreds.
+        public const int SamhainB = 10_400;
+        public const int SamhainSmallPrice = 2_100;
+        public const int SamhainLargePrice = 4_700;
+        // The milestone: The Cailleach's winter III, the deepest tier the
+        // ordinary player of that measurement reached.
+        public const int SamhainMilestoneTier = 3;
+
+        private static DecorationKind EventPiece(string id, string name, int size, string collection, int eventId,
+            EventDecorationSource source, int price, int tier, bool enabled) =>
+            new(id, name, size, 1, 0, 1, Event: new EventDecoration(collection, eventId, source, price, tier, enabled));
+
         private static DecorationKind PathTile(string id, string name, int townHall, int limit) =>
             new(id, name, 1, townHall, Price(townHall, 1, path: true), limit, Path: true);
 
@@ -88,7 +128,81 @@ namespace FolkIdle.Server.Domain.Progression
             Piece("watchtower", "Watchtower", 7, 2, size: 2),
             Piece("founder_statue", "Founder's statue", 8, 1),
             Piece("fountain", "Fountain", 8, 1, size: 2),
+
+            // Samhain - event 1, the one seasonal event this game has run.
+            EventPiece("harvest_lantern", "Carved harvest lantern", 1, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Shop, SamhainSmallPrice, 0, true),
+            EventPiece("straw_guardian", "Straw harvest guardian", 2, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Shop, SamhainLargePrice, 0, true),
+            EventPiece("harvest_bonfire", "Harvest celebration bonfire", 2, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Milestone, 0, SamhainMilestoneTier, true),
+            // Future collections: defined, not enabled. Winter belongs to Yule
+            // (event 2, built on its own branch); its prices wait for Yule's
+            // own B (its run is longer than Samhain's) and its art.
+            EventPiece("snow_lantern", "Snow lantern", 1, "winter", 2, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("winter_feast_table", "Winter feast table", 2, "winter", 2, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("decorated_spruce", "Decorated village spruce", 2, "winter", 2, EventDecorationSource.Milestone, 0, 3, false),
+            EventPiece("egg_basket", "Painted egg basket", 1, "spring", 0, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("flower_arch", "Flower arch", 2, "spring", 0, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("willow_garland", "Woven willow celebration", 2, "spring", 0, EventDecorationSource.Milestone, 0, 3, false),
+            EventPiece("wreath_stand", "Flower wreath stand", 1, "kupala", 0, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("ribbon_maypole", "Ribbon maypole", 2, "kupala", 0, EventDecorationSource.Shop, 0, 0, false),
+            EventPiece("kupala_bonfire", "Kupala lakeside bonfire", 2, "kupala", 0, EventDecorationSource.Milestone, 0, 3, false),
         };
+
+        /// <summary>
+        /// The decorations an event's shop sells, appended after its avatars and
+        /// pets. Appended, never inserted: the client buys by position in the
+        /// list it was served.
+        /// </summary>
+        public static IEnumerable<EventShopItem> EventShopItems(int eventId) =>
+            Catalog.Where(k => k.Event is { Enabled: true, Source: EventDecorationSource.Shop } e && e.EventId == eventId)
+                .Select(k => new EventShopItem(k.Id, EventShopKind.Decoration, k.Name, k.Event!.Price, "village/decor/" + k.Id + ".webp"));
+
+        /// <summary>True while the decoration's event is live or in its grace (its shop is open).</summary>
+        public static bool EventOpen(DecorationKind kind, long nowEpoch)
+        {
+            if (kind.Event is not { Enabled: true } e || e.EventId == 0) return false;
+            var (current, phase) = SeasonalEventRegistry.Current(nowEpoch);
+            return current?.Id == e.EventId && phase != SeasonalEventPhase.None;
+        }
+
+        /// <summary>
+        /// Puts one event decoration into storage unless the account owns one
+        /// already. Runs inside the caller's transaction (the event shop's, which
+        /// already holds the PlayerRecords lock); takes the layout lock too, so a
+        /// claim and a purchase of one account cannot both insert.
+        /// </summary>
+        internal static async Task<bool> GrantEventAsync(FolkIdleDbContext db, long playerId, DecorationKind kind, long nowEpoch)
+        {
+            await LockAsync(db, playerId);
+            if (await db.VillageDecorations.AnyAsync(d => d.PlayerId == playerId && d.Kind == kind.Id)) return false;
+            db.VillageDecorations.Add(new VillageDecoration { PlayerId = playerId, Kind = kind.Id, BoughtAtEpoch = nowEpoch });
+            return true;
+        }
+
+        /// <summary>Has the player earned this milestone decoration (first-cleared its boss tier)?</summary>
+        public static Task<bool> MilestoneEarnedAsync(FolkIdleDbContext db, long playerId, DecorationKind kind) =>
+            kind.Event is { Enabled: true, Source: EventDecorationSource.Milestone } e && e.EventId != 0
+                ? db.SeasonalBossClears.AnyAsync(c => c.PlayerId == playerId && c.EventId == e.EventId && c.Tier == e.MilestoneTier)
+                : Task.FromResult(false);
+
+        /// <summary>
+        /// Delivers an earned milestone decoration into storage. Refusals:
+        /// unknown_kind, not_milestone, not_earned, owned. The clear itself is
+        /// the proof (seasonal_boss_clears, one row per tier ever), so it can
+        /// be claimed after the event ended - the player earned it while it ran -
+        /// and only once, because a second claim finds the piece.
+        /// </summary>
+        public static async Task<string?> ClaimMilestoneAsync(FolkIdleDbContext db, long playerId, string kindId, long nowEpoch)
+        {
+            var kind = KindOf(kindId);
+            if (kind == null) return "unknown_kind";
+            if (kind.Event is not { Enabled: true, Source: EventDecorationSource.Milestone }) return "not_milestone";
+            await using var tx = await db.Database.BeginTransactionAsync();
+            if (!await MilestoneEarnedAsync(db, playerId, kind)) return "not_earned";
+            if (!await GrantEventAsync(db, playerId, kind, nowEpoch)) return "owned";
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return null;
+        }
 
         public static DecorationKind? KindOf(string id) => Catalog.FirstOrDefault(k => k.Id == id);
 
@@ -154,6 +268,7 @@ namespace FolkIdle.Server.Domain.Progression
         {
             var kind = KindOf(kindId);
             if (kind == null) return new BuyResult("unknown_kind", 0, 0);
+            if (kind.Event != null) return new BuyResult("event", 0, 0); // never for gold
 
             await using var tx = await db.Database.BeginTransactionAsync();
             await LockAsync(db, playerId);

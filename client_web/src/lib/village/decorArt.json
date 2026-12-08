@@ -65,6 +65,18 @@
     "anchorX": 114,
     "anchorY": 134
   },
+  "harvest_bonfire": {
+    "width": 220,
+    "height": 187,
+    "anchorX": 110,
+    "anchorY": 161
+  },
+  "harvest_lantern": {
+    "width": 64,
+    "height": 66,
+    "anchorX": 32,
+    "anchorY": 58
+  },
   "hay_bales": {
     "width": 112,
     "height": 89,
@@ -112,6 +124,12 @@
     "height": 96,
     "anchorX": 62,
     "anchorY": 77
+  },
+  "straw_guardian": {
+    "width": 137,
+    "height": 190,
+    "anchorX": 68,
+    "anchorY": 171
   },
   "vegetable_patch": {
     "width": 244,

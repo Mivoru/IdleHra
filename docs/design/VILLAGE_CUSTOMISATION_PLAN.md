@@ -138,3 +138,79 @@ lowest measured gold income at its Town Hall level; art through the existing pip
   curves between buildings disappear as soon as the player has laid any path tile.
 - Checks: `VillageDecorationsTests` (stroke uses storage first, skips laid tiles, lands whole or
   not at all, eraser), `check:village-map` step 9 (drag lays four tiles, eraser lifts them).
+
+## Event decorations as built (2026-12-08, package 4)
+
+Owner spec of 2026-12-08: four collections of three, one earned by an event milestone and two
+sold in the event's existing shop for its existing currency; owned for good, one of each per
+account, no bonus of any kind.
+
+**What is on.** Only Samhain (event 1), the one seasonal event this game has run. The other
+three collections are catalog data with `Enabled = false`: never sold, never claimable, never
+listed unless owned. Winter is tied to Yule (event 2), which is being built on
+`claude/yule-event` and is not on this branch; it stays off until its prices, art and the
+owner's go-ahead exist.
+
+| Collection | Event | Milestone (free) | Shop | Status |
+|---|---|---|---|---|
+| Samhain | 1 Samhain | Harvest celebration bonfire 2x2 (`harvest_bonfire`) - The Cailleach, tier III first clear | Carved harvest lantern 1x1 (`harvest_lantern`) 2,100; Straw harvest guardian 2x2 (`straw_guardian`) 4,700 pumpkins | **Built**, painted |
+| Winter Festival | 2 Yule (other branch) | Decorated village spruce 2x2 (`decorated_spruce`) | Snow lantern 1x1 (`snow_lantern`), Winter feast table 2x2 (`winter_feast_table`) | Data only, off; no prices, no art |
+| Spring Awakening | none yet | Woven willow celebration 2x2 (`willow_garland`) | Painted egg basket 1x1 (`egg_basket`), Flower arch 2x2 (`flower_arch`) | Data only, off |
+| Midsummer / Kupala | none yet | Kupala lakeside bonfire 2x2 (`kupala_bonfire`) | Flower wreath stand 1x1 (`wreath_stand`), Ribbon maypole 2x2 (`ribbon_maypole`) | Data only, off |
+
+**Pricing (B).** B = what an ordinary active player earns from one event's free progression.
+Samhain's is measured, not guessed: the owner's target, checked on production on 2026-10-10
+(Tomda), is ~10,400 pumpkins - ~8,900 from drops at the final 0.5% / 0.1% rates plus 1,500
+from The Cailleach's winters I-III (`SeasonalEventRegistry`, `NEXT_STEPS_BACKLOG`). Small =
+20% B = 2,080, large = 45% B = 4,680, rounded to the shop's hundreds: **2,100 and 4,700**.
+
+**Discrepancy for the owner.** The same ~10,400 was sized to buy "2-3 pets and 2-3 avatars"
+(pets 3,000, avatars 1,000). Both decorations together are 6,800 = 65% of B, so a player who
+wants them gives up about two pets' worth; the large piece alone costs more than a pet that
+carries a +5% bonus. The spec's model is implemented as approved; if the decorations should
+sit beside the pets rather than replace them, **proposal: 1,000 and 2,000** (an avatar and
+two-thirds of a pet, 29% of B together). It is two constants in `VillageDecorations`.
+
+**Yule's B would differ.** Yule runs 25 days at Samhain's rates: about 8,900 x 25/21 + 1,500
+= ~12,100, so 20% / 45% would be 2,400 / 5,400. Not set until Winter is enabled.
+
+**How it works.**
+- Catalog: event pieces are `DecorationKind`s with an `EventDecoration` (collection, event id,
+  source, price, milestone tier, enabled), so placement, rotation, moving, storage, the layout
+  save that stores covered pieces and the account purge all apply unchanged. Gold `BuyAsync`
+  refuses them (`event`).
+- Shop: `EventShopKind.Decoration = 3`. `VillageDecorations.EventShopItems(eventId)` is
+  appended to Samhain's shop list - appended, because the client buys by position in the list
+  it was served. The existing path does the rest: the tick takes the price off the live
+  balance (a double tap is refused by the balance), `EventShopEngine.BuyCoreAsync` saves under
+  the `PlayerRecords` row lock plus the village layout lock, and anything already owned is
+  refunded (`EventShopAlreadyOwned`). The event screen shows a third section, "Village
+  decorations".
+- Milestone: `POST /api/v1/village/decorations/claim {Kind}`. The proof is the existing
+  `seasonal_boss_clears` row for that event and tier, so no reward code in the boss engine
+  changed (that engine is being refactored on the Yule branch). A clear earned while the event
+  ran can be claimed after it ended - including October's real Samhain clears. The layout lock
+  plus the owned check make a second claim, or four at once, land one piece.
+- Visibility: the decorations view lists an event piece while its event's shop is open, or
+  once it is earned or owned, and an owned piece never disappears. In Decorate it sits in an
+  "Event decorations" block with the event's badge: Claim when earned, Event shop while the
+  shop is open, "Yours to keep" when owned.
+- No migration: ownership is a `village_decoration` row like any other piece.
+
+**Checks.** `VillageDecorationsTests`: collections are 3 with one milestone and only Samhain on;
+prices are the spec's percentages; Samhain's shop ends with its two pieces and no other event
+sells any; a piece is open only while its event's shop is; the bonfire needs winter III and four
+simultaneous claims land one; three racing shop purchases save one and the rest are refused for
+a refund; an event piece places, refuses buildings and the edge, turns and stores; account
+deletion removes it. Client: `villageDecor.test.ts` mirrors `Decoration = 3` and every event
+piece has a look. Preview: `docs/design/screenshots/village/event-decor-samhain.jpg` (the
+bonfire was claimed through the real Claim button on the dev fixture; the temporary tier III
+clear and the pieces were removed afterwards).
+
+**Art.** `tools/village-art/decor.py` with a third reference image per collection (Samhain's
+pumpkin) so a set reads as one event without leaving the village style. Cost $0.40 (3 x
+~$0.134).
+
+**Merging beside Yule.** This touches `SeasonalEventRegistry.cs` (enum value, one line on the
+Samhain shop list) and `EventShopEngine.cs` (one case, owned set), which `claude/yule-event`
+also changes. Small textual conflicts; whichever lands second keeps both.

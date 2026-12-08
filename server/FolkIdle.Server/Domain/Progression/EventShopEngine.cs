@@ -97,6 +97,21 @@ namespace FolkIdle.Server.Domain.Progression
                     }
                     break;
                 }
+                case EventShopKind.Decoration:
+                {
+                    var kind = VillageDecorations.KindOf(item.Id);
+                    if (kind?.Event == null)
+                    {
+                        await tx.SafeRollbackAsync();
+                        return CommandResultCode.GenericValidationFailure;
+                    }
+                    if (!await VillageDecorations.GrantEventAsync(db, playerId, kind, new DateTimeOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)).ToUnixTimeSeconds()))
+                    {
+                        await tx.SafeRollbackAsync();
+                        return CommandResultCode.EventShopAlreadyOwned;
+                    }
+                    break;
+                }
                 default:
                     await tx.SafeRollbackAsync();
                     return CommandResultCode.GenericValidationFailure;
@@ -119,7 +134,11 @@ namespace FolkIdle.Server.Domain.Progression
                 .Where(p => p.PlayerId == playerId && wanted.Contains(p.PetId))
                 .Select(p => p.PetId)
                 .ToListAsync();
-            return new HashSet<string>(owned.Concat(pets), StringComparer.Ordinal);
+            var decorations = await db.VillageDecorations
+                .Where(d => d.PlayerId == playerId && wanted.Contains(d.Kind))
+                .Select(d => d.Kind)
+                .ToListAsync();
+            return new HashSet<string>(owned.Concat(pets).Concat(decorations), StringComparer.Ordinal);
         }
     }
 }

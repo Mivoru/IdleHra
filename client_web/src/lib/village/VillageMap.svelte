@@ -25,6 +25,7 @@
     storeDecoration,
     layPath,
     erasePath,
+    claimDecoration,
     type VillageDecorationsAnswer,
   } from '../net/rest';
   import { pushLocalNotice } from '../stores/game';
@@ -1160,6 +1161,10 @@
     placing = null;
   }
 
+  async function claim(kind: string) {
+    if (await decorWrite(() => claimDecoration(kind))) play('itemSold');
+  }
+
   async function buy(kind: string) {
     if (await decorWrite(() => buyDecoration(kind))) play('itemSold');
   }
@@ -1289,7 +1294,7 @@
         <span class="dim tiny">Drag on the map to {pathTool.mode === 'erase' ? 'lift tiles into storage' : 'draw'}; two fingers still zoom.</span>
       {/if}
     </div>
-    <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={beginPlacing} />
+    <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={beginPlacing} onClaim={claim} />
   {/if}
 </div>
 

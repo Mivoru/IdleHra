@@ -36,7 +36,22 @@ import keyout  # noqa: E402
 # kind: (prompt, 'h' to size by height or 'w' by width, target px, anchor fraction from the top)
 # Upright pieces stand on their base (anchor near the bottom); flat ground
 # pieces are centred on the footprint (anchor near the middle).
+# Event collections (package 4): image 3 is the event's own art, so a
+# collection reads as one set and as that event's, without leaving the
+# village's painted style (images 1 and 2 still lead).
+EVENT_REF = {
+    'samhain': 'client/Assets/Images/SpritesWeb/Events/samhain/currency/pumpkin.webp',
+}
+EVENT_OF = {
+    'harvest_lantern': 'samhain',
+    'straw_guardian': 'samhain',
+    'harvest_bonfire': 'samhain',
+}
+
 PIECES = {
+    'harvest_lantern': ('A small Samhain lantern carved from a big turnip-like root vegetable, a grinning face cut into it glowing warm orange from a candle inside, standing on a flat stone.', 'h', 66, 0.88),
+    'straw_guardian': ('A tall straw harvest guardian figure: a scarecrow-like effigy bound from wheat sheaves on a wooden pole, arms of straw, a carved pumpkin head, a ragged dark cloak and a sickle at its belt, on a little mound of autumn earth with fallen leaves; folk-ritual, slightly eerie but friendly.', 'h', 190, 0.9),
+    'harvest_bonfire': ('A ring of stones around a crackling autumn harvest bonfire, flames rising from crossed logs, two small carved pumpkin lanterns and a sheaf of wheat beside it, a few fallen orange leaves; a festive gathering fire.', 'w', 220, 0.86),
     'wattle_fence': ('A short straight section of a woven wattle fence of willow rods between three stakes, running diagonally.', 'w', 122, 0.82),
     'bench': ('A simple rustic wooden bench of split logs on two stumps.', 'w', 100, 0.84),
     'hay_bales': ('Two round golden hay bales, one leaning on the other, a little loose straw at their foot.', 'w', 112, 0.84),
@@ -146,10 +161,14 @@ def main():
         if not a.dry and env.painting(f'village_decor_{name}') is None:
             # The image model rate-limits a burst (429 after six on 2026-12-08); a refused call costs nothing.
             time.sleep(25)
-        ok = env.paint(
-            f'village_decor_{name}',
-            f'Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. {prompt} {env.SHARED}',
-            [env.STYLE_REF, env.SET_REF], 'pure magenta (#FF00FF)', a.force, a.dry)
+        event = EVENT_OF.get(name)
+        lead = 'Image 1 is the art-style reference; image 2 is a finished building from the same sprite set.'
+        refs = [env.STYLE_REF, env.SET_REF]
+        if event:
+            lead += (' Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents,'
+                     ' keep the painting technique of images 1 and 2.')
+            refs.append(EVENT_REF[event])
+        ok = env.paint(f'village_decor_{name}', f'{lead} {prompt} {env.SHARED}', refs, 'pure magenta (#FF00FF)', a.force, a.dry)
         if ok and not a.dry:
             finish(name, mode, target)
     if not a.dry:

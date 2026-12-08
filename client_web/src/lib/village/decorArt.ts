@@ -42,6 +42,19 @@ export const DECOR_LOOK: Readonly<Record<string, DecorLook>> = {
   watchtower: { shape: 'tall', color: 0x7a5a3a, height: 140 },
   founder_statue: { shape: 'tall', color: 0xb8b4a8, height: 90 },
   fountain: { shape: 'round', color: 0x9aa4ae, height: 36 },
+  // Event decorations (package 4); painted ones replace these via DECOR_ART.
+  harvest_lantern: { shape: 'round', color: 0xe08a2c, height: 18 },
+  straw_guardian: { shape: 'tall', color: 0xd9b25a, height: 70 },
+  harvest_bonfire: { shape: 'round', color: 0xd9542c, height: 30 },
+  snow_lantern: { shape: 'round', color: 0xdfe8ef, height: 18 },
+  winter_feast_table: { shape: 'block', color: 0x8a5a3a, height: 22 },
+  decorated_spruce: { shape: 'conifer', color: 0x2f5a3a, height: 80 },
+  egg_basket: { shape: 'round', color: 0xc9a26a, height: 14 },
+  flower_arch: { shape: 'tall', color: 0xd98ab0, height: 64 },
+  willow_garland: { shape: 'tall', color: 0x9aa860, height: 56 },
+  wreath_stand: { shape: 'tall', color: 0x8fb05a, height: 40 },
+  ribbon_maypole: { shape: 'tall', color: 0xd9c25a, height: 90 },
+  kupala_bonfire: { shape: 'round', color: 0xe0702c, height: 30 },
 };
 
 export const DEFAULT_LOOK: DecorLook = { shape: 'block', color: 0x999999, height: 20 };

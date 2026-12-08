@@ -1387,6 +1387,20 @@ export interface DecorationKindView {
   Limit: number;
   Path: boolean;
   Owned: number;
+  /** Set on an event decoration: earned or bought with event currency, never gold. */
+  Event: DecorationEventView | null;
+}
+/** VillageDecorations.EventDecoration as the view serves it. Source 1 = event shop, 2 = milestone. */
+export interface DecorationEventView {
+  Collection: string;
+  EventName: string;
+  Source: 1 | 2;
+  Price: number;
+  MilestoneTier: number;
+  /** The milestone's boss tier is cleared. */
+  Earned: boolean;
+  /** The event's shop is open now (live or grace). */
+  Open: boolean;
 }
 export interface DecorationPiece {
   Id: number;
@@ -1417,6 +1431,10 @@ export function placeDecoration(id: number, x: number, y: number, rotation: numb
 }
 export function storeDecoration(id: number): Promise<VillageDecorationsAnswer | null> {
   return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/store', { Id: id });
+}
+/** Delivers an earned event milestone decoration into storage (once). */
+export function claimDecoration(kind: string): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/claim', { Kind: kind });
 }
 /** One drawn stroke of path tiles: stored tiles are used first, the rest bought; all or nothing. */
 export function layPath(kind: string, tiles: { X: number; Y: number }[]): Promise<VillageDecorationsAnswer | null> {

@@ -9,6 +9,8 @@ namespace FolkIdle.Server.Domain.Progression
     {
         Avatar = 1,
         Pet = 2,
+        /// <summary>A village decoration (VillageDecorations, package 4).</summary>
+        Decoration = 3,
     }
 
     /// <param name="Id">Stable string key - stored on rows, never a position.</param>
@@ -91,7 +93,7 @@ namespace FolkIdle.Server.Domain.Progression
         public const int SamhainAvatarPrice = 1000;
         public const int SamhainPetPrice = 3000;
 
-        private static readonly IReadOnlyList<EventShopItem> SamhainShop = new[]
+        private static readonly IReadOnlyList<EventShopItem> SamhainShop = new EventShopItem[]
         {
             Avatar("banshee", "Banshee"),
             Avatar("dullahan", "Dullahan"),
@@ -106,7 +108,7 @@ namespace FolkIdle.Server.Domain.Progression
             Pet("pet_skeleton_dog"),
             Pet("pet_black_cat"),
             Pet("pet_wolf_pup"),
-        };
+        }.Concat(VillageDecorations.EventShopItems(SamhainId)).ToList();
 
         public static readonly IReadOnlyList<SeasonalEventDefinition> All = new[]
         {

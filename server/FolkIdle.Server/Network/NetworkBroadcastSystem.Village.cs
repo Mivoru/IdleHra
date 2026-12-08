@@ -207,6 +207,12 @@ namespace FolkIdle.Server.Network
                     case "store":
                         refusal = await VillageDecorations.StoreAsync(db, playerId, pieceId);
                         break;
+                    case "claim":
+                    {
+                        string kind = body.TryGetProperty("Kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() ?? "" : "";
+                        refusal = await VillageDecorations.ClaimMilestoneAsync(db, playerId, kind, GameClock.UtcNowOffset.ToUnixTimeSeconds());
+                        break;
+                    }
                     case "path":
                     case "path/erase":
                     {
@@ -259,14 +265,33 @@ namespace FolkIdle.Server.Network
                 .Select(v => (int?)v.CurrentLevel).FirstOrDefaultAsync() ?? 0;
             var pieces = await db.VillageDecorations.AsNoTracking().Where(d => d.PlayerId == playerId).ToListAsync();
             VillageDecorations.Settle(await VillageLayout.LoadAsync(db, playerId), pieces);
+            long now = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+            var cleared = await db.SeasonalBossClears.AsNoTracking().Where(c => c.PlayerId == playerId)
+                .Select(c => new { c.EventId, c.Tier }).ToListAsync();
+            // Modul: an event decoration shows while its event's shop is open, or
+            // once it is earned or owned - and an owned one never disappears.
+            bool Earned(DecorationKind k) => k.Event is { Enabled: true, Source: EventDecorationSource.Milestone } e
+                && cleared.Any(c => c.EventId == e.EventId && c.Tier == e.MilestoneTier);
             return new
             {
                 TownHall = townHall,
-                Catalog = VillageDecorations.Catalog.Select(k => new
-                {
-                    k.Id, k.Name, k.Size, k.TownHall, k.Gold, k.Limit, k.Path,
-                    Owned = pieces.Count(p => p.Kind == k.Id),
-                }).ToList(),
+                Catalog = VillageDecorations.Catalog
+                    .Where(k => k.Event == null || pieces.Any(p => p.Kind == k.Id) || Earned(k) || VillageDecorations.EventOpen(k, now))
+                    .Select(k => new
+                    {
+                        k.Id, k.Name, k.Size, k.TownHall, k.Gold, k.Limit, k.Path,
+                        Owned = pieces.Count(p => p.Kind == k.Id),
+                        Event = k.Event == null ? null : new
+                        {
+                            k.Event.Collection,
+                            EventName = SeasonalEventRegistry.Find(k.Event.EventId)?.Name ?? k.Event.Collection,
+                            Source = (int)k.Event.Source,
+                            k.Event.Price,
+                            k.Event.MilestoneTier,
+                            Earned = Earned(k),
+                            Open = VillageDecorations.EventOpen(k, now),
+                        },
+                    }).ToList(),
                 Pieces = pieces.Where(p => VillageDecorations.KindOf(p.Kind) != null).OrderBy(p => p.Id).Select(p => new
                 {
                     p.Id, p.Kind, p.X, p.Y, p.Rotation,

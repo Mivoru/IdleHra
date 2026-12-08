@@ -72,7 +72,14 @@
       title: 'Pets',
       note: 'A pet follows one character and gives it its bonus - give it one on the Character screen. Pets stay yours after the event.',
     },
+    {
+      kind: EVENT_SHOP_KIND.Decoration,
+      title: 'Village decorations',
+      note: 'Purely for looks, kept for good. Bought pieces wait in your village storage - place them from Decorate on the Village map.',
+    },
   ] as const;
+  // Decorations are the client's own village art (public/village/decor), not a server sprite.
+  const shopArt = (item: EventShopEntry) => (item.Kind === EVENT_SHOP_KIND.Decoration ? `/${item.Art}` : spriteUrl(item.Art));
 </script>
 
 <section class="panel event-screen" data-testid="event-screen">
@@ -133,7 +140,7 @@
               {#each items as item (item.Id)}
                 {@const why = blockedReason(item)}
                 <li class="item" class:owned={item.Owned} class:pet={item.Kind === EVENT_SHOP_KIND.Pet} data-testid="event-shop-item" data-item={item.Id}>
-                  <img src={spriteUrl(item.Art)} alt="" loading="lazy" decoding="async" />
+                  <img src={shopArt(item)} alt="" loading="lazy" decoding="async" />
                   <span class="name">{item.Name}</span>
                   {#if item.Bonuses.length > 0}
                     <span class="tiny bonus">{item.Bonuses.join(' · ')}</span>

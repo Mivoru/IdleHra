@@ -8947,6 +8947,111 @@
       "estimatedUsd": 0.134,
       "seconds": 16,
       "at": "2026-12-08T14:09:59.212Z"
+    },
+    {
+      "id": "village_decor_harvest_lantern",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A small Samhain lantern carved from a big turnip-like root vegetable, a grinning face cut into it glowing warm orange from a candle inside, standing on a flat stone. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_harvest_lantern.jpg",
+      "bytes": 399773,
+      "usage": {
+        "promptTokenCount": 1014,
+        "candidatesTokenCount": 1303,
+        "totalTokenCount": 2538,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 240
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 221,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T14:29:31.259Z"
+    },
+    {
+      "id": "village_decor_straw_guardian",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A tall straw harvest guardian figure: a scarecrow-like effigy bound from wheat sheaves on a wooden pole, arms of straw, a carved pumpkin head, a ragged dark cloak and a sickle at its belt, on a little mound of autumn earth with fallen leaves; folk-ritual, slightly eerie but friendly. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_straw_guardian.jpg",
+      "bytes": 456994,
+      "usage": {
+        "promptTokenCount": 1041,
+        "candidatesTokenCount": 1329,
+        "totalTokenCount": 2576,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 267
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 206,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 15,
+      "at": "2026-12-08T14:30:13.221Z"
+    },
+    {
+      "id": "village_decor_harvest_bonfire",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A ring of stones around a crackling autumn harvest bonfire, flames rising from crossed logs, two small carved pumpkin lanterns and a sheaf of wheat beside it, a few fallen orange leaves; a festive gathering fire. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_harvest_bonfire.jpg",
+      "bytes": 540316,
+      "usage": {
+        "promptTokenCount": 1020,
+        "candidatesTokenCount": 1330,
+        "totalTokenCount": 2540,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 246
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 190,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T14:30:55.381Z"
     }
   ]
 }

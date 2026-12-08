@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { formatGold } from '../ui/format';
-  import type { VillageDecorationsView } from '../net/rest';
+  import { formatGold, formatExact } from '../ui/format';
+  import { requestScreen } from '../stores/navigation';
+  import type { DecorationKindView, VillageDecorationsView } from '../net/rest';
 
   /**
    * Modul: THE DECORATION SHOP AND STORE (2026-12-08). Under the map while
@@ -16,8 +17,23 @@
     busy: boolean;
     onBuy: (kind: string) => void;
     onPlace: (pieceId: number) => void;
+    onClaim: (kind: string) => void;
   }
-  let { view, gold, busy, onBuy, onPlace }: Props = $props();
+  let { view, gold, busy, onBuy, onPlace, onClaim }: Props = $props();
+
+  // Modul: EVENT DECORATIONS (package 4). The server lists one only while its
+  // event's shop is open or once it is earned or owned, so an owned piece never
+  // vanishes when the event ends. They are never sold for gold: a milestone
+  // piece is claimed here, a shop piece is bought in the event's own shop.
+  const goldKinds = $derived(view.Catalog.filter((k) => k.Event === null));
+  const eventKinds = $derived(view.Catalog.filter((k) => k.Event !== null));
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+  function eventNote(kind: DecorationKindView): string {
+    const e = kind.Event!;
+    if (kind.Owned > 0) return 'Yours to keep';
+    if (e.Source === 2) return e.Earned ? 'Earned - claim it' : `Beat the ${e.EventName} boss, tier ${ROMAN[e.MilestoneTier] ?? e.MilestoneTier}`;
+    return `${formatExact(e.Price)} in the ${e.EventName} shop`;
+  }
 
   const stored = $derived(
     view.Catalog.map((kind) => ({
@@ -40,8 +56,32 @@
     <ul class="stored">
       {#each stored as s (s.kind.Id)}
         <li>
-          <span>{s.kind.Name} <span class="dim">&times;{s.pieces.length}</span></span>
+          <span
+            >{s.kind.Name} <span class="dim">&times;{s.pieces.length}</span>{#if s.kind.Event}
+              <span class="event-badge">{s.kind.Event.EventName}</span>{/if}</span
+          >
           <button type="button" disabled={busy} onclick={() => onPlace(s.pieces[0].Id)} data-testid="decor-place" data-kind={s.kind.Id}>Place</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if eventKinds.length > 0}
+    <h3>Event decorations</h3>
+    <p class="dim tiny">Earned or bought during a seasonal event, never with gold. One of each, yours for good.</p>
+    <ul class="shop">
+      {#each eventKinds as kind (kind.Id)}
+        {@const e = kind.Event!}
+        <li class="event" data-kind={kind.Id} data-testid="decor-event">
+          <div class="info">
+            <strong>{kind.Name} <span class="event-badge">{e.EventName}</span></strong>
+            <span class="dim tiny">{kind.Size}&times;{kind.Size} &middot; {eventNote(kind)}</span>
+          </div>
+          {#if kind.Owned === 0 && e.Source === 2 && e.Earned}
+            <button type="button" class="primary" disabled={busy} onclick={() => onClaim(kind.Id)} data-testid="decor-claim" data-kind={kind.Id}>Claim</button>
+          {:else if kind.Owned === 0 && e.Source === 1 && e.Open}
+            <button type="button" onclick={() => requestScreen('event')} data-testid="decor-event-shop">Event shop</button>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -50,7 +90,7 @@
   <h3>Shop</h3>
   <p class="dim tiny">Purely for looks: decorations give no bonus. They stay through a rebirth.</p>
   <ul class="shop">
-    {#each view.Catalog as kind (kind.Id)}
+    {#each goldKinds as kind (kind.Id)}
       {@const why = refusal(kind)}
       <li class:locked={view.TownHall < kind.TownHall} data-kind={kind.Id}>
         <div class="info">
@@ -105,6 +145,21 @@
   }
   li.locked {
     opacity: 0.6;
+  }
+  li.event {
+    border-color: color-mix(in srgb, var(--accent, #d4a64a) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent, #d4a64a) 8%, var(--bg-sunken));
+  }
+  .event-badge {
+    display: inline-block;
+    margin-left: 0.25rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    vertical-align: middle;
+    color: var(--bg, #1b130c);
+    background: var(--accent, #d4a64a);
   }
   .info {
     display: flex;

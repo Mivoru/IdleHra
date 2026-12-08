@@ -1,3 +1,4 @@
+using FolkIdle.Server.Network;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void Prices_FollowTheApprovedRule()
         {
-            foreach (var k in VillageDecorations.Catalog)
+            foreach (var k in VillageDecorations.Catalog.Where(k => k.Event == null))
             {
                 Assert.InRange(k.TownHall, 1, VillageDecorations.TierPrice.Length - 1);
                 Assert.Contains(k.Size, new[] { 1, 2 });
@@ -36,6 +37,48 @@ namespace FolkIdle.Server.Tests
                 Assert.Equal(k.Path ? tier / 10 : tier * k.Size * k.Size, k.Gold);
                 if (k.Path) Assert.Equal(1, k.Size);
             }
+        }
+
+        [Fact]
+        public void EventCollections_AreThreePieces_OneEarned_TwoSold_AndOnlySamhainIsOn()
+        {
+            var events = VillageDecorations.Catalog.Where(k => k.Event != null).ToList();
+            Assert.Equal(12, events.Count);
+            foreach (var group in events.GroupBy(k => k.Event!.Collection))
+            {
+                Assert.Equal(3, group.Count());
+                Assert.Single(group, k => k.Event!.Source == EventDecorationSource.Milestone);
+                Assert.Single(group, k => k.Size == 1);
+                Assert.All(group, k => Assert.Equal((0L, 1, false), (k.Gold, k.Limit, k.Path)));
+                Assert.All(group, k => Assert.Equal(group.Key == "samhain", k.Event!.Enabled));
+            }
+            // Spec: small 20% and large 45% of B, to the shop's hundreds.
+            Assert.Equal(Math.Round(VillageDecorations.SamhainB * 0.20 / 100) * 100, VillageDecorations.SamhainSmallPrice);
+            Assert.Equal(Math.Round(VillageDecorations.SamhainB * 0.45 / 100) * 100, VillageDecorations.SamhainLargePrice);
+        }
+
+        [Fact]
+        public void TheSamhainShop_EndsWithItsTwoDecorations_AndNoOtherEventSellsAny()
+        {
+            var shop = SeasonalEventRegistry.Find(SeasonalEventRegistry.SamhainId)!.Shop;
+            // Appended, so the avatars and pets keep the positions clients buy by.
+            Assert.Equal(new[] { "harvest_lantern", "straw_guardian" }, shop.TakeLast(2).Select(i => i.Id));
+            Assert.Equal(2, shop.Count(i => i.Kind == EventShopKind.Decoration));
+            Assert.Equal(new[] { 2_100, 4_700 }, shop.TakeLast(2).Select(i => i.Price));
+            Assert.All(SeasonalEventRegistry.All.Where(e => e.Id != SeasonalEventRegistry.SamhainId),
+                e => Assert.DoesNotContain(e.Shop, i => i.Kind == EventShopKind.Decoration));
+        }
+
+        [Fact]
+        public void AnEventDecoration_IsOpenOnlyWhileItsEventShopIs()
+        {
+            var lantern = VillageDecorations.KindOf("harvest_lantern")!;
+            var snow = VillageDecorations.KindOf("snow_lantern")!;
+            long afterSamhain = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+            long duringSamhain = new DateTimeOffset(2026, 10, 20, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+            Assert.False(VillageDecorations.EventOpen(lantern, afterSamhain));
+            Assert.True(VillageDecorations.EventOpen(lantern, duringSamhain));
+            Assert.False(VillageDecorations.EventOpen(snow, duringSamhain)); // a disabled collection never opens
         }
 
         [Fact]
@@ -239,6 +282,94 @@ namespace FolkIdle.Server.Tests
                 Assert.Equal(1, await VillageDecorations.LiftPathAsync(db, player, new[] { (0, 1), (5, 5) }));
             Assert.Null((await LayAsync(player, "stone_path", (0, 1))).Refusal);
             Assert.Contains(await PiecesAsync(player), p => p.Kind == "dirt_path" && p.X == null);
+        }
+
+        private async Task ClearTierAsync(long playerId, int eventId, int tier)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            db.SeasonalBossClears.Add(new SeasonalBossClear { PlayerId = playerId, EventId = eventId, Tier = tier, ClearedAtUtc = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        private async Task<string?> ClaimAsync(long playerId, string kind)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            return await VillageDecorations.ClaimMilestoneAsync(db, playerId, kind, Now);
+        }
+
+        private static EventShopItem SamhainItem(string id) =>
+            SeasonalEventRegistry.Find(SeasonalEventRegistry.SamhainId)!.Shop.Single(i => i.Id == id);
+
+        [Fact]
+        public async Task TheMilestoneBonfire_NeedsWinterThree_AndIsClaimedOnce()
+        {
+            const long player = 953_300_010;
+            await SeedAsync(player, townHall: 1, gold: 0);
+            Assert.Equal("not_earned", await ClaimAsync(player, "harvest_bonfire"));
+            await ClearTierAsync(player, SeasonalEventRegistry.SamhainId, 2);
+            Assert.Equal("not_earned", await ClaimAsync(player, "harvest_bonfire"));
+            await ClearTierAsync(player, SeasonalEventRegistry.SamhainId, 3);
+
+            // Long after Samhain ended (Now is 2027): earned while it ran, so it is delivered.
+            var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => ClaimAsync(player, "harvest_bonfire")));
+            Assert.Single(answers, a => a == null);
+            Assert.All(answers.Where(a => a != null), a => Assert.Equal("owned", a));
+            var pieces = await PiecesAsync(player);
+            Assert.Single(pieces, p => p.Kind == "harvest_bonfire" && p.X == null);
+
+            Assert.Equal("not_milestone", await ClaimAsync(player, "harvest_lantern"));
+            Assert.Equal("not_milestone", await ClaimAsync(player, "decorated_spruce")); // future collection: off
+            Assert.Equal("event", (await BuyAsync(player, "harvest_lantern")).Refusal); // never for gold
+        }
+
+        [Fact]
+        public async Task AShopDecoration_IsSavedOnce_EvenWhenTwoPurchasesRace()
+        {
+            const long player = 953_300_011;
+            await SeedAsync(player, townHall: 1, gold: 0);
+            var item = SamhainItem("straw_guardian");
+            var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(async _ =>
+            {
+                await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+                return await EventShopEngine.BuyCoreAsync(db, player, item, DateTime.UtcNow);
+            }));
+            // The tick took the price for each; every refusal is refunded by BuyAsync.
+            Assert.Single(results, r => r == CommandResultCode.EventShopBought);
+            Assert.All(results.Where(r => r != CommandResultCode.EventShopBought), r => Assert.Equal(CommandResultCode.EventShopAlreadyOwned, r));
+            Assert.Single(await PiecesAsync(player), p => p.Kind == "straw_guardian");
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+                Assert.Contains("straw_guardian", await EventShopEngine.OwnedAsync(db, player, new[] { "straw_guardian", "harvest_lantern" }));
+        }
+
+        [Fact]
+        public async Task AnEventDecoration_PlacesTurnsAndStoresLikeAnyOther()
+        {
+            const long player = 953_300_012;
+            await SeedAsync(player, townHall: 1, gold: 0);
+            await ClearTierAsync(player, SeasonalEventRegistry.SamhainId, 3);
+            Assert.Null(await ClaimAsync(player, "harvest_bonfire"));
+            long id = (await PiecesAsync(player)).Single().Id;
+
+            var (hx, hy) = VillageLayout.DefaultOf(VillageManagementEngine.TownHallBuildingId);
+            Assert.Equal("on_building", await PlaceAsync(player, id, hx, hy));
+            Assert.Equal("out_of_bounds", await PlaceAsync(player, id, VillageLayout.GridSize - 1, 0)); // 2x2 over the edge
+            Assert.Null(await PlaceAsync(player, id, 0, 0, rotation: 3));
+            Assert.Equal((0, 0, (short)3), ((await PieceAsync(id)).X ?? -1, (await PieceAsync(id)).Y ?? -1, (await PieceAsync(id)).Rotation));
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+                Assert.Null(await VillageDecorations.StoreAsync(db, player, id));
+            Assert.Null((await PieceAsync(id)).X);
+        }
+
+        [Fact]
+        public async Task AccountDeletion_RemovesEventDecorations()
+        {
+            const long player = 953_300_013;
+            await SeedAsync(player, townHall: 1, gold: 0);
+            await ClearTierAsync(player, SeasonalEventRegistry.SamhainId, 3);
+            Assert.Null(await ClaimAsync(player, "harvest_bonfire"));
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null);
+            Assert.True(await engine.ExecuteGdprPurgeAsync(player));
+            Assert.Empty(await PiecesAsync(player));
         }
 
         [Fact]
