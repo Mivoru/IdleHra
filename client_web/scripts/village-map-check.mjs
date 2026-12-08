@@ -54,6 +54,11 @@ async function bringMapIntoView() {
 }
 for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
 check(layout !== null && layout.Buildings?.length === 9, 'layout arrives with all nine buildings');
+// Opening the screen is not a level-up: the levels arrive after the first
+// render, and once that played the completion burst on every building.
+const bursts = async () => page.locator('[data-testid="village-map"]').getAttribute('data-bursts');
+await page.waitForTimeout(1500);
+check((await bursts()) === '0', `opening the village plays no completion burst (bursts: ${await bursts()})`);
 if (!layout) {
   await browser.close();
   process.exit(1);
@@ -196,6 +201,8 @@ try {
   for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
   const after = layout?.Buildings.find((b) => b.BuildingId === 11);
   check(after?.X === moved?.X && after?.Y === moved?.Y, 'a drop on the Town Hall snaps back');
+  await page.waitForTimeout(1500);
+  check((await bursts()) === '0', `reopening the village plays no completion burst (bursts: ${await bursts()})`);
 } finally {
   // Restore what was found, through the same endpoint the client uses.
   const restored = await page.evaluate(async (placements) => {

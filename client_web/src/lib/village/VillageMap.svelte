@@ -12,7 +12,7 @@
   // the Village screen opens, and nothing animates on a ticker: the map renders
   // when something changed (and once a second while an upgrade runs), which
   // keeps the main thread idle on a phone.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Application, Container, Graphics, FederatedPointerEvent, Texture } from 'pixi.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { queryKeys, fetchVillageLayout, saveVillageLayout } from '../net/rest';
@@ -287,6 +287,9 @@
   // then stops; nothing animates while nothing happens.
   let seenLevels: Record<number, number> | null = null;
   const celebrating = new Map<number, number>();
+  // Bursts started since mount, on the wrapper as data-bursts: opening the
+  // screen must leave it at 0 (check:village-map reads it).
+  let bursts = $state(0);
   let celebrateFrame = 0;
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CELEBRATE_MS = 1200;
@@ -299,7 +302,12 @@
       // (measured: 55% of a 4x-throttled main thread for the first 12 s).
       for (const [id, level] of Object.entries(levels)) {
         const seen = seenLevels[Number(id)];
-        if (seen !== undefined && level > seen && !reducedMotion) celebrating.set(Number(id), performance.now());
+        if (seen !== undefined && level > seen && !reducedMotion) {
+          celebrating.set(Number(id), performance.now());
+          // untracked: noteLevels runs inside the redraw effect, which must
+          // not come to depend on its own counter.
+          untrack(() => bursts++);
+        }
       }
     }
     seenLevels = { ...levels };
@@ -742,7 +750,7 @@
   }
 </script>
 
-<div class="map-wrap" data-testid="village-map">
+<div class="map-wrap" data-testid="village-map" data-bursts={bursts}>
   <div class="map" bind:this={host} class:editing></div>
   {#if layoutQuery.isError && layoutQuery.data === undefined}
     <QueryError query={layoutQuery} what="the village map" />
