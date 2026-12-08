@@ -21,9 +21,22 @@
   import DisabledReason from './DisabledReason.svelte';
 
   import { eventThemeKey } from '../net/seasonalEvent';
+  import { playEventCue } from './eventSounds';
   import { loreFor, tierWordCap, currencyWord } from './eventContent';
 
   const fight = $derived($seasonalFight);
+
+  // The event's own cues for the fight (eventSounds.ts): one when a fight
+  // starts, one when it is won. Keyed on the phase change, so a re-render
+  // never repeats them; the store stays free of audio (it runs under tests).
+  let lastPhase: string | null = null;
+  $effect(() => {
+    const phase = fight?.phase ?? null;
+    if (phase === lastPhase) return;
+    if (phase === 'starting') playEventCue('bossStart');
+    else if (phase === 'won') playEventCue('bossWin', 'bossFirstClear');
+    lastPhase = phase;
+  });
   const open = $derived(fight !== null && !fight.hidden);
   const lore = $derived(loreFor(eventThemeKey(Number($playerState?.SeasonalEventId ?? 0))));
   const Tier = $derived(tierWordCap(lore));

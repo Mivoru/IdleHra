@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.137.0',
+    date: '2026-12-09',
+    headline: 'Yule gets its own music and sounds.',
+    sections: [
+      {
+        title: 'Yule event',
+        items: [
+          'Two new winter songs play while the Yule look is on: The Longest Night and Starlight on the Snow. Nav, the Dungeons and the World Boss keep their own music. A song you chose to play on repeat in Settings keeps playing.',
+          'New sounds for the present, for buying in the Yule shop, for Hearth Ember drops and for the fight with Karachun.',
+          'From December 24 to 26 a small present badge sits on the event button until you open your present.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.136.0',
     date: '2026-12-09',
     headline: 'Yule: The Long Night begins on December 10.',

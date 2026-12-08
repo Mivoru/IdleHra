@@ -8,6 +8,7 @@
 // from a value that is a rendering artefact rather than a fact. Anything that
 // decides reads `playerState`; anything that animates reads `visualState`.
 
+import { noteEventCurrencyGain, playEventCue } from '../ui/eventSounds';
 import { refreshUnopenedChests } from './cosmeticChests';
 import { writable, get } from 'svelte/store';
 import { connection, fromBase64, type ConnectionStatus } from '../net/connection';
@@ -90,6 +91,7 @@ let lastLevel = 0;
 // -1 so the FIRST packet of a session never counts as a change - a reconnect
 // would otherwise announce every race the player already had.
 let lastUnlockedRaceMask = -1;
+let lastEventCurrency = -1;
 let lastHaltReason = 0;
 
 // ---------------------------------------------------------------------------
@@ -409,6 +411,8 @@ export function processCommandResults(
     // auto-reroll's "stop condition met" and a child's birth - both styled
     // as good news - beeped as failures; the Forge is silent by request.
     if (shouldPlayErrorTone(results.map((r) => r.code))) play('error');
+    // An event shop purchase (63) rings the event's own till, if it has one.
+    if (results.some((r) => r.code === 63)) playEventCue('buy');
     noteSeasonalResults(results.map((r) => r.code), (code) => shouldPlayErrorTone([code]));
     client.invalidateQueries();
   }
@@ -893,6 +897,7 @@ export function startSession(token: string): void {
   lastCraftedCount = -1;
   lastLevel = 0;
   lastUnlockedRaceMask = -1;
+  lastEventCurrency = -1;
   lastHaltReason = 0;
   commandResultFeed.reset();
   commandResults.set([]);
@@ -1016,6 +1021,11 @@ export function startSession(token: string): void {
         if (gained !== 0) play('raceUnlocked');
       }
       lastUnlockedRaceMask = packet.UnlockedRaceBitmask;
+
+      // The event currency's small drops tick (eventSounds.ts throttles them);
+      // the first packet only sets the baseline.
+      if (lastEventCurrency >= 0) noteEventCurrencyGain(packet.EventCurrency - lastEventCurrency, Date.now());
+      lastEventCurrency = packet.EventCurrency;
 
       // A halt is the one state change a player most needs to notice, because
       // it is silent by nature - the character simply stops earning. Only on
