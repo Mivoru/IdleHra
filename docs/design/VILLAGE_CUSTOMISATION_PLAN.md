@@ -120,3 +120,21 @@ lowest measured gold income at its Town Hall level; art through the existing pip
   Place puts a ghost on the map, a tap moves it (green or red), "Place here" confirms. A tap on a
   placed piece offers Move, Turn and Store. Checked by `check:village-map` step 8, which round-trips
   one birch.
+
+## Drawn paths as built (2026-12-08)
+
+- Path tiles are ordinary decorations of a `Path` kind (`dirt_path` TH1, `stone_path` TH3; tier
+  price / 10 a tile, limit 80 each), so storage, the layout save that stores covered pieces and the
+  purge all apply unchanged.
+- `POST /api/v1/village/decorations/path {Kind, Tiles[{X,Y}]}` lays one stroke: stored tiles of
+  that kind first, the rest bought, all or nothing (refusals as for placing, plus `not_path`,
+  `empty`, `too_long` past 120 tiles). Tiles already holding that kind are skipped, so drawing over
+  a path is free. `.../path/erase {Tiles}` lifts path tiles back to storage (free).
+- Client: in Decorate, pick Dirt path / Stone path / Eraser under the map, then drag. The stroke
+  shows as light diamonds while drawn (red for the eraser) and is sent when the finger lifts; a
+  fast drag fills the cells it jumped; a second finger cancels the stroke and pinches.
+- Joining: a tile fills its diamond and draws a darker rim only on sides with no tile of its kind
+  next door, which gives straights, corners, T's and crossings without a tile set. The automatic
+  curves between buildings disappear as soon as the player has laid any path tile.
+- Checks: `VillageDecorationsTests` (stroke uses storage first, skips laid tiles, lands whole or
+  not at all, eraser), `check:village-map` step 9 (drag lays four tiles, eraser lifts them).

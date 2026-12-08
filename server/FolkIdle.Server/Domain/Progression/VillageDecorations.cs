@@ -204,6 +204,100 @@ namespace FolkIdle.Server.Domain.Progression
             return null;
         }
 
+        /// <summary>The most tiles one drawn stroke may lay or lift.</summary>
+        public const int MaxStrokeTiles = 120;
+
+        public sealed record PathResult(string? Refusal, long GoldSpent, int Laid);
+
+        /// <summary>
+        /// Lays a drawn path (package 3): one tile of <paramref name="kindId"/>
+        /// on each of <paramref name="tiles"/>. Stored tiles of that kind are
+        /// used first and the rest are bought; the stroke lands whole or not at
+        /// all. Tiles that already hold this kind are skipped, so redrawing over
+        /// a path costs nothing. Refusals: unknown_kind, not_path, empty,
+        /// too_long, locked, limit, gold, out_of_bounds, on_building, overlap.
+        /// </summary>
+        public static async Task<PathResult> LayPathAsync(FolkIdleDbContext db, long playerId, string kindId, IReadOnlyList<(int X, int Y)> tiles, long nowEpoch)
+        {
+            var kind = KindOf(kindId);
+            if (kind == null) return new PathResult("unknown_kind", 0, 0);
+            if (!kind.Path) return new PathResult("not_path", 0, 0);
+            var wanted = tiles.Distinct().ToList();
+            if (wanted.Count == 0) return new PathResult("empty", 0, 0);
+            if (wanted.Count > MaxStrokeTiles) return new PathResult("too_long", 0, 0);
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockAsync(db, playerId);
+            if (await TownHallLevelAsync(db, playerId) < kind.TownHall) return new PathResult("locked", 0, 0);
+
+            var pieces = await db.VillageDecorations.Where(d => d.PlayerId == playerId).ToListAsync();
+            var buildings = await VillageLayout.LoadAsync(db, playerId);
+            var standing = pieces.Where(d => d.X.HasValue && d.Y.HasValue && KindOf(d.Kind) != null).ToList();
+            // Already this kind: nothing to do there.
+            wanted = wanted.Where(t => !standing.Any(d => d.Kind == kind.Id && d.X == t.X && d.Y == t.Y)).ToList();
+            if (wanted.Count == 0) return new PathResult(null, 0, 0);
+
+            var others = standing.Select(d => (d.X!.Value, d.Y!.Value, KindOf(d.Kind)!.Size)).ToList();
+            foreach (var (x, y) in wanted)
+            {
+                string? refusal = CheckSpot(kind, x, y, buildings, others);
+                if (refusal != null) return new PathResult(refusal, 0, 0);
+            }
+
+            var stored = pieces.Where(d => d.Kind == kind.Id && d.X == null).OrderBy(d => d.Id).ToList();
+            int toBuy = Math.Max(0, wanted.Count - stored.Count);
+            int owned = pieces.Count(d => d.Kind == kind.Id);
+            if (owned + toBuy > kind.Limit) return new PathResult("limit", 0, 0);
+            long cost = kind.Gold * toBuy;
+            if (cost > 0)
+            {
+                var gold = await db.CommodityRecords
+                    .FromSqlRaw("SELECT * FROM \"CommodityRecords\" WHERE \"PlayerId\" = {0} AND \"ItemId\" = 'gold' FOR UPDATE", playerId)
+                    .SingleOrDefaultAsync();
+                if (gold == null || gold.Quantity < cost) return new PathResult("gold", 0, 0);
+                gold.Quantity -= cost;
+                await GoldLedger.RecordSpendAsync(db, playerId, GoldSpendCategory.Decoration, cost);
+            }
+
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                var (x, y) = wanted[i];
+                VillageDecoration piece;
+                if (i < stored.Count) piece = stored[i];
+                else
+                {
+                    piece = new VillageDecoration { PlayerId = playerId, Kind = kind.Id, BoughtAtEpoch = nowEpoch };
+                    db.VillageDecorations.Add(piece);
+                }
+                piece.X = x;
+                piece.Y = y;
+                piece.Rotation = 0;
+            }
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new PathResult(null, cost, wanted.Count);
+        }
+
+        /// <summary>
+        /// The eraser: every path tile on <paramref name="tiles"/> goes back to
+        /// storage (free, kept for the next stroke). Returns how many moved.
+        /// </summary>
+        public static async Task<int> LiftPathAsync(FolkIdleDbContext db, long playerId, IReadOnlyList<(int X, int Y)> tiles)
+        {
+            var set = tiles.Take(MaxStrokeTiles).ToHashSet();
+            var placed = await db.VillageDecorations.Where(d => d.PlayerId == playerId && d.X != null).ToListAsync();
+            int lifted = 0;
+            foreach (var piece in placed)
+            {
+                if (KindOf(piece.Kind)?.Path != true || !set.Contains((piece.X!.Value, piece.Y!.Value))) continue;
+                piece.X = null;
+                piece.Y = null;
+                lifted++;
+            }
+            await db.SaveChangesAsync();
+            return lifted;
+        }
+
         /// <summary>Takes a piece off the map into storage. Free; refusal not_found.</summary>
         public static async Task<string?> StoreAsync(FolkIdleDbContext db, long playerId, long pieceId)
         {

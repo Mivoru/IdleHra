@@ -1418,6 +1418,14 @@ export function placeDecoration(id: number, x: number, y: number, rotation: numb
 export function storeDecoration(id: number): Promise<VillageDecorationsAnswer | null> {
   return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/store', { Id: id });
 }
+/** One drawn stroke of path tiles: stored tiles are used first, the rest bought; all or nothing. */
+export function layPath(kind: string, tiles: { X: number; Y: number }[]): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/path', { Kind: kind, Tiles: tiles });
+}
+/** The eraser: path tiles on these cells go back to storage. */
+export function erasePath(tiles: { X: number; Y: number }[]): Promise<VillageDecorationsAnswer | null> {
+  return authedPost<VillageDecorationsAnswer>('/api/v1/village/decorations/path/erase', { Tiles: tiles });
+}
 
 export function fetchAchievements(): Promise<AchievementEntry[]> {
   return authedGet<AchievementEntry[]>('/api/v1/achievements/snapshot');

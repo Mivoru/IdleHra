@@ -207,6 +207,30 @@ namespace FolkIdle.Server.Network
                     case "store":
                         refusal = await VillageDecorations.StoreAsync(db, playerId, pieceId);
                         break;
+                    case "path":
+                    case "path/erase":
+                    {
+                        var tiles = new List<(int X, int Y)>();
+                        if (body.TryGetProperty("Tiles", out var list) && list.ValueKind == JsonValueKind.Array)
+                            foreach (var t in list.EnumerateArray().Take(VillageDecorations.MaxStrokeTiles + 1))
+                                tiles.Add((IntOf(t, "X"), IntOf(t, "Y")));
+                        if (requestPath.EndsWith("/erase", StringComparison.Ordinal))
+                        {
+                            await VillageDecorations.LiftPathAsync(db, playerId, tiles);
+                            refusal = null;
+                            break;
+                        }
+                        string kind = body.TryGetProperty("Kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() ?? "" : "";
+                        var laid = await VillageDecorations.LayPathAsync(db, playerId, kind, tiles, GameClock.UtcNowOffset.ToUnixTimeSeconds());
+                        refusal = laid.Refusal;
+                        if (laid.GoldSpent > 0 && _playerSessionRegistry != null)
+                        {
+                            var notification = await VillageManagementEngine.BuildInfrastructureNotificationAsync(db, playerId);
+                            notification.GoldSpent = laid.GoldSpent;
+                            _playerSessionRegistry.InfrastructureUpdateQueue.Enqueue(notification);
+                        }
+                        break;
+                    }
                     default:
                         context.Response.StatusCode = 404;
                         return true;

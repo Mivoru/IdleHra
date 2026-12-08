@@ -271,6 +271,40 @@ try {
   await page.screenshot({ path: process.env.VILLAGE_DECOR_SHOT ?? join(tmpdir(), 'village-decor-check.png') });
   const stored = await rest('storeDecoration', [birch.Id]);
   check(stored?.Refusal === null && stored.View.Pieces.find((p) => p.Id === birch.Id)?.X === null, 'the birch goes back to storage');
+
+  // 9. A drawn path: drag the dirt-path tool across four free tiles, check the
+  // server laid exactly those, then lift them with the eraser. Erased tiles go
+  // to storage, so every run after the first lays them again for free.
+  await page.getByTestId('decor-panel').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="path-tool"][data-kind="dirt_path"]').click();
+  // The tools sit under the map; the click scrolls the map away, and
+  // scrollIntoView on the host does not bring it back here, the canvas does.
+  await canvas.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  Object.assign(box, await canvas.boundingBox());
+  decor = await rest('fetch');
+  const row = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    .map((y) => [2, 3, 4, 5].map((x) => [x, y]))
+    .find((cells) => cells.every(([x, y]) => !occupied(x, y)));
+  check(Boolean(row), 'four free tiles in a row exist for a path');
+  let pathAnswer = 'no request';
+  page.on('response', async (r) => {
+    if (r.url().includes('/decorations/path')) pathAnswer = `${r.request().postData()} -> ${(await r.text().catch(() => '')).slice(0, 40)}`;
+  });
+  await drag(at(row[0][0] + 0.5, row[0][1] + 0.5), at(row[3][0] + 0.5, row[3][1] + 0.5), 10);
+  await page.waitForTimeout(900);
+  decor = await rest('fetch');
+  const onRow = () => decor.Pieces.filter((p) => p.Kind === 'dirt_path' && p.X !== null && row.some(([x, y]) => p.X === x && p.Y === y));
+  check(onRow().length === 4, `a drag lays a dirt path on the four tiles it crossed (laid ${onRow().length}; ${pathAnswer})`);
+  await page.getByTestId('path-eraser').click();
+  await canvas.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  Object.assign(box, await canvas.boundingBox());
+  await drag(at(row[0][0] + 0.5, row[0][1] + 0.5), at(row[3][0] + 0.5, row[3][1] + 0.5), 10);
+  await page.waitForTimeout(900);
+  decor = await rest('fetch');
+  check(onRow().length === 0, `the eraser lifts them into storage (left ${onRow().length})`);
+  await page.getByTestId('path-eraser').click();
   await page.getByTestId('decor-done').click().catch(() => {});
 }
 

@@ -23,6 +23,8 @@
     buyDecoration,
     placeDecoration,
     storeDecoration,
+    layPath,
+    erasePath,
     type VillageDecorationsAnswer,
   } from '../net/rest';
   import { pushLocalNotice } from '../stores/game';
@@ -35,6 +37,7 @@
   import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
   import DecorPanel from './DecorPanel.svelte';
   import { play } from '../ui/audio';
+  import { formatGold } from '../ui/format';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -97,6 +100,16 @@
   let decorBusy = $state(false);
   /** The piece being put down: where its ghost stands now, and which way it faces. */
   let placing = $state<{ id: number; kind: string; size: number; x: number; y: number; rotation: number } | null>(null);
+  // Modul: DRAWN PATHS (package 3, 2026-12-08). With a path tool chosen, a
+  // one-finger drag paints tiles instead of panning, and the stroke is sent
+  // whole when the finger lifts (stored tiles first, the rest bought - the
+  // server lays all of it or none). The eraser lifts path tiles back into
+  // storage. Two fingers still pinch, and cancel the stroke.
+  let pathTool = $state<{ mode: 'lay'; kind: string } | { mode: 'erase' } | null>(null);
+  let stroke = $state<{ X: number; Y: number }[]>([]);
+  let stroking = false;
+  const pathKinds = $derived((decorQuery.data?.Catalog ?? []).filter((k) => k.Path));
+
   /** A placed piece tapped while decorating: Move, Turn and Store act on it. */
   let pickedPiece = $state<number | null>(null);
   // Piece ids live beside building ids in one draw order.
@@ -121,6 +134,15 @@
   // Recomputed only when something moves - not on the once-a-second redraw of a running upgrade.
   const drawOrder = $derived(paintOrder([...placements, ...piecePlacements, ...(ghostPlacement ? [ghostPlacement] : [])]));
   const pieceById = $derived(new Map((decorQuery.data?.Pieces ?? []).map((p) => [p.Id, p])));
+  const pathKindIds = $derived(new Set(pathKinds.map((k) => k.Id)));
+  /** Placed path tiles by cell, for the auto-join: a tile draws a rim only where no tile of its kind is beside it. */
+  const pathAt = $derived(
+    new Map(
+      (decorQuery.data?.Pieces ?? [])
+        .filter((p) => p.X !== null && pathKindIds.has(p.Kind))
+        .map((p) => [`${p.X},${p.Y}`, p.Kind]),
+    ),
+  );
 
   let host: HTMLDivElement;
   let pixi: typeof import('./pixi') | null = null;
@@ -512,6 +534,9 @@
       sprite.scale.set(rotation % 2 === 1 ? -1 : 1, 1);
       sprite.eventMode = 'none';
       node.addChild(g, sprite);
+    } else if (pathKindIds.has(kind)) {
+      drawPathTile(g, kind, look.color, p);
+      node.addChild(g);
     } else {
       drawPiecePlaceholder(g, look, p, c, centre, rotation);
       node.addChild(g);
@@ -528,6 +553,64 @@
       if (decorating && !placing && travelled < 8) pickedPiece = pickedPiece === id ? null : id;
     });
     buildingLayer!.addChild(node);
+  }
+
+  /**
+   * A path tile fills its whole diamond, so neighbours of one kind run together
+   * as one path; the darker rim is drawn only on the sides with no tile of the
+   * same kind next door - that is all the joining a straight, corner, T or
+   * crossing needs.
+   */
+  function drawPathTile(g: Graphics, kind: string, color: number, p: Placement) {
+    const c = corners(p);
+    g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({ color, alpha: 0.95 });
+    const same = (dx: number, dy: number) => pathAt.get(`${p.X + dx},${p.Y + dy}`) === kind;
+    const rim = { width: 4, color: shade(color, 0.6), alpha: 0.85, cap: 'round' as const };
+    if (!same(0, -1)) g.moveTo(c.top.x, c.top.y).lineTo(c.right.x, c.right.y).stroke(rim);
+    if (!same(1, 0)) g.moveTo(c.right.x, c.right.y).lineTo(c.bottom.x, c.bottom.y).stroke(rim);
+    if (!same(0, 1)) g.moveTo(c.bottom.x, c.bottom.y).lineTo(c.left.x, c.left.y).stroke(rim);
+    if (!same(-1, 0)) g.moveTo(c.left.x, c.left.y).lineTo(c.top.x, c.top.y).stroke(rim);
+  }
+
+  /** The stroke being drawn: a light diamond per cell, red where the eraser passes. */
+  function drawStroke() {
+    if (stroke.length === 0 || !pixi || !fxLayer) return;
+    const g = new pixi.Graphics();
+    const color = pathTool?.mode === 'erase' ? 0xe53935 : lookOf(pathTool?.kind ?? '').color;
+    for (const t of stroke) {
+      const c = corners({ X: t.X, Y: t.Y, Size: 1 });
+      g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({ color, alpha: 0.55 });
+    }
+    g.eventMode = 'none';
+    g.label = 'stroke';
+    fxLayer.addChild(g);
+  }
+
+  function strokeCell(event: FederatedPointerEvent) {
+    const at = worldPoint(event);
+    const g = toGrid(at.x, at.y);
+    const cell = { X: Math.floor(g.gx), Y: Math.floor(g.gy) };
+    if (cell.X < 0 || cell.Y < 0 || cell.X >= grid || cell.Y >= grid) return;
+    const last = stroke[stroke.length - 1];
+    if (last && last.X === cell.X && last.Y === cell.Y) return;
+    // Fill the cells a fast drag jumped over, one grid step at a time.
+    const steps = last ? Math.max(Math.abs(cell.X - last.X), Math.abs(cell.Y - last.Y)) : 1;
+    const next = [...stroke];
+    for (let i = 1; i <= steps; i++) {
+      const x = last ? last.X + Math.round(((cell.X - last.X) * i) / steps) : cell.X;
+      const y = last ? last.Y + Math.round(((cell.Y - last.Y) * i) / steps) : cell.Y;
+      if (!next.some((t) => t.X === x && t.Y === y)) next.push({ X: x, Y: y });
+    }
+    stroke = next.slice(0, 120);
+  }
+
+  async function finishStroke() {
+    const tiles = stroke;
+    const tool = pathTool;
+    stroke = [];
+    if (!tool || tiles.length === 0) return;
+    if (tool.mode === 'erase') await decorWrite(() => erasePath(tiles));
+    else await decorWrite(() => layPath(tool.kind, tiles));
   }
 
   function drawPiecePlaceholder(
@@ -701,6 +784,8 @@
       buildingLayer.addChild(node);
     }
     placeBadges(badges);
+    fxLayer?.children.filter((c) => c.label === 'stroke').forEach((c) => c.destroy());
+    drawStroke();
     updateAnchor();
     emitters = smoke;
     ensureSmoke();
@@ -786,11 +871,21 @@
     pointers.set(event.pointerId, { x: event.global.x, y: event.global.y });
     travelled = 0;
     if (pointers.size === 2 && world) {
+      // A second finger is a pinch, never part of a path.
+      stroking = false;
+      stroke = [];
       const [a, b] = [...pointers.values()];
       pinchStart = { distance: Math.hypot(a.x - b.x, a.y - b.y), scale: world.scale.x };
       panning = null;
       // A pinch is never a tap, even when both fingers lift off one building.
       travelled = Infinity;
+      return;
+    }
+    if (pathTool && decorating) {
+      stroking = true;
+      panning = null;
+      stroke = [];
+      strokeCell(event);
       return;
     }
     if (!dragging) panning = { x: event.global.x, y: event.global.y };
@@ -802,6 +897,10 @@
     if (pinchStart && pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       zoomTo(pinchStart.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart.distance), (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
+    if (stroking) {
+      strokeCell(event);
       return;
     }
     if (dragging && draft) {
@@ -827,6 +926,12 @@
 
   function onStageUp(event: FederatedPointerEvent) {
     pointers.delete(event.pointerId);
+    if (stroking) {
+      stroking = false;
+      travelled = Infinity; // the tap that ends a stroke picks nothing
+      void finishStroke();
+      return;
+    }
     if (pointers.size < 2) pinchStart = null;
     // One finger left after a pinch keeps panning from where it is, instead of
     // freezing the map until it lifts too.
@@ -988,6 +1093,7 @@
     void placing;
     void pickedPiece;
     void decorating;
+    void stroke;
     noteLevels();
     render();
   });
@@ -1047,6 +1153,8 @@
   }
 
   function stopDecorating() {
+    pathTool = null;
+    stroke = [];
     decorating = false;
     pickedPiece = null;
     placing = null;
@@ -1060,6 +1168,7 @@
   function beginPlacing(pieceId: number) {
     const piece = pieceById.get(pieceId);
     if (!piece) return;
+    pathTool = null;
     const mid = Math.floor(grid / 2 - piece.Size / 2);
     placing = {
       id: piece.Id, kind: piece.Kind, size: piece.Size,
@@ -1155,6 +1264,31 @@
     {/if}
   </div>
   {#if decorating && decorQuery.data && !placing}
+    <div class="path-tools" role="group" aria-label="Paths" data-testid="path-tools">
+      <span class="dim tiny">Paths:</span>
+      {#each pathKinds as kind (kind.Id)}
+        {@const locked = decorQuery.data.TownHall < kind.TownHall}
+        <button
+          type="button"
+          class:primary={pathTool?.mode === 'lay' && pathTool.kind === kind.Id}
+          disabled={locked || decorBusy}
+          title={locked ? `Town Hall ${kind.TownHall}` : `Drag on the map to lay ${kind.Name.toLowerCase()} - stored tiles first, then ${formatGold(kind.Gold)} a tile`}
+          onclick={() => (pathTool = pathTool?.mode === 'lay' && pathTool.kind === kind.Id ? null : { mode: 'lay', kind: kind.Id })}
+          data-testid="path-tool"
+          data-kind={kind.Id}>{kind.Name}</button
+        >
+      {/each}
+      <button
+        type="button"
+        class:primary={pathTool?.mode === 'erase'}
+        disabled={decorBusy}
+        onclick={() => (pathTool = pathTool?.mode === 'erase' ? null : { mode: 'erase' })}
+        data-testid="path-eraser">Eraser</button
+      >
+      {#if pathTool}
+        <span class="dim tiny">Drag on the map to {pathTool.mode === 'erase' ? 'lift tiles into storage' : 'draw'}; two fingers still zoom.</span>
+      {/if}
+    </div>
     <DecorPanel view={decorQuery.data} {gold} busy={decorBusy} onBuy={buy} onPlace={beginPlacing} />
   {/if}
 </div>
@@ -1195,6 +1329,16 @@
   }
   .map-actions button {
     white-space: nowrap;
+  }
+  .path-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    margin-top: 0.5rem;
+  }
+  .path-tools button {
+    min-height: 2.75rem;
   }
   .map-actions span {
     flex: 1 1 12rem;

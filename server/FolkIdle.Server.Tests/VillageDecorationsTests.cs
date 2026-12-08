@@ -183,6 +183,64 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(20, (await PieceAsync(stone)).X);
         }
 
+        private async Task<VillageDecorations.PathResult> LayAsync(long playerId, string kind, params (int X, int Y)[] tiles)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            return await VillageDecorations.LayPathAsync(db, playerId, kind, tiles, Now);
+        }
+
+        private async Task<List<VillageDecoration>> PiecesAsync(long playerId)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            return await db.VillageDecorations.AsNoTracking().Where(d => d.PlayerId == playerId).ToListAsync();
+        }
+
+        [Fact]
+        public async Task APathStroke_UsesStoredTilesFirst_BuysTheRest_AndSkipsWhatIsLaid()
+        {
+            const long player = 953_300_006;
+            var dirt = VillageDecorations.KindOf("dirt_path")!;
+            await SeedAsync(player, townHall: 1, gold: 1_000_000);
+            long stored = (await BuyAsync(player, "dirt_path")).PieceId;
+            long goldBefore = await GoldAsync(player);
+
+            var laid = await LayAsync(player, "dirt_path", (0, 0), (1, 0), (2, 0));
+            Assert.Null(laid.Refusal);
+            Assert.Equal(3, laid.Laid);
+            Assert.Equal(dirt.Gold * 2, laid.GoldSpent); // one came from storage
+            Assert.Equal(goldBefore - dirt.Gold * 2, await GoldAsync(player));
+            Assert.Equal(0, (await PieceAsync(stored)).X);
+
+            var again = await LayAsync(player, "dirt_path", (1, 0), (2, 0), (3, 0));
+            Assert.Equal((1, dirt.Gold), (again.Laid, again.GoldSpent)); // only the new tile is paid for
+            Assert.Equal(4, (await PiecesAsync(player)).Count(p => p.X != null));
+        }
+
+        [Fact]
+        public async Task APathStroke_LandsWholeOrNotAtAll()
+        {
+            const long player = 953_300_007;
+            await SeedAsync(player, townHall: 3, gold: 1_000_000);
+            var (hx, hy) = VillageLayout.DefaultOf(VillageManagementEngine.TownHallBuildingId);
+            long gold = await GoldAsync(player);
+
+            Assert.Equal("on_building", (await LayAsync(player, "dirt_path", (0, 1), (hx, hy))).Refusal);
+            Assert.Equal("not_path", (await LayAsync(player, "birch", (0, 1))).Refusal);
+            Assert.Equal("empty", (await LayAsync(player, "dirt_path")).Refusal);
+            var tooLong = Enumerable.Range(0, VillageDecorations.MaxStrokeTiles + 1).Select(i => (i % 24, i / 24)).ToArray();
+            Assert.Equal("too_long", (await LayAsync(player, "dirt_path", tooLong)).Refusal);
+            Assert.Empty(await PiecesAsync(player));
+            Assert.Equal(gold, await GoldAsync(player));
+
+            // A stone tile cannot go where a dirt tile lies; the eraser lifts it into storage first.
+            Assert.Null((await LayAsync(player, "dirt_path", (0, 1))).Refusal);
+            Assert.Equal("overlap", (await LayAsync(player, "stone_path", (0, 1))).Refusal);
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+                Assert.Equal(1, await VillageDecorations.LiftPathAsync(db, player, new[] { (0, 1), (5, 5) }));
+            Assert.Null((await LayAsync(player, "stone_path", (0, 1))).Refusal);
+            Assert.Contains(await PiecesAsync(player), p => p.Kind == "dirt_path" && p.X == null);
+        }
+
         [Fact]
         public async Task Settle_ReadsAPieceInsideABuildingAsStored()
         {
