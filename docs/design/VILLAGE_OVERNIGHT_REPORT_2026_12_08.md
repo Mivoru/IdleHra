@@ -46,20 +46,22 @@ or queue latency was measured on the defective path - see A-E status.
 | `npm run build` | PASSED. Pixi chunk 323 KB (lazy, Village only), Village chunk 48 KB; `public/village` 1.1 MB in total, of which the map loads one stage per building plus the forest |
 | `npm run check:village-map` (tap, drag-is-pan, pan without page scroll, pinch, drag-to-place, snap-back, restore) | PASSED, 11/11 |
 | Server `VillageBuilders*` tests (dev worktree build) | PASSED, 32/32, including the new login-settle test |
-| `npm run check:touch` | FAILED BEFORE REACHING THE VILLAGE: the screen list (`scripts/screens.mjs`, unchanged on this branch) names a "Nav" destination the nav bar does not show on the dev fixture; the script times out there. Not caused by this work. Village touch targets measured separately - see below. |
-| `npm run check:overlap` | INCONCLUSIVE: at 1500 px every screen including Village ran with no overlap; at 390 px the harness could not navigate after the same "Nav" failure and skipped 19 screens, Village among them. Not caused by this work. |
+| `npm run check:touch` | PASSED on the morning re-run (Village ok). The overnight run failed at "Nav" because the dev server was started by hand without `FOLKIDLE_NAV=on` (which `run-dev.ps1` sets), so the menu had no Nav entry - an environment mistake, not a harness defect. |
+| `npm run check:overlap` | PASSED on the morning re-run with `FOLKIDLE_NAV=on`: 0 overlapping control pairs at 1500 px and 390 px, Village included. |
 | Village touch targets at 390 px (separate script) | PASSED: Arrange 77x44, Save 58x44, Cancel 69x44, every Upgrade 104x44; canvas 346x280; no horizontal overflow (scrollWidth 390) |
 | `npm run check:perf` | PASSED (within budget on every screen), but Village was the busiest screen: 51 long tasks, longest 290 ms, 37% busy. Investigated - see "Second defect" below. Re-measurement afterwards is not trustworthy: the five A-E servers load the machine, and the same mode gave 12% on one run and 66% on the next. |
 | Full server suite, `npm run exercise` | SKIPPED: not run tonight; the visual work does not touch the simulation, and the one server change is covered by its targeted tests. Run both before merging. |
 | Visual check in the map | Done at 1366 px, 1600 px, zoomed, arrange mode, construction, 390 px mobile (screenshots below). |
 
-### Second defect: the burst played on every opening
+### Correction: the burst guard (`8f5da09f`) fixed a rarer case than claimed
 
-The level-up burst triggered for all nine buildings each time the Village opened, because the
-map's levels are `{}` until the first snapshot and an unseen building counted as level 0.
-Fixed in `8f5da09f` (only a building whose level was already known can rise). Measured before
-the fix, 4x CPU throttle, first 12 s on the screen: 55% busy with motion against 10% with
-reduced motion. A clean after-measurement needs an idle machine.
+Overnight I concluded that the completion burst played on all nine buildings every time the
+Village opened, and quoted 55% busy in the first 12 s as evidence. A check written the next
+morning (`6c8b6795`: the map counts bursts in `data-bursts`, `check:village-map` asserts 0 on
+opening and reopening) still passed with the old condition put back, on a normal opening and
+after a page reload: the snapshot is already loaded when the map mounts. The guard stays
+correct for a mount without a snapshot, but the "every opening" claim was wrong, and the 55%
+was load and noise from the five measurement servers, not the burst.
 
 ## Gemini cost
 
@@ -97,7 +99,8 @@ All in `docs/design/screenshots/village/`:
 - `03c31891` feat(village): painted art for all nine map buildings and the forest
 - `0aa9b923` feat(village): surroundings, construction and life on the village map
 - `b49c7a49` test(village): asset validation and map previews
-- `8f5da09f` fix(village): no level-up burst on every opening of the map
+- `8f5da09f` fix(village): no level-up burst on every opening of the map (diagnosis corrected in `6c8b6795`)
+- `6c8b6795` test(village): count completion bursts; correct the 8f5da09f diagnosis
 - docs commit with this report
 
 ## Open for the owner
@@ -105,6 +108,5 @@ All in `docs/design/screenshots/village/`:
 - Look at the contact sheet and the map. The art is AI-painted and was reviewed only by me.
 - Builder characters, a painted scaffolding set and more ambient life are not built.
 - Run the full server suite and `npm run exercise` before merging.
-- `check:touch` and `check:overlap` (390 px) break on the "Nav" screen entry for the dev fixture - separate from this work.
-- Re-run `npm run check:perf` on an idle machine to confirm the Village after `8f5da09f`.
+- Re-run `npm run check:perf` on an idle machine (no measurement servers) for a clean Village figure.
 - At the fit-to-screen zoom only about four labels fit; the rest appear on zooming in.
