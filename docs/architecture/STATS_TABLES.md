@@ -174,13 +174,20 @@ Base value and growth per item tier, in tenths of a percent as stored.
 
 | Pet | Source | Bonuses |
 |---|---|---|
+| Badnjak Sprite | Shop | +5% GatherSpeed |
 | Black Cat | Shop | +5% DropChance |
 | Ghostie | Shop | +5% Xp |
+| Holly Hound | Shop | +5% Damage |
+| Koleda Goat | Shop | +5% Gold |
 | Pixie | Shop | +5% Gold |
 | Skeleton Dog | Shop | +5% GatherSpeed |
+| Turoň Calf | Shop | +5% MaxHp |
 | Wolf Pup | Shop | +5% CritDamage |
+| Wren King | Shop | +5% DropChance |
+| Mari Lwyd | RareDrop | +8% Xp, +8% GatherYield |
 | Witch | RareDrop | +8% WorldBossDamage, +8% DropChance |
 | Mini Vampire | Boss | +10% Damage, +10% WorldBossDamage |
+| Rimeclaw | Boss | +10% WorldBossDamage, +10% CritDamage |
 | Bäckahäst | Monster | +8% WorldBossDamage |
 | Cait Sídhe | Monster | +8% CritDamage |
 | Cú Sídhe | Monster | +8% Damage |

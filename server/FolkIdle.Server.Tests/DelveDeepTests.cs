@@ -447,11 +447,17 @@ namespace FolkIdle.Server.Tests
             double bottom = DelveRegistry.SuccessChance(400, DelveRegistry.FloorCount);
             double deep = DelveRegistry.DeepSuccessChance(400, 9);
             Assert.True(deep < bottom);
-            Assert.Equal(deep, descended.View.DoorOdds[0], 10);
+            // Modul: a Deep floor's doors come from THIS WEEK's seed (task 61),
+            // so which door shows itself changes weekly - the test pinned door 0
+            // and went red the week the seed hid it (2026-12-08). Any revealed
+            // door carries the Deep's odds; the fallback reveals at least one.
+            int door = Array.FindIndex(descended.View.DoorOdds, o => o >= 0);
+            Assert.True(door >= 0, "a Deep floor always reveals at least one door");
+            Assert.Equal(deep, descended.View.DoorOdds[door], 10);
 
             // A roll between the two: floor 8's odds would pass it, the Deep's must not.
             var between = new ConstantRandom((deep + bottom) / 2.0);
-            var outcome = await engine.ChooseDoorAsync(playerId, 0, between);
+            var outcome = await engine.ChooseDoorAsync(playerId, door, between);
             Assert.Equal(DelveResult.ChargeLost, outcome.Result);
         }
 
