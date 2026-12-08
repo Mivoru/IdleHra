@@ -133,7 +133,16 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
      Measure first, then redraw only what changed.
    - Acceptance: a video/frame capture of opening Village and of a path
      stroke shows no placeholder and no blank frame.
-2. **Paths and the map edge.**
+2. **Paths and the map edge.** BUILT 2026-12-08 except the art (branch
+   `claude/village-139-paths`): automatic paths and the Town Hall oval are
+   gone; path tiles have a wobbly soft grass edge and an inner shadow, and
+   take a painted fill from `ENV_ART.paths` once it lists a file; the wood
+   runs `FAR` = 20 tiles past the grid and the view's middle stays over the
+   clearing, with a zoom-out floor that keeps the screen inside the wood.
+   **Open: the two textures.** `python tools/village-art/env.py --only
+   path_dirt,path_stone` is written and ready; Gemini answered 429 "monthly
+   spending cap" on 2026-12-08 - the owner raises the cap in AI Studio, then
+   run it and add the two files to `PATH_TEXTURES` in `envArt.ts`.
    - Remove the AUTOMATIC paths: `pathCurves(placements, 9)` drawn when the
      player has none, and the trodden oval before the Town Hall. The owner
      wants no paths he did not lay (they also met buildings at odd angles).

@@ -2804,6 +2804,26 @@
       "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A ring of stones around a crackling autumn harvest bonfire, flames rising from crossed logs, two small carved pumpkin lanterns and a sheaf of wheat beside it, a few fallen orange leaves; a festive gathering fire. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
       "noStyle": true,
       "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "village_env_path_dirt",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "A seamless, tileable top-down texture of a trodden earth footpath for a painted fantasy village game: packed warm brown dirt with faint cart ruts, a few small pebbles and dry grass blades, soft hand-painted brushwork in the palette of the reference image, evenly lit, no strong shadows, no borders, no grass edges, no objects, no perspective - viewed straight from above, filling the whole image edge to edge.",
+      "noStyle": true
+    },
+    {
+      "id": "village_env_path_stone",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/banner_village.webp"
+      ],
+      "aspectRatio": "1:1",
+      "prompt": "A seamless, tileable top-down texture of an old cobblestone village lane for a painted fantasy game: rounded grey and warm-grey cobbles of uneven size, earth and a little moss in the joints, soft hand-painted brushwork in the palette of the reference image, evenly lit, no strong shadows, no borders, no objects, no perspective - viewed straight from above, filling the whole image edge to edge.",
+      "noStyle": true
     }
   ]
 }

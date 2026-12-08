@@ -22,8 +22,17 @@ const decor = (name: string, anchorY = 0.94): DecorArt => ({
   scale: 1,
 });
 
-export const ENV_ART: { grass: string; decor: Record<DecorKind, DecorArt> } = {
+// Modul: PATH TEXTURES (task 139). Seamless top-down fills for the
+// player's path tiles, by decoration kind, painted by
+// tools/village-art/env.py (path_dirt, path_stone). A kind listed here is
+// tiled across its tiles like the grass; a kind not listed (yet) is drawn in
+// its flat colour with the same soft edge. List a file only once it exists -
+// a missing one costs a 404 on every visit.
+const PATH_TEXTURES: Record<string, string> = {};
+
+export const ENV_ART: { grass: string; paths: Record<string, string>; decor: Record<DecorKind, DecorArt> } = {
   grass: '/village/env/grass.webp',
+  paths: PATH_TEXTURES,
   decor: {
     pine: decor('pine'),
     pine_b: decor('pine_b'),

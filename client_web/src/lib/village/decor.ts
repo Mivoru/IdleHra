@@ -1,13 +1,12 @@
 // Modul: THE CLEARING AROUND THE VILLAGE (2026-12-08). Everything here is
-// decoration the server knows nothing about: the forest ring, the stream and
-// the trodden paths. None of it is on the 24x24 grid's tiles that buildings
+// decoration the server knows nothing about: the forest ring and the stream
+// (the automatic paths were removed in task 139 - paths are the player's
+// tiles now). None of it is on the 24x24 grid's tiles that buildings
 // stand on (trees and the stream live OUTSIDE the grid), so decoration can
 // never block a placement or disagree with VillageLayout's validation.
 //
 // The ring is laid out from a fixed seed, so every player sees the same wood
-// and it does not reshuffle between visits; paths are recomputed from the
-// layout, so they follow buildings the player moves.
-import type { Placement } from './iso';
+// and it does not reshuffle between visits.
 
 export type DecorKind = 'pine' | 'pine_b' | 'birch' | 'oak' | 'bush' | 'rock' | 'rock_b' | 'stump';
 
@@ -34,6 +33,11 @@ export function mulberry32(seed: number): () => number {
 
 /** How far the wood reaches past the grid's edge, in tiles. */
 export const RING = 7;
+// Modul: THE WOOD GOES ON (task 139). Past the ring the map kept nothing
+// but CSS green, and panning or zooming out showed it. The wood now runs
+// FAR tiles past the grid on every side, thinner in cost than the ring:
+// one bigger tree per 2x2 cells. VillageMap keeps the view inside it.
+export const FAR = 20;
 
 /**
  * The stream runs along the grid's back-left edge (gx < 0), from the far
@@ -41,7 +45,7 @@ export const RING = 7;
  */
 export function streamPath(grid: number): { gx: number; gy: number }[] {
   const points: { gx: number; gy: number }[] = [];
-  for (let gy = -RING; gy <= grid + RING; gy += 1) {
+  for (let gy = -FAR; gy <= grid + FAR; gy += 1) {
     points.push({ gx: -3.2 + Math.sin(gy * 0.45) * 0.7 + Math.sin(gy * 0.13 + 1) * 0.5, gy });
   }
   return points;
@@ -52,7 +56,7 @@ export const STREAM_HALF = 0.75;
 
 function nearStream(grid: number, gx: number, gy: number): boolean {
   const centre = -3.2 + Math.sin(gy * 0.45) * 0.7 + Math.sin(gy * 0.13 + 1) * 0.5;
-  return Math.abs(gx - centre) < STREAM_HALF + 0.6 && gy > -RING - 1 && gy < grid + RING + 1;
+  return Math.abs(gx - centre) < STREAM_HALF + 0.6 && gy > -FAR - 1 && gy < grid + FAR + 1;
 }
 
 /**
@@ -82,6 +86,22 @@ export function decorLayout(grid: number, seed = 20261208): Decor[] {
       out.push({ kind, gx: jx, gy: jy, scale: 0.8 + rand() * 0.4, flip: rand() < 0.5 });
     }
   }
+  // The deep wood, past the ring: a tree per 2x2 cells, larger, no undergrowth.
+  // A second generator, so adding it left the ring's own layout unchanged.
+  const deep = mulberry32(seed + 1);
+  for (let gx = -FAR; gx < grid + FAR; gx += 2) {
+    for (let gy = -FAR; gy < grid + FAR; gy += 2) {
+      const past = Math.max(-gx, -gy, gx - grid + 1, gy - grid + 1);
+      if (past <= RING) continue;
+      if (deep() > 0.85) continue;
+      const jx = gx + 0.3 + deep() * 1.4;
+      const jy = gy + 0.3 + deep() * 1.4;
+      if (nearStream(grid, jx, jy)) continue;
+      const roll = deep();
+      const kind: DecorKind = roll < 0.45 ? 'pine' : roll < 0.75 ? 'pine_b' : roll < 0.92 ? 'oak' : 'birch';
+      out.push({ kind, gx: jx, gy: jy, scale: 1.05 + deep() * 0.4, flip: deep() < 0.5 });
+    }
+  }
   return out;
 }
 
@@ -99,35 +119,4 @@ export function splitByDepth(grid: number, decor: Decor[]): { back: Decor[]; fro
   back.sort((a, b) => depth(a) - depth(b));
   front.sort((a, b) => depth(a) - depth(b));
   return { back, front };
-}
-
-/**
- * Trodden paths from every building's door to the Town Hall's: a gentle curve
- * in grid space. Doors face +y (the lower left of the screen), where the
- * painted buildings have theirs.
- */
-export function pathCurves(placements: Placement[], townHallId: number): { gx: number; gy: number }[][] {
-  const hall = placements.find((p) => p.BuildingId === townHallId);
-  if (!hall) return [];
-  const door = (p: Placement) => ({ gx: p.X + p.Size / 2, gy: Math.min(p.Y + p.Size + 0.4, 23.8) });
-  const target = door(hall);
-  const curves: { gx: number; gy: number }[][] = [];
-  for (const p of placements) {
-    if (p.BuildingId === townHallId) continue;
-    const from = door(p);
-    // Bend through a point pushed off the straight line, so paths look walked, not ruled.
-    const mx = (from.gx + target.gx) / 2 + (target.gy - from.gy) * 0.15;
-    const my = (from.gy + target.gy) / 2 - (target.gx - from.gx) * 0.15;
-    const curve: { gx: number; gy: number }[] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      const u = 1 - t;
-      curve.push({
-        gx: u * u * from.gx + 2 * u * t * mx + t * t * target.gx,
-        gy: u * u * from.gy + 2 * u * t * my + t * t * target.gy,
-      });
-    }
-    curves.push(curve);
-  }
-  return curves;
 }
