@@ -1,5 +1,7 @@
 <script lang="ts">
-  // The seasonal event's screen (Samhain first): the shop, and the story.
+  // The seasonal event's screen: the shop, the boss, and the story. Names and
+  // pictures are the server's answer; the story is the event's prose
+  // (eventContent.ts).
   // Reached from the header's EventChip, never from the menu.
   //
   // Every word and number about the event is the server's answer (GET
@@ -7,10 +9,12 @@
   // balance is the wire's EventCurrency, so it moves while the screen is open.
   // A purchase is the BuyEventShopItem command; its answer is a command result,
   // which invalidates every query, so Owned flips by itself.
+  import EventGift from '../lib/ui/EventGift.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { buyEventShopItem } from '../lib/net/commands';
   import { chancePct, EVENT_PHASE, EVENT_SHOP_KIND, fetchSeasonalEvent, oneIn, seasonalEventKeys, type EventShopEntry } from '../lib/net/seasonalEvent';
   import { connectionStatus, playerState, pushLocalNotice } from '../lib/stores/game';
+  import { loreFor } from '../lib/ui/eventContent';
   import { spriteUrl } from '../lib/ui/spriteUrl';
   import { formatExact } from '../lib/ui/format';
   import ChipGroup from '../lib/ui/ChipGroup.svelte';
@@ -90,8 +94,15 @@
   {:else if !ev}
     <p class="dim">No event is running right now.</p>
   {:else}
+    {@const banner = loreFor(ev.Key).banner}
+    {#if banner}
+      <img class="event-banner" src={spriteUrl(banner)} alt="" decoding="async" />
+    {/if}
+    {#if ev.Gift}
+      <EventGift gift={ev.Gift} currencyName={ev.CurrencyName} currencyArt={ev.CurrencyArt} />
+    {/if}
     <header class="event-head">
-      <img class="currency" src={spriteUrl('Events/samhain/currency/pumpkin.webp')} alt="" decoding="async" />
+      {#if ev.CurrencyArt}<img class="currency" src={spriteUrl(ev.CurrencyArt)} alt="" decoding="async" />{/if}
       <div>
         <h2>{ev.Name}</h2>
         {#if ev.Phase === EVENT_PHASE.Live}
@@ -196,20 +207,15 @@
     {:else if tab === 'boss'}
       <SeasonalBossPanel />
     {:else}
+      {@const lore = loreFor(ev.Key)}
       <article class="story">
-        <img src={spriteUrl('Events/samhain/boss/cailleach.webp')} alt="The Cailleach" loading="lazy" decoding="async" />
+        {#if ev.BossArt}<img src={spriteUrl(ev.BossArt)} alt={ev.BossName} loading="lazy" decoding="async" />{/if}
         <div>
-          <h3>The Cailleach</h3>
-          <p>
-            The Old Wife. Goddess of the cold and the winds, the Veiled One, Queen of Winter. At Samhain she comes down
-            from the mountains, and from then until Beltaine the land is hers to govern - how long the winter lasts,
-            and how hard it bites.
-          </p>
-          <p>
-            This year she is angry. The people call her festival <em>Halloween</em> now, and they have forgotten whose
-            night it is. So she means to stay: to hold the valley in a winter that never breaks.
-          </p>
-          <p class="dim">Gather pumpkins while the fires still burn. She is coming.</p>
+          <h3>{ev.BossName || ev.Name}</h3>
+          {#each lore.story as paragraph, i (i)}
+            <p>{paragraph}</p>
+          {/each}
+          {#if lore.storyClosing}<p class="dim">{lore.storyClosing}</p>{/if}
         </div>
       </article>
     {/if}
@@ -217,6 +223,20 @@
 </section>
 
 <style>
+  /* The event's painted banner (Yule's hearth): a wide strip, cropped to the
+     fire, above the header. Decorative, so alt is empty. */
+  .event-banner {
+    display: block;
+    width: 100%;
+    aspect-ratio: 21 / 6;
+    /* A strip, not a poster: on a wide desk 21:6 alone is ~380px tall. */
+    max-height: 13rem;
+    object-fit: cover;
+    object-position: 40% 60%;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+
   .event-screen {
     display: grid;
     gap: 0.9rem;

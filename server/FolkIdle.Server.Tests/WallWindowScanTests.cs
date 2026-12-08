@@ -99,7 +99,7 @@ namespace FolkIdle.Server.Tests
             var wallGear = new ReferenceLoadout(BossGearBenchmark.ReferenceLevelForRegion(5), 5,
                 BossFirstClearRules.RequiredQualityTierFor(5), BossFirstClearRules.RequiredAffixRarityFor(5));
             var bestGear = new ReferenceLoadout(100, 5, RarityTier.Transcendent, AffixRarity.Legendary);
-            var six = SeasonalBossRegistry.Find(6)!.Modifiers;
+            var six = SeasonalBossRegistry.TopTierModifiers;
             foreach (int attackPct in new[] { six.AttackPct - 5, six.AttackPct, six.AttackPct + 5 })
             {
                 var mods = six with { AttackPct = attackPct };
@@ -140,7 +140,7 @@ namespace FolkIdle.Server.Tests
             var wallGear = new ReferenceLoadout(BossGearBenchmark.ReferenceLevelForRegion(5), 5,
                 BossFirstClearRules.RequiredQualityTierFor(5), BossFirstClearRules.RequiredAffixRarityFor(5));
             var bestGear = new ReferenceLoadout(100, 5, RarityTier.Transcendent, AffixRarity.Legendary);
-            var six = SeasonalBossRegistry.Find(6)!.Modifiers;
+            var six = SeasonalBossRegistry.TopTierModifiers;
 
             var table = new StringBuilder();
             table.AppendLine(FormattableString.Invariant($"tier 6 today: AttackPct {six.AttackPct}, BossHpPct {six.BossHpPct}"));

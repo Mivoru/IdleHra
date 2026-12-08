@@ -81,9 +81,10 @@
 {:else if tiers.length > 0}
   <h3 id="cailleach">The seasonal boss</h3>
   <p class="dim small">
-    Samhain's boss is <strong>The Cailleach</strong>, fought from the event screen's Boss tab or the World Boss screen.
-    She has six tiers: tier N is as strong as region N's boss was the first time you met it, so a tier opens once you
-    have beaten that region's boss, and tier VI is harder still. Fight opens her own window, and one fight is one
+    Each event has its own boss - this one is <strong>{boss.data?.Name || 'the seasonal boss'}</strong> - fought from
+    the event screen's Boss tab or the World Boss screen. It has six tiers: tier N is as strong as region N's boss was
+    the first time you met it, so a tier opens once you have beaten that region's boss, and tier VI is harder still.
+    Fight opens its own window, and one fight is one
     attempt - win or die, your character then goes back to the work it was doing. Attempts are unlimited, but only the
     <strong>first</strong> clear of a tier pays; diamonds, gold and titles arrive by mail.
   </p>

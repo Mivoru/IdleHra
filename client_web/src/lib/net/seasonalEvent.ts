@@ -1,11 +1,11 @@
-// The seasonal event (Samhain first): REST for the reading, the
+// The seasonal event (Samhain, then Yule): REST for the reading, the
 // BuyEventShopItem command (commands.ts) for the buying.
 //
 // Modul: THE CLIENT KEEPS NO COPY OF THE EVENT. Its dates, rates, prices and
 // shop are SeasonalEventRegistry's; this file only types the answer. A shop
 // entry is bought by its `Index` in THIS answer, with the answer's event id
 // beside it, so a page left open across a rollover cannot buy the wrong thing.
-import { authedGet } from './auth';
+import { AuthError, authedGet, authedPost } from './auth';
 
 /**
  * A drop chance as a percentage, to two significant figures: 0.025 is "2.5%",
@@ -73,7 +73,58 @@ export interface SeasonalEvent {
   /** The seasonal boss's pet, paid on the first clear of BossPetTier. */
   BossPet: EventPet | null;
   BossPetTier: number;
+  /** Sprite paths under /sprites/, and the boss's name - the server's. */
+  CurrencyArt: string;
+  BossName: string;
+  BossArt: string;
+  /** The event's present (Yule's Christmas Eve gift), or null. */
+  Gift: EventGift | null;
   Shop: EventShopEntry[];
+}
+
+/** A present: what it holds, its window, and whether this account opened it. */
+export interface EventGift {
+  OpensUtc: number;
+  ClosesUtc: number;
+  /** Can be opened right now (inside the window, or a dev-forced event). */
+  Open: boolean;
+  Opened: boolean;
+  Diamonds: number;
+  LootChest: string;
+  WardrobeChest: string;
+  Currency: number;
+  TicketsPerGate: number;
+  /** The present holds ONE of these, at random. */
+  Avatars: { Id: string; Name: string; Art: string }[];
+}
+
+export interface EventGiftOpened {
+  Outcome: 'Ok' | 'AlreadyOpened' | 'Closed' | 'PlayerNotFound' | 'NoSession';
+  AvatarId: string;
+  AvatarName: string;
+  AvatarArt: string;
+  Diamonds: number;
+  LootChest: string;
+  WardrobeChest: string;
+  Currency: number;
+  TicketsGranted: number;
+}
+
+/**
+ * Opens the present. The server answers 409 for "already opened" and for "no
+ * live session" and 404 for a closed window; each comes back as an Outcome
+ * rather than a throw, so the window can say what happened.
+ */
+export async function openEventGift(): Promise<EventGiftOpened> {
+  try {
+    return (await authedPost<EventGiftOpened>('/api/v1/event/gift', {}))!;
+  } catch (error) {
+    if (error instanceof AuthError && (error.status === 409 || error.status === 404)) {
+      const empty = { AvatarId: '', AvatarName: '', AvatarArt: '', Diamonds: 0, LootChest: '', WardrobeChest: '', Currency: 0, TicketsGranted: 0 };
+      return { ...empty, Outcome: error.status === 404 ? 'Closed' : 'AlreadyOpened' };
+    }
+    throw error;
+  }
 }
 
 export const seasonalEventKeys = { all: ['seasonalEvent'] as const };
@@ -83,7 +134,15 @@ export async function fetchSeasonalEvent(): Promise<SeasonalEvent | null> {
   return answer.Event;
 }
 
-/** The theme key a wire event id wears. Ids are SeasonalEventRegistry's. */
+/**
+ * Event id -> key, as SeasonalEventRegistry declares them. The wire carries
+ * only SeasonalEventId, and the theme must go up before any REST answer, so
+ * this one map is unavoidable; serverMirrors.test.ts reads the registry and
+ * fails if the two ever differ.
+ */
+export const EVENT_KEYS: Readonly<Record<number, string>> = { 1: 'samhain', 2: 'yule' };
+
+/** The theme key a wire event id wears. */
 export function eventThemeKey(eventId: number): string | null {
-  return eventId === 1 ? 'samhain' : null;
+  return EVENT_KEYS[eventId] ?? null;
 }

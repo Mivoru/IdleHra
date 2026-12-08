@@ -29,6 +29,7 @@ namespace FolkIdle.Server.Engine
         public const string Achievement = "achievement";
         public const string Lifetime = "lifetime_deed";
         public const string LoginReward = "login";
+        public const string SeasonalGift = "seasonal_gift";
         public const string Chronicle = "chronicle";
         public const string ChroniclePass = "chronicle_pass";
         public const string QuestReward = "quest";

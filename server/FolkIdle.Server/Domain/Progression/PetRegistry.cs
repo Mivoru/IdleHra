@@ -146,11 +146,11 @@ namespace FolkIdle.Server.Domain.Progression
 
         public static readonly IReadOnlyList<PetDefinition> All = new[]
         {
-            Shop("ghostie", "Ghostie", PetStat.Xp),
-            Shop("pixie", "Pixie", PetStat.Gold),
-            Shop("skeleton_dog", "Skeleton Dog", PetStat.GatherSpeed),
-            Shop("black_cat", "Black Cat", PetStat.DropChance),
-            Shop("wolf_pup", "Wolf Pup", PetStat.CritDamage),
+            Samhain("ghostie", "Ghostie", PetStat.Xp),
+            Samhain("pixie", "Pixie", PetStat.Gold),
+            Samhain("skeleton_dog", "Skeleton Dog", PetStat.GatherSpeed),
+            Samhain("black_cat", "Black Cat", PetStat.DropChance),
+            Samhain("wolf_pup", "Wolf Pup", PetStat.CritDamage),
             new PetDefinition("pet_witch", "Witch", PetSource.RareDrop, SeasonalEventRegistry.SamhainId,
                 "Events/samhain/pets/witch.webp",
                 new[] { new PetBonus(PetStat.WorldBossDamage, RarePetPct), new PetBonus(PetStat.DropChance, RarePetPct) }),
@@ -159,6 +159,22 @@ namespace FolkIdle.Server.Domain.Progression
             new PetDefinition("pet_mini_vampire", "Mini Vampire", PetSource.Boss, SeasonalEventRegistry.SamhainId,
                 "Events/samhain/pets/mini_vampire.webp",
                 new[] { new PetBonus(PetStat.Damage, BossPetPct), new PetBonus(PetStat.WorldBossDamage, BossPetPct) }),
+
+            // Yule (owner, 2026-12-08): five shop pets at +5% to one stat, the
+            // Mari Lwyd as the rare drop and Rimeclaw as Karachun's tier-6 pet -
+            // the same three strengths as Samhain's, so PowerCeilingTests'
+            // per-character lever does not move.
+            Yule("badnjak_sprite", "Badnjak Sprite", PetStat.GatherSpeed),
+            Yule("turon_calf", "Turoň Calf", PetStat.MaxHp),
+            Yule("wren_king", "Wren King", PetStat.DropChance),
+            Yule("koleda_goat", "Koleda Goat", PetStat.Gold),
+            Yule("holly_hound", "Holly Hound", PetStat.Damage),
+            new PetDefinition("pet_mari_lwyd", "Mari Lwyd", PetSource.RareDrop, SeasonalEventRegistry.YuleId,
+                "Events/yule/pets/mari_lwyd.webp",
+                new[] { new PetBonus(PetStat.Xp, RarePetPct), new PetBonus(PetStat.GatherYield, RarePetPct) }),
+            new PetDefinition("pet_rimeclaw", "Rimeclaw", PetSource.Boss, SeasonalEventRegistry.YuleId,
+                "Events/yule/pets/rimeclaw.webp",
+                new[] { new PetBonus(PetStat.WorldBossDamage, BossPetPct), new PetBonus(PetStat.CritDamage, BossPetPct) }),
 
             // Owner, 2026-10-10: ten monster pets, the stat each one carries
             // agreed with the owner. Ids are stable strings - never positions.
@@ -238,9 +254,15 @@ namespace FolkIdle.Server.Domain.Progression
             return found;
         }
 
-        private static PetDefinition Shop(string slug, string name, PetStat stat)
-            => new("pet_" + slug, name, PetSource.Shop, SeasonalEventRegistry.SamhainId,
-                   "Events/samhain/pets/" + slug + ".webp", new[] { new PetBonus(stat, ShopPetPct) });
+        private static PetDefinition Samhain(string slug, string name, PetStat stat)
+            => Shop(SeasonalEventRegistry.SamhainId, "samhain", slug, name, stat);
+
+        private static PetDefinition Yule(string slug, string name, PetStat stat)
+            => Shop(SeasonalEventRegistry.YuleId, "yule", slug, name, stat);
+
+        private static PetDefinition Shop(int eventId, string eventKey, string slug, string name, PetStat stat)
+            => new("pet_" + slug, name, PetSource.Shop, eventId,
+                   $"Events/{eventKey}/pets/{slug}.webp", new[] { new PetBonus(stat, ShopPetPct) });
 
         private static readonly Dictionary<string, PetDefinition> ById = All.ToDictionary(p => p.Id, StringComparer.Ordinal);
 

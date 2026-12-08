@@ -40,6 +40,7 @@
   import ItemIdPicker from '../lib/ui/ItemIdPicker.svelte';
   import SettingsFold from '../lib/ui/SettingsFold.svelte';
   import { schemeChoice, seasonalLook, setSchemeChoice, setSeasonalLook } from '../lib/ui/appearance';
+  import { devThemeOverride, devThemeUnlocked, setDevThemeOverride, type DevThemeOverride } from '../lib/ui/eventTheme';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
 
@@ -53,7 +54,7 @@
   //
   // Every key is present from the start, because `bind:open` onto an
   // undefined property of a prop with a fallback throws at runtime.
-  const PANEL_KEYS = ['appearance', 'language', 'sound', 'notify', 'gameplay', 'access', 'tutorial', 'support', 'dev'] as const;
+  const PANEL_KEYS = ['appearance', 'language', 'sound', 'notify', 'gameplay', 'access', 'tutorial', 'support', 'devTheme', 'dev'] as const;
   type PanelKey = (typeof PANEL_KEYS)[number];
   const OPEN_PANELS_KEY = 'folkidle.settings.openPanels';
 
@@ -270,6 +271,8 @@
   }));
 
   const isAdmin = $derived(adminQuery.data?.isAdmin === true);
+  let devTheme = $state<DevThemeOverride>(devThemeOverride());
+  const devThemeVisible = $derived(import.meta.env.DEV || isAdmin || devThemeUnlocked());
   let devProfanity = $state(true);
   $effect(() => {
     if (adminQuery.data !== undefined) {
@@ -475,7 +478,7 @@
         checked={$seasonalLook === 'auto'}
         onchange={(e) => setSeasonalLook(e.currentTarget.checked ? 'auto' : 'off')}
       />
-      Dress the game for a running event (Samhain's pumpkin colours)
+      Dress the game for a running event (its colours and decorations)
     </label>
     <p class="dim small">
       Off keeps the ordinary colours during an event. The event shop and its
@@ -830,6 +833,31 @@
        keys, the 30-key coverage figures, the cue ids and the session numbers
        were all on the player's page; they help the person building the game
        and mean nothing to the person playing it. -->
+  {#if devThemeVisible}
+    <!-- The theme override (eventTheme.ts): dev builds, admins, or a session
+         opened with ?devTheme=. Colour only; the event itself is the wire's. -->
+    <SettingsFold id="devTheme" title="Developer: event theme" bind:open={panels.devTheme}>
+      <p class="dim small">
+        Wear an event's look on this device whatever the server says - for fixing the theme out of season.
+        Only the colours and decorations change.
+      </p>
+      <div class="radio-row" role="radiogroup" aria-label="Event theme override">
+        {#each [['', 'Follow the server'], ['yule', 'Yule'], ['samhain', 'Samhain'], ['off', 'No event']] as [value, label] (value)}
+          <label class="check">
+            <input
+              type="radio"
+              name="dev-theme"
+              data-testid={`settings-dev-theme-${value || 'server'}`}
+              checked={(devTheme ?? '') === value}
+              onchange={() => { setDevThemeOverride((value || null) as DevThemeOverride); devTheme = devThemeOverride(); }}
+            />
+            {label}
+          </label>
+        {/each}
+      </div>
+    </SettingsFold>
+  {/if}
+
   {#if isAdmin}
     <SettingsFold id="dev" title="Developer (admin only)" bind:open={panels.dev}>
       <p class="dim small">These are visible only to admins.</p>

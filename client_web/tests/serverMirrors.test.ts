@@ -1077,3 +1077,26 @@ describe('gold ledger labels', () => {
     expect(all.filter((m) => !income.has(m))).toEqual([]);
   });
 });
+
+// Modul: THE EVENT ID -> KEY MAP (Yule, 2026-12-08). The wire carries only
+// SeasonalEventId and the theme must go up before any REST answer, so
+// seasonalEvent.ts keeps EVENT_KEYS. A key missing or mismatched there would
+// show the wrong (or no) theme, loading art and lore for a whole event.
+import { EVENT_KEYS } from '../src/lib/net/seasonalEvent';
+import { EVENT_LORE } from '../src/lib/ui/eventContent';
+describe('seasonal events mirror SeasonalEventRegistry', () => {
+  it('EVENT_KEYS names every event id with its Key', () => {
+    const registry = read(serverRoot, 'Domain', 'Progression', 'SeasonalEventRegistry.cs');
+    const ids = new Map<string, number>();
+    for (const m of registry.matchAll(/public const int (\w+Id) = (\d+);/g)) ids.set(m[1], Number(m[2]));
+    const pairs: Array<[number, string]> = [];
+    for (const m of registry.matchAll(/Id: (\w+Id),\s*Key: "([a-z_]+)"/g)) {
+      const id = ids.get(m[1]);
+      expect(id, `constant ${m[1]}`).toBeDefined();
+      pairs.push([id!, m[2]]);
+    }
+    expect(pairs.length).toBeGreaterThanOrEqual(2);
+    expect(Object.entries(EVENT_KEYS).map(([id, key]) => [Number(id), key]).sort()).toEqual(pairs.sort());
+    for (const [, key] of pairs) expect(EVENT_LORE[key], `lore for ${key}`).toBeDefined();
+  });
+});

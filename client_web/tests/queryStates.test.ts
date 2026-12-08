@@ -40,7 +40,6 @@ const ALLOWED: Record<string, string> = {
   // Every query here decorates the fight list - hunting estimates (deliberately
   // `retry: false`, "a 409 shows nothing"), challenge badges, the ascension
   // ladder, boss-gear progress. Absent means "no badge", not "none exist".
-  'routes/Combat.svelte': 'optional enrichments only',
   // Monuments drawn on the map; a failed fetch draws the bare map.
   'routes/Hub.svelte': 'decoration only',
   // The admin probe is EXPECTED to fail (403) for every non-admin, and the

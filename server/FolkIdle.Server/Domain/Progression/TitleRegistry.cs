@@ -92,6 +92,9 @@ namespace FolkIdle.Server.Domain.Progression
                 // Samhain: The Cailleach's tiers 3 and 6, first clear, by mail.
                 new TitleDefinition(Combat.SeasonalBossRegistry.FrostTitleSlug, "Frost-Touched", 0, "#9fd8ff"),
                 new TitleDefinition(Combat.SeasonalBossRegistry.BreakerTitleSlug, "Breaker of the Long Winter", 0, "#f09a3e"),
+                // Yule: Karachun's tiers 3 and 6, first clear, by mail.
+                new TitleDefinition(Combat.SeasonalBossRegistry.HearthKeeperTitleSlug, "Hearth-Keeper", 0, "#f59e0b"),
+                new TitleDefinition(Combat.SeasonalBossRegistry.WintersEndTitleSlug, "Winter's End", 0, "#7dd3fc"),
 
                 // Task 114: the tenth and last rebirth (RebirthEngine grants it).
                 new TitleDefinition(RebirthTitleSlug, "The Ever-Returning", 0, "#ffd700"),
@@ -174,6 +177,9 @@ namespace FolkIdle.Server.Domain.Progression
                 // The Cailleach's winter.
                 [Combat.SeasonalBossRegistry.FrostTitleSlug] = TitleEffects.Frost,
                 [Combat.SeasonalBossRegistry.BreakerTitleSlug] = TitleEffects.Frost,
+                // Karachun's long night: the hearth glows, the end of winter is frost.
+                [Combat.SeasonalBossRegistry.HearthKeeperTitleSlug] = TitleEffects.Ember,
+                [Combat.SeasonalBossRegistry.WintersEndTitleSlug] = TitleEffects.Frost,
                 // Rebirth's last milestones.
                 [RebirthTitleSlug] = TitleEffects.Gilded,
                 ["rebirth_undying"] = TitleEffects.Abyss,
@@ -225,6 +231,8 @@ namespace FolkIdle.Server.Domain.Progression
                 case "nav_circle5": return "Reach the fifth Circle of Nav";
                 case Combat.SeasonalBossRegistry.FrostTitleSlug: return "Beat the Cailleach's third tier (winter event)";
                 case Combat.SeasonalBossRegistry.BreakerTitleSlug: return "Beat the Cailleach's last tier (winter event)";
+                case Combat.SeasonalBossRegistry.HearthKeeperTitleSlug: return "Beat Karachun's third tier (Yule event)";
+                case Combat.SeasonalBossRegistry.WintersEndTitleSlug: return "Beat Karachun's last tier (Yule event)";
                 case "expedition_100": return "100 expeditions";
             }
             // Numbers come from the lists that pay them, so a retuned milestone
