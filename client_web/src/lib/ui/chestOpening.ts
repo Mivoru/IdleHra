@@ -21,6 +21,7 @@ export const CHEST_BACKGROUND = { landscape: '/chest/bg-pc.jpg', portrait: '/che
  */
 const EVENT_CHEST_BACKGROUNDS: Record<string, { landscape: string; portrait: string }> = {
   samhain: { landscape: '/chest/bg-pc-samhain.jpg', portrait: '/chest/bg-mobile-samhain.jpg' },
+  yule: { landscape: '/chest/bg-pc-yule.jpg', portrait: '/chest/bg-mobile-yule.jpg' },
 };
 
 export function chestBackground(eventKey: string | undefined | null): { landscape: string; portrait: string } {

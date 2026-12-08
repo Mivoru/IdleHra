@@ -5,6 +5,8 @@
 // pet on someone who already has one sends the old one to rest; placing a pet
 // that follows someone else moves it. The server does both in one locked
 // transaction and re-stats every character it touched.
+import { eventThemeKey } from './seasonalEvent';
+import { loreFor } from '../ui/eventContent';
 import { authedGet, authedPost } from './auth';
 
 /** PetSource on the server. */
@@ -76,7 +78,9 @@ export async function markPetSeen(petId: string): Promise<PetAssignAnswer | null
 /** How a pet is found, for the screen. */
 export function petSourceLine(pet: Pet): string {
   if (pet.Source === PET_SOURCE.RareDrop) return 'A rare find - any kill or harvest during the event may bring it.';
-  if (pet.Source === PET_SOURCE.Boss) return 'Follows whoever first breaks The Cailleach’s sixth winter.';
+  // A boss pet belongs to its own event's boss (Mini Vampire: The Cailleach,
+  // Rimeclaw: Karachun), so the line is that event's prose.
+  if (pet.Source === PET_SOURCE.Boss) return loreFor(eventThemeKey(pet.EventId)).bossPetLine;
   if (pet.Source === PET_SOURCE.Monster) return 'Found on any kill, any time - rarely.';
   if (pet.Source === PET_SOURCE.MonsterRare) return 'The rare variant: found on any kill, any time - half as often as the ordinary one, twice the bonus.';
   if (pet.Source === PET_SOURCE.Rebirth) return 'Follows whoever takes the tenth rebirth.';

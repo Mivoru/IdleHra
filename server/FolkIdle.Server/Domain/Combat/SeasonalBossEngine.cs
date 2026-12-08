@@ -31,8 +31,6 @@ namespace FolkIdle.Server.Domain.Combat
     /// </summary>
     public static class SeasonalBossEngine
     {
-        public const string SenderName = "The Cailleach";
-
         public static readonly ConcurrentQueue<SeasonalBossClearNote> Clears = new();
 
         public static async Task SaveClearAsync(IDbContextFactory<FolkIdleDbContext> factory, PlayerSessionRegistry registry, SeasonalBossClearNote note)
@@ -53,8 +51,9 @@ namespace FolkIdle.Server.Domain.Combat
         /// <summary>True when this call recorded the clear (and so paid it).</summary>
         internal static async Task<bool> SaveClearCoreAsync(FolkIdleDbContext db, SeasonalBossClearNote note, DateTime utcNow)
         {
-            var tier = SeasonalBossRegistry.Find(note.Tier);
-            if (tier == null) return false;
+            var boss = SeasonalBossRegistry.BossOf(note.EventId);
+            var tier = boss?.Find(note.Tier);
+            if (boss == null || tier == null) return false;
 
             await using var tx = await db.Database.BeginTransactionAsync();
             int inserted = await db.Database.ExecuteSqlRawAsync(
@@ -75,8 +74,8 @@ namespace FolkIdle.Server.Domain.Combat
                 GoldAttachment = tier.Gold,
                 DiamondAttachment = tier.Diamonds,
                 TitleAttachment = tier.TitleSlug,
-                SenderName = SenderName,
-                MessageText = MessageFor(tier.Tier),
+                SenderName = boss.SenderName,
+                MessageText = boss.LetterFor(tier.Tier),
                 ReceivedTimestamp = GameClock.UtcNowOffset.ToUnixTimeSeconds(),
             });
             await db.SaveChangesAsync();
@@ -89,15 +88,6 @@ namespace FolkIdle.Server.Domain.Combat
             await tx.CommitAsync();
             return true;
         }
-
-        private static string MessageFor(int tier) => tier switch
-        {
-            6 => "You broke my winter. The little vampire is yours now - he never did like the cold. Until next Samhain.",
-            3 => "Frost has touched you, and you did not break. Take this, and remember the cold.",
-            _ => $"You stood against the {Ordinal(tier)} of my winters. It will not be the last.",
-        };
-
-        private static string Ordinal(int n) => n switch { 1 => "first", 2 => "second", 4 => "fourth", 5 => "fifth", _ => n + "th" };
 
         /// <summary>The current event's first-cleared tiers, as the payload's mask.</summary>
         public static async Task<byte> LoadClearedMaskAsync(FolkIdleDbContext db, long playerId, int eventId)
@@ -113,10 +103,12 @@ namespace FolkIdle.Server.Domain.Combat
 
         public static async Task<List<SeasonalBossTierView>> ViewAsync(FolkIdleDbContext db, long playerId, int eventId)
         {
+            var boss = SeasonalBossRegistry.BossOf(eventId);
+            if (boss == null) return new List<SeasonalBossTierView>();
             byte mask = await LoadClearedMaskAsync(db, playerId, eventId);
-            return SeasonalBossRegistry.Tiers.Select(t =>
+            return boss.Tiers.Select(t =>
             {
-                int bossId = SeasonalBossRegistry.BossMonsterIdFor(t.Tier);
+                int bossId = SeasonalBossRegistry.BossMonsterIdFor(t);
                 string bossName = bossId > 0 ? ContentRegistry.GetMonsterName(bossId) : string.Empty;
                 return new SeasonalBossTierView(
                     t.Tier, t.Region, bossId, bossName,

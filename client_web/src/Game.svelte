@@ -1100,6 +1100,11 @@
       </button>
     </header>
 
+    <!-- Yule's snowfall (app.css): two decorative layers, displayed only under
+         data-event='yule', so they cost nothing in any other season. -->
+    <div class="yule-snow far" aria-hidden="true"></div>
+    <div class="yule-snow near" aria-hidden="true"></div>
+
     <!-- A phone's event row (see .event-strip): empty, and hidden, out of season. -->
     <div class="event-strip"><EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled sheet /><PotionTimers onOpen={() => goTo('larder')} /></div>
 

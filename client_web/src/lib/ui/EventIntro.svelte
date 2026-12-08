@@ -18,6 +18,7 @@
   import { guidedStage } from '../stores/guided';
   import { fetchSeasonalEvent, seasonalEventKeys, EVENT_PHASE, EVENT_SHOP_KIND } from '../net/seasonalEvent';
   import { chancePct, eventThemeKey } from '../net/seasonalEvent';
+  import { loreFor, currencyWord, currencyUnit } from './eventContent';
   import { formatExact } from './format';
   import { spriteUrl } from './spriteUrl';
   import Modal from './Modal.svelte';
@@ -62,13 +63,15 @@
   }
 
   const pct = chancePct;
+  const lore = $derived(loreFor(key));
+  const coins = $derived(currencyWord(ev?.CurrencyName));
 </script>
 
 {#if wanted && ev && !event.isError}
   <Modal label={ev.Name} tone="brass" width="34rem" layout="block" onClose={close} dismissOnScrim={false}>
     {#snippet header()}
       <div class="head">
-        <img src={spriteUrl('Events/samhain/currency/pumpkin.webp')} alt="" decoding="async" />
+        {#if ev.CurrencyArt}<img src={spriteUrl(ev.CurrencyArt)} alt="" decoding="async" />{/if}
         <h2>{ev.Name} has begun</h2>
         <button class="close" aria-label="Close" onclick={close}>&times;</button>
       </div>
@@ -82,36 +85,40 @@
 
     <div class="body" data-testid="event-intro">
       <p class="lead">
-        The old festival of the turning year - and The Cailleach, the Queen of Winter, is angry that the valley now calls
-        it Halloween. Until <strong>{ends}</strong>:
+        {lore.introLead} Until <strong>{ends}</strong>:
       </p>
 
-      <h3>Pumpkins</h3>
+      <h3>{ev.CurrencyName}</h3>
       <p>
-        Every kill has a {pct(ev.KillChance)} chance of a pumpkin and every harvest {pct(ev.GatherChance)}, while you
-        play and while you are away. Your pumpkins are the button beside your gold - <em>Event shop</em> - and on a phone
-        the row under the header.
+        Every kill has a {pct(ev.KillChance)} chance of one of your {coins} and every harvest {pct(ev.GatherChance)},
+        while you play and while you are away. Your {coins} are the button beside your gold - <em>Event shop</em> - and
+        on a phone the row under the header.
       </p>
 
       <h3>The event shop</h3>
       <p>
-        <strong>Avatars</strong> ({formatExact(avatarPrice)} pumpkins) - a Samhain face for your profile, worn from the
-        Wardrobe. <strong>Pets</strong> ({formatExact(petPrice)} pumpkins) - each follows one character and gives it a
+        <strong>Avatars</strong> ({formatExact(avatarPrice)} {coins}) - {lore.avatarFlavour} for your profile, worn from
+        the Wardrobe. <strong>Pets</strong> ({formatExact(petPrice)} {coins}) - each follows one character and gives it a
         bonus; give it one on the <em>Character</em> screen, under Gear. Pets stay yours after the event.
       </p>
 
-      <h3>A rare companion</h3>
-      <p>Any pumpkin you find may bring the Witch with it. You will know when she comes.</p>
+      {#if ev.RarePet}
+        <h3>A rare companion</h3>
+        <p>{lore.rareTeaser.replace('{unit}', currencyUnit(ev.CurrencyName)).replace('{pet}', ev.RarePet.Name)}</p>
+      {/if}
 
-      <h3>The Cailleach</h3>
-      <p>
-        She waits on the <em>World Boss</em> screen (and under the event's Boss tab): six winters, each as hard as a
-        region's boss the first time you met it, the sixth harder than anything in the valley. The first fall of each
-        winter pays diamonds, gold, pumpkins and titles - and the sixth, the Mini Vampire. Try as often as you like.
-      </p>
+      {#if ev.BossName}
+        <h3>{ev.BossName}</h3>
+        <p>
+          The event's boss waits on the <em>World Boss</em> screen (and under the event's Boss tab): six
+          {lore.tierWord}s, each as hard as a region's boss the first time you met it, the sixth harder than anything in
+          the valley. The first fall of each {lore.tierWord} pays diamonds, gold, {coins} and titles{#if ev.BossPet}
+            - and the sixth, the {ev.BossPet.Name}{/if}. Try as often as you like.
+        </p>
+      {/if}
 
       <p class="dim tiny">
-        When the event ends the shop stays open three more days; pumpkins left after that are gone.
+        When the event ends the shop stays open three more days; {coins} left after that are gone.
       </p>
     </div>
   </Modal>

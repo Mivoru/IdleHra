@@ -27,7 +27,7 @@ namespace FolkIdle.Server.Domain.Combat
             long now = GameClock.UtcNowOffset.ToUnixTimeSeconds();
 
             var code = SeasonalBossRegistry.Validate(in currentPayload, tier, eventId, now);
-            int bossId = SeasonalBossRegistry.BossMonsterIdFor(tier);
+            int bossId = SeasonalBossRegistry.BossMonsterIdFor(eventId, tier);
             // One fighter per account (2026-10-08): the attempt is slot 1's.
             if (code == CommandResultCode.Success
                 && CharacterSlotEngine.IsKindOfWorkTakenByParkedSlot(in currentPayload, bossId))

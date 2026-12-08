@@ -301,8 +301,8 @@ namespace FolkIdle.Server.Domain.Combat
             tier = null!;
             if (payload.SeasonalBossTier == 0) return false;
             if (payload.Slot1_CharacterId != payload.SeasonalBossCharacterId) return false;
-            var def = SeasonalBossRegistry.Find(payload.SeasonalBossTier);
-            if (def == null || payload.CurrentMonsterId != SeasonalBossRegistry.BossMonsterIdFor(def.Tier)) return false;
+            var def = SeasonalBossRegistry.FightTier(payload.SeasonalBossTier);
+            if (def == null || payload.CurrentMonsterId != SeasonalBossRegistry.BossMonsterIdFor(def)) return false;
             tier = def;
             return true;
         }
@@ -310,7 +310,7 @@ namespace FolkIdle.Server.Domain.Combat
         /// <summary>The defeated mask the FIGHT reads: a seasonal tier puts its boss back at the wall.</summary>
         private static byte FightBossMask(in TickStatePayload payload)
             => TryGetSeasonalBoss(in payload, out var tier)
-                ? SeasonalBossRegistry.WallMaskFor(payload.DefeatedRegionBossMask, tier.Tier)
+                ? SeasonalBossRegistry.WallMaskFor(payload.DefeatedRegionBossMask, tier)
                 : payload.DefeatedRegionBossMask;
 
         private static void ArmThundererIfBoss(ref TickStatePayload payload)
@@ -806,10 +806,12 @@ namespace FolkIdle.Server.Domain.Combat
                     {
                         long nowSeconds = GameClock.UtcNowOffset.ToUnixTimeSeconds();
                         var (seasonalEvent, _) = Domain.Progression.SeasonalEventRegistry.Current(nowSeconds);
-                        if (seasonalEvent != null)
+                        // The pay is the event's own tier (see FightLadder).
+                        var paidTier = seasonalEvent?.Boss?.Find(wonTier.Tier);
+                        if (seasonalEvent != null && paidTier != null)
                         {
                             payload.SeasonalBossClearedMask = SeasonalBossRegistry.WithCleared(payload.SeasonalBossClearedMask, wonTier.Tier);
-                            Domain.Progression.SeasonalEventEarning.Grant(ref payload, wonTier.Currency, nowSeconds);
+                            Domain.Progression.SeasonalEventEarning.Grant(ref payload, paidTier.Currency, nowSeconds);
                             var clearNote = new SeasonalBossClearNote(payload.PlayerId, seasonalEvent.Id, wonTier.Tier);
                             if (simulating != null) { simulating.SeasonalBossClears++; simulating.SeasonalBossNotes.Add(clearNote); }
                             else SeasonalBossEngine.Clears.Enqueue(clearNote);

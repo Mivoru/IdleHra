@@ -3,6 +3,9 @@
   import BossAscension from '../lib/ui/BossAscension.svelte';
   import { bossChallengeKeys, fetchBossChallenges, bossAscensionKeys, fetchBossAscension } from '../lib/net/cosmetics';
   import { createQuery } from '@tanstack/svelte-query';
+  import { fetchSeasonalBoss, seasonalBossKeys, ROMAN } from '../lib/net/seasonalBoss';
+  import { eventThemeKey } from '../lib/net/seasonalEvent';
+  import { loreFor } from '../lib/ui/eventContent';
   import { locationName } from '../lib/ui/locations';
   import {
     firstClearHpMultiplier,
@@ -273,6 +276,14 @@
   // this fight.
   const seasonalTier = $derived(Number($playerState?.SeasonalBossTier ?? 0));
   const cailleach = $derived(seasonalTier > 0 && chosen?.slot === 1 && activeMonster !== null);
+  // Her (or his) name and face: the server's ladder answer, fetched only while
+  // a tier is armed. The tier word is the event's prose.
+  const seasonalBoss = createQuery(() => ({
+    queryKey: seasonalBossKeys.all,
+    queryFn: fetchSeasonalBoss,
+    enabled: seasonalTier > 0,
+  }));
+  const seasonalLore = $derived(loreFor(eventThemeKey(Number($playerState?.SeasonalEventId ?? 0))));
 
   // Modul: the painted region behind the monster. Regions are five monsters
   // each from FIRST_CANONICAL_MONSTER_ID (victories.ts); the seasonal boss is
@@ -284,7 +295,9 @@
     return locationBackground(Math.floor(offset / MONSTERS_PER_REGION) + 1);
   });
   const fightName = $derived(
-    cailleach ? `The Cailleach · winter ${['', 'I', 'II', 'III', 'IV', 'V', 'VI'][seasonalTier]}` : (activeMonster?.Name ?? ''),
+    cailleach
+      ? `${(!seasonalBoss.isError && seasonalBoss.data?.Name) || 'The seasonal boss'} · ${seasonalLore.tierWord} ${ROMAN[seasonalTier] ?? ''}`
+      : (activeMonster?.Name ?? ''),
   );
 
   // Modul: DEPLOYED IS NOT THE SAME AS FIGHTING, and conflating them made a
@@ -693,7 +706,7 @@
                   monsterId={activeMonster.Id}
                   name={fightName}
                   size="scene"
-                  src={cailleach ? spriteUrl('Events/samhain/boss/cailleach.webp') : null}
+                  src={cailleach && seasonalBoss.data?.Art ? spriteUrl(seasonalBoss.data.Art) : null}
                 />
               </span>
             </span>

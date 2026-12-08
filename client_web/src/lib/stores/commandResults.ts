@@ -19,6 +19,8 @@
 // populated this session.
 
 /** Mirrors CommandResultCode. */
+import { activeLore } from '../ui/eventContent';
+
 export const COMMAND_RESULT_MESSAGES: Record<number, string> = {
   0: 'Done.',
   1: 'Invalid price.',
@@ -130,8 +132,9 @@ export const COMMAND_RESULT_MESSAGES: Record<number, string> = {
   66: 'You already own that - nothing was spent.',
   67: 'A pet has found you! Give it to a character from the pet tile on the Character screen.',
   68: 'Your pet has moved.',
-  69: 'The Cailleach falls back - your reward is in the mail.',
-  70: 'The Cailleach comes down from the mountain. Fight!',
+  // 69/70 name the event's boss: see messageFor.
+  69: 'The seasonal boss falls back - your reward is in the mail.',
+  70: 'The seasonal boss comes. Fight!',
   71: 'A pet you already have found you again - its diamonds are in your mail.',
   72: 'That piece is still in the Vault lock - kill something in its region in this life first.',
 
@@ -159,6 +162,9 @@ export function setGuildWarLockProgress(progress: GuildWarLockProgress | null): 
 }
 
 export function messageFor(code: number): string {
+  // The seasonal boss's two lines are the event's (eventContent.ts).
+  if (code === 70) return activeLore().fightStarted;
+  if (code === 69) return activeLore().firstFallPaid;
   if (code === COMMAND_RESULT_GUILD_WARS_LOCKED && guildWarLockProgress) {
     // Modul: the floor has TWO conditions. Naming only players read "now
     // 57/50" - apparently met - while the server kept refusing for want of

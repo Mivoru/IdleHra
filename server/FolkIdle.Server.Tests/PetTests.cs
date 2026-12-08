@@ -30,17 +30,23 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void The_owners_strengths_hold()
         {
-            var shop = PetRegistry.All.Where(p => p.Source == PetSource.Shop).ToList();
-            Assert.Equal(5, shop.Count);
-            Assert.All(shop, p => Assert.Equal(new[] { PetRegistry.ShopPetPct }, p.Bonuses.Select(b => b.Pct)));
             Assert.Equal(5, PetRegistry.ShopPetPct);
+            // Every event: five shop pets at +5% to one stat, a rare drop at +8%
+            // to two, and a boss pet stronger than the rare one (Yule keeps
+            // Samhain's three strengths, owner 2026-12-08).
+            foreach (var ev in SeasonalEventRegistry.All)
+            {
+                var shop = PetRegistry.All.Where(p => p.Source == PetSource.Shop && p.EventId == ev.Id).ToList();
+                Assert.Equal(5, shop.Count);
+                Assert.All(shop, p => Assert.Equal(new[] { PetRegistry.ShopPetPct }, p.Bonuses.Select(b => b.Pct)));
 
-            var rare = PetRegistry.RareDropOf(SeasonalEventRegistry.SamhainId)!;
-            Assert.Equal(2, rare.Bonuses.Count);
-            Assert.All(rare.Bonuses, b => Assert.Equal(8, b.Pct));
+                var rare = PetRegistry.RareDropOf(ev.Id)!;
+                Assert.Equal(2, rare.Bonuses.Count);
+                Assert.All(rare.Bonuses, b => Assert.Equal(8, b.Pct));
 
-            var boss = PetRegistry.BossPetOf(SeasonalEventRegistry.SamhainId)!;
-            Assert.True(boss.Bonuses.Sum(b => b.Pct) > rare.Bonuses.Sum(b => b.Pct), "the boss pet is the strongest");
+                var boss = PetRegistry.BossPetOf(ev.Id)!;
+                Assert.True(boss.Bonuses.Sum(b => b.Pct) > rare.Bonuses.Sum(b => b.Pct), "the boss pet is the strongest");
+            }
 
             // Every stat the owner listed is covered by some pet.
             var stats = PetRegistry.All.SelectMany(p => p.Bonuses).Select(b => b.Stat).ToHashSet();
@@ -50,13 +56,15 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void The_shop_sells_exactly_the_shop_pets_at_the_agreed_price()
         {
-            var samhain = SeasonalEventRegistry.Find(SeasonalEventRegistry.SamhainId)!;
-            var petEntries = samhain.Shop.Where(i => i.Kind == EventShopKind.Pet).ToList();
-            Assert.Equal(
-                PetRegistry.All.Where(p => p.Source == PetSource.Shop).Select(p => p.Id).OrderBy(x => x),
-                petEntries.Select(i => i.Id).OrderBy(x => x));
-            Assert.All(petEntries, i => Assert.Equal(3000, i.Price));
-            Assert.All(samhain.Shop.Where(i => i.Kind == EventShopKind.Avatar), i => Assert.Equal(1000, i.Price));
+            foreach (var ev in SeasonalEventRegistry.All)
+            {
+                var petEntries = ev.Shop.Where(i => i.Kind == EventShopKind.Pet).ToList();
+                Assert.Equal(
+                    PetRegistry.All.Where(p => p.Source == PetSource.Shop && p.EventId == ev.Id).Select(p => p.Id).OrderBy(x => x),
+                    petEntries.Select(i => i.Id).OrderBy(x => x));
+                Assert.All(petEntries, i => Assert.Equal(3000, i.Price));
+                Assert.All(ev.Shop.Where(i => i.Kind == EventShopKind.Avatar), i => Assert.Equal(1000, i.Price));
+            }
         }
 
         [Fact]

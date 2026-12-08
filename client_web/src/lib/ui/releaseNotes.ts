@@ -35,6 +35,24 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.136.0',
+    date: '2026-12-09',
+    headline: 'Yule: The Long Night begins on December 10.',
+    sections: [
+      {
+        title: 'Yule event',
+        items: [
+          'From December 10 to January 4 every kill and harvest can drop Hearth Embers. Spend them in the Yule shop on eight new avatars and five new pets.',
+          'Karachun, the lord of the longest night, waits in six tiers on the Event screen. The first clear of each tier pays diamonds, gold and embers, and tier VI brings the Rimeclaw pet.',
+          'Mari Lwyd, a rare pet, can follow any player who earns embers.',
+          "Two new titles: Hearth-Keeper and Winter's End.",
+          'The whole game dresses for the season: midnight blue and amber colours, string lights under the menu, falling snow, a small tree beside your wallet and a crackling hearth on the Event screen. The seasonal look switch in Settings turns it off.',
+          'On December 24-26 a present waits on the Event screen: one of four Legendary avatars, 100 diamonds, 1,000 Hearth Embers, an Ancient loot chest, an Epic wardrobe chest and a dungeon ticket for every gate.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.135.0',
     date: '2026-12-01',
     sections: [
