@@ -20,6 +20,8 @@
   import QueryError from '../ui/QueryError.svelte';
   import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
   import { VILLAGE_ART, artUrl } from './art';
+  import { decorLayout, pathCurves, splitByDepth, streamPath, RING, STREAM_HALF, type Decor } from './decor';
+  import { ENV_ART, SMOKE } from './envArt';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -27,8 +29,8 @@
     /** Highest level each building can ever reach, by id (the four looks spread over it). */
     maxLevels: Record<number, number>;
     names: Record<number, string>;
-    /** Upgrades running now: building id to progress 0..1. */
-    building: Record<number, number>;
+    /** Upgrades running now: building id to progress 0..1 and the time left, already formatted. */
+    building: Record<number, { progress: number; left: string }>;
     onSelect: (buildingId: number) => void;
   }
   let { levels, maxLevels, names, building, onSelect }: Props = $props();
@@ -51,6 +53,19 @@
   let pixi: typeof import('./pixi') | null = null;
   let app: Application | null = null;
   let world: Container | null = null;
+  // Modul: PERSISTENT LAYERS (2026-12-08). The ground, stream, paths and the
+  // forest ring change only when the layout or the editor does; buildings
+  // change every second while an upgrade runs. Each layer is rebuilt only
+  // when its own inputs change, so a running build does not recreate a
+  // hundred trees a second.
+  let groundLayer: Container | null = null;
+  let backLayer: Container | null = null;
+  let buildingLayer: Container | null = null;
+  let frontLayer: Container | null = null;
+  let fxLayer: Container | null = null;
+  /** Names and timers, above every building and tree, so no roof hides one. */
+  let labelLayer: Container | null = null;
+  let envKey = '';
   let failed = $state(false);
 
   // One colour per building until the art lands, so blocks are told apart.
@@ -74,6 +89,7 @@
         .then(() => {
           if (!pixi) return;
           textures.set(url, pixi.Texture.from(image));
+          envKey = '';
           render();
         })
         .catch(() => textures.set(url, 'failed'));
@@ -97,16 +113,114 @@
     };
   }
 
-  function drawGround(g: Graphics) {
-    const c = corners({ X: 0, Y: 0, Size: grid });
-    g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({ color: 0x5f7f3a });
+  const decor = $derived(splitByDepth(grid, decorLayout(grid)));
+
+  /** A diamond of grid cells (x0, y0) .. (x1, y1) as a flat point list. */
+  function diamond(x0: number, y0: number, x1: number, y1: number): number[] {
+    const a = toScreen(x0, y0), b = toScreen(x1, y0), c = toScreen(x1, y1), d = toScreen(x0, y1);
+    return [a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y];
+  }
+
+  /**
+   * The ground texture laid on the iso diamond: a square, seamless texture
+   * turned 45 degrees and squashed to half height is exactly what the 2:1
+   * projection does to the ground, so one tile of texture covers `tiles`
+   * grid tiles and lines up with the grid.
+   */
+  function groundFill(texture: Texture, tiles: number, tint: number) {
+    const m = new pixi!.Matrix();
+    const side = (TILE_W / Math.SQRT2) * tiles;
+    m.scale(side / texture.width, side / texture.height).rotate(Math.PI / 4).scale(1, 0.5);
+    return { texture, matrix: m, color: tint };
+  }
+
+  function drawEnvironment() {
+    if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
+    const key = `${grid}|${editing}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}|${textures.size}`;
+    if (key === envKey) return;
+    envKey = key;
+    const { Graphics: G, Sprite: S } = pixi;
+    for (const layer of [groundLayer, backLayer, frontLayer]) layer.removeChildren().forEach((c) => c.destroy({ children: true }));
+
+    const grass = textureFor(ENV_ART.grass);
+    const g = new G();
+    // The wood floor outside the clearing, darker, then the clearing itself.
+    const outer = diamond(-RING, -RING, grid + RING, grid + RING);
+    if (grass) g.poly(outer).fill(groundFill(grass, 4, 0x8a9a6a));
+    else g.poly(outer).fill({ color: 0x46602c });
+    const inner = diamond(0, 0, grid, grid);
+    if (grass) g.poly(inner).fill(groundFill(grass, 4, 0xffffff));
+    else g.poly(inner).fill({ color: 0x5f7f3a });
+    // A soft rim where the clearing meets the wood.
+    g.poly(inner).stroke({ width: 10, color: 0x2e3f1c, alpha: 0.25 });
+
+    // The stream along the far-left edge: banks, water, a lighter current.
+    const line = streamPath(grid).map((q) => toScreen(q.gx, q.gy));
+    const ribbon = (half: number) => {
+      const left = streamPath(grid).map((q) => toScreen(q.gx - half, q.gy));
+      const right = streamPath(grid).map((q) => toScreen(q.gx + half, q.gy)).reverse();
+      return [...left, ...right].flatMap((q) => [q.x, q.y]);
+    };
+    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: 0x5b4a2c });
+    g.poly(ribbon(STREAM_HALF)).fill({ color: 0x3b6a80 });
+    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: 0x5a92a8, alpha: 0.7 });
+    g.moveTo(line[0].x, line[0].y);
+    for (const q of line.slice(1)) g.lineTo(q.x, q.y);
+    g.stroke({ width: 3, color: 0xcfe8ee, alpha: 0.35 });
+
+    // Paths: a wider dark rim under a lighter trodden centre.
+    for (const curve of pathCurves(placements, 9)) {
+      const pts = curve.map((q) => toScreen(q.gx, q.gy));
+      for (const [width, color, alpha] of [[44, 0x6e5434, 0.55], [30, 0xa88a5a, 0.85]] as const) {
+        g.moveTo(pts[0].x, pts[0].y);
+        for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+        g.stroke({ width, color, alpha, cap: 'round', join: 'round' });
+      }
+    }
+    // A trodden square before the Town Hall's door.
+    const hall = placements.find((p) => p.BuildingId === 9);
+    if (hall) {
+      const sq = toScreen(hall.X + hall.Size / 2, Math.min(hall.Y + hall.Size + 0.6, grid - 0.4));
+      g.ellipse(sq.x, sq.y, TILE_W * 1.1, TILE_W * 0.55).fill({ color: 0xa88a5a, alpha: 0.8 });
+    }
+
     if (editing) {
       for (let i = 0; i <= grid; i++) {
         const a = toScreen(i, 0), b = toScreen(i, grid), d = toScreen(0, i), e = toScreen(grid, i);
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).moveTo(d.x, d.y).lineTo(e.x, e.y);
       }
-      g.stroke({ width: 1, color: 0xffffff, alpha: 0.18 });
+      g.stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
     }
+    groundLayer.addChild(g);
+
+    const place = (layer: Container, d: Decor) => {
+      const art = ENV_ART.decor[d.kind];
+      const at = toScreen(d.gx, d.gy);
+      const texture = textureFor(art.url);
+      if (texture) {
+        const sprite = new S(texture);
+        sprite.anchor.set(art.anchorX, art.anchorY);
+        sprite.position.set(at.x, at.y);
+        sprite.scale.set(d.scale * art.scale * (d.flip ? -1 : 1), d.scale * art.scale);
+        sprite.eventMode = 'none';
+        layer.addChild(sprite);
+      } else {
+        // Until the painted decor loads: a plain silhouette in the same place.
+        const f = new G();
+        const tall = d.kind.startsWith('pine') || d.kind === 'birch' || d.kind === 'oak';
+        if (tall) {
+          f.rect(at.x - 4, at.y - 30 * d.scale, 8, 30 * d.scale).fill({ color: 0x4a3420 });
+          f.poly([at.x, at.y - 150 * d.scale, at.x + 40 * d.scale, at.y - 30 * d.scale, at.x - 40 * d.scale, at.y - 30 * d.scale])
+            .fill({ color: d.kind === 'birch' ? 0x6f8f3a : 0x2f4a22 });
+        } else {
+          f.ellipse(at.x, at.y - 14 * d.scale, 26 * d.scale, 16 * d.scale).fill({ color: d.kind.startsWith('rock') ? 0x7a776e : 0x3d5a26 });
+        }
+        f.eventMode = 'none';
+        layer.addChild(f);
+      }
+    };
+    for (const d of decor.back) place(backLayer, d);
+    for (const d of decor.front) place(frontLayer, d);
   }
 
   // Drag state, outside $state: it changes every pointer move.
@@ -117,19 +231,115 @@
   const pointers = new Map<number, { x: number; y: number }>();
   let pinchStart: { distance: number; scale: number } | null = null;
 
+  /** Wooden scaffolding round the front of a footprint, `h` px tall. */
+  function drawScaffold(f: Graphics, p: Placement, h: number) {
+    const c = corners({ X: p.X + 0.1, Y: p.Y + 0.1, Size: p.Size - 0.2 });
+    const poles = [c.left, c.bottom, c.right];
+    for (const pole of poles) f.moveTo(pole.x, pole.y).lineTo(pole.x, pole.y - h);
+    // Mid poles on the two front faces.
+    const midL = { x: (c.left.x + c.bottom.x) / 2, y: (c.left.y + c.bottom.y) / 2 };
+    const midR = { x: (c.bottom.x + c.right.x) / 2, y: (c.bottom.y + c.right.y) / 2 };
+    for (const pole of [midL, midR]) f.moveTo(pole.x, pole.y).lineTo(pole.x, pole.y - h * 0.85);
+    f.stroke({ width: 5, color: 0x6b4a2a, cap: 'round' });
+    // Two decks of planks and a brace on each face.
+    for (const k of [0.45, 0.85]) {
+      f.moveTo(c.left.x, c.left.y - h * k).lineTo(c.bottom.x, c.bottom.y - h * k).lineTo(c.right.x, c.right.y - h * k);
+    }
+    f.stroke({ width: 6, color: 0xc4975a, cap: 'round', join: 'round' });
+    f.moveTo(c.left.x, c.left.y - h * 0.45).lineTo(midL.x, midL.y - h * 0.85)
+      .moveTo(midR.x, midR.y - h * 0.45).lineTo(c.right.x, c.right.y - h * 0.85);
+    f.stroke({ width: 3, color: 0x8a6438 });
+  }
+
+  /** Name, and under construction a progress bar and the time left; counter-scaled so it reads at any zoom. */
+  function drawBadge(x: number, y: number, name: string, run: { progress: number; left: string } | undefined) {
+    const { Container: C, Graphics: G, Text: T } = pixi!;
+    const badge = new C();
+    const label = new T({
+      text: name,
+      style: { fontFamily: 'system-ui, sans-serif', fontSize: 15, fill: 0xffffff, stroke: { color: 0x000000, width: 3 } },
+    });
+    label.anchor.set(0.5, 1);
+    badge.addChild(label);
+    if (run) {
+      label.position.set(0, -30);
+      const bar = new G();
+      bar.roundRect(-50, -24, 100, 9, 4).fill({ color: 0x000000, alpha: 0.6 });
+      bar.roundRect(-50, -24, 100 * Math.max(0.03, run.progress), 9, 4).fill({ color: 0xf2c94c });
+      badge.addChild(bar);
+      const time = new T({
+        text: run.left,
+        style: { fontFamily: 'system-ui, sans-serif', fontSize: 12, fill: 0xf2e6c8, stroke: { color: 0x000000, width: 3 } },
+      });
+      time.anchor.set(0.5, 1);
+      time.position.set(0, -2);
+      badge.addChild(time);
+    }
+    badge.scale.set(1 / world!.scale.x);
+    badge.position.set(x, y - 6 / world!.scale.x);
+    labelLayer?.addChild(badge);
+  }
+
+  // Modul: COMPLETION (2026-12-08). A level that went UP since the last
+  // render gets a short burst - a ring and sparks over the building, the new
+  // picture popping in. The first levels seen are only the baseline, so
+  // opening the screen is quiet. Runs on requestAnimationFrame for ~1.2 s and
+  // then stops; nothing animates while nothing happens.
+  let seenLevels: Record<number, number> | null = null;
+  const celebrating = new Map<number, number>();
+  let celebrateFrame = 0;
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CELEBRATE_MS = 1200;
+
+  function noteLevels() {
+    if (seenLevels) {
+      for (const [id, level] of Object.entries(levels)) {
+        if (level > (seenLevels[Number(id)] ?? 0) && !reducedMotion) celebrating.set(Number(id), performance.now());
+      }
+    }
+    seenLevels = { ...levels };
+    if (celebrating.size > 0 && !celebrateFrame) celebrateFrame = requestAnimationFrame(celebrateTick);
+  }
+
+  function celebrateTick() {
+    celebrateFrame = 0;
+    const now = performance.now();
+    for (const [id, at] of celebrating) if (now - at > CELEBRATE_MS) celebrating.delete(id);
+    render();
+    if (celebrating.size > 0) celebrateFrame = requestAnimationFrame(celebrateTick);
+  }
+
+  function drawCelebration(fx: Graphics, p: Placement, topY: number, t: number) {
+    const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
+    const ease = 1 - (1 - t) * (1 - t);
+    fx.ellipse(centre.x, centre.y, TILE_W * p.Size * 0.6 * ease, TILE_W * p.Size * 0.3 * ease)
+      .stroke({ width: 6 * (1 - t), color: 0xffe08a, alpha: 1 - t });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = 30 + 90 * ease;
+      const x = centre.x + Math.cos(a) * r * (p.Size / 3);
+      const y = topY + (centre.y - topY) * 0.5 + Math.sin(a) * r * 0.5 - 60 * ease;
+      fx.circle(x, y, 4 * (1 - t) + 1).fill({ color: i % 2 ? 0xfff2b0 : 0xffc04a, alpha: 1 - t });
+    }
+  }
+
+  /** Smoke emitters of the painted buildings now on the map, in world coordinates. */
+  let emitters: { x: number; y: number }[] = [];
+
   function render() {
-    if (!pixi || !app || !world) return;
-    const { Graphics: G, Text: T, Container: C, Sprite: S } = pixi;
-    world.removeChildren().forEach((child) => child.destroy({ children: true }));
+    if (!pixi || !app || !world || !buildingLayer) return;
+    const { Graphics: G, Container: C, Sprite: S } = pixi;
+    drawEnvironment();
+    buildingLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
+    labelLayer?.removeChildren().forEach((child) => child.destroy({ children: true }));
+    const now = performance.now();
+    const smoke: { x: number; y: number }[] = [];
+    const badges: { x: number; y: number; name: string; run?: { progress: number; left: string }; built: boolean; depth: number }[] = [];
 
-    const ground = new G();
-    drawGround(ground);
-    world.addChild(ground);
-
-    const sorted = paintOrder(placements);
-    for (const p of sorted) {
+    for (const p of paintOrder(placements)) {
       const level = levels[p.BuildingId] ?? 0;
-      const stage = stageOf(level, maxLevels[p.BuildingId] ?? 20);
+      const art = VILLAGE_ART[p.BuildingId];
+      const stage = stageOf(level, art?.visualMax ?? maxLevels[p.BuildingId] ?? 20);
       const c = corners(p);
       const node = new C();
       node.eventMode = 'static';
@@ -141,31 +351,49 @@
       const ok = fits(grid, placements, p);
       g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({
         color: moving ? (ok ? 0x4caf50 : 0xe53935) : 0x7b6345,
-        alpha: moving ? 0.7 : 0.9,
+        alpha: moving ? 0.7 : art && stage !== 0 ? 0.35 : 0.9,
       });
 
       const color = HUES[p.BuildingId] ?? 0x999999;
       const height = stage === 0 ? 0 : 14 + stage * 16 + p.Size * 6;
-      const art = VILLAGE_ART[p.BuildingId];
       const texture = art && stage !== 0 ? textureFor(artUrl(art, stage)) : null;
+      const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
+      const celebration = celebrating.get(p.BuildingId);
+      const t = celebration !== undefined ? Math.min(1, (now - celebration) / CELEBRATE_MS) : 1;
       let spriteTop: number | null = null;
-      if (art && texture) {
-        // The block's volume stays as an invisible hit shape: a sprite's hit
-        // box is its whole frame, transparent corners included, which would
-        // steal taps meant for the neighbours behind it.
+      if (art && texture && stage !== 0) {
+        // The building's volume stays as an invisible hit shape: a sprite's
+        // hit box is its whole frame, transparent corners included, which
+        // would steal taps meant for the neighbours behind it.
         const ic = corners({ X: p.X + 0.18, Y: p.Y + 0.18, Size: p.Size - 0.36 });
+        const hitH = Math.max(40, art.anchorY - art.tops[stage - 1] - (ic.bottom.y - ic.top.y) / 2);
         g.poly([
           ic.left.x, ic.left.y, ic.bottom.x, ic.bottom.y, ic.right.x, ic.right.y,
-          ic.right.x, ic.right.y - height * 1.6, ic.top.x, ic.top.y - height * 1.6, ic.left.x, ic.left.y - height * 1.6,
+          ic.right.x, ic.right.y - hitH * 0.8, ic.top.x, ic.top.y - hitH, ic.left.x, ic.left.y - hitH * 0.8,
         ]).fill({ color: 0x000000, alpha: 0.001 });
         const sprite = new S(texture);
         sprite.anchor.set(art.anchorX / art.width, art.anchorY / art.height);
-        const centre = toScreen(p.X + p.Size / 2, p.Y + p.Size / 2);
         sprite.position.set(centre.x, centre.y);
+        // The new look pops in: a small overshoot that settles.
+        sprite.scale.set(t < 1 ? 1 + Math.sin(t * Math.PI) * 0.06 : 1);
         sprite.eventMode = 'none';
         if (moving) sprite.alpha = 0.8;
         node.addChild(g, sprite);
-        spriteTop = centre.y - art.anchorY + (stage !== 0 ? art.tops[stage - 1] : 0);
+        spriteTop = centre.y - art.anchorY + art.tops[stage - 1];
+        for (const [sx, sy] of SMOKE[p.BuildingId]?.[stage] ?? []) {
+          smoke.push({ x: centre.x - art.anchorX + sx, y: centre.y - art.anchorY + sy });
+        }
+      } else if (stage === 0) {
+        // Modul: AN EMPTY PLOT is a staked-out building site - four stakes
+        // and a rope round the footprint - so a building the player has not
+        // raised yet still reads as a place for one, not a stain.
+        const ic = corners({ X: p.X + 0.2, Y: p.Y + 0.2, Size: p.Size - 0.4 });
+        const ring = [ic.top, ic.right, ic.bottom, ic.left];
+        g.moveTo(ic.top.x, ic.top.y - 14);
+        for (const q of [...ring.slice(1), ic.top]) g.lineTo(q.x, q.y - 14);
+        g.stroke({ width: 2, color: 0xe8d9b0, alpha: 0.85 });
+        for (const q of ring) g.moveTo(q.x, q.y).lineTo(q.x, q.y - 22);
+        g.stroke({ width: 5, color: 0x6b4a2a, cap: 'round' });
       } else if (height > 0) {
         // Inset the block from the footprint edge so neighbours read apart.
         const inset = 0.18;
@@ -179,43 +407,95 @@
           ic.bottom.x, ic.bottom.y - height, ic.left.x, ic.left.y - height,
         ]).fill({ color: shade(color, 1.05) }).stroke({ width: 1, color: shade(color, 0.4) });
       }
-
-      // Scaffolding and a progress bar on a building under construction.
-      const progress = building[p.BuildingId];
-      const topY = spriteTop ?? c.top.y - height;
-      // Over a sprite the scaffolding needs its own layer: `g` holds the
-      // footprint, which must stay UNDER the painting.
-      const fx = spriteTop !== null ? new G() : g;
-      if (progress !== undefined) {
-        const poles = [c.left, c.bottom, c.right];
-        for (const pole of poles) fx.moveTo(pole.x, pole.y).lineTo(pole.x, pole.y - height - 18);
-        fx.moveTo(c.left.x, c.left.y - height - 10).lineTo(c.bottom.x, c.bottom.y - height - 10)
-          .lineTo(c.right.x, c.right.y - height - 10);
-        fx.stroke({ width: 3, color: 0xd9b26f });
-        const barW = TILE_W * 0.9;
-        fx.roundRect(c.top.x - barW / 2, topY - 34, barW, 8, 4).fill({ color: 0x000000, alpha: 0.55 });
-        fx.roundRect(c.top.x - barW / 2, topY - 34, barW * Math.max(0.03, progress), 8, 4).fill({ color: 0xf2c94c });
-      }
       if (!node.children.includes(g)) node.addChild(g);
-      if (fx !== g) node.addChild(fx);
 
-      const label = new T({
-        text: `${names[p.BuildingId] ?? p.BuildingId} ${level > 0 ? level : ''}`.trim(),
-        style: { fontFamily: 'system-ui, sans-serif', fontSize: 15, fill: 0xffffff, stroke: { color: 0x000000, width: 3 } },
+      // Under construction: scaffolding over the front faces, sized to the
+      // building it wraps, which stays visible behind the poles.
+      const run = building[p.BuildingId];
+      const topY = spriteTop ?? c.top.y - height;
+      if (run || t < 1) {
+        const fx = new G();
+        if (run) drawScaffold(fx, p, Math.max(50, (centre.y - topY) * 0.55));
+        if (t < 1) drawCelebration(fx, p, topY, t);
+        fx.eventMode = 'none';
+        node.addChild(fx);
+      }
+      badges.push({
+        x: c.top.x, y: topY, run, built: level > 0, depth: p.X + p.Y + 2 * p.Size,
+        name: `${names[p.BuildingId] ?? p.BuildingId} ${level > 0 ? level : ''}`.trim(),
       });
-      label.anchor.set(0.5, 1);
-      // Labels keep their size on screen whatever the zoom, or a phone's
-      // fitted view shrinks them to unreadable specks.
-      label.scale.set(1 / world.scale.x);
-      label.position.set(c.top.x, topY - (progress !== undefined ? 40 : 6) / world.scale.x);
-      node.addChild(label);
 
       node.on('pointerdown', (event: FederatedPointerEvent) => startDrag(event, p));
       node.on('pointertap', () => {
         if (!editing && travelled < 8) onSelect(p.BuildingId);
       });
-      world.addChild(node);
+      buildingLayer.addChild(node);
     }
+    placeBadges(badges);
+    emitters = smoke;
+    ensureSmoke();
+    app.render();
+  }
+
+  // Modul: LABELS DO NOT PILE UP (2026-12-08). At a phone's fitted zoom nine
+  // names overlapped into an unreadable heap. Labels are placed greedily -
+  // running upgrades first (their timer matters), then front to back - and
+  // one that would overlap a placed label is left out; zooming in brings it
+  // back. Sizes are on-screen pixels, since badges are counter-scaled.
+  function placeBadges(badges: { x: number; y: number; name: string; run?: { progress: number; left: string }; built: boolean; depth: number }[]) {
+    const scale = world!.scale.x;
+    const taken: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    // Modul: running upgrades first, then standing buildings, then empty
+    // plots - front to back within each. Front-to-back alone let the empty
+    // plots on the near edge crowd out the Forge and the Inn.
+    const rank = (b: { run?: unknown; built: boolean }) => (b.run ? 2 : b.built ? 1 : 0);
+    const order = [...badges].sort((a, b) => rank(b) - rank(a) || b.depth - a.depth);
+    for (const b of order) {
+      const w = (b.name.length * 8.4 + 10) / scale;
+      const h = (b.run ? 52 : 22) / scale;
+      const box = { x0: b.x - w / 2, x1: b.x + w / 2, y0: b.y - h, y1: b.y };
+      if (taken.some((t) => box.x0 < t.x1 && t.x0 < box.x1 && box.y0 < t.y1 && t.y0 < box.y1)) continue;
+      taken.push(box);
+      drawBadge(b.x, b.y, b.name, b.run);
+    }
+  }
+
+  // Modul: AMBIENT SMOKE (2026-12-08). The only continuous animation on the
+  // map: a few puffs per chimney, moved at 20 frames a second on a timer that
+  // runs only while there is a chimney, the page is visible and the player
+  // has not asked for reduced motion. It touches only the fx layer, so a
+  // frame costs a handful of circles, not a rebuild of the village.
+  let smokeTimer: ReturnType<typeof setInterval> | null = null;
+  let smokeStart = 0;
+  function ensureSmoke() {
+    const want = emitters.length > 0 && !reducedMotion;
+    if (want && !smokeTimer) {
+      smokeStart = performance.now();
+      smokeTimer = setInterval(smokeTick, 50);
+    } else if (!want && smokeTimer) {
+      clearInterval(smokeTimer);
+      smokeTimer = null;
+      fxLayer?.removeChildren().forEach((c) => c.destroy());
+    }
+  }
+
+  function smokeTick() {
+    if (!pixi || !app || !fxLayer || document.hidden) return;
+    fxLayer.removeChildren().forEach((c) => c.destroy());
+    const f = new pixi.Graphics();
+    const time = (performance.now() - smokeStart) / 1000;
+    const PUFFS = 5;
+    const LIFE = 3.2;
+    emitters.forEach((e, n) => {
+      for (let i = 0; i < PUFFS; i++) {
+        const age = (time + (i * LIFE) / PUFFS + n * 0.7) % LIFE;
+        const k = age / LIFE;
+        const x = e.x + Math.sin(age * 1.7 + n) * 6 + k * 22;
+        const y = e.y - k * 70;
+        f.circle(x, y, 6 + k * 14).fill({ color: 0xd8d4cc, alpha: 0.45 * (1 - k) * Math.min(1, k * 6) });
+      }
+    });
+    fxLayer.addChild(f);
     app.render();
   }
 
@@ -360,6 +640,14 @@
         host.appendChild(instance.canvas);
         world = new pixi.Container();
         instance.stage.addChild(world);
+        groundLayer = new pixi.Container();
+        backLayer = new pixi.Container();
+        buildingLayer = new pixi.Container();
+        frontLayer = new pixi.Container();
+        fxLayer = new pixi.Container();
+        labelLayer = new pixi.Container();
+        for (const layer of [groundLayer, backLayer, frontLayer, fxLayer, labelLayer]) layer.eventMode = 'none';
+        world.addChild(groundLayer, backLayer, buildingLayer, frontLayer, fxLayer, labelLayer);
         instance.stage.eventMode = 'static';
         instance.stage.hitArea = instance.screen;
         instance.stage.on('pointerdown', onStageDown);
@@ -391,11 +679,14 @@
     return () => {
       disposed = true;
       observer?.disconnect();
+      if (smokeTimer) clearInterval(smokeTimer);
+      if (celebrateFrame) cancelAnimationFrame(celebrateFrame);
       app?.destroy(true, { children: true });
       for (const t of textures.values()) if (typeof t !== 'string') t.destroy(true);
       textures.clear();
       app = null;
       world = null;
+      groundLayer = backLayer = buildingLayer = frontLayer = fxLayer = labelLayer = null;
     };
   });
 
@@ -405,6 +696,7 @@
     void levels;
     void building;
     void editing;
+    noteLevels();
     render();
   });
 

@@ -252,7 +252,17 @@
   );
   const mapMaxLevels = Object.fromEntries(BUILDINGS.map((b) => [b.id, absoluteMaxLevelFor(b.id)]));
   const mapNames = Object.fromEntries(BUILDINGS.map((b) => [b.id, b.name]));
-  const mapBuilding = $derived(Object.fromEntries(active.map((a) => [a.BuildingId, progressOf(a)])));
+  // Progress and time left come from the server's completion epochs and the
+  // server-corrected clock, the same as the builders panel - the map keeps no
+  // timer of its own that could drift from it.
+  const mapBuilding = $derived(
+    Object.fromEntries(
+      active.map((a) => [
+        a.BuildingId,
+        { progress: progressOf(a), left: remainingOf(a) > 0 ? formatDuration(remainingOf(a)) : 'finishing...' },
+      ]),
+    ),
+  );
 
   /** A tap on the map is a tap on the building's row: bring it into view and mark it. */
   function selectFromMap(buildingId: number) {

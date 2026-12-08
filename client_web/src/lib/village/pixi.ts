@@ -4,4 +4,4 @@
 // rest. VillageMap imports this file dynamically, so none of it is in the
 // entry bundle either.
 import 'pixi.js/events';
-export { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+export { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
