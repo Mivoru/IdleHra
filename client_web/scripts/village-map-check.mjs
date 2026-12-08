@@ -7,6 +7,8 @@
 //
 // Round-trips: the layout it moves is saved back to what it found, so the
 // check passes the second time too. Dev box only (signs in as the dev fixture).
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { BASE, signIn, go } from './screens.mjs';
 
@@ -205,7 +207,9 @@ try {
 }
 
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
-await page.screenshot({ path: process.env.VILLAGE_SHOT ?? 'village-map-check.png' });
+// The closing shot goes to the temp folder unless asked for: written into the
+// working directory it showed up in `git status` after every run.
+await page.screenshot({ path: process.env.VILLAGE_SHOT ?? join(tmpdir(), 'village-map-check.png') });
 await browser.close();
 console.log(failures.length === 0 ? 'village map: all checks passed' : `village map: ${failures.length} failed`);
 process.exit(failures.length === 0 ? 0 : 1);
