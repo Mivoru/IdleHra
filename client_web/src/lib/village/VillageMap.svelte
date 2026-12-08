@@ -249,6 +249,7 @@
     }
     for (const piece of decorQuery.data?.Pieces ?? []) {
       if (piece.X !== null && DECOR_ART[piece.Kind]) urls.add(decorArtUrl(piece.Kind));
+      if (piece.X !== null && ENV_ART.paths[piece.Kind]) urls.add(ENV_ART.paths[piece.Kind]);
     }
     return [...urls];
   }
@@ -644,7 +645,9 @@
     const url = ENV_ART.paths[kind];
     const texture = url ? textureFor(url) : null;
     const diamond = [c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y];
-    if (texture) g.poly(diamond).fill(groundFill(texture, 2, 0xffffff));
+    // One texture repeat covers 4x4 tiles, as the grass does: cobbles read as
+    // cobbles at the fitted zoom instead of sand.
+    if (texture) g.poly(diamond).fill(groundFill(texture, 4, 0xffffff));
     else g.poly(diamond).fill({ color });
     const same = (dx: number, dy: number) => pathAt.get(`${p.X + dx},${p.Y + dy}`) === kind;
     const open: [{ x: number; y: number }, { x: number; y: number }, number][] = [];
