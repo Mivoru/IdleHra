@@ -86,6 +86,80 @@ something to learn:
 
 ## Open
 
+### 139. Painted village - owner's redesign pass (owner, 2026-12-08) - OPEN, plan agreed
+
+**State 2026-12-08:** the painted village shipped in #517 (client 1.138.0, OTA
+1.0.2214) and was dead in production on every device until hotfix #518
+(OTA 1.0.2216): the Caddy CSP has no `'unsafe-eval'` and Pixi v8 needs
+`import 'pixi.js/unsafe-eval'` (now in `client_web/src/lib/village/pixi.ts`,
+guarded by `contentSecurityPolicy.test.ts`). Builders/queue flags are OFF in
+production. The owner then played it and listed what is wrong. Plan below was
+proposed and the owner answered "dobře" (both recommendations accepted;
+confirm the path-art approach once more before generating art).
+
+**Before anything: the checks still owed from the release** (overnight only):
+`bash ops/village-release-overnight.sh` (suite + exercise, release vs main)
+and `check:overlap` logged to a FILE (one daytime try was cut at the 10-minute
+tool limit with no output). Handoff with all results:
+`docs/design/VILLAGE_PRERELEASE_REPORT_2026_12_08.md`.
+
+**Test the map under the production CSP, not only on the vite dev server.**
+The dev server sends no CSP, which is how #517 shipped dead. Recipe that
+worked: build with `VITE_FOLKIDLE_SERVER=https://folkidle.duckdns.org`, then a
+Playwright context that `route`s the prod origin, serves `dist/` for every
+non-API path and keeps the real response headers (CSP included); sign in with
+`signInAsGuest(SMOKE_DEVICE_ID)` - read-only, safe against production.
+
+Work, in three PRs (all in `client_web/src/lib/village/`, mostly
+`VillageMap.svelte`, 1354 lines):
+
+1. **No placeholder flash, no flicker.**
+   - The map draws silhouettes (`drawPiecePlaceholder`, the decor fallback in
+     `drawEnvironment`) until each texture loads, so opening Village shows
+     coloured boxes first. Preload every texture the current layout needs
+     before the first frame; show the canvas only then (a fade, or the
+     section's painted banner behind it).
+   - Laying or erasing a path flickers. Suspects: `render()` destroys and
+     rebuilds the whole building layer on every change, `drawEnvironment`
+     rebuilds when its key changes (it includes `textures.size`), and
+     `decorWrite` replaces state twice (optimistic, then the server answer).
+     Measure first, then redraw only what changed.
+   - Acceptance: a video/frame capture of opening Village and of a path
+     stroke shows no placeholder and no blank frame.
+2. **Paths and the map edge.**
+   - Remove the AUTOMATIC paths: `pathCurves(placements, 9)` drawn when the
+     player has none, and the trodden oval before the Town Hall. The owner
+     wants no paths he did not lay (they also met buildings at odd angles).
+   - Player paths are flat colour diamonds (`drawPathTile`). Give them a
+     painted texture (dirt, cobble, ...), soft edges blending into the grass,
+     and a little depth (rim/shadow). Recommended and accepted: seamless
+     painted textures generated with the Gemini image API (see
+     `reference_elevenlabs_api` memory) in the buildings' style, used as
+     tiling fills masked by the path shape; edges pre-baked as alpha.
+   - Clamp panning to the clearing plus a small margin, and replace the plain
+     green beyond it with a forest/landscape backdrop so the player never
+     scrolls over empty green.
+3. **One edit mode, long-press, animation, layout.**
+   - Merge Arrange and Decorate into one "Edit" mode (accepted). Long-press
+     on a building OR a placed decoration picks it up and drags it, as in
+     similar games; placed decorations become movable like buildings.
+   - Decorations CAN be removed today (Decorate -> tap a piece -> Store), but
+     the owner did not find it. Show Turn / Store in a small toolbar next to
+     the picked piece instead of in the row under the map.
+   - Animate the bonfire and the fountain without new art: flame scale/tint/
+     alpha pulsing plus spark particles; water droplets and shimmer. The
+     ticker is stopped today (`autoStart: false`, `ticker.stop()`); run it
+     only while an animated piece is on screen, and keep `check:perf` green.
+   - The buttons under the map crowd each other and the next building card
+     (Decorate/Arrange sit on top of the first card's Upgrade on desktop;
+     the Book of Deeds badge covers card text). Re-lay the action row and
+     spacing; `check:overlap` and `check:touch` green at all three widths.
+
+Acceptance for the task: the owner's list above, each item visible on both PC
+and phone in production; `check:village-map`, `check:overlap`,
+`check:touch`, `check:perf` green; one CSP-production check of the built
+client before each deploy.
+
 ### 138. UI redesign - finish the visual system (owner, 2026-11-29) - PRs 0-7 DEPLOYED, follow-ups open
 
 **State 2026-11-30:** PRs #501-#505 merged and deployed (1.125.0-1.129.0);

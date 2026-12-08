@@ -19,6 +19,40 @@ do next.
 
 ---
 
+# 2026-12-08 - the painted village ships, dies under the CSP, comes back
+
+**Deployed.**
+- #517 (client 1.138.0, OTA 1.0.2214, main caf5d7bb): the five village
+  branches merged with main - painted map, building stages, drag to arrange,
+  decorations with a shop and storage, paths, Samhain event decor at
+  1,000 / 2,000 pumpkins. Three additive migrations (`AddVillageBuildQueue`,
+  `AddVillageLayout`, `AddVillageDecorations`); backup taken first
+  (`folkidle-20261208T180136Z.dump`). Builders/queue flags OFF in production
+  (`Village: builders 1, queue off`); flags-on test passed locally, enabling
+  them is the owner's call (`FOLKIDLE_VILLAGE_BUILDERS=2`,
+  `FOLKIDLE_VILLAGE_QUEUE=on` in `ops/oracle/.env`, restart).
+- #518 (OTA 1.0.2216): the map showed "could not start on this device" for
+  EVERYONE after #517. Production sends `script-src 'self'` with no
+  `'unsafe-eval'`; Pixi v8's WebGL renderer needs `pixi.js/unsafe-eval` there.
+  Every local check had passed because the vite dev server sends no CSP.
+  `contentSecurityPolicy.test.ts` now ties `pixi.ts` to the Caddyfile policy.
+
+**Fixed in the checks.** `exercise.mjs` registered the market history
+listener inside `want('forge')`, so `EXERCISE_ONLY=market` failed with "could
+not price the picked piece" on a working game.
+
+**Owed.** The overnight release comparison (`ops/village-release-overnight.sh`)
+and `check:overlap`, both still unrun; CI's server suite passed on #517.
+One flaky CI test seen: `Test_ChatEngine_BlockedListener_DoesNotReceiveWorldChat_WhileBystanderDoes`
+(passed on rerun, server untouched).
+
+**Next: TASK_BOARD task 139** - the owner's redesign list for the map (no
+placeholder flash or path flicker, no automatic paths, painted path textures,
+clamped pan with a backdrop, one edit mode with long-press, movable decor,
+animated bonfire and fountain, the crowded button row).
+
+---
+
 # 2026-11-21 - overnight run: quest line, art, bots, splits, measurement
 
 The owner asked for a night of autonomous work: cleanup and structure,
