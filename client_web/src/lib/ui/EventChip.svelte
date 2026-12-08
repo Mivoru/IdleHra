@@ -40,10 +40,19 @@
       ? { art: event.data.CurrencyArt, name: event.data.CurrencyName }
       : null,
   );
+  // Modul: THE PRESENT'S BADGE (owner, 2026-12-08). While the event's present
+  // can be opened and has not been, the chip - the one door to the event -
+  // carries a small gift badge, so nobody misses Christmas Eve. The server's
+  // Open/Opened flags decide it; opening invalidates the query and it goes.
+  const giftWaiting = $derived(
+    currency !== null && event.data?.Gift?.Open === true && event.data.Gift.Opened === false,
+  );
   const balance = $derived(Number($playerState?.EventCurrency ?? 0));
   const today = $derived(Number($playerState?.EventCurrencyEarnedToday ?? 0));
   const label = $derived(
-    currency ? `${currency.name}: ${formatExact(balance)} (${formatExact(today)} earned today). Open the event shop.` : '',
+    currency
+      ? `${currency.name}: ${formatExact(balance)} (${formatExact(today)} earned today).${giftWaiting ? ' A present is waiting for you!' : ''} Open the event shop.`
+      : '',
   );
 </script>
 
@@ -75,6 +84,16 @@
     {#if labelled}<span class="label">Event shop</span>{/if}
     <img src={spriteUrl(currency.art)} alt="" decoding="async" />
     <span class="amount">{formatNumber(balance)}</span>
+    {#if giftWaiting}
+      <span class="gift-badge" data-testid="event-chip-gift" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="11" height="11">
+          <rect x="2" y="7" width="12" height="8" rx="1" fill="#fff" />
+          <rect x="1" y="4.5" width="14" height="3.5" rx="1" fill="#fff" />
+          <rect x="7" y="4.5" width="2" height="10.5" fill="#b3261e" />
+          <path d="M8 4.5 C5 0.5 2.5 2.5 4.5 4.5 Z M8 4.5 C11 0.5 13.5 2.5 11.5 4.5 Z" fill="#fff" />
+        </svg>
+      </span>
+    {/if}
   </button>
 {/if}
 
@@ -84,7 +103,35 @@
     flex-shrink: 0;
   }
 
+  .gift-badge {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.35rem;
+    display: grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 50%;
+    background: #d23a2f;
+    border: 1.5px solid var(--bg);
+    pointer-events: none;
+    animation: gift-badge-bob 2.4s ease-in-out infinite;
+  }
+
+  @keyframes gift-badge-bob {
+    0%, 70%, 100% { transform: translateY(0) scale(1); }
+    80% { transform: translateY(-2px) scale(1.12); }
+    90% { transform: translateY(0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gift-badge {
+      animation: none;
+    }
+  }
+
   .event-chip {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.3em;

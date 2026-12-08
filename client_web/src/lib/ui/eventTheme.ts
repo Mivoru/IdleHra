@@ -10,6 +10,7 @@
 // seasonalLookEnabled() (appearance.ts). Turning the look off is a colour
 // choice, not "there is no event": the Event shop chip and the event screen
 // still read the wire.
+import { writable } from 'svelte/store';
 import { onSeasonalLookChange, seasonalLookEnabled } from './appearance';
 
 export const EVENT_THEME_STORAGE_KEY = 'folkidle.eventTheme';
@@ -26,6 +27,15 @@ export const DEV_THEME_VALUES = ['yule', 'samhain', 'off'] as const;
 export type DevThemeOverride = (typeof DEV_THEME_VALUES)[number] | null;
 
 let lastKey: string | null = null;
+let worn: string | null = null;
+
+/** The event look this device wears right now (after the override and the player's switch), or null. */
+export const eventLook = writable<string | null>(null);
+
+/** Non-reactive read of {@link eventLook}, for sound cues. */
+export function lookKey(): string | null {
+  return worn;
+}
 
 function readOverride(): DevThemeOverride {
   try {
@@ -42,6 +52,8 @@ function paint(): void {
   const key = override === 'off' ? null : override ?? (seasonalLookEnabled() ? lastKey : null);
   if (key) root.dataset.event = key;
   else delete root.dataset.event;
+  worn = key;
+  eventLook.set(key);
 }
 
 export function devThemeOverride(): DevThemeOverride {

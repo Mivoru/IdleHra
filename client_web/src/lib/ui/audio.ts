@@ -146,6 +146,15 @@ export const CLIPS = {
   navReward: 'nav_reward.wav',
   navBuy: 'nav_buy.wav',
   navResearch: 'nav_research.wav',
+
+  // Yule (2026-12-08, ElevenLabs; prompts in tools/assets/manifest.json).
+  // Played through eventSounds.ts, only while the device wears Yule's look.
+  yuleGiftShake: 'yule_gift_shake.wav',
+  yuleGiftReveal: 'yule_gift_reveal.wav',
+  yuleEmber: 'yule_ember.wav',
+  yuleBuy: 'yule_buy.wav',
+  yuleBossStart: 'yule_boss_start.wav',
+  yuleBossWin: 'yule_boss_win.wav',
 } as const;
 
 export type ClipName = keyof typeof CLIPS;
