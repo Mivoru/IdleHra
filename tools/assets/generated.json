@@ -8457,6 +8457,496 @@
       "estimatedUsd": 0.134,
       "seconds": 13,
       "at": "2026-12-08T13:31:14.625Z"
+    },
+    {
+      "id": "village_decor_vegetable_patch",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A square vegetable garden bed seen from the high isometric angle: rows of cabbages, carrots and onions in dark soil, a low wattle edge. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_vegetable_patch.jpg",
+      "bytes": 554506,
+      "usage": {
+        "promptTokenCount": 717,
+        "candidatesTokenCount": 1311,
+        "totalTokenCount": 2220,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 201
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 192,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:01:03.400Z"
+    },
+    {
+      "id": "village_decor_carved_idol",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A carved wooden pagan idol of a Slavic god: a tall post with a stern bearded face and a round cap, on a small mound. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_carved_idol.jpg",
+      "bytes": 348109,
+      "usage": {
+        "promptTokenCount": 714,
+        "candidatesTokenCount": 1292,
+        "totalTokenCount": 2206,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 198
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 200,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:01:50.386Z"
+    },
+    {
+      "id": "village_decor_beehives",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Two old straw skep beehives on a low wooden stand, a few bees. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_beehives.jpg",
+      "bytes": 461207,
+      "usage": {
+        "promptTokenCount": 703,
+        "candidatesTokenCount": 1256,
+        "totalTokenCount": 2123,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 187
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 164,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T14:02:29.798Z"
+    },
+    {
+      "id": "village_decor_cart",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden peasant hay cart with two big spoked wheels, shafts resting on the ground, a little hay inside. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_cart.jpg",
+      "bytes": 367206,
+      "usage": {
+        "promptTokenCount": 709,
+        "candidatesTokenCount": 1297,
+        "totalTokenCount": 2186,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 193
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 180,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:03:09.597Z"
+    },
+    {
+      "id": "village_decor_pond",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small village pond seen from the high isometric angle: clear blue water, reeds and lily pads, a muddy grassy bank all round. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_pond.jpg",
+      "bytes": 464266,
+      "usage": {
+        "promptTokenCount": 713,
+        "candidatesTokenCount": 1269,
+        "totalTokenCount": 2160,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 197
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 178,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:03:50.079Z"
+    },
+    {
+      "id": "village_decor_footbridge",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A short wooden plank footbridge with a simple rail on one side, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_footbridge.jpg",
+      "bytes": 434412,
+      "usage": {
+        "promptTokenCount": 703,
+        "candidatesTokenCount": 1280,
+        "totalTokenCount": 2115,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 187
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 132,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-08T14:04:32.332Z"
+    },
+    {
+      "id": "village_decor_palisade",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A section of a palisade wall of sharpened upright logs lashed together, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_palisade.jpg",
+      "bytes": 433541,
+      "usage": {
+        "promptTokenCount": 704,
+        "candidatesTokenCount": 1258,
+        "totalTokenCount": 2141,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 179,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:05:13.245Z"
+    },
+    {
+      "id": "village_decor_wayside_shrine",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A wooden wayside shrine: a carved post with a small gabled roof sheltering a painted icon niche, a few flowers at its foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_wayside_shrine.jpg",
+      "bytes": 353780,
+      "usage": {
+        "promptTokenCount": 713,
+        "candidatesTokenCount": 1316,
+        "totalTokenCount": 2197,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 197
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 168,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T14:05:52.614Z"
+    },
+    {
+      "id": "village_decor_market_stall",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small market stall with a striped red-and-cream cloth awning on wooden poles and a counter of baskets with apples and bread. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_market_stall.jpg",
+      "bytes": 383179,
+      "usage": {
+        "promptTokenCount": 713,
+        "candidatesTokenCount": 1270,
+        "totalTokenCount": 2157,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 197
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 174,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:06:32.855Z"
+    },
+    {
+      "id": "village_decor_stone_wall",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A low dry-stone wall section of rough grey fieldstones with moss, running diagonally. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_stone_wall.jpg",
+      "bytes": 372224,
+      "usage": {
+        "promptTokenCount": 704,
+        "candidatesTokenCount": 1289,
+        "totalTokenCount": 2186,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 193,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T14:07:12.441Z"
+    },
+    {
+      "id": "village_decor_watchtower",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A tall wooden watchtower of logs on four legs with a ladder, a railed lookout platform and a pointed shingle roof. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_watchtower.jpg",
+      "bytes": 425425,
+      "usage": {
+        "promptTokenCount": 712,
+        "candidatesTokenCount": 1297,
+        "totalTokenCount": 2174,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 196
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 165,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-08T14:07:52.670Z"
+    },
+    {
+      "id": "village_decor_founder_statue",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A weathered stone statue of the village founder, a bearded man in a cloak holding a staff, on a square plinth. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_founder_statue.jpg",
+      "bytes": 412139,
+      "usage": {
+        "promptTokenCount": 711,
+        "candidatesTokenCount": 1303,
+        "totalTokenCount": 2211,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 195
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 197,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T14:08:34.724Z"
+    },
+    {
+      "id": "village_decor_fountain",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A round carved stone fountain basin with a central pillar, water spilling into the basin. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_fountain.jpg",
+      "bytes": 407844,
+      "usage": {
+        "promptTokenCount": 703,
+        "candidatesTokenCount": 1289,
+        "totalTokenCount": 2153,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 187
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 161,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-08T14:09:14.948Z"
+    },
+    {
+      "id": "village_decor_flower_bed",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small round flower bed seen from the high isometric angle: red poppies, blue cornflowers and white daisies in a ring of stones. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_flower_bed.jpg",
+      "bytes": 621115,
+      "usage": {
+        "promptTokenCount": 713,
+        "candidatesTokenCount": 1293,
+        "totalTokenCount": 2210,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 197
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 204,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 16,
+      "at": "2026-12-08T14:09:59.212Z"
     }
   ]
 }

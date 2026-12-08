@@ -1,4 +1,10 @@
 {
+  "beehives": {
+    "width": 112,
+    "height": 98,
+    "anchorX": 56,
+    "anchorY": 82
+  },
   "bench": {
     "width": 100,
     "height": 83,
@@ -17,11 +23,47 @@
     "anchorX": 42,
     "anchorY": 55
   },
+  "cart": {
+    "width": 124,
+    "height": 101,
+    "anchorX": 62,
+    "anchorY": 83
+  },
+  "carved_idol": {
+    "width": 117,
+    "height": 170,
+    "anchorX": 58,
+    "anchorY": 156
+  },
   "cottage": {
     "width": 236,
     "height": 221,
     "anchorX": 118,
     "anchorY": 190
+  },
+  "flower_bed": {
+    "width": 118,
+    "height": 92,
+    "anchorX": 59,
+    "anchorY": 53
+  },
+  "footbridge": {
+    "width": 124,
+    "height": 86,
+    "anchorX": 62,
+    "anchorY": 53
+  },
+  "founder_statue": {
+    "width": 148,
+    "height": 220,
+    "anchorX": 74,
+    "anchorY": 202
+  },
+  "fountain": {
+    "width": 228,
+    "height": 186,
+    "anchorX": 114,
+    "anchorY": 134
   },
   "hay_bales": {
     "width": 112,
@@ -35,6 +77,24 @@
     "anchorX": 58,
     "anchorY": 80
   },
+  "market_stall": {
+    "width": 126,
+    "height": 136,
+    "anchorX": 63,
+    "anchorY": 117
+  },
+  "palisade": {
+    "width": 141,
+    "height": 150,
+    "anchorX": 70,
+    "anchorY": 132
+  },
+  "pond": {
+    "width": 246,
+    "height": 174,
+    "anchorX": 123,
+    "anchorY": 96
+  },
   "spruce": {
     "width": 144,
     "height": 210,
@@ -47,11 +107,35 @@
     "anchorX": 35,
     "anchorY": 49
   },
+  "stone_wall": {
+    "width": 124,
+    "height": 96,
+    "anchorX": 62,
+    "anchorY": 77
+  },
+  "vegetable_patch": {
+    "width": 244,
+    "height": 171,
+    "anchorX": 122,
+    "anchorY": 94
+  },
+  "watchtower": {
+    "width": 163,
+    "height": 380,
+    "anchorX": 82,
+    "anchorY": 353
+  },
   "wattle_fence": {
     "width": 122,
     "height": 131,
     "anchorX": 61,
     "anchorY": 107
+  },
+  "wayside_shrine": {
+    "width": 80,
+    "height": 170,
+    "anchorX": 40,
+    "anchorY": 156
   },
   "well": {
     "width": 153,
