@@ -1,0 +1,120 @@
+{
+  "1": {
+    "name": "forge",
+    "width": 448,
+    "height": 512,
+    "anchorX": 224.0,
+    "anchorY": 380,
+    "tops": [
+      143,
+      165,
+      148,
+      119
+    ]
+  },
+  "9": {
+    "name": "town_hall",
+    "width": 576,
+    "height": 704,
+    "anchorX": 288.0,
+    "anchorY": 540,
+    "tops": [
+      269,
+      243,
+      185,
+      80
+    ]
+  },
+  "2": {
+    "name": "inn",
+    "width": 448,
+    "height": 512,
+    "anchorX": 224.0,
+    "anchorY": 380,
+    "tops": [
+      188,
+      188,
+      139,
+      139
+    ]
+  },
+  "3": {
+    "name": "breeding",
+    "width": 448,
+    "height": 512,
+    "anchorX": 224.0,
+    "anchorY": 380,
+    "tops": [
+      245,
+      236,
+      135,
+      126
+    ]
+  },
+  "5": {
+    "name": "lumberjack",
+    "width": 320,
+    "height": 384,
+    "anchorX": 160.0,
+    "anchorY": 284,
+    "tops": [
+      161,
+      117,
+      145,
+      121
+    ]
+  },
+  "7": {
+    "name": "mine",
+    "width": 320,
+    "height": 384,
+    "anchorX": 160.0,
+    "anchorY": 284,
+    "tops": [
+      177,
+      177,
+      177,
+      153
+    ]
+  },
+  "8": {
+    "name": "warehouse",
+    "width": 448,
+    "height": 512,
+    "anchorX": 224.0,
+    "anchorY": 380,
+    "tops": [
+      137,
+      137,
+      116,
+      110
+    ]
+  },
+  "10": {
+    "name": "workshop",
+    "width": 448,
+    "height": 512,
+    "anchorX": 224.0,
+    "anchorY": 380,
+    "tops": [
+      127,
+      113,
+      133,
+      133
+    ]
+  },
+  "11": {
+    "name": "shrine",
+    "width": 320,
+    "height": 448,
+    "anchorX": 160.0,
+    "anchorY": 348,
+    "tops": [
+      209,
+      179,
+      178,
+      167
+    ],
+    "visualMax": 20
+  }
+}
