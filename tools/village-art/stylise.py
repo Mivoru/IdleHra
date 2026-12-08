@@ -83,6 +83,16 @@ def post(render_dir, name, out_dir):
             print(f'stage {stage}: nothing left after keying')
             continue
         obj = painted.crop(pb)
+        # Modul: REFUSE A BROKEN PAINTING (2026-12-08). Two failures came back
+        # from the first batch: a model that painted its own dark backdrop
+        # (the key-out keeps it as a black slab behind the building) and one
+        # that zoomed in until the building ran off the image (the key-out
+        # keeps a cut-off building). Either one silently becomes a sprite, so
+        # both are measured and the stage is not written.
+        problem = check_painting(painted_path, obj)
+        if problem:
+            print(f'stage {stage}: REFUSED - {problem}; repaint it (produce.py --force --stages {stage})')
+            continue
         scale = (rb[2] - rb[0]) / obj.width
         obj = obj.resize((max(1, round(obj.width * scale)), max(1, round(obj.height * scale))), Image.LANCZOS)
         out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
@@ -102,6 +112,29 @@ def post(render_dir, name, out_dir):
     json.dump(meta, open(os.path.join(out_dir, f'{name}.json'), 'w', encoding='utf-8'), indent=2)
     if results:
         review(results, meta, os.path.join(out_dir, f'{name}_review.png'))
+
+
+def check_painting(painted_path, obj):
+    """None if the keyed painting looks like a whole building on the key, else what is wrong."""
+    alpha = obj.getchannel('A')
+    opaque = [p for p, a in zip(obj.convert('RGB').get_flattened_data(), alpha.get_flattened_data()) if a > 200]
+    if not opaque:
+        return 'nothing left after the key-out'
+    dark = sum(1 for r, g, b in opaque if r + g + b < 110) / len(opaque)
+    # Good paintings measured 2-8% under this line (outlines, shadows); both
+    # backdrops measured 45%+.
+    if dark > 0.2:
+        return f'{dark:.0%} of it is near-black (a painted backdrop, not the key)'
+    src = Image.open(painted_path).convert('RGB')
+    w, h = src.size
+    key = keyout.sampled_key(painted_path)
+    # Any edge strip that is not the key colour means the painting ran off the image.
+    for name, box in (('left', (0, 0, 3, h)), ('right', (w - 3, 0, w, h)), ('top', (0, 0, w, 3)), ('bottom', (0, h - 3, w, h))):
+        strip = list(src.crop(box).get_flattened_data())
+        off = sum(1 for c in strip if sum(abs(c[i] - key[i]) for i in range(3)) > 120) / len(strip)
+        if off > 0.05:
+            return f'the painting touches the {name} edge ({off:.0%} of it is not the key)'
+    return None
 
 
 def review(images, meta, dst):
