@@ -35,6 +35,16 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.141.0',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Village map',
+        items: ['Dirt paths now look like trodden earth and stone paths like cobbles, instead of flat colour.'],
+      },
+    ],
+  },
+  {
     version: '1.140.0',
     date: '2026-12-08',
     sections: [

@@ -139,10 +139,11 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
    take a painted fill from `ENV_ART.paths` once it lists a file; the wood
    runs `FAR` = 20 tiles past the grid and the view's middle stays over the
    clearing, with a zoom-out floor that keeps the screen inside the wood.
-   **Open: the two textures.** `python tools/village-art/env.py --only
-   path_dirt,path_stone` is written and ready; Gemini answered 429 "monthly
-   spending cap" on 2026-12-08 - the owner raises the cap in AI Studio, then
-   run it and add the two files to `PATH_TEXTURES` in `envArt.ts`.
+   **Textures: interim ones are live** (client 1.141.0), drawn in code by
+   `tools/village-art/paths_procedural.py` (owner chose them over flat
+   colour). Gemini answered 429 "monthly spending cap" on 2026-12-08; once
+   the owner raises it, `python tools/village-art/env.py --only
+   path_dirt,path_stone` overwrites the same two files with painted ones.
    - Remove the AUTOMATIC paths: `pathCurves(placements, 9)` drawn when the
      player has none, and the trodden oval before the Town Hall. The owner
      wants no paths he did not lay (they also met buildings at odd angles).
