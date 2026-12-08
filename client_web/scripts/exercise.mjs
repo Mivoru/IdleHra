@@ -4668,7 +4668,8 @@ await go('The Delve');
     await fight.click();
     const win = page.getByTestId('seasonal-fight');
     await win.waitFor({ timeout: 10000 }).catch(() => {});
-    record('Fight opens The Cailleach\'s own window', (await win.count()) > 0 && /Cailleach/.test(await win.innerText().catch(() => '')));
+    record('Fight opens The Cailleach\'s own window', (await win.count()) > 0 && (await win.innerText().catch(() => '')).includes(boss?.Name || 'The Cailleach'));
+    // Modul: the boss's name is the server's (Yule, 2026-12-08) - Karachun when Yule is live.
     record('and the World Boss screen stays where it was', (await page.getByTestId('seasonal-boss').count()) > 0);
 
     const ended = page.locator('[data-testid="seasonal-fight-won"], [data-testid="seasonal-fight-lost"]').first();
