@@ -1,0 +1,110 @@
+# Village overnight report (2026-12-08)
+
+Branch `claude/village-map` (worktree `IdleHra-village`). Nothing pushed, nothing deployed.
+Technical description of the result: `VILLAGE_VISUALS_2026_12_08.md`.
+
+## What was done
+
+| Priority | Item | State |
+|---|---|---|
+| P0 | Audit of the existing map work | Done. The map, layout API, depth sort and touch checks from 2026-12-07 were sound; the gaps were art (one building), surroundings, construction visuals. |
+| P0 | Forge stage 4 as a Slavic log upper storey, not Fachwerk | Done. Repainted; every brief and the paint prompt now forbid half-timbering with white plaster. |
+| P1 | Four stages for every player-visible building | Done: all nine map buildings (Town Hall, Forge, Inn, Breeding Grounds, Lumberjack, Mine, Warehouse, Crafting Workshop, Shrine), 36 sprites, integrated into the real map. The design's "ten" included the retired Mentorship Academy (id 4), which is not a valid building id. |
+| P1 | Contact sheets | Done: `screenshots/village/buildings-contact-sheet.png`, `forge-stages.png`. |
+| P2 | Ground, paths, perimeter forest, stream, modular pieces | Done: grass texture, wood floor, stream, door-to-hall paths, seeded forest ring of eight pieces outside the grid. |
+| P3 | Scaffolding, server-driven progress and time left | Done, drawn (not painted) scaffolding, one generic shape scaled to each building's footprint and painted height - this covers the three sizes. |
+| P3 | Completion animation | Done (1.2 s burst, reduced-motion aware). |
+| P3 | Ambient smoke | Done for the Forge and the Inn chimneys. |
+| P3 | Builders as characters | Not done (skipped as impractical in the time; listed in Remaining work). |
+| P4 | Asset validation, touch, responsive, performance tests, docs | Mostly done; see Tests. |
+
+Not changed: economy, costs, durations, builder unlock rules, progression, server authority.
+The layout stays visual only.
+
+## Defect found and fixed on the way
+
+**Village settle on login always failed with the build queue on.** `SettleVillageOnLoadAsync`
+opened a transaction outside the execution strategy of the retry-configured context that the
+login path really passes in; Npgsql refused it ("does not support user-initiated
+transactions") and the catch swallowed it. Effect: builds the queue should have started while a
+player was offline were started only by the worker's next cycle, not before the login payload.
+The existing tests used the plain context factory and passed. Fixed in `4062d1ec` with a test
+on the retrying options that fails without the fix and passes with it. The dev server logged
+747 of these before the fix and none after.
+
+This matters for the measurement runs: the runs with the queue on (B-E) logged 3,765-5,289
+of these failures each; run A (queue off) logged none. Whatever B-E say about offline starts
+or queue latency was measured on the defective path - see A-E status.
+
+## Tests
+
+| Check | Result |
+|---|---|
+| `vitest` (whole client suite) | PASSED: 953 passed, 3 skipped, 105 files (+1 skipped file) |
+| `tests/villageArt.test.ts` (new, 20 tests) | PASSED |
+| `npm run check:ratchet` | PASSED: 4 errors, baseline 4 |
+| `npm run build` | PASSED. Pixi chunk 323 KB (lazy, Village only), Village chunk 48 KB; `public/village` 1.1 MB in total, of which the map loads one stage per building plus the forest |
+| `npm run check:village-map` (tap, drag-is-pan, pan without page scroll, pinch, drag-to-place, snap-back, restore) | PASSED, 11/11 |
+| Server `VillageBuilders*` tests (dev worktree build) | PASSED, 32/32, including the new login-settle test |
+| `npm run check:touch` | FAILED BEFORE REACHING THE VILLAGE: the screen list (`scripts/screens.mjs`, unchanged on this branch) names a "Nav" destination the nav bar does not show on the dev fixture; the script times out there. Not caused by this work. Village touch targets measured separately - see below. |
+| `npm run check:overlap` | INCONCLUSIVE: at 1500 px every screen including Village ran with no overlap; at 390 px the harness could not navigate after the same "Nav" failure and skipped 19 screens, Village among them. Not caused by this work. |
+| Village touch targets at 390 px (separate script) | PASSED: Arrange 77x44, Save 58x44, Cancel 69x44, every Upgrade 104x44; canvas 346x280; no horizontal overflow (scrollWidth 390) |
+| `npm run check:perf` | PASSED (within budget on every screen), but Village was the busiest screen: 51 long tasks, longest 290 ms, 37% busy. Investigated - see "Second defect" below. Re-measurement afterwards is not trustworthy: the five A-E servers load the machine, and the same mode gave 12% on one run and 66% on the next. |
+| Full server suite, `npm run exercise` | SKIPPED: not run tonight; the visual work does not touch the simulation, and the one server change is covered by its targeted tests. Run both before merging. |
+| Visual check in the map | Done at 1366 px, 1600 px, zoomed, arrange mode, construction, 390 px mobile (screenshots below). |
+
+### Second defect: the burst played on every opening
+
+The level-up burst triggered for all nine buildings each time the Village opened, because the
+map's levels are `{}` until the first snapshot and an unseen building counted as level 0.
+Fixed in `8f5da09f` (only a building whose level was already known can rise). Measured before
+the fix, 4x CPU throttle, first 12 s on the screen: 55% busy with motion against 10% with
+reduced motion. A clean after-measurement needs an idle machine.
+
+## Gemini cost
+
+60 images with `gemini-3-pro-image` at the recorded estimate of $0.134 each: **about $8.04**
+(from `tools/assets/generated.json`, `estimatedUsd`, 2026-12-07 and 2026-12-08 `village_*`
+records). That covers the Forge sample, the Forge stage 4 repaint, the first full set, the
+repaints of drifted stages (Town Hall 1-2, Breeding Grounds 1-2, Lumberjack 1-2, Workshop
+1, 2, 4, Shrine 1, 4, then Town Hall 2 and Workshop 2 again) and nine surroundings pieces.
+The estimate is the script's per-image price, not an invoice.
+
+## A-E measurement runs
+
+Not complete. At 01:27 the runs stood at (game hours of 168): A 64, B 96, C 52, D 56, E 58.
+No conclusions are drawn from them here. When they finish, read B-E with the login-settle
+defect above in mind; a rerun of the queue-on runs on a build containing `4062d1ec` is the
+clean comparison.
+
+## Previews
+
+All in `docs/design/screenshots/village/`:
+
+- `buildings-contact-sheet.png` - every building, every stage, from the shipped files
+- `forge-stages.png` - the Forge's four stages
+- `village-desktop.png`, `village-desktop-wide.png` - full village, 1366 and 1600 px
+- `village-desktop-zoomed.png` - zoomed in
+- `village-arrange.png` - placement mode, grid and footprints
+- `village-construction.png` - two upgrades running (scaffolding, bars, time left)
+- `village-mobile.png` - 390 px
+
+## Commits (branch `claude/village-map`)
+
+- `7d55ad8e` feat(village): complete building art pipeline
+- `4062d1ec` fix(village): settle the build queue on login through the execution strategy
+- `4dc14235` feat(village-art): repaint without the previous stage; contact sheet
+- `03c31891` feat(village): painted art for all nine map buildings and the forest
+- `0aa9b923` feat(village): surroundings, construction and life on the village map
+- `b49c7a49` test(village): asset validation and map previews
+- `8f5da09f` fix(village): no level-up burst on every opening of the map
+- docs commit with this report
+
+## Open for the owner
+
+- Look at the contact sheet and the map. The art is AI-painted and was reviewed only by me.
+- Builder characters, a painted scaffolding set and more ambient life are not built.
+- Run the full server suite and `npm run exercise` before merging.
+- `check:touch` and `check:overlap` (390 px) break on the "Nav" screen entry for the dev fixture - separate from this work.
+- Re-run `npm run check:perf` on an idle machine to confirm the Village after `8f5da09f`.
+- At the fit-to-screen zoom only about four labels fit; the rest appear on zooming in.
