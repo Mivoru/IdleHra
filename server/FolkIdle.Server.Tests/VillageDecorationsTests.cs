@@ -52,9 +52,10 @@ namespace FolkIdle.Server.Tests
                 Assert.All(group, k => Assert.Equal((0L, 1, false), (k.Gold, k.Limit, k.Path)));
                 Assert.All(group, k => Assert.Equal(group.Key == "samhain", k.Event!.Enabled));
             }
-            // Spec: small 20% and large 45% of B, to the shop's hundreds.
-            Assert.Equal(Math.Round(VillageDecorations.SamhainB * 0.20 / 100) * 100, VillageDecorations.SamhainSmallPrice);
-            Assert.Equal(Math.Round(VillageDecorations.SamhainB * 0.45 / 100) * 100, VillageDecorations.SamhainLargePrice);
+            // Owner, 2026-12-08: 1,000 and 2,000 - both together under a third of
+            // B, so the looks never push out the pets and avatars B was sized for.
+            Assert.Equal((1_000, 2_000), (VillageDecorations.SamhainSmallPrice, VillageDecorations.SamhainLargePrice));
+            Assert.True(VillageDecorations.SamhainSmallPrice + VillageDecorations.SamhainLargePrice <= VillageDecorations.SamhainB / 3);
         }
 
         [Fact]
@@ -64,7 +65,7 @@ namespace FolkIdle.Server.Tests
             // Appended, so the avatars and pets keep the positions clients buy by.
             Assert.Equal(new[] { "harvest_lantern", "straw_guardian" }, shop.TakeLast(2).Select(i => i.Id));
             Assert.Equal(2, shop.Count(i => i.Kind == EventShopKind.Decoration));
-            Assert.Equal(new[] { 2_100, 4_700 }, shop.TakeLast(2).Select(i => i.Price));
+            Assert.Equal(new[] { 1_000, 2_000 }, shop.TakeLast(2).Select(i => i.Price));
             Assert.All(SeasonalEventRegistry.All.Where(e => e.Id != SeasonalEventRegistry.SamhainId),
                 e => Assert.DoesNotContain(e.Shop, i => i.Kind == EventShopKind.Decoration));
         }

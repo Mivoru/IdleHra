@@ -82,10 +82,12 @@ namespace FolkIdle.Server.Domain.Progression
         // not guessed: for Samhain the owner's target, checked on production
         // (Tomda, 2026-10-10, SeasonalEventRegistry), is ~10,400 pumpkins -
         // ~8,900 from drops plus 1,500 from The Cailleach's winters I-III. 20% =
-        // 2,080 and 45% = 4,680, rounded to the shop's hundreds.
+        // 2,080 and 45% = 4,680 - together 65% of B, so two looks would have
+        // pushed out about two pets. Owner, 2026-12-08: 1,000 and 2,000 (29%
+        // of B), so a cosmetic sits beside the pets and avatars, not instead.
         public const int SamhainB = 10_400;
-        public const int SamhainSmallPrice = 2_100;
-        public const int SamhainLargePrice = 4_700;
+        public const int SamhainSmallPrice = 1_000;
+        public const int SamhainLargePrice = 2_000;
         // The milestone: The Cailleach's winter III, the deepest tier the
         // ordinary player of that measurement reached.
         public const int SamhainMilestoneTier = 3;

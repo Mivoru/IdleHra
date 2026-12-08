@@ -153,7 +153,7 @@ owner's go-ahead exist.
 
 | Collection | Event | Milestone (free) | Shop | Status |
 |---|---|---|---|---|
-| Samhain | 1 Samhain | Harvest celebration bonfire 2x2 (`harvest_bonfire`) - The Cailleach, tier III first clear | Carved harvest lantern 1x1 (`harvest_lantern`) 2,100; Straw harvest guardian 2x2 (`straw_guardian`) 4,700 pumpkins | **Built**, painted |
+| Samhain | 1 Samhain | Harvest celebration bonfire 2x2 (`harvest_bonfire`) - The Cailleach, tier III first clear | Carved harvest lantern 1x1 (`harvest_lantern`) 1,000; Straw harvest guardian 2x2 (`straw_guardian`) 2,000 pumpkins | **Built**, painted |
 | Winter Festival | 2 Yule (other branch) | Decorated village spruce 2x2 (`decorated_spruce`) | Snow lantern 1x1 (`snow_lantern`), Winter feast table 2x2 (`winter_feast_table`) | Data only, off; no prices, no art |
 | Spring Awakening | none yet | Woven willow celebration 2x2 (`willow_garland`) | Painted egg basket 1x1 (`egg_basket`), Flower arch 2x2 (`flower_arch`) | Data only, off |
 | Midsummer / Kupala | none yet | Kupala lakeside bonfire 2x2 (`kupala_bonfire`) | Flower wreath stand 1x1 (`wreath_stand`), Ribbon maypole 2x2 (`ribbon_maypole`) | Data only, off |
@@ -162,17 +162,20 @@ owner's go-ahead exist.
 Samhain's is measured, not guessed: the owner's target, checked on production on 2026-10-10
 (Tomda), is ~10,400 pumpkins - ~8,900 from drops at the final 0.5% / 0.1% rates plus 1,500
 from The Cailleach's winters I-III (`SeasonalEventRegistry`, `NEXT_STEPS_BACKLOG`). Small =
-20% B = 2,080, large = 45% B = 4,680, rounded to the shop's hundreds: **2,100 and 4,700**.
+20% B = 2,080, large = 45% B = 4,680 (2,100 and 4,700 as first built).
+
+**Owner decision, 2026-12-08: 1,000 and 2,000** (29% of B together), after the discrepancy
+below - the looks carry no bonus and must not push out the pets and avatars.
 
 **Discrepancy for the owner.** The same ~10,400 was sized to buy "2-3 pets and 2-3 avatars"
 (pets 3,000, avatars 1,000). Both decorations together are 6,800 = 65% of B, so a player who
 wants them gives up about two pets' worth; the large piece alone costs more than a pet that
 carries a +5% bonus. The spec's model is implemented as approved; if the decorations should
-sit beside the pets rather than replace them, **proposal: 1,000 and 2,000** (an avatar and
-two-thirds of a pet, 29% of B together). It is two constants in `VillageDecorations`.
+sit beside the pets rather than replace them, 1,000 and 2,000 (an avatar and two-thirds of a
+pet, 29% of B together). Adopted.
 
 **Yule's B would differ.** Yule runs 25 days at Samhain's rates: about 8,900 x 25/21 + 1,500
-= ~12,100, so 20% / 45% would be 2,400 / 5,400. Not set until Winter is enabled.
+= ~12,100. Following the owner's Samhain decision (under a third of B), about 1,200 / 2,400. Not set until Winter is enabled.
 
 **How it works.**
 - Catalog: event pieces are `DecorationKind`s with an `EventDecoration` (collection, event id,
