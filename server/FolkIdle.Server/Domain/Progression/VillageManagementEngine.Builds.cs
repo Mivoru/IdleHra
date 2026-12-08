@@ -362,14 +362,24 @@ namespace FolkIdle.Server.Domain.Progression
             }
             try
             {
-                await TransientDbConflict.RetryAsync(async () =>
+                // Modul: THROUGH THE EXECUTION STRATEGY (2026-12-08). The login
+                // context is built with EnableRetryOnFailure, and Npgsql's
+                // retrying strategy refuses a transaction opened outside it:
+                // every login settle threw "does not support user-initiated
+                // transactions" (thousands a run in the builder measurements),
+                // so offline starts waited for the worker's next cycle instead
+                // of landing before the payload. The strategy owns the retry of
+                // transient failures; RetryAsync still owns serialization
+                // conflicts, which the strategy does not retry.
+                var strategy = db.Database.CreateExecutionStrategy();
+                await TransientDbConflict.RetryAsync(() => strategy.ExecuteAsync(async () =>
                 {
                     db.ChangeTracker.Clear();
                     await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
                     await LockVillageAsync(db, playerId);
                     await ProcessBuildsAsync(db, playerId, nowEpoch);
                     await tx.CommitAsync();
-                }, operation: "Village settle on load");
+                }), operation: "Village settle on load");
             }
             catch (Exception ex)
             {

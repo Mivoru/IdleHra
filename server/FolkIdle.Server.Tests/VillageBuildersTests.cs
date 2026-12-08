@@ -517,6 +517,31 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public async Task Login_SettlesOnTheRetryingContextTheServerReallyUses()
+        {
+            // Modul: the login path hands SettleVillageOnLoadAsync a context built
+            // with EnableRetryOnFailure. The tests above used the plain factory,
+            // so a transaction opened outside the execution strategy passed here
+            // and threw on every real login (2026-12-08).
+            VillageBuilders.SetForTests(1, 1, 0, queueEnabled: true);
+            const long p = 953_100_023L;
+            long now = Now;
+            await SeedAsync(p, 5,
+                new[] { new VillageInfrastructure { BuildingId = Forge, CurrentLevel = 2, UpgradeTargetLevel = 3, UpgradeCompletesAtEpoch = now - 4000 } },
+                new[] { (Mine, now - 8000) });
+
+            await using (var db = new FolkIdleDbContext(_fixture.RetryingOptions.Options))
+            {
+                await VillageManagementEngine.SettleVillageOnLoadAsync(db, p, now);
+            }
+
+            var rows = await RowsAsync(p);
+            Assert.Equal(3, rows[Forge].CurrentLevel);
+            Assert.Equal(1, rows[Mine].CurrentLevel);
+            Assert.Empty(await QueueAsync(p));
+        }
+
+        [Fact]
         public async Task WithTheQueueOff_LoginStillFinishesMaturedUpgradesTheOldWay()
         {
             const long p = 953_100_022L;
