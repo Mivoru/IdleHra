@@ -26,6 +26,12 @@ browser's own 404. Dropping a file in starts playing it with no code change.
 The miss is remembered per session, so an absent clip is fetched once rather
 than on every swing.
 
+The **2026-12-08** Yule clips (`yule_*.wav`) and the two Yule loops
+(`Music/screen_yule_*.mp3`) are ElevenLabs too. They play only while the
+device wears the Yule look: `client_web/src/lib/ui/eventSounds.ts` picks the
+clip and `music.ts` swaps the cycle. The `screen_` prefix keeps the loops out
+of `/audio/music` and the Settings list.
+
 The **2026-10-31** loot, chest, pet, Forge, birth and building clips were generated
 with ElevenLabs too (prompts in `tools/assets/manifest.json`), replacing the
 0.25 s `loot_rare_dropped.wav` that was pitched up a semitone per tier.

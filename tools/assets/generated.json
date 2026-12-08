@@ -7667,6 +7667,78 @@
       "at": "2026-12-08T13:49:11.409Z"
     },
     {
+      "id": "sfx_yule_ember",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "A single warm hearth ember gained: a soft wood-fire crackle with a tiny glassy bell ting, gentle and cozy, subtle game UI pickup sound, very short",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_ember.mp3",
+      "bytes": 15089,
+      "credits": 0,
+      "seconds": 2,
+      "at": "2026-12-08T16:08:28.195Z"
+    },
+    {
+      "id": "sfx_yule_gift_shake",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "A wrapped Christmas present being shaken and its ribbon pulled: crinkling paper, a soft cardboard thump, a few tiny sleigh bells jingling, cozy and playful, fantasy game UI, short, no music",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_gift_shake.mp3",
+      "bytes": 26792,
+      "credits": 0,
+      "seconds": 3,
+      "at": "2026-12-08T16:08:38.071Z"
+    },
+    {
+      "id": "sfx_yule_gift_reveal",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "A magical Christmas present opening: a lid pops off, a warm sparkling whoosh, glittering chimes and a bright sleigh-bell flourish rising into a soft celestial shimmer, joyful and cozy, fantasy game reward sound, no voice",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_gift_reveal.mp3",
+      "bytes": 41838,
+      "credits": 0,
+      "seconds": 3,
+      "at": "2026-12-08T16:08:41.862Z"
+    },
+    {
+      "id": "sfx_yule_buy",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "Buying an item at a cozy winter market: a cheerful jingle of small brass bells and a soft coin clink, warm and festive, fantasy game UI purchase sound, short",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_buy.mp3",
+      "bytes": 23030,
+      "credits": 0,
+      "seconds": 3,
+      "at": "2026-12-08T16:08:45.088Z"
+    },
+    {
+      "id": "sfx_yule_boss_start",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "A frozen winter god awakens: a howling icy wind rising, creaking ice, a deep ominous frame-drum boom and a low bowed drone, dark Slavic winter, game boss fight start, no voice",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_boss_start.mp3",
+      "bytes": 45182,
+      "credits": 0,
+      "seconds": 3,
+      "at": "2026-12-08T16:08:48.609Z"
+    },
+    {
+      "id": "sfx_yule_boss_win",
+      "kind": "sfx",
+      "model": null,
+      "prompt": "A winter god defeated: crystal ice shattering into tinkling shards, then warm triumphant sleigh bells and a bright brass swell like the sun returning, fantasy game victory sound, no voice",
+      "generationId": null,
+      "file": "tools/assets/staging/sfx_yule_boss_win.mp3",
+      "bytes": 45182,
+      "credits": 0,
+      "seconds": 2,
+      "at": "2026-12-08T16:08:51.563Z"
+    },
+    {
       "id": "village_forge_1",
       "kind": "image",
       "provider": "gemini",

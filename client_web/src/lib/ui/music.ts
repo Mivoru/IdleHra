@@ -17,6 +17,7 @@ import { HTTP_BASE } from '../net/config';
 import { muted, pageActive } from './audio';
 import { readPref, writePref } from '../net/prefs';
 import { currentScreen } from '../stores/navigation';
+import { eventLook } from './eventTheme';
 import { DEFAULT_MUSIC_VOLUME, nextInPlaylist, playlistFor, type MusicMode, type MusicTrack } from './musicPlaylist';
 
 export { DEFAULT_MUSIC_VOLUME, type MusicMode, type MusicTrack };
@@ -67,6 +68,20 @@ const SCREEN_THEMES: Readonly<Record<string, MusicTrack>> = {
   dungeon: { File: 'screen_dungeon.mp3', Title: 'Three Gates (Dungeons)' },
   worldboss: { File: 'screen_worldboss.mp3', Title: 'All Against the Dark God (World Boss)' },
 };
+// Modul: AN EVENT HAS ITS OWN CYCLE (Yule, owner 2026-12-08). While the
+// device wears an event's look (eventTheme.ts eventLook - so the seasonal-look
+// switch and the developer override both apply), the everywhere cycle is the
+// event's tracks instead. The files are screen_* so the server keeps them out
+// of /audio/music and the Settings list. A player who chose "one track" keeps
+// it; a screen's own theme (Nav, Dungeons, World Boss) still wins.
+const EVENT_PLAYLISTS: Readonly<Record<string, readonly MusicTrack[]>> = {
+  yule: [
+    { File: 'screen_yule_hearth.mp3', Title: 'The Longest Night (Yule)' },
+    { File: 'screen_yule_snow.mp3', Title: 'Starlight on the Snow (Yule)' },
+  ],
+};
+let eventKey: string | null = null;
+
 let theme: MusicTrack | null = null;
 let resume: { track: MusicTrack; at: number } | null = null;
 let fadeRaf = 0;
@@ -108,6 +123,8 @@ function loadManifest(): Promise<void> {
 }
 
 function currentPlaylist(): MusicTrack[] {
+  const seasonal = eventKey ? EVENT_PLAYLISTS[eventKey] : undefined;
+  if (seasonal && get(musicMode) === 'cycle') return [...seasonal];
   return playlistFor(get(musicTracks), get(musicMode), get(musicOneTrack), get(musicExcluded));
 }
 
@@ -231,6 +248,18 @@ function reconcile(): void {
   if (!playlist.some((t) => t.File === current)) playTrack(playlist[0] ?? null);
 }
 musicMode.subscribe(reconcile);
+// The event's look going on or off swaps the cycle, with the screen-theme fade.
+eventLook.subscribe((key) => {
+  if (key === eventKey) return;
+  eventKey = key;
+  if (!element || !started || theme) return;
+  const el = element;
+  fade(0, 350, () => {
+    playTrack(nextInPlaylist(currentPlaylist(), null));
+    el.volume = 0;
+    fade(effectiveVolume(), 900);
+  });
+});
 musicOneTrack.subscribe(reconcile);
 musicExcluded.subscribe(reconcile);
 

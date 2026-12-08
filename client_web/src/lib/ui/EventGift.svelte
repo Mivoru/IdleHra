@@ -14,7 +14,7 @@
   import { queryKeys } from '../net/rest';
   import { cosmeticKeys } from '../net/cosmetics';
   import { dungeonKeys } from '../net/dungeon';
-  import { play } from './audio';
+  import { playEventCue } from './eventSounds';
   import { spriteUrl } from './spriteUrl';
   import Money from './Money.svelte';
   import Modal from './Modal.svelte';
@@ -45,13 +45,13 @@
     if (stage !== 'closed') return;
     stage = 'opening';
     failed = '';
-    play('chestShine');
+    playEventCue('giftShake', 'chestShine');
     try {
       const [answer] = await Promise.all([openEventGift(), wait(LIFT_MS)]);
       if (answer.Outcome === 'Ok') {
         result = answer;
         stage = 'open';
-        play('lootLegendary');
+        playEventCue('giftReveal', 'lootLegendary');
       } else {
         stage = 'closed';
         failed = answer.Outcome === 'Closed'
