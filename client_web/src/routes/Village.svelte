@@ -34,6 +34,10 @@
   import QueryError from '../lib/ui/QueryError.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import VillageMap from '../lib/village/VillageMap.svelte';
+  import BuildingCard from '../lib/village/BuildingCard.svelte';
+  import { linkFor, type CardAnchor, type CardData, type MapMark } from '../lib/village/buildingLinks';
+  import { requestScreen } from '../lib/stores/navigation';
+  import { screenLocks } from '../lib/stores/tutorial';
 
 
 
@@ -264,14 +268,97 @@
     ),
   );
 
-  /** A tap on the map is a tap on the building's row: bring it into view and mark it. */
+  // Modul: A TAP OPENS THE BUILDING'S CARD (2026-12-08). It used to scroll
+  // the page to the building's row, which took the map - and the building
+  // the player had just touched - off the screen. The card says the same
+  // things as the row, from the same `rows`, beside the building on a wide
+  // screen and as a sheet over the bottom of a phone.
+  let selectedId = $state<number | null>(null);
   function selectFromMap(buildingId: number) {
-    const row = document.querySelector<HTMLElement>(`[data-testid="village-building"][data-building-id="${buildingId}"]`);
-    if (!row) return;
-    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    row.classList.remove('picked');
-    void row.offsetWidth;
-    row.classList.add('picked');
+    selectedId = selectedId === buildingId ? null : buildingId;
+  }
+
+  let wide = $state(typeof matchMedia === 'function' ? matchMedia('(min-width: 40.01rem)').matches : true);
+  $effect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const query = matchMedia('(min-width: 40.01rem)');
+    const change = () => (wide = query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  });
+
+  function queuePlace(buildingId: number): number {
+    return queue.findIndex((q) => q.BuildingId === buildingId) + 1;
+  }
+
+  const mapMarks = $derived(
+    Object.fromEntries(
+      rows.map((row): [number, MapMark] => {
+        const queuedAt = queuePlace(row.building.id);
+        if (queuedAt > 0) return [row.building.id, { queuedAt, waiting: row.missing !== null }];
+        return [row.building.id, { ready: row.state === 'ready' && freeBuilders > 0 }];
+      }),
+    ),
+  );
+
+  const card = $derived.by((): CardData | null => {
+    const row = rows.find((r) => r.building.id === selectedId);
+    if (!row) return null;
+    const link = linkFor(row.building.id);
+    return {
+      id: row.building.id,
+      name: row.building.name,
+      what: row.building.what,
+      level: row.level,
+      ceiling: row.ceiling,
+      state: row.state,
+      blocked: row.blocked,
+      cappedLabel: cappedLabel(row.building.id, row.level, row.ceiling),
+      lines: row.lines
+        ? row.lines.map((line) => ({ id: line.ItemId, name: lineName(line), held: heldOf(line), need: line.Quantity }))
+        : null,
+      missing: row.missing,
+      run: mapBuilding[row.building.id] ?? null,
+      queuedAt: queuePlace(row.building.id),
+      builders: { busy: active.length, total: builders },
+      queueOn,
+      queueFull,
+      link,
+      linkLocked: link?.kind === 'screen' ? $screenLocks(link.screen) : null,
+    };
+  });
+
+  function openFromCard() {
+    const link = card?.link;
+    if (!link) return;
+    selectedId = null;
+    if (link.kind === 'screen') {
+      requestScreen(link.screen, link.tab ? { tab: link.tab } : {});
+      return;
+    }
+    document.querySelector<HTMLElement>(link.selector)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Beside the roof, on whichever side has room - past the map's edge when
+  // the map is narrow (the three-column desktop layout), so the card does not
+  // cover the village it describes - and kept level with the map. Window
+  // coordinates: the card is position: fixed, because the panel clips.
+  const CARD_W = 264;
+  const GAP = 18;
+  function cardStyle(at: CardAnchor): string {
+    const x = at.mapLeft + at.x;
+    const xRight = at.mapLeft + at.xRight;
+    const xLeft = at.mapLeft + at.xLeft;
+    const rightEdge = window.innerWidth - 8;
+    const fitsRight = xRight + GAP + CARD_W <= rightEdge;
+    const fitsLeft = xLeft - GAP - CARD_W >= 8;
+    const left = fitsRight
+      ? xRight + GAP
+      : fitsLeft
+        ? xLeft - GAP - CARD_W
+        : Math.max(8, Math.min(rightEdge - CARD_W, x - CARD_W / 2));
+    const top = at.mapTop + Math.max(4, Math.min(at.y - 20, at.height - 200));
+    return `left: ${left}px; top: ${top}px;`;
   }
 
   function upgrade(buildingId: number) {
@@ -372,20 +459,50 @@
         </div>
       {/if}
 
+      {#snippet cardOverlay(at: CardAnchor)}
+        {#if card && wide}
+          <BuildingCard
+            {card}
+            mode="anchored"
+            style={cardStyle(at)}
+            onUpgrade={() => upgrade(card.id)}
+            onQueue={() => changeQueue(card.id, true)}
+            onUnqueue={() => changeQueue(card.id, false)}
+            onOpen={openFromCard}
+            onClose={() => (selectedId = null)}
+          />
+        {/if}
+      {/snippet}
       <VillageMap
         levels={mapLevels}
         maxLevels={mapMaxLevels}
         names={mapNames}
         building={mapBuilding}
         onSelect={selectFromMap}
+        onDeselect={() => (selectedId = null)}
+        selected={selectedId}
+        marks={mapMarks}
+        builders={builders > 1 || queueOn ? { busy: active.length, total: builders } : null}
+        overlay={cardOverlay}
       />
+      {#if card && !wide}
+        <BuildingCard
+          {card}
+          mode="sheet"
+          onUpgrade={() => upgrade(card.id)}
+          onQueue={() => changeQueue(card.id, true)}
+          onUnqueue={() => changeQueue(card.id, false)}
+          onOpen={openFromCard}
+          onClose={() => (selectedId = null)}
+        />
+      {/if}
 
       {#if quote.isError && quote.data === undefined}
         <!-- Without the quote every cost reads "..." and nothing says why. -->
         <QueryError query={quote} what="the upgrade costs" />
       {/if}
 
-      <ul class="buildings">
+      <ul class="buildings" data-testid="village-buildings">
         {#each rows as row (row.building.id)}
           <!-- Modul: THE BUTTON REFUSES BEFORE THE SERVER DOES.
                A capped building's Upgrade click used to travel, get rolled back
@@ -541,18 +658,6 @@
 <style>
   /* Modul: the build timer's own furniture. See the markup for why a line of
      text and a raw second count stopped being enough. */
-  .buildings :global(li.picked) {
-    animation: picked 1.6s ease-out;
-  }
-  @keyframes picked {
-    0%,
-    30% {
-      box-shadow: 0 0 0 2px var(--accent, #f2c94c);
-    }
-    100% {
-      box-shadow: 0 0 0 2px transparent;
-    }
-  }
   .queue {
     margin: 0.4rem 0 0.2rem;
     padding-left: 0;

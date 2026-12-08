@@ -105,8 +105,11 @@ async function drag(from, to, steps = 12) {
   await touch('touchEnd', []);
   await page.waitForTimeout(150);
 }
+// A tap opens the building's card (a bottom sheet at this width).
 const pickedName = () =>
-  page.evaluate(() => document.querySelector('.picked')?.textContent?.trim().slice(0, 40) ?? null);
+  page.evaluate(() => document.querySelector('[data-testid="building-card"] strong')?.textContent?.trim() ?? null);
+const closeCard = () =>
+  page.evaluate(() => document.querySelector('[data-testid="building-card"] .close')?.click());
 // The app scrolls inside its own containers, not only the window: sum every scroller above the map.
 const scrollY = () =>
   page.evaluate(() => {
@@ -115,21 +118,25 @@ const scrollY = () =>
     return total;
   });
 
-// 1. A tap on the Forge picks its row in the list below.
+// 1. A tap on the Forge opens its card, which offers the Forge screen and closes again.
 const forge = layout.Buildings.find((b) => b.BuildingId === 1);
 await touch('touchStart', [centre(forge)]);
 await touch('touchEnd', []);
 await page.waitForTimeout(400);
 const picked = await pickedName();
-check(picked !== null && /forge/i.test(picked), `a tap on the Forge picks its row (picked: ${picked})`);
+check(picked !== null && /forge/i.test(picked), `a tap on the Forge opens its card (card: ${picked})`);
+const openLabel = await page.locator('[data-testid="building-card-open"]').textContent().catch(() => null);
+check(/forge/i.test(openLabel ?? ''), `the Forge card opens the Forge (button: ${openLabel})`);
+const sheet = await page.locator('[data-testid="building-card"]').boundingBox();
+check(sheet !== null && sheet.y + sheet.height <= 844 && sheet.width > 300, 'on a phone the card is a sheet inside the screen');
+await closeCard();
+await page.waitForTimeout(200);
+check((await pickedName()) === null, 'the card closes');
 
 // 2. A drag that starts on a building pans the map and picks nothing, and does not scroll the page.
 await bringMapIntoView();
-await page.waitForTimeout(1200); // let the .picked flash end
-// The tap scrolled the page to the Forge's row: measure the map again where it is now.
 Object.assign(box, await canvas.boundingBox());
 const before = await scrollY();
-await page.evaluate(() => document.querySelectorAll('.picked').forEach((e) => e.classList.remove('picked')));
 const inn = layout.Buildings.find((b) => b.BuildingId === 2);
 const innAt = centre(inn);
 await drag(innAt, { x: innAt.x + 60, y: innAt.y + 50 });
@@ -212,6 +219,28 @@ try {
   }, original);
   check(restored === 'ok', `original layout restored (${restored})`);
 }
+
+// 7. The Mine's card opens Gathering scrolled to Mining, not a page that does not exist.
+layout = null;
+await page.reload({ waitUntil: 'networkidle' });
+await go(page, 'Village');
+await canvas.waitFor({ timeout: 20000 });
+for (let i = 0; i < 40 && !layout; i++) await page.waitForTimeout(250);
+await bringMapIntoView();
+await page.waitForTimeout(500);
+Object.assign(box, await canvas.boundingBox());
+Object.assign(v, view(layout.Buildings));
+const mine = layout.Buildings.find((b) => b.BuildingId === 7);
+await touch('touchStart', [centre(mine)]);
+await touch('touchEnd', []);
+await page.waitForTimeout(400);
+check(/mine/i.test((await pickedName()) ?? ''), `a tap on the Mine opens its card (card: ${await pickedName()})`);
+await page.locator('[data-testid="building-card-open"]').click();
+const mining = page.locator('[data-profession="Mining"]');
+await mining.waitFor({ timeout: 15000 }).catch(() => {});
+await page.waitForTimeout(1200);
+const miningBox = await mining.boundingBox().catch(() => null);
+check(miningBox !== null && miningBox.y < 844 && miningBox.y + miningBox.height > 0, `Open lands on Gathering with Mining in view (y: ${miningBox?.y})`);
 
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 // The closing shot goes to the temp folder unless asked for: written into the

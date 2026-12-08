@@ -2,7 +2,7 @@
   // Modul: THE VILLAGE MAP (2026-12-07, prototype). A 2.5D view of the same
   // village the list below shows: the server's layout (where each building
   // stands, /api/v1/village/layout), the snapshot's levels, and the builders'
-  // running upgrades. Tap a building to jump to its row; "Arrange" lets the
+  // running upgrades. Tap a building to open its card; "Arrange" lets the
   // player drag buildings to other tiles and save. A building with painted art
   // (art.ts) is drawn as its sprite for the stage its level shows; the rest are
   // coloured iso blocks sized by footprint that grow with the four stages, so
@@ -12,7 +12,7 @@
   // the Village screen opens, and nothing animates on a ticker: the map renders
   // when something changed (and once a second while an upgrade runs), which
   // keeps the main thread idle on a phone.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import type { Application, Container, Graphics, FederatedPointerEvent, Texture } from 'pixi.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { queryKeys, fetchVillageLayout, saveVillageLayout } from '../net/rest';
@@ -22,6 +22,7 @@
   import { VILLAGE_ART, artUrl } from './art';
   import { decorLayout, pathCurves, splitByDepth, streamPath, RING, STREAM_HALF, type Decor } from './decor';
   import { ENV_ART, SMOKE } from './envArt';
+  import type { CardAnchor, MapMark } from './buildingLinks';
 
   interface Props {
     /** Current level of every building, by id. */
@@ -32,8 +33,26 @@
     /** Upgrades running now: building id to progress 0..1 and the time left, already formatted. */
     building: Record<number, { progress: number; left: string }>;
     onSelect: (buildingId: number) => void;
+    /** A tap on open ground, away from every building. */
+    onDeselect?: () => void;
+    /** The building whose card is open: outlined, and always named. */
+    selected?: number | null;
+    /** What the small badge over each building says besides its level. */
+    marks?: Record<number, MapMark>;
+    /** Builders at work and in all, for the corner chip; null hides it. */
+    builders?: { busy: number; total: number } | null;
+    /** Drawn over the map beside the selected building (the card), given where its roof is on screen. */
+    overlay?: Snippet<[CardAnchor]>;
   }
-  let { levels, maxLevels, names, building, onSelect }: Props = $props();
+  let {
+    levels, maxLevels, names, building, onSelect, onDeselect, selected = null, marks = {}, builders = null, overlay,
+  }: Props = $props();
+
+  // Modul: NAMES WHEN THERE IS ROOM (2026-12-08). At the fitted zoom only
+  // about four full names fitted and the rest were dropped, so most buildings
+  // said nothing at all. Every badge is a short "Lv N" now, with the full name
+  // once the player zooms in past this scale or selects the building.
+  const NAME_ZOOM = 0.62;
 
   const queryClient = useQueryClient();
   const layoutQuery = createQuery(() => ({
@@ -58,6 +77,16 @@
   // change every second while an upgrade runs. Each layer is rebuilt only
   // when its own inputs change, so a running build does not recreate a
   // hundred trees a second.
+  interface Badge {
+    x: number;
+    y: number;
+    name: string;
+    run?: { progress: number; left: string };
+    built: boolean;
+    picked: boolean;
+    depth: number;
+    mark?: MapMark;
+  }
   let groundLayer: Container | null = null;
   let backLayer: Container | null = null;
   let buildingLayer: Container | null = null;
@@ -255,7 +284,63 @@
   }
 
   /** Name, and under construction a progress bar and the time left; counter-scaled so it reads at any zoom. */
-  function drawBadge(x: number, y: number, name: string, run: { progress: number; left: string } | undefined) {
+  // Modul: THE MAP SAYS WHAT NEEDS YOU (2026-12-08). One small sign beside a
+  // building's level: a green arrow when the next level is affordable and a
+  // builder is free, the queue place on an amber disc when it is queued, and
+  // a crate beside that disc when the queued upgrade waits for materials. A
+  // running upgrade already shows its bar and timer, so it gets no sign.
+  const MARK_W = 22;
+  function drawMark(mark: MapMark): Container {
+    const { Container: C, Graphics: G, Text: T } = pixi!;
+    const icon = new C();
+    const g = new G();
+    if (mark.queuedAt) {
+      g.circle(0, 0, 9).fill({ color: 0xd99a2b }).stroke({ width: 2, color: 0x000000, alpha: 0.7 });
+      icon.addChild(g);
+      const n = new T({
+        text: String(mark.queuedAt),
+        style: { fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: '700', fill: 0x1c1712 },
+      });
+      n.anchor.set(0.5);
+      icon.addChild(n);
+      if (mark.waiting) {
+        const crate = new G();
+        crate.rect(5, 2, 10, 9).fill({ color: 0x8d6e4a }).stroke({ width: 1.5, color: 0x2a1e12 });
+        crate.moveTo(5, 2).lineTo(15, 11).moveTo(15, 2).lineTo(5, 11).stroke({ width: 1, color: 0x2a1e12 });
+        icon.addChild(crate);
+      }
+    } else if (mark.ready) {
+      g.circle(0, 0, 9).fill({ color: 0x4f9a3a }).stroke({ width: 2, color: 0x000000, alpha: 0.7 });
+      g.poly([0, -5, 5, 2, 2, 2, 2, 5, -2, 5, -2, 2, -5, 2]).fill({ color: 0xffffff });
+      icon.addChild(g);
+    }
+    return icon;
+  }
+
+  // Where each building's roof is in the world, for the card's anchor.
+  const roofs = new Map<number, { x: number; y: number; left: number; right: number }>();
+  let anchor = $state<CardAnchor | null>(null);
+  function updateAnchor() {
+    const roof = selected !== null && !editing ? roofs.get(selected) : undefined;
+    if (!roof || !world || !app) {
+      if (anchor !== null) anchor = null;
+      return;
+    }
+    const at = world.toGlobal(roof);
+    const leftAt = world.toGlobal({ x: roof.left, y: roof.y });
+    const rightAt = world.toGlobal({ x: roof.right, y: roof.y });
+    // The map's place in the window too: the panel clips its overflow, so a
+    // card that may stand beside a narrow map is positioned against the
+    // window, and has to follow the map when the page scrolls.
+    const rect = host.getBoundingClientRect();
+    anchor = { x: at.x, y: at.y, xLeft: leftAt.x, xRight: rightAt.x, width: app.screen.width, height: app.screen.height, mapLeft: rect.left, mapTop: rect.top };
+  }
+
+  function onPageScroll() {
+    if (selected !== null) updateAnchor();
+  }
+
+  function drawBadge(x: number, y: number, name: string, run: { progress: number; left: string } | undefined, mark?: MapMark) {
     const { Container: C, Graphics: G, Text: T } = pixi!;
     const badge = new C();
     const label = new T({
@@ -264,8 +349,16 @@
     });
     label.anchor.set(0.5, 1);
     badge.addChild(label);
+    if (mark) {
+      // The indicator sits left of the text, on the text's own baseline row.
+      const icon = drawMark(mark);
+      icon.position.set(-label.width / 2 - MARK_W / 2, (run ? -30 : 0) - 10);
+      label.position.x = MARK_W / 2;
+      icon.position.x += MARK_W / 2;
+      badge.addChild(icon);
+    }
     if (run) {
-      label.position.set(0, -30);
+      label.position.y = -30;
       const bar = new G();
       bar.roundRect(-50, -24, 100, 9, 4).fill({ color: 0x000000, alpha: 0.6 });
       bar.roundRect(-50, -24, 100 * Math.max(0.03, run.progress), 9, 4).fill({ color: 0xf2c94c });
@@ -350,7 +443,8 @@
     labelLayer?.removeChildren().forEach((child) => child.destroy({ children: true }));
     const now = performance.now();
     const smoke: { x: number; y: number }[] = [];
-    const badges: { x: number; y: number; name: string; run?: { progress: number; left: string }; built: boolean; depth: number }[] = [];
+    const badges: Badge[] = [];
+    roofs.clear();
 
     for (const p of paintOrder(placements)) {
       const level = levels[p.BuildingId] ?? 0;
@@ -369,6 +463,9 @@
         color: moving ? (ok ? 0x4caf50 : 0xe53935) : 0x7b6345,
         alpha: moving ? 0.7 : art && stage !== 0 ? 0.35 : 0.9,
       });
+      if (!editing && selected === p.BuildingId) {
+        g.stroke({ width: 3 / world.scale.x, color: 0xf2c94c, alpha: 0.95 });
+      }
 
       const color = HUES[p.BuildingId] ?? 0x999999;
       const height = stage === 0 ? 0 : 14 + stage * 16 + p.Size * 6;
@@ -436,10 +533,15 @@
         fx.eventMode = 'none';
         node.addChild(fx);
       }
+      const picked = !editing && selected === p.BuildingId;
+      const named = picked || world.scale.x >= NAME_ZOOM;
+      const levelText = level > 0 ? `Lv ${level}` : 'Plot';
       badges.push({
-        x: c.top.x, y: topY, run, built: level > 0, depth: p.X + p.Y + 2 * p.Size,
-        name: `${names[p.BuildingId] ?? p.BuildingId} ${level > 0 ? level : ''}`.trim(),
+        x: c.top.x, y: topY, run, built: level > 0, picked, depth: p.X + p.Y + 2 * p.Size,
+        name: named ? `${names[p.BuildingId] ?? p.BuildingId} \u00b7 ${levelText}` : levelText,
+        mark: editing ? undefined : marks[p.BuildingId],
       });
+      roofs.set(p.BuildingId, { x: c.top.x, y: topY, left: c.left.x, right: c.right.x });
 
       node.on('pointerdown', (event: FederatedPointerEvent) => startDrag(event, p));
       node.on('pointertap', () => {
@@ -448,6 +550,7 @@
       buildingLayer.addChild(node);
     }
     placeBadges(badges);
+    updateAnchor();
     emitters = smoke;
     ensureSmoke();
     app.render();
@@ -458,21 +561,21 @@
   // running upgrades first (their timer matters), then front to back - and
   // one that would overlap a placed label is left out; zooming in brings it
   // back. Sizes are on-screen pixels, since badges are counter-scaled.
-  function placeBadges(badges: { x: number; y: number; name: string; run?: { progress: number; left: string }; built: boolean; depth: number }[]) {
+  function placeBadges(badges: Badge[]) {
     const scale = world!.scale.x;
     const taken: { x0: number; y0: number; x1: number; y1: number }[] = [];
     // Modul: running upgrades first, then standing buildings, then empty
     // plots - front to back within each. Front-to-back alone let the empty
     // plots on the near edge crowd out the Forge and the Inn.
-    const rank = (b: { run?: unknown; built: boolean }) => (b.run ? 2 : b.built ? 1 : 0);
+    const rank = (b: Badge) => (b.picked ? 3 : b.run ? 2 : b.built ? 1 : 0);
     const order = [...badges].sort((a, b) => rank(b) - rank(a) || b.depth - a.depth);
     for (const b of order) {
-      const w = (b.name.length * 8.4 + 10) / scale;
+      const w = (b.name.length * 8.4 + 10 + (b.mark ? MARK_W : 0)) / scale;
       const h = (b.run ? 52 : 22) / scale;
       const box = { x0: b.x - w / 2, x1: b.x + w / 2, y0: b.y - h, y1: b.y };
       if (taken.some((t) => box.x0 < t.x1 && t.x0 < box.x1 && box.y0 < t.y1 && t.y0 < box.y1)) continue;
       taken.push(box);
-      drawBadge(b.x, b.y, b.name, b.run);
+      drawBadge(b.x, b.y, b.name, b.run, b.mark);
     }
   }
 
@@ -566,6 +669,7 @@
       world.position.x += event.global.x - panning.x;
       world.position.y += event.global.y - panning.y;
       panning = { x: event.global.x, y: event.global.y };
+      updateAnchor();
       app.render();
     }
   }
@@ -670,6 +774,9 @@
         instance.stage.on('globalpointermove', onStageMove);
         instance.stage.on('pointerup', onStageUp);
         instance.stage.on('pointerupoutside', onStageUp);
+        instance.stage.on('pointertap', (event: FederatedPointerEvent) => {
+          if (event.target === instance.stage && !editing && travelled < 8) onDeselect?.();
+        });
         instance.canvas.addEventListener(
           'wheel',
           (e) => {
@@ -685,6 +792,7 @@
           render();
         });
         observer.observe(host);
+        window.addEventListener('scroll', onPageScroll, { capture: true, passive: true });
         fitView();
         render();
       } catch (error) {
@@ -695,6 +803,7 @@
     return () => {
       disposed = true;
       observer?.disconnect();
+      window.removeEventListener('scroll', onPageScroll, { capture: true });
       if (smokeTimer) clearInterval(smokeTimer);
       if (celebrateFrame) cancelAnimationFrame(celebrateFrame);
       app?.destroy(true, { children: true });
@@ -712,6 +821,8 @@
     void levels;
     void building;
     void editing;
+    void selected;
+    void marks;
     noteLevels();
     render();
   });
@@ -755,6 +866,14 @@
 
 <div class="map-wrap" data-testid="village-map" data-bursts={bursts}>
   <div class="map" bind:this={host} class:editing></div>
+  {#if builders && !editing}
+    <span class="builders-chip" data-testid="village-map-builders" title="Builders at work">
+      Builders {builders.busy}/{builders.total}{builders.busy < builders.total ? ' \u00b7 free' : ''}
+    </span>
+  {/if}
+  {#if overlay && anchor}
+    {@render overlay(anchor)}
+  {/if}
   {#if layoutQuery.isError && layoutQuery.data === undefined}
     <QueryError query={layoutQuery} what="the village map" />
   {/if}
@@ -784,6 +903,18 @@
     overflow: hidden;
     background: radial-gradient(ellipse at center, #3d5a2a 0%, #23331a 100%);
     touch-action: none;
+  }
+  .builders-chip {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(16, 13, 10, 0.72);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 0.8rem;
+    pointer-events: none;
   }
   .map.editing {
     outline: 2px dashed rgba(255, 255, 255, 0.35);
