@@ -408,7 +408,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!result.Changed && beforePass == null)
                 {
                     // Every builder busy, or the queue waits for materials: nothing to tell anybody.
-                    await tx.RollbackAsync();
+                    await tx.SafeRollbackAsync();
                     return;
                 }
                 var notification = await BuildInfrastructureNotificationAsync(db, playerId);
