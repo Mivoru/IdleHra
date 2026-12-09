@@ -141,6 +141,57 @@ namespace FolkIdle.Server.Tests
             return await db.VillageDecorations.AsNoTracking().SingleAsync(d => d.Id == pieceId);
         }
 
+        /// <summary>
+        /// Release hardening 2026-12-10: concurrent gold purchases. The gold row
+        /// is read FOR UPDATE under the per-player layout lock, so four buys
+        /// racing for gold that pays for one must charge exactly once and leave
+        /// no partial state (no piece without a charge, no charge without a
+        /// piece, one spend-ledger entry).
+        /// </summary>
+        [Fact]
+        public async Task ConcurrentGoldPurchases_ChargeOnlyWhatTheGoldCovers()
+        {
+            const long player = 953_300_021;
+            var birch = VillageDecorations.KindOf("birch")!;
+            long start = birch.Gold * 2 - 1; // enough for one, not two
+            await SeedAsync(player, townHall: 1, gold: start);
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BuyAsync(player, "birch")));
+
+            Assert.Single(results, r => r.Refusal == null);
+            Assert.All(results.Where(r => r.Refusal != null), r => Assert.Equal("gold", r.Refusal));
+            Assert.Equal(start - birch.Gold, await GoldAsync(player));
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.Equal(1, await db.VillageDecorations.CountAsync(d => d.PlayerId == player && d.Kind == "birch"));
+            Assert.Equal(birch.Gold, await db.GoldSpendDaily
+                .Where(g => g.PlayerId == player && g.Category == (short)GoldSpendCategory.Decoration)
+                .SumAsync(g => g.Amount));
+        }
+
+        /// <summary>
+        /// The per-kind limit under a race: more concurrent buys than the limit
+        /// allows, with gold for all of them, end at exactly the limit and are
+        /// charged exactly that many times.
+        /// </summary>
+        [Fact]
+        public async Task ConcurrentPurchases_StopExactlyAtTheKindLimit()
+        {
+            const long player = 953_300_022;
+            var kind = VillageDecorations.Catalog
+                .Where(k => k.Event == null && !k.Path && k.TownHall <= 1)
+                .OrderBy(k => k.Limit).First();
+            long start = kind.Gold * (kind.Limit + 3);
+            await SeedAsync(player, townHall: 1, gold: start);
+
+            var results = await Task.WhenAll(Enumerable.Range(0, kind.Limit + 3).Select(_ => BuyAsync(player, kind.Id)));
+
+            Assert.Equal(kind.Limit, results.Count(r => r.Refusal == null));
+            Assert.All(results.Where(r => r.Refusal != null), r => Assert.Equal("limit", r.Refusal));
+            Assert.Equal(start - kind.Gold * kind.Limit, await GoldAsync(player));
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.Equal(kind.Limit, await db.VillageDecorations.CountAsync(d => d.PlayerId == player && d.Kind == kind.Id));
+        }
+
         [Fact]
         public async Task Buy_ChargesOnce_IntoStorage_AndRecordsTheSpend()
         {

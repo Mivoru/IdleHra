@@ -47,6 +47,42 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(hours, GoldRewardScale.WindowHours(at), 9);
         }
 
+        /// <summary>
+        /// The last second of a UTC day is 7 days plus almost 24 hours, and the
+        /// next second starts a new window at exactly 168 hours: the window
+        /// start moves forward by one day at the same instant.
+        /// </summary>
+        [Fact]
+        public void TheWindowResetsAtUtcMidnightAndNotBefore()
+        {
+            var lastSecond = new DateTime(2026, 12, 9, 23, 59, 59, DateTimeKind.Utc);
+            var nextDay = lastSecond.AddSeconds(1);
+            Assert.Equal(168.0 + 23.0 + 59.0 / 60.0 + 59.0 / 3600.0, GoldRewardScale.WindowHours(lastSecond), 9);
+            Assert.Equal(168.0, GoldRewardScale.WindowHours(nextDay), 9);
+            Assert.Equal(new DateOnly(2026, 12, 2), GoldRewardScale.WindowStart(lastSecond));
+            Assert.Equal(new DateOnly(2026, 12, 3), GoldRewardScale.WindowStart(nextDay));
+        }
+
+        /// <summary>
+        /// Modul: PINNED CURRENT BEHAVIOUR, not a design statement. An account
+        /// younger than the window is measured over the whole window, so its
+        /// hourly rate reads low, and <see cref="GoldRewardScale.FloorGold"/> is
+        /// what carries a new player's rewards. Changing either is an economy
+        /// decision; this test makes such a change deliberate.
+        /// </summary>
+        [Fact]
+        public void AYoungAccountIsMeasuredOverTheWholeWindowAndTheFloorCarriesIt()
+        {
+            // Two days of play, 1.8M earned, read at noon: 1.8M / 180 h.
+            Assert.Equal(10_000L, GoldRewardScale.HourlyFrom(1_800_000L, Noon));
+            // No income at all reads 0, and any reward sized from it is the floor.
+            Assert.Equal(0L, GoldRewardScale.HourlyFrom(0L, Noon));
+            Assert.Equal(GoldRewardScale.FloorGold, GoldRewardScale.ForMinutes(0L, 120));
+            Assert.Equal(GoldRewardScale.FloorGold, GoldRewardScale.ForMinutes(10_000L, 60));
+            // Above the floor, minutes scale linearly.
+            Assert.Equal(40_000L, GoldRewardScale.ForMinutes(10_000L, 240));
+        }
+
         [Fact]
         public void HourlyIncomeDividesByTheHoursTheRowsCover()
         {
