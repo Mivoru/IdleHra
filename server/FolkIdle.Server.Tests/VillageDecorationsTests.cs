@@ -343,6 +343,33 @@ namespace FolkIdle.Server.Tests
             Assert.Contains(await PiecesAsync(player), p => p.Kind == "dirt_path" && p.X == null);
         }
 
+        /// <summary>
+        /// Release hardening 2026-12-10: a stroke the purse covers only in part
+        /// is refused whole. Gold for two tiles of a three-tile drag must not
+        /// lay two and charge for two - nothing is laid and nothing is charged.
+        /// Two such strokes racing for the gold of one also charge exactly once.
+        /// </summary>
+        [Fact]
+        public async Task APathStroke_TheGoldCoversOnlyInPart_IsRefusedWhole_AndRacesChargeOnce()
+        {
+            const long player = 953_300_023;
+            var dirt = VillageDecorations.KindOf("dirt_path")!;
+            await SeedAsync(player, townHall: 1, gold: dirt.Gold * 2);
+
+            var refused = await LayAsync(player, "dirt_path", (0, 0), (1, 0), (2, 0));
+            Assert.Equal(("gold", 0L, 0), (refused.Refusal, refused.GoldSpent, refused.Laid));
+            Assert.Empty(await PiecesAsync(player));
+            Assert.Equal(dirt.Gold * 2, await GoldAsync(player));
+
+            var raced = await Task.WhenAll(
+                LayAsync(player, "dirt_path", (0, 2), (1, 2)),
+                LayAsync(player, "dirt_path", (0, 4), (1, 4)));
+            Assert.Single(raced, r => r.Refusal == null);
+            Assert.Single(raced, r => r.Refusal == "gold");
+            Assert.Equal(0L, await GoldAsync(player));
+            Assert.Equal(2, (await PiecesAsync(player)).Count(p => p.X != null));
+        }
+
         private async Task ClearTierAsync(long playerId, int eventId, int tier)
         {
             await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
