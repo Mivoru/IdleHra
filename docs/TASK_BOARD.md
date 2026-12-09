@@ -182,14 +182,19 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
    them the cobbles sampled into grey grain; stone repeats every 7 tiles.
    **Follow-ups 2026-12-09 (branch `claude/village-events-builders`, client
    1.144.0):** Yule's winter decorations enabled (shop 1,000 / 2,000 embers,
-   spruce for Karachun night III - Samhain's prices, owner to confirm) and
+   spruce for Karachun night III - Samhain's prices, owner-approved 2026-12-09) and
    painted with the spring and Kupala sets (~$1.21); a painted builder
    figure hammers at every running upgrade; Queue is offered when short of
    materials with a builder free (it used to hide behind a dead Upgrade); a
    zoom step no longer rebuilds the village (render 26 ms median at 4x CPU;
    10 zoom steps now cost 2 renders, not 10; `data-render-ms` on the map).
-   Open: why builders wait (gold, materials or the Town Hall ceiling) is not
-   logged, so a cost change for point 2 needs a bot run that records it.
+   The server now logs why a queued upgrade waits (`[village-build] wait ...
+   via=gold|materials|ceiling`, once per change) and `analyze-village.py`
+   tables it; the overnight run `vw` (2,3@6, queue on, 168 h) measures it
+   before any cost change is proposed. While Yule's look is worn the map lies
+   under snow (`lib/village/snow.ts`: procedural snow texture, frozen stream,
+   cold-tinted trees, 90 reused flake sprites; preview with `?devTheme=yule`).
+   PR #527 merged and deployed 2026-12-09 (OTA 1.0.2237).
    - Merge Arrange and Decorate into one "Edit" mode (accepted). Long-press
      on a building OR a placed decoration picks it up and drags it, as in
      similar games; placed decorations become movable like buildings.
