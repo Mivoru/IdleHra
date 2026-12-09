@@ -6488,8 +6488,15 @@ await go('Progress');
   const started = page.locator('[data-testid="deeds-getting-started"]');
   const startedTally = await started.locator('.tally').innerText().catch(() => '');
   const quests = await apiGet('/api/v1/quests').catch(() => null);
-  record("the quest line is the Book's Getting started chapter", !!quests && startedTally.trim() === `${quests.Claimed} / ${quests.Total}`,
-    `tally "${startedTally.trim()}", quests ${quests?.Claimed}/${quests?.Total}`);
+  // Audit 2026-12-09: the chapter counts DONE steps, as Home's quest card
+  // does ("12 of 17 done") - it used to count claimed ones and read "0 / 17"
+  // beside it. What is still owed is its own line.
+  const startedWaiting = await started.getByTestId('deeds-started-waiting').innerText().catch(() => '');
+  const owed = quests ? quests.Done - quests.Claimed : -1;
+  record("the quest line is the Book's Getting started chapter", !!quests && startedTally.trim() === `${quests.Done} / ${quests.Total}`,
+    `tally "${startedTally.trim()}", quests ${quests?.Done} done / ${quests?.Total}`);
+  record('the Getting started chapter says what is still to claim', owed > 0 ? startedWaiting.trim() === `${owed} to claim` : startedWaiting === '',
+    `"${startedWaiting.trim()}", owed ${owed}`);
   const snapshot = await apiGet('/api/v1/deeds/snapshot').catch(() => null);
   const closestShown = await page.locator('[data-testid="deeds-closest"] li').count();
   record('Closest to done lists what the server ranked', closestShown === (snapshot?.Closest?.length ?? -1),

@@ -5,6 +5,7 @@ import {
   nextQuest,
   pickGuideTarget,
   questLineFinished,
+  questProgress,
   questSummary,
   spotlightStillWanted,
 } from '../src/lib/ui/questLine';
@@ -117,6 +118,31 @@ describe('the highlight', () => {
     // Not loaded yet, or a step the list does not know: do not flicker it away.
     expect(spotlightStillWanted(null, 'step1')).toBe(true);
     expect(spotlightStillWanted(line(['available']), 'nope')).toBe(true);
+  });
+});
+
+describe('questProgress - one number for Home and the Book', () => {
+  // Audit 2026-12-09: Home read Done ("12 of 17 done") and the Book's Getting
+  // started chapter read Claimed ("0 / 17") for the same account.
+  it('counts a done step whose reward is still waiting as done', () => {
+    const l = line(['done', 'done', 'available', 'locked']);
+    expect(questProgress(l)).toEqual({ done: 2, total: 4, waiting: 2 });
+  });
+
+  it('counts claimed steps as done too, and owes nothing for them', () => {
+    const l = line(['claimed', 'claimed', 'done', 'available']);
+    expect(questProgress(l)).toEqual({ done: 3, total: 4, waiting: 1 });
+  });
+
+  it('is the number the Home summary prints', () => {
+    const l = line(['claimed', 'done', 'done', 'available', 'locked']);
+    const p = questProgress(l);
+    expect(questSummary(l)).toBe(`${p.done} of ${p.total} done - ${p.waiting} to claim`);
+    expect(p.waiting).toBe(l.Done - l.Claimed);
+  });
+
+  it('a fresh line reads zero of everything', () => {
+    expect(questProgress(line(['locked', 'locked']))).toEqual({ done: 0, total: 2, waiting: 0 });
   });
 });
 

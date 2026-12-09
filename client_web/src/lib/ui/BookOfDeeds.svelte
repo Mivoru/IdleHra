@@ -26,7 +26,7 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { fetchQuests, questKeys, type QuestStep } from '../net/quests';
   import { showMe } from '../stores/questSpotlight';
-  import { questLineFinished } from './questLine';
+  import { questLineFinished, questProgress } from './questLine';
   import { claimQuestStep } from './questClaim';
 
   const book = createQuery(() => ({
@@ -47,6 +47,9 @@
   const quests = createQuery(() => ({ queryKey: questKeys.all, queryFn: fetchQuests }));
   const questLine = $derived(quests.data ?? null);
   const startedFinished = $derived(questLineFinished(questLine));
+  // The same numbers Home's quest card shows (questProgress): done counts a
+  // step whose reward is still waiting, and the waiting ones are said apart.
+  const startedProgress = $derived(questLine ? questProgress(questLine) : null);
   let openStarted = $state(false);
   let claimingStep = $state('');
   async function claimStep(step: QuestStep) {
@@ -192,7 +195,10 @@
         <div class="chead">
           <strong>Getting started</strong>
           <span class="dim tiny">The quest line - each step pays gold and materials</span>
-          <span class="tally" class:complete={startedFinished}>{questLine.Claimed} / {questLine.Total}</span>
+          <span class="tally" class:complete={startedFinished}>{startedProgress?.done} / {startedProgress?.total}</span>
+          {#if (startedProgress?.waiting ?? 0) > 0}
+            <span class="dim tiny" data-testid="deeds-started-waiting">{startedProgress?.waiting} to claim</span>
+          {/if}
           {#if startedFinished}
             <button class="fold" aria-expanded={openStarted} onclick={() => (openStarted = !openStarted)}>
               {openStarted ? 'Hide steps' : 'Show steps'}
