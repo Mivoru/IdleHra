@@ -35,6 +35,27 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.148.0',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Rewards sized by your income',
+        items: [
+          'Rewards and prices worked out as "hours of your income" - world boss milestones, the Gold dungeon, the daily login gift, the Chronicle pass, Nav, loot chest gold, expedition slots and provisions - measured your income a little too high. The game counted the gold you had earned so far today, but not the hours of today that it took to earn it, so the later in the day (UTC), the higher the estimate: up to about 14% just before midnight.',
+          'They now use your real hourly income. Depending on the time of day, these rewards are up to 12.5% lower than before (about 6.5% on average), and the expedition slot and provision prices are lower by the same share.',
+          'Nothing you have already received changes. No gold or reward is taken back.',
+        ],
+      },
+      {
+        title: 'Clearer names',
+        items: [
+          'The fourth bred aptitude is now called Dolya (DOL), after the Slavic spirit of the luck you are born with. It used to be called Fortune, the same name as the Fortune attribute you place points in, and the two are different numbers. Nothing about how it works has changed.',
+          'Book of Deeds: the Getting started chapter now counts finished steps, the same number the quest card on Home shows, and says how many rewards are still waiting to be claimed.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.147.0',
     date: '2026-12-09',
     sections: [
