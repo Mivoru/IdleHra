@@ -35,6 +35,18 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.147.0',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Nav',
+        items: [
+          'With two or more descents ready, "Use all" sends your character down with every one of them and shows one summary. It pays exactly what clicking each descent would.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.146.0',
     date: '2026-12-09',
     sections: [

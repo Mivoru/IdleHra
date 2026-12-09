@@ -19,7 +19,7 @@
   // record); the rules sit in a disclosure at the foot - the screenshot audit
   // of the same day found screens that open on a paragraph of rules.
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { navKeys, fetchNav, navDescend, navBuy, navResearch, navBuyFrame, guardianArt, type NavRun, type NavGuardian, type NavState } from '../lib/net/nav';
+  import { navKeys, fetchNav, navDescend, navDescendAll, navBuy, navResearch, navBuyFrame, guardianArt, type NavRun, type NavBatch, type NavGuardian, type NavState } from '../lib/net/nav';
   import CosmeticFrame from '../lib/ui/CosmeticFrame.svelte';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { formatDuration } from '../lib/net/commands';
@@ -97,6 +97,7 @@
   let circle = $state(0);
   let busy = $state(false);
   let lastRun = $state<NavRun | null>(null);
+  let batch = $state<NavBatch | null>(null);
 
   const shownRun = $derived(lastRun ?? data?.LastRun ?? null);
 
@@ -138,6 +139,35 @@
       } else {
         pushLocalNotice(
           r?.Result === 'NoCharges' ? `No descents left - one comes back every ${minutes(data?.ChargeSeconds ?? 1200)}.`
+            : r?.Result === 'Offline' ? 'Your character must be in the game to descend.'
+              : r?.Result === 'NoCharacter' ? 'Nobody stands in that slot.'
+                : r?.Result === 'Locked' ? 'Nav opens when you beat Malakor.'
+                  : 'That Circle is not open yet.',
+          'error',
+        );
+      }
+    } finally {
+      busy = false;
+      await refresh();
+    }
+  }
+
+  // Modul: EVERY CHARGE AT ONCE (owner, 2026-12-09: clicking a full bar one
+  // by one was tedious). The server repeats the single descent, so the pay is
+  // what that many clicks would earn; there is no replay of N scenes, only a
+  // summary card, and the last run becomes "Last descent" as usual.
+  async function descendAll() {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await navDescendAll(slot, activeCircle);
+      if (r?.Result === 'Ran' && (r.Runs ?? 0) > 0) {
+        batch = r;
+        if (r.Last) lastRun = r.Last;
+        play('navReward');
+      } else {
+        pushLocalNotice(
+          r?.Result === 'NoCharges' ? 'No descents left.'
             : r?.Result === 'Offline' ? 'Your character must be in the game to descend.'
               : r?.Result === 'NoCharacter' ? 'Nobody stands in that slot.'
                 : r?.Result === 'Locked' ? 'Nav opens when you beat Malakor.'
@@ -296,6 +326,11 @@
       <button class="primary go" disabled={busy || replaying || data.Charges <= 0 || !data.Open} onclick={descend} data-testid="nav-descend" data-guide="nav-descend">
         {busy ? 'Descending...' : replaying ? 'Going down...' : 'Descend'}
       </button>
+      {#if data.Open && data.Charges >= 2}
+        <button class="ghost all" disabled={busy || replaying} onclick={descendAll} data-testid="nav-descend-all">
+          Use all {data.Charges} descents
+        </button>
+      {/if}
       <p class="dim small charges" data-testid="nav-charges">
         {data.Charges} of {data.ChargeCap} descents
         {#if data.Charges < data.ChargeCap} - next in {formatDuration(data.NextChargeInSeconds)}{/if}
@@ -312,6 +347,21 @@
         </div>
       {/if}
     </div>
+
+    {#if batch}
+      <section class="run batch" data-testid="nav-batch">
+        <h3>
+          {batch.Runs} descents: depth {batch.Shallowest === batch.Deepest ? batch.Deepest : `${batch.Shallowest}-${batch.Deepest}`}
+          <span class="dim small">+{formatNumber(batch.Souls ?? 0)} Souls</span>
+        </h3>
+        {#if batch.Rewards?.length}
+          <ul class="small">
+            {#each batch.Rewards as line (line)}<li>{line}</li>{/each}
+          </ul>
+        {/if}
+        <button class="tiny-btn" onclick={() => (batch = null)}>Close</button>
+      </section>
+    {/if}
 
     {#if shownRun}
       {@const stopper = guardianByKey(data, shownRun.StoppedBy)}
@@ -672,6 +722,15 @@
   .go {
     min-height: 52px;
     font-size: 1.1rem;
+  }
+
+  .all {
+    min-height: 44px;
+  }
+
+  .batch ul {
+    margin: 0.3rem 0 0.5rem;
+    padding-left: 1.1rem;
   }
 
   .charges {

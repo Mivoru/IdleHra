@@ -94,6 +94,68 @@ namespace FolkIdle.Server.Network
                     return true;
                 }
 
+                // Modul: DESCEND WITH EVERY CHARGE (owner, 2026-12-09: "with full
+                // charges I have to click them one by one"). This is the single
+                // descent repeated, each its own run, seed and transaction, so it
+                // pays exactly what that many clicks would - no multiplier, no
+                // bonus, nothing an economy pass has to account for. It stops at
+                // the first refusal (out of charges, the slot emptied) and
+                // reports the batch as one summary instead of N replays.
+                if (requestPath == "/api/v1/nav/descend-all" && method == "POST")
+                {
+                    int slot, circle;
+                    try
+                    {
+                        using var parsed = JsonDocument.Parse(await ReadBodyOrEmptyAsync(context));
+                        slot = Math.Clamp(IntOf(parsed.RootElement, "Slot"), 0, 2);
+                        circle = Math.Max(1, IntOf(parsed.RootElement, "Circle"));
+                    }
+                    catch (JsonException) { context.Response.StatusCode = 400; return true; }
+
+                    var snapshot = await NavSnapshotAsync(playerId);
+                    if (snapshot == null) { await WriteJsonAsync(context, new { Result = NavDescendResult.Offline.ToString() }); return true; }
+                    if (!NavOpenFor(playerId, snapshot.Value.Payload.DefeatedRegionBossMask)) { await WriteJsonAsync(context, new { Result = NavDescendResult.Locked.ToString() }); return true; }
+                    if (!SlotHoldsCharacter(snapshot.Value.Payload, slot)) { await WriteJsonAsync(context, new { Result = NavDescendResult.NoCharacter.ToString() }); return true; }
+
+                    var bench = await NavEngine.LoadBenchAsync(db, playerId);
+                    var first = NavDescendResult.NoCharges;
+                    int runs = 0, deepest = 0, shallowest = int.MaxValue;
+                    long souls = 0;
+                    var payout = NavPayout.None;
+                    var lines = new List<string>();
+                    object? lastView = null;
+                    // The cap is generous: the Well's top level holds 18 charges.
+                    while (runs < MaxDescentsPerBatch)
+                    {
+                        var (result, run, rewards, runPayout, view) = await NavEngine.DescendAsync(db, playerId, snapshot.Value.Payload, slot, circle, now, GameClock.UtcNow, Random.Shared.Next(), bench);
+                        if (runs == 0) first = result;
+                        if (result != NavDescendResult.Ran || run == null) break;
+                        runs++;
+                        souls += run.Souls;
+                        deepest = Math.Max(deepest, run.DeepestCleared);
+                        shallowest = Math.Min(shallowest, run.DeepestCleared);
+                        payout += runPayout;
+                        foreach (var line in rewards)
+                        {
+                            if (!lines.Contains(line)) lines.Add(line);
+                        }
+                        lastView = view;
+                        FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.NavDescent);
+                    }
+                    await NotifyNavPayoutAsync(db, playerId, payout);
+                    await WriteJsonAsync(context, new
+                    {
+                        Result = runs > 0 ? NavDescendResult.Ran.ToString() : first.ToString(),
+                        Runs = runs,
+                        Souls = souls,
+                        Deepest = deepest,
+                        Shallowest = runs > 0 ? shallowest : 0,
+                        Rewards = lines,
+                        Last = lastView,
+                    });
+                    return true;
+                }
+
                 if (requestPath == "/api/v1/nav/workshop" && method == "POST")
                 {
                     string key;
@@ -189,6 +251,9 @@ namespace FolkIdle.Server.Network
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> _devNavOpen = new();
 
         /// <summary>Open for this player right now; offline counts as closed (spending needs the live mask).</summary>
+        /// <summary>Safety cap on one descend-all batch; the most charges a player can hold is 18.</summary>
+        private const int MaxDescentsPerBatch = 30;
+
         /// <summary>
         /// Nav's depth rewards moved gold and diamonds in the database, off the
         /// tick: the live wallet reloads and the diamond balance syncs, or the
