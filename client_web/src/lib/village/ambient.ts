@@ -10,8 +10,7 @@
 // Points are offsets in world pixels from the piece's ground anchor (the
 // point under its footprint's centre), measured on the paintings in
 // client_web/public/village/decor/. A mirrored piece (odd quarter turn)
-// mirrors x. Kinds with no painting (kupala_bonfire) use the same offsets
-// against their placeholder shape.
+// mirrors x.
 
 import type { Graphics } from 'pixi.js';
 
@@ -31,7 +30,8 @@ export const AMBIENT: Readonly<Record<string, AmbientKind>> = {
   // harvest_bonfire.webp: logs meet at (108, 90) of a 220x187 frame anchored
   // at (110, 161); the painted flames reach ~70 px above that.
   harvest_bonfire: { type: 'fire', x: -2, y: -74, width: 56, height: 66 },
-  kupala_bonfire: { type: 'fire', x: 0, y: -22, width: 44, height: 50 },
+  // kupala_bonfire.webp (220x173, anchor 110,149): logs meet at (107, 90).
+  kupala_bonfire: { type: 'fire', x: -3, y: -60, width: 50, height: 62 },
   // fountain.webp (228x186, anchor 114,134): two bronze spouts on the column.
   fountain: {
     type: 'water',

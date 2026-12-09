@@ -158,7 +158,8 @@ namespace FolkIdle.Server.Domain.Progression
             Pet("pet_wren_king", YulePetPrice),
             Pet("pet_koleda_goat", YulePetPrice),
             Pet("pet_holly_hound", YulePetPrice),
-        };
+            // Village event decorations are appended (package 4): the client buys by position.
+        }.Concat(VillageDecorations.EventShopItems(YuleId)).ToList();
 
         private static readonly Combat.SeasonalBossDefinition Cailleach = new(
             Name: "The Cailleach",
@@ -256,7 +257,8 @@ namespace FolkIdle.Server.Domain.Progression
             // Samhain's final ones (D2/D3), so the economy reasoning above holds.
             // Owner, 2026-12-08: start moved from Dec 14 to Dec 10, end kept -
             // 25 live days instead of 21 (+19% farming time), rates unchanged;
-            // the shop total (23,000) still caps the most active account.
+            // the shop total (23,000, 26,000 with the winter decorations) still caps
+            // the most active account.
             new SeasonalEventDefinition(
                 Id: YuleId,
                 Key: "yule",

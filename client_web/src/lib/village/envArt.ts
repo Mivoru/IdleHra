@@ -36,6 +36,9 @@ const PATH_TEXTURES: Record<string, string> = {
   stone_path: '/village/env/path_stone.webp',
 };
 
+/** The builder at a running upgrade (env.py 'builder', 63x140; painted facing left, drawn mirrored to face the building). */
+export const BUILDER_ART = { url: '/village/env/builder.webp', scale: 0.62 };
+
 export const ENV_ART: { grass: string; paths: Record<string, string>; decor: Record<DecorKind, DecorArt> } = {
   grass: '/village/env/grass.webp',
   paths: PATH_TEXTURES,

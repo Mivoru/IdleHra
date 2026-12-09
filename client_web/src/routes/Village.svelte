@@ -539,14 +539,18 @@
                 >
               {:else if row.state !== 'capped' && queue.some((q) => q.BuildingId === row.building.id)}
                 <span class="status dim">Queued</span>
-              {:else if row.state !== 'capped' && freeBuilders === 0 && queueOn}
-                <!-- Every builder busy: plan it. Allowed while short of
-                     materials too - it waits in the queue until they are in. -->
+              {:else if row.state !== 'capped' && queueOn && (freeBuilders === 0 || row.state === 'short')}
+                <!-- Every builder busy, or short of materials: plan it. It
+                     waits in the queue until a builder and the price are both
+                     there. Modul (2026-12-09): a free builder used to hide this
+                     behind a dead Upgrade, and short of materials is where a
+                     village spends most of its time (builders measured 98% idle
+                     waiting for resources). -->
                 <button
                   type="button"
                   class="upgrade"
                   disabled={queueFull}
-                  title={queueFull ? 'The build queue is full' : 'Start this when a builder is free'}
+                  title={queueFull ? 'The build queue is full' : freeBuilders === 0 ? 'Start this when a builder is free' : 'Start this by itself once you can pay for it'}
                   onclick={() => changeQueue(row.building.id, true)}
                 >
                   Queue

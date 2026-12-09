@@ -38,7 +38,9 @@
   const action = $derived.by((): 'upgrade' | 'queue' | 'unqueue' | null => {
     if (card.run || card.state === 'capped') return null;
     if (card.queuedAt > 0) return 'unqueue';
-    if (free === 0 && card.queueOn) return 'queue';
+    // Short of materials with a builder free is queueable too (the list row
+    // offers the same): it starts by itself once the price is in.
+    if (card.queueOn && (free === 0 || card.state === 'short')) return 'queue';
     return 'upgrade';
   });
   const upgradeDisabledReason = $derived(

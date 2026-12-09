@@ -13,7 +13,7 @@
   // when something changed (and once a second while an upgrade runs), which
   // keeps the main thread idle on a phone.
   import { onMount, untrack, type Snippet } from 'svelte';
-  import type { Application, Container, Graphics, FederatedPointerEvent, Texture } from 'pixi.js';
+  import type { Application, Container, Graphics, FederatedPointerEvent, Sprite, Texture } from 'pixi.js';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import {
     queryKeys,
@@ -33,11 +33,13 @@
   import { TILE_W, fits, paintOrder, stageOf, toGrid, toScreen, type Placement } from './iso';
   import { VILLAGE_ART, artUrl } from './art';
   import { decorLayout, splitByDepth, streamPath, RING, FAR, STREAM_HALF, type Decor } from './decor';
-  import { ENV_ART, SMOKE } from './envArt';
+  import { BUILDER_ART, ENV_ART, SMOKE } from './envArt';
   import type { CardAnchor, MapMark } from './buildingLinks';
   import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
   import { ambientOf, drawAmbient, type AmbientSlot } from './ambient';
   import DecorPanel from './DecorPanel.svelte';
+  import { eventLook } from '../ui/eventTheme';
+  import { flakeCanvas, moveFlakes, snowCanvas, SNOW } from './snow';
   import { play } from '../ui/audio';
   import { formatGold } from '../ui/format';
 
@@ -170,6 +172,7 @@
   /** Names and timers, above every building and tree, so no roof hides one. */
   let labelLayer: Container | null = null;
   let envKey = '';
+  let snowTexture: Texture | null = null;
   let failed = $state(false);
 
   // One colour per building until the art lands, so blocks are told apart.
@@ -252,6 +255,7 @@
   let placeholders = 0;
   function texturesNeeded(): string[] {
     const urls = new Set<string>([ENV_ART.grass]);
+    if (Object.keys(building).length > 0) urls.add(BUILDER_ART.url);
     for (const d of [...decor.back, ...decor.front]) urls.add(ENV_ART.decor[d.kind].url);
     for (const p of placements) {
       const art = VILLAGE_ART[p.BuildingId];
@@ -312,7 +316,7 @@
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
+    const key = `${grid}|${winter}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -335,6 +339,16 @@
     else g.poly(inner).fill({ color: 0x5f7f3a });
     // A soft rim where the clearing meets the wood.
     g.poly(inner).stroke({ width: 10, color: 0x2e3f1c, alpha: 0.25 });
+    // Modul: SNOW FOR YULE (2026-12-09). While the Yule look is worn the
+    // ground lies under snow: a pale wash over the grass, thicker in the wood
+    // than in the trodden clearing, so the painted grass still reads through
+    // as texture. Paths are drawn after this, so a laid path is a cleared one.
+    if (winter) {
+      snowTexture ??= new pixi.Texture({ source: new pixi.ImageSource({ resource: snowCanvas(), autoGenerateMipmaps: true }) });
+      g.poly(deep).fill({ ...groundFill(snowTexture, 3, 0xe6ecf0), alpha: SNOW.woodAlpha });
+      g.poly(outer).fill({ ...groundFill(snowTexture, 3, 0xf4f7f9), alpha: SNOW.ringAlpha });
+      g.poly(inner).fill({ ...groundFill(snowTexture, 3, 0xffffff), alpha: SNOW.clearingAlpha });
+    }
 
     // The stream along the far-left edge: banks, water, a lighter current.
     const line = streamPath(grid).map((q) => toScreen(q.gx, q.gy));
@@ -343,12 +357,13 @@
       const right = streamPath(grid).map((q) => toScreen(q.gx + half, q.gy)).reverse();
       return [...left, ...right].flatMap((q) => [q.x, q.y]);
     };
-    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: 0x5b4a2c });
-    g.poly(ribbon(STREAM_HALF)).fill({ color: 0x3b6a80 });
-    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: 0x5a92a8, alpha: 0.7 });
+    // In winter the stream is frozen: pale ice, white banks, a crack of light.
+    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: winter ? 0xe4ebef : 0x5b4a2c });
+    g.poly(ribbon(STREAM_HALF)).fill({ color: winter ? SNOW.ice : 0x3b6a80 });
+    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: winter ? SNOW.iceLight : 0x5a92a8, alpha: 0.7 });
     g.moveTo(line[0].x, line[0].y);
     for (const q of line.slice(1)) g.lineTo(q.x, q.y);
-    g.stroke({ width: 3, color: 0xcfe8ee, alpha: 0.35 });
+    g.stroke({ width: 3, color: 0xcfe8ee, alpha: winter ? 0.7 : 0.35 });
 
     // Modul: NO AUTOMATIC PATHS (task 139, owner 2026-12-08). The map used
     // to draw door-to-hall paths and a trodden oval before the Town Hall until
@@ -377,6 +392,8 @@
         sprite.position.set(at.x, at.y);
         sprite.scale.set(d.scale * art.scale * (d.flip ? -1 : 1), d.scale * art.scale);
         sprite.eventMode = 'none';
+        // A cold winter light on the wood, so autumn leaves do not glow in the snow.
+        if (winter) sprite.tint = SNOW.woodTint;
         layer.addChild(sprite);
       } else {
         // Until the painted decor loads: a plain silhouette in the same place.
@@ -833,8 +850,19 @@
   let emitters: { x: number; y: number }[] = [];
   /** Animated decorations (bonfire, fountain) now on the map; refilled by render(). */
   let ambientSlots: AmbientSlot[] = [];
+  /** Builder figures at running upgrades; refilled by render(). */
+  let builderSlots: { sprite: Sprite; dust: Graphics; x: number; y: number; seed: number }[] = [];
 
+  // Modul: the cost of the last full rebuild, on the wrapper as
+  // data-render-ms, so a check (and a person in devtools) can see whether a
+  // partial redraw is ever worth its complexity (task 139 point 6).
   function render() {
+    const started = performance.now();
+    renderNow();
+    host?.parentElement?.setAttribute('data-render-ms', (performance.now() - started).toFixed(1));
+  }
+
+  function renderNow() {
     if (!pixi || !app || !world || !buildingLayer || !shown) return;
     const { Graphics: G, Container: C, Sprite: S } = pixi;
     drawEnvironment();
@@ -845,6 +873,7 @@
     const badges: Badge[] = [];
     roofs.clear();
     ambientSlots = [];
+    builderSlots = [];
 
     for (const p of drawOrder) {
       if (p.BuildingId >= PIECE_BASE) {
@@ -938,6 +967,24 @@
         fx.eventMode = 'none';
         node.addChild(fx);
       }
+      // Modul: THE BUILDER AT WORK (task 139 point 3). One painted figure
+      // per running upgrade, at the footprint's front-left edge, so a second
+      // builder is something the player sees, not only a number in a chip.
+      // The ambient timer swings him (tilt into the blow, a puff of dust on
+      // impact); the sprite is the same for every builder.
+      const builderTexture = run ? textureFor(BUILDER_ART.url) : null;
+      if (run && builderTexture) {
+        const sprite = new S(builderTexture);
+        sprite.anchor.set(0.5, 0.96);
+        sprite.scale.set(-BUILDER_ART.scale, BUILDER_ART.scale);
+        const at = { x: c.left.x + (c.bottom.x - c.left.x) * 0.55 - 6, y: c.left.y + (c.bottom.y - c.left.y) * 0.55 + 8 };
+        sprite.position.set(at.x, at.y);
+        sprite.eventMode = 'none';
+        const dust = new G();
+        dust.eventMode = 'none';
+        node.addChild(sprite, dust);
+        builderSlots.push({ sprite, dust, x: at.x, y: at.y, seed: p.BuildingId * 0.37 });
+      }
       const picked = !editing && selected === p.BuildingId;
       const named = picked || world.scale.x >= NAME_ZOOM;
       const levelText = level > 0 ? `Lv ${level}` : 'Plot';
@@ -1004,7 +1051,7 @@
   let smokeTimer: ReturnType<typeof setInterval> | null = null;
   let smokeStart = 0;
   function ensureSmoke() {
-    const want = (emitters.length > 0 || ambientSlots.length > 0) && !reducedMotion;
+    const want = (emitters.length > 0 || ambientSlots.length > 0 || builderSlots.length > 0 || winter) && !reducedMotion;
     if (want && !smokeTimer) {
       smokeStart = performance.now();
       smokeTimer = setInterval(smokeTick, 50);
@@ -1013,6 +1060,7 @@
       smokeTimer = null;
       smokeLayer?.removeChildren().forEach((c) => c.destroy());
     }
+    if (!winter || !smokeTimer) dropSnow();
   }
 
   function smokeTick() {
@@ -1032,10 +1080,58 @@
       }
     });
     smokeLayer.addChild(f);
+    if (winter) moveSnow(time);
     for (const slot of ambientSlots) {
       if (!slot.g.destroyed) drawAmbient(slot, time);
     }
+    for (const b of builderSlots) {
+      if (!b.sprite.destroyed) swingBuilder(b, time);
+    }
     app.render();
+  }
+
+  // The falling snow: sprites on the stage above the world, so they keep one
+  // size on screen at any zoom. Made on the first winter frame, taken away
+  // when the look ends.
+  const FLAKE_PX = 16;
+  let snowLayer: Container | null = null;
+  let flakeTexture: Texture | null = null;
+  function moveSnow(time: number) {
+    if (!pixi || !app) return;
+    if (!snowLayer) {
+      flakeTexture ??= pixi.Texture.from(flakeCanvas(FLAKE_PX));
+      snowLayer = new pixi.Container();
+      snowLayer.eventMode = 'none';
+      for (let i = 0; i < SNOW.flakes; i++) {
+        const flake = new pixi.Sprite(flakeTexture);
+        flake.anchor.set(0.5);
+        snowLayer.addChild(flake);
+      }
+      app.stage.addChild(snowLayer);
+    }
+    moveFlakes(snowLayer.children as Sprite[], time, app.screen.width, app.screen.height, FLAKE_PX);
+  }
+  function dropSnow() {
+    snowLayer?.destroy({ children: true });
+    snowLayer = null;
+  }
+
+  // One blow every BLOW seconds: a slow lift (lean back), a fast strike
+  // (lean in), a short rest; dust puffs from the impact for a moment after.
+  const BLOW = 0.9;
+  function swingBuilder(b: (typeof builderSlots)[number], time: number) {
+    const k = ((time + b.seed) % BLOW) / BLOW;
+    const lean = k < 0.6 ? -0.06 * (k / 0.6) : k < 0.72 ? -0.06 + 0.16 * ((k - 0.6) / 0.12) : 0.1 * (1 - (k - 0.72) / 0.28);
+    // Mirrored (he faces the building), so leaning in is a negative turn.
+    b.sprite.rotation = -lean;
+    b.sprite.scale.set(-BUILDER_ART.scale, BUILDER_ART.scale * (k >= 0.72 && k < 0.8 ? 0.97 : 1));
+    b.dust.clear();
+    if (k >= 0.72) {
+      const d = (k - 0.72) / 0.28;
+      for (let i = 0; i < 3; i++) {
+        b.dust.circle(b.x + 16 + d * (6 + i * 5), b.y - 4 - d * (4 + i * 3), 2 + d * 3).fill({ color: 0xd9c7a0, alpha: 0.5 * (1 - d) });
+      }
+    }
   }
 
   function worldPoint(event: FederatedPointerEvent) {
@@ -1262,8 +1358,22 @@
     world.position.x += cx - after.x;
     world.position.y += cy - after.y;
     clampView();
-    render();
+    // Modul: ZOOM DOES NOT REBUILD THE VILLAGE PER STEP (task 139 point 6).
+    // A pinch fires a zoom on every pointer move and render() rebuilt every
+    // node each time - measured 26 ms median, 43 ms max at 4x CPU throttle,
+    // more than a frame per step. Only the counter-scaled badges and the
+    // name threshold depend on the zoom, so the step just moves the camera
+    // and one full render follows once the zoom settles.
+    updateAnchor();
+    app.render();
+    if (zoomSettle) clearTimeout(zoomSettle);
+    zoomSettle = setTimeout(() => {
+      zoomSettle = null;
+      render();
+    }, ZOOM_SETTLE_MS);
   }
+  const ZOOM_SETTLE_MS = 120;
+  let zoomSettle: ReturnType<typeof setTimeout> | null = null;
 
   /** Frame the buildings (not the whole, mostly empty, map) with a little room around them. */
   function fitView() {
@@ -1408,10 +1518,16 @@
       observer?.disconnect();
       window.removeEventListener('scroll', onPageScroll, { capture: true });
       if (smokeTimer) clearInterval(smokeTimer);
+      if (zoomSettle) clearTimeout(zoomSettle);
       if (celebrateFrame) cancelAnimationFrame(celebrateFrame);
       app?.destroy(true, { children: true });
       for (const t of textures.values()) if (typeof t !== 'string') t.destroy(true);
       textures.clear();
+      snowTexture?.destroy(true);
+      snowTexture = null;
+      flakeTexture?.destroy(true);
+      flakeTexture = null;
+      snowLayer = null;
       loads.clear();
       app = null;
       world = null;
@@ -1419,8 +1535,13 @@
     };
   });
 
+  // The Yule look (or the developer's ?devTheme=yule) puts the village under snow.
+  let winter = $state(false);
+  $effect(() => eventLook.subscribe((key) => (winter = key === 'yule')));
+
   // Redraw when anything the map shows changes.
   $effect(() => {
+    void winter;
     void placements;
     void levels;
     void building;

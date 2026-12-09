@@ -40,7 +40,7 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
-        public void EventCollections_AreThreePieces_OneEarned_TwoSold_AndOnlySamhainIsOn()
+        public void EventCollections_AreThreePieces_OneEarned_TwoSold_AndOnlySamhainAndWinterAreOn()
         {
             var events = VillageDecorations.Catalog.Where(k => k.Event != null).ToList();
             Assert.Equal(12, events.Count);
@@ -50,7 +50,7 @@ namespace FolkIdle.Server.Tests
                 Assert.Single(group, k => k.Event!.Source == EventDecorationSource.Milestone);
                 Assert.Single(group, k => k.Size == 1);
                 Assert.All(group, k => Assert.Equal((0L, 1, false), (k.Gold, k.Limit, k.Path)));
-                Assert.All(group, k => Assert.Equal(group.Key == "samhain", k.Event!.Enabled));
+                Assert.All(group, k => Assert.Equal(group.Key is "samhain" or "winter", k.Event!.Enabled));
             }
             // Owner, 2026-12-08: 1,000 and 2,000 - both together under a third of
             // B, so the looks never push out the pets and avatars B was sized for.
@@ -59,15 +59,17 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
-        public void TheSamhainShop_EndsWithItsTwoDecorations_AndNoOtherEventSellsAny()
+        public void EachEventShop_EndsWithItsTwoDecorations()
         {
-            var shop = SeasonalEventRegistry.Find(SeasonalEventRegistry.SamhainId)!.Shop;
             // Appended, so the avatars and pets keep the positions clients buy by.
-            Assert.Equal(new[] { "harvest_lantern", "straw_guardian" }, shop.TakeLast(2).Select(i => i.Id));
-            Assert.Equal(2, shop.Count(i => i.Kind == EventShopKind.Decoration));
-            Assert.Equal(new[] { 1_000, 2_000 }, shop.TakeLast(2).Select(i => i.Price));
-            Assert.All(SeasonalEventRegistry.All.Where(e => e.Id != SeasonalEventRegistry.SamhainId),
-                e => Assert.DoesNotContain(e.Shop, i => i.Kind == EventShopKind.Decoration));
+            var samhain = SeasonalEventRegistry.Find(SeasonalEventRegistry.SamhainId)!.Shop;
+            Assert.Equal(new[] { "harvest_lantern", "straw_guardian" }, samhain.TakeLast(2).Select(i => i.Id));
+            Assert.Equal(new[] { 1_000, 2_000 }, samhain.TakeLast(2).Select(i => i.Price));
+            var yule = SeasonalEventRegistry.Find(SeasonalEventRegistry.YuleId)!.Shop;
+            Assert.Equal(new[] { "snow_lantern", "winter_feast_table" }, yule.TakeLast(2).Select(i => i.Id));
+            Assert.Equal(new[] { 1_000, 2_000 }, yule.TakeLast(2).Select(i => i.Price));
+            Assert.All(SeasonalEventRegistry.All, e => Assert.Equal(e.Id is SeasonalEventRegistry.SamhainId or SeasonalEventRegistry.YuleId ? 2 : 0,
+                e.Shop.Count(i => i.Kind == EventShopKind.Decoration)));
         }
 
         [Fact]
@@ -75,11 +77,16 @@ namespace FolkIdle.Server.Tests
         {
             var lantern = VillageDecorations.KindOf("harvest_lantern")!;
             var snow = VillageDecorations.KindOf("snow_lantern")!;
+            var wreath = VillageDecorations.KindOf("wreath_stand")!;
+            long duringYule = new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
             long afterSamhain = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
             long duringSamhain = new DateTimeOffset(2026, 10, 20, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
             Assert.False(VillageDecorations.EventOpen(lantern, afterSamhain));
             Assert.True(VillageDecorations.EventOpen(lantern, duringSamhain));
-            Assert.False(VillageDecorations.EventOpen(snow, duringSamhain)); // a disabled collection never opens
+            Assert.False(VillageDecorations.EventOpen(snow, duringSamhain)); // another event's shop
+            Assert.True(VillageDecorations.EventOpen(snow, duringYule));
+            Assert.False(VillageDecorations.EventOpen(lantern, duringYule));
+            Assert.False(VillageDecorations.EventOpen(wreath, duringYule)); // a disabled collection never opens
         }
 
         [Fact]
@@ -319,7 +326,8 @@ namespace FolkIdle.Server.Tests
             Assert.Single(pieces, p => p.Kind == "harvest_bonfire" && p.X == null);
 
             Assert.Equal("not_milestone", await ClaimAsync(player, "harvest_lantern"));
-            Assert.Equal("not_milestone", await ClaimAsync(player, "decorated_spruce")); // future collection: off
+            Assert.Equal("not_earned", await ClaimAsync(player, "decorated_spruce")); // Yule tier 3 not cleared
+            Assert.Equal("not_milestone", await ClaimAsync(player, "kupala_bonfire")); // future collection: off
             Assert.Equal("event", (await BuyAsync(player, "harvest_lantern")).Refusal); // never for gold
         }
 

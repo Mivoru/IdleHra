@@ -180,6 +180,16 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
    (rule + space before the list, 44 px buttons). Painted path textures came
    from Gemini (~$0.27, the new key) and the ground fills got mipmaps - without
    them the cobbles sampled into grey grain; stone repeats every 7 tiles.
+   **Follow-ups 2026-12-09 (branch `claude/village-events-builders`, client
+   1.144.0):** Yule's winter decorations enabled (shop 1,000 / 2,000 embers,
+   spruce for Karachun night III - Samhain's prices, owner to confirm) and
+   painted with the spring and Kupala sets (~$1.21); a painted builder
+   figure hammers at every running upgrade; Queue is offered when short of
+   materials with a builder free (it used to hide behind a dead Upgrade); a
+   zoom step no longer rebuilds the village (render 26 ms median at 4x CPU;
+   10 zoom steps now cost 2 renders, not 10; `data-render-ms` on the map).
+   Open: why builders wait (gold, materials or the Town Hall ceiling) is not
+   logged, so a cost change for point 2 needs a bot run that records it.
    - Merge Arrange and Decorate into one "Edit" mode (accepted). Long-press
      on a building OR a placed decoration picks it up and drags it, as in
      similar games; placed decorations become movable like buildings.

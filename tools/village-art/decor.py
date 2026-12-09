@@ -41,17 +41,31 @@ import keyout  # noqa: E402
 # village's painted style (images 1 and 2 still lead).
 EVENT_REF = {
     'samhain': 'client/Assets/Images/SpritesWeb/Events/samhain/currency/pumpkin.webp',
+    'yule': 'client/Assets/Images/SpritesWeb/Events/yule/currency/ember.webp',
 }
 EVENT_OF = {
     'harvest_lantern': 'samhain',
     'straw_guardian': 'samhain',
     'harvest_bonfire': 'samhain',
+    'snow_lantern': 'yule',
+    'winter_feast_table': 'yule',
+    'decorated_spruce': 'yule',
+    # spring and kupala have no event art yet; the village references lead.
 }
 
 PIECES = {
     'harvest_lantern': ('A small Samhain lantern carved from a big turnip-like root vegetable, a grinning face cut into it glowing warm orange from a candle inside, standing on a flat stone.', 'h', 66, 0.88),
     'straw_guardian': ('A tall straw harvest guardian figure: a scarecrow-like effigy bound from wheat sheaves on a wooden pole, arms of straw, a carved pumpkin head, a ragged dark cloak and a sickle at its belt, on a little mound of autumn earth with fallen leaves; folk-ritual, slightly eerie but friendly.', 'h', 190, 0.9),
     'harvest_bonfire': ('A ring of stones around a crackling autumn harvest bonfire, flames rising from crossed logs, two small carved pumpkin lanterns and a sheaf of wheat beside it, a few fallen orange leaves; a festive gathering fire.', 'w', 220, 0.86),
+    'snow_lantern': ('A small Slavic winter lantern: a wrought-iron lantern with a warm glowing candle, standing on a little carved wooden post, a cap of fresh snow on its roof and a sprig of holly with red berries tied to it.', 'h', 80, 0.88),
+    'winter_feast_table': ('A long rustic wooden feast table for a Yule midwinter celebration, laid with round loaves, a roast, honey cakes and clay mugs, two candles and pine sprigs on it, two log benches beside it, a dusting of snow on the edges.', 'w', 220, 0.8),
+    'decorated_spruce': ('A tall village spruce decorated for Yule: straw stars, red apples, small wooden ornaments and red ribbons hung on its branches, a straw-star topper, snow on the boughs, a little ring of snow and a few wrapped bundles at its foot.', 'h', 230, 0.92),
+    'egg_basket': ('A woven wicker basket full of hand-painted spring eggs in folk patterns (red, yellow, blue), a few spring flowers and green sprigs tucked in, standing on fresh grass.', 'w', 90, 0.84),
+    'flower_arch': ('A rustic wooden arch woven over with spring flowers and green birch twigs, ribbons hanging from it, standing on a little patch of grass with daisies.', 'h', 190, 0.9),
+    'willow_garland': ('A Slavic spring celebration piece: a tall pole with a woven willow-and-birch garland wreath, colourful ribbons and painted eggs hanging from it, on a little grassy mound with spring flowers.', 'h', 190, 0.9),
+    'wreath_stand': ('A small wooden stand holding a woven midsummer Kupala flower wreath of field flowers and herbs, a short candle in its middle, on a patch of summer grass.', 'h', 100, 0.86),
+    'ribbon_maypole': ('A tall birch maypole with a green crown of leaves and flowers at its top and long colourful ribbons streaming down, on a little round of trodden summer grass.', 'h', 240, 0.92),
+    'kupala_bonfire': ('A midsummer Kupala night bonfire: a ring of stones around a tall crackling fire of crossed logs, floating flower wreaths and a few candles on the grass beside it, fern fronds; a magical festive gathering fire.', 'w', 220, 0.86),
     'wattle_fence': ('A short straight section of a woven wattle fence of willow rods between three stakes, running diagonally.', 'w', 122, 0.82),
     'bench': ('A simple rustic wooden bench of split logs on two stumps.', 'w', 100, 0.84),
     'hay_bales': ('Two round golden hay bales, one leaning on the other, a little loose straw at their foot.', 'w', 112, 0.84),

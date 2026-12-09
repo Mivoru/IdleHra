@@ -10734,6 +10734,356 @@
       "estimatedUsd": 0.134,
       "seconds": 13,
       "at": "2026-12-09T09:28:22.580Z"
+    },
+    {
+      "id": "village_decor_snow_lantern",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A small Slavic winter lantern: a wrought-iron lantern with a warm glowing candle, standing on a little carved wooden post, a cap of fresh snow on its roof and a sprig of holly with red berries tied to it. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_snow_lantern.jpg",
+      "bytes": 331107,
+      "usage": {
+        "promptTokenCount": 1024,
+        "candidatesTokenCount": 1294,
+        "totalTokenCount": 2514,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 250
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 196,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-09T12:59:02.198Z"
+    },
+    {
+      "id": "village_decor_winter_feast_table",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A long rustic wooden feast table for a Yule midwinter celebration, laid with round loaves, a roast, honey cakes and clay mugs, two candles and pine sprigs on it, two log benches beside it, a dusting of snow on the edges. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_winter_feast_table.jpg",
+      "bytes": 482810,
+      "usage": {
+        "promptTokenCount": 1029,
+        "candidatesTokenCount": 1317,
+        "totalTokenCount": 2532,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 255
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 186,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-09T12:59:42.143Z"
+    },
+    {
+      "id": "village_decor_decorated_spruce",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. Image 3 is art from a seasonal event of the game; borrow only its festive motifs and palette accents, keep the painting technique of images 1 and 2. A tall village spruce decorated for Yule: straw stars, red apples, small wooden ornaments and red ribbons hung on its branches, a straw-star topper, snow on the boughs, a little ring of snow and a few wrapped bundles at its foot. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_decorated_spruce.jpg",
+      "bytes": 500327,
+      "usage": {
+        "promptTokenCount": 1030,
+        "candidatesTokenCount": 1319,
+        "totalTokenCount": 2566,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 256
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 774
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 217,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-09T13:00:23.101Z"
+    },
+    {
+      "id": "village_decor_egg_basket",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A woven wicker basket full of hand-painted spring eggs in folk patterns (red, yellow, blue), a few spring flowers and green sprigs tucked in, standing on fresh grass. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_egg_basket.jpg",
+      "bytes": 523729,
+      "usage": {
+        "promptTokenCount": 723,
+        "candidatesTokenCount": 1282,
+        "totalTokenCount": 2203,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 207
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 198,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-09T13:01:03.603Z"
+    },
+    {
+      "id": "village_decor_flower_arch",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A rustic wooden arch woven over with spring flowers and green birch twigs, ribbons hanging from it, standing on a little patch of grass with daisies. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_flower_arch.jpg",
+      "bytes": 556699,
+      "usage": {
+        "promptTokenCount": 715,
+        "candidatesTokenCount": 1299,
+        "totalTokenCount": 2239,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 199
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 225,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T13:01:42.647Z"
+    },
+    {
+      "id": "village_decor_willow_garland",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A Slavic spring celebration piece: a tall pole with a woven willow-and-birch garland wreath, colourful ribbons and painted eggs hanging from it, on a little grassy mound with spring flowers. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_willow_garland.jpg",
+      "bytes": 484356,
+      "usage": {
+        "promptTokenCount": 725,
+        "candidatesTokenCount": 1292,
+        "totalTokenCount": 2212,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 209
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 195,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T13:02:22.808Z"
+    },
+    {
+      "id": "village_decor_wreath_stand",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small wooden stand holding a woven midsummer Kupala flower wreath of field flowers and herbs, a short candle in its middle, on a patch of summer grass. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_wreath_stand.jpg",
+      "bytes": 426206,
+      "usage": {
+        "promptTokenCount": 719,
+        "candidatesTokenCount": 1302,
+        "totalTokenCount": 2204,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 203
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 183,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 14,
+      "at": "2026-12-09T13:03:04.768Z"
+    },
+    {
+      "id": "village_decor_ribbon_maypole",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A tall birch maypole with a green crown of leaves and flowers at its top and long colourful ribbons streaming down, on a little round of trodden summer grass. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_ribbon_maypole.jpg",
+      "bytes": 465112,
+      "usage": {
+        "promptTokenCount": 719,
+        "candidatesTokenCount": 1319,
+        "totalTokenCount": 2268,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 203
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 230,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T13:03:44.269Z"
+    },
+    {
+      "id": "village_decor_kupala_bonfire",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A midsummer Kupala night bonfire: a ring of stones around a tall crackling fire of crossed logs, floating flower wreaths and a few candles on the grass beside it, fern fronds; a magical festive gathering fire. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_decor_kupala_bonfire.jpg",
+      "bytes": 480167,
+      "usage": {
+        "promptTokenCount": 731,
+        "candidatesTokenCount": 1287,
+        "totalTokenCount": 2200,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 215
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 182,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T13:04:24.971Z"
+    },
+    {
+      "id": "village_env_builder",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small Slavic village carpenter seen from the side three-quarter view, facing left: a linen shirt with a red embroidered collar, a leather apron, bast shoes, a short beard and a felt cap, both hands raising a wooden mallet over his shoulder mid-swing; a cheerful working figure. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/village_env_builder.jpg",
+      "bytes": 361875,
+      "usage": {
+        "promptTokenCount": 745,
+        "candidatesTokenCount": 1304,
+        "totalTokenCount": 2247,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 229
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 516
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 198,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T13:09:34.013Z"
     }
   ]
 }

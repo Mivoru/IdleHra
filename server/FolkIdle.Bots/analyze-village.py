@@ -154,6 +154,18 @@ def analyse(folder):
             if th is not None:
                 town_hall = max(town_hall, th)
         available = busy + idle_queued + idle_empty
+        # Why queued entries waited: a "wait" line (2026-12-09 builds on) opens
+        # a reason for (building); the entry's next event of any kind closes it.
+        waits = defaultdict(float)
+        open_wait = {}
+        for kind, b, lvl, start, end, via, queued in sorted(evs, key=lambda e: e[3]):
+            if b in open_wait:
+                since, reason = open_wait.pop(b)
+                waits[reason] += max(0, min(start, t_end) - since)
+            if kind == "wait":
+                open_wait[b] = (max(start, t0), via)
+        for since, reason in open_wait.values():
+            waits[reason] += max(0, t_end - since)
         bots[name] = {
             "th": th_done,
             "finished": finished,
@@ -162,6 +174,7 @@ def analyse(folder):
             "idle_empty": idle_empty / available if available else 0,
             "avg_queue": queue_area / (t_end - t0),
             "max_queue": max_queue,
+            "waits": dict(waits),
         }
     label = f"{folder.name} (builders {village.get('VillageBuilders', '1')}, queue {'on' if queue_on else 'off'})"
     return label, bots
@@ -183,6 +196,8 @@ def summarise(bots):
             row[f"TH{lvl}"] = (statistics.median(hours) if hours else None, len(hours))
         for key in ("finished", "util", "idle_queued", "idle_empty", "avg_queue", "max_queue"):
             row[key] = statistics.median(b[key] for b in items)
+        total = {r: sum(b["waits"].get(r, 0) for b in items) for r in ("gold", "materials", "ceiling")}
+        row["waits"] = total
         rows[p] = row
     return rows
 
@@ -204,6 +219,20 @@ def main(folders):
     print()
     print("TH hours are medians over the bots that got there; (n) is how many did.")
     print("Builder percentages are of the builder-hours available, which grow with the Town Hall under 2,3@6.")
+    print()
+    print("Why queued upgrades waited (entry-hours, summed over the persona's bots; runs from 2026-12-09 on log it):")
+    print()
+    print("| run | persona | gold | materials | Town Hall ceiling |")
+    print("|---|---|---:|---:|---:|")
+    for folder in folders:
+        label, bots = analyse(folder)
+        for p, row in summarise(bots).items():
+            w = row["waits"]
+            total = sum(w.values())
+            if total == 0:
+                continue
+            print(f"| {label} | {p} | " + " | ".join(f"{w[r] / 3600:.0f} h ({w[r] / total:.0%})" for r in ("gold", "materials", "ceiling")) + " |")
+    return
 
 
 if __name__ == "__main__":
