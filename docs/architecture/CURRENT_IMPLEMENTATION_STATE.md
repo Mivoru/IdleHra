@@ -744,6 +744,23 @@ releases the account's frozen market listings.
 
 ## 15. Progression Model (measured, not assumed)
 
+> **STALE - checked 2026-12-09 (phase-2 audit, B3).**
+>
+> The invariant below no longer holds. `monsters.json` is read directly as
+> `BaseXpReward` and `BaseGoldReward`. XP per HP is 0.200 in region 1, then
+> 0.147, 0.136, 0.127 and 0.118 in regions 2-5, for regulars and bosses
+> alike. Gold per HP falls the same way, from 0.049 down to 0.029.
+>
+> The level cost is no longer `400 * 1.06^level` either. It is now
+> `220 * 1.114^L * e^(4.4 (1 - e^(-L/6)))`
+> (`ProgressionEngine.LevelCurve*`).
+>
+> Armour and dodge in `monsters.json` are placeholders.
+> `MonsterDefenceCurve` overwrites them at load.
+>
+> See `docs/design/FULL_GAME_DESIGN_ANALYSIS_2026_12.md` section 4.1. The
+> rest of this section is kept as the record of the original model.
+
 The pacing of this game is analytically solvable because of one invariant:
 **every monster grants `XP = MaxHp / 5` and `gold = MaxHp / 20`**. Monster HP
 therefore cancels out of any rate calculation, and XP-per-second is a pure
