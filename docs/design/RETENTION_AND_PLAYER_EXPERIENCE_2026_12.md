@@ -11,11 +11,46 @@ Evidence labels as in F: **Code**, **Prod** (read-only production queries,
 2026-12-09), **Bots**, **Doc**, **Judgement**. Gameplay proposals G1-G10 are
 in A, and technical proposals T1-T10 are in B.
 
+> **Project stage (owner, 2026-12-09) - read every finding with this.**
+> FolkIdle is deliberately in development and polish: **Development
+> First.** There is no marketing, no public acquisition and no Google Play
+> release, by the owner's choice, until the game is finished, balanced,
+> attractive and of high quality. Three problems are kept apart:
+>
+> - **Acquisition** (people finding the game) is **not a goal yet**. A low
+>   number of players or registrations follows from having no distribution
+>   or promotion. It is not evidence that the game is unattractive or fails.
+> - **Activation** (the first experience of anyone who does open the game)
+>   is **a goal now**. The findings on the first fight, the larder, death
+>   and onboarding stand.
+> - **Retention** (returning after 1, 7 and 30 days) is **not measurable
+>   yet**: there is no representative sample of real players. Statements
+>   about it are product hypotheses, not measured results, and the low
+>   number of players is not attributed to weak gameplay.
+>
+> Social systems (guild, friends, market, chat) are judged on technical and
+> design readiness; their low use is expected at this population, and no
+> large social build is recommended to fill empty screens. Push
+> notifications move to the stage before or after the public release,
+> depending on closed testing. D orders the roadmap by release stage.
+
+**What this means for this document.** Section 2 (the funnel) and
+section 2.3 (where players may abandon) are read as **activation** evidence
+about the first experience, not as evidence that the game cannot keep
+players. Section 5's proposals are product hypotheses until closed testing
+gives a sample. R1 (push) is deferred to the stage before or after the
+public release. R4 (telemetry) belongs to the preparation of closed
+testing, apart from the test-account flag, which keeps today's data clean
+and costs under a day.
+
 ---
 
 ## 1. Summary
 
 1. **What is known about why players leave is anecdote, not data.**
+   *(Project stage: there is no acquisition yet, so "leaving" here means
+   the first-experience behaviour of the few people who opened the game. It
+   is an activation signal, not a retention result.)*
    - The funnel cohort has 16 accounts. 2 are the veterans, whose
      registration was baselined, 3 are named newcomers and 10 are guests
      (Prod).
@@ -32,6 +67,10 @@ in A, and technical proposals T1-T10 are in B.
    - a reason to come back that arrives on the phone (R1);
    - a return screen that rewards the return (R2).
 4. **The strongest long-term lever is identity** (A, G7): the dynasty.
+   Phase 3 (G section 4) adds production evidence: the lineage is the
+   veterans' most played long-term system, and the account that stopped
+   playing did so after its 20th rebirth, five days after it maxed the
+   bloodline ceiling. Target experiences per phase are in G section 6.
 5. **Measure before tuning.** Proposal R4 makes the funnel trustworthy, and
    adds session and return telemetry. Without it, every later change is
    unmeasurable at this population size.
@@ -103,7 +142,9 @@ after every deploy and never fights (Code: `smoke-screens.mjs`).
 ### 2.3 Where players may abandon, by hypothesis
 
 The order is by confidence. All of these are hypotheses until R4 is in
-place.
+place. *Project stage:* items 1-3 are first-experience (activation) risks
+and are acted on now; items 4-5 concern three veterans and are progression
+and endgame findings, not retention measurements.
 
 1. **Before the first kill.** The larder chore. Three screens. Death after
    "Skip tutorial". "Cannot be turned into an account later" on the guest
@@ -285,6 +326,11 @@ Read it with the first-kill rate and the death-stop count beside it.
 Same 14-point form as A section 11.
 
 ### R1 - Push notifications for real events only
+
+*Deferred (owner, 2026-12-09):* push does not solve the fact that people do
+not know the game. It moves to the stage before or after the public
+release, depending on closed testing. The specification below is kept for
+then.
 
 1. **Current.** Push is not configured in production: there is no Firebase
    project and no `google-services.json` (TASK_BOARD C5). Registering push
@@ -547,6 +593,20 @@ tonight's run is quick. Not implemented.*
 ---
 
 ## 6. Order of work for retention
+
+*Project stage (owner, 2026-12-09): this order is superseded by D's
+roadmap by release stage. Now: G1 + R8 (activation), R2 and the daily card
+as product quality, R6 as a small first-impression fix. Closed-testing
+preparation: R4 (b-e). Before or after public release: R1. The phase-2 and
+phase-3 orders are kept below for the record.*
+
+*Phase 3 (2026-12-09): steps 1 and 2 below disagreed with D, which put
+G1 + R8 first. They are now one release: R4(a) and the funnel steps "first
+fight started" and "first death" ship together with G1 + R8, and the rest of
+R4 (b-e) follows. G section 7 splits every proposal into what comes from
+real data, what is a hypothesis, what must be instrumented first, and what
+can be tested by experiment. The phase-2 order is kept below for the
+record.*
 
 1. **R4: telemetry.** Measure first. Without it, nothing below can be
    judged.

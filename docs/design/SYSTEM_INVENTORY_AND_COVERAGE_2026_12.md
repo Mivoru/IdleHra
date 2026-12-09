@@ -7,9 +7,34 @@ Deliverable F of the phase-2 audit. The companion documents are:
 - `RETENTION_AND_PLAYER_EXPERIENCE_2026_12.md` (C)
 - `FOLKIDLE_MASTER_IMPROVEMENT_ROADMAP_2026_12.md` (D)
 - `FOLKIDLE_EXECUTIVE_SUMMARY_2026_12.md` (E)
+- `LINEAGE_IDENTITY_BUILDS_AND_GAPS_2026_12.md` (G, phase 3: build
+  simulation, the uncovered systems, the identity cycle)
 
 Phase 1 is `FULL_GAME_AUDIT_2026_12_09.md`. Findings from phase 1 are not
 repeated here unless there is new evidence.
+
+> **Project stage (owner, 2026-12-09) - read every finding with this.**
+> FolkIdle is deliberately in development and polish: **Development
+> First.** There is no marketing, no public acquisition and no Google Play
+> release, by the owner's choice, until the game is finished, balanced,
+> attractive and of high quality. Three problems are kept apart:
+>
+> - **Acquisition** (people finding the game) is **not a goal yet**. A low
+>   number of players or registrations follows from having no distribution
+>   or promotion. It is not evidence that the game is unattractive or fails.
+> - **Activation** (the first experience of anyone who does open the game)
+>   is **a goal now**. The findings on the first fight, the larder, death
+>   and onboarding stand.
+> - **Retention** (returning after 1, 7 and 30 days) is **not measurable
+>   yet**: there is no representative sample of real players. Statements
+>   about it are product hypotheses, not measured results, and the low
+>   number of players is not attributed to weak gameplay.
+>
+> Social systems (guild, friends, market, chat) are judged on technical and
+> design readiness; their low use is expected at this population, and no
+> large social build is recommended to fill empty screens. Push
+> notifications move to the stage before or after the public release,
+> depending on closed testing. D orders the roadmap by release stage.
 
 ## How this was built
 
@@ -63,7 +88,9 @@ one of them.
 - **Finished**: complete, integrated, used.
 - **Thin**: works, but has little to decide or little content.
 - **Isolated**: works, but is weakly connected to the rest.
-- **Crowd-bound**: needs more players than exist.
+- **Crowd-bound**: needs more players than exist. At this development
+  stage that is expected, not a defect; such a system is judged on its
+  technical and design readiness.
 - **Partial**: some of it is missing or hidden.
 - **Dormant**: built, but switched off or unreachable.
 
@@ -88,7 +115,7 @@ one of them.
 | Skill tree: Hearth half | 33 nodes for gathering, crafting and the workshop | Skill points | Skill points | Gathering, craft speed | Professions | Yes | Moderate | Finished |
 | Codex (bestiary) | Kill counts per monster; levels give damage and luck | First kill | Kills | Small multipliers | Combat, deeds | Yes | None (passive) | Thin as a collection. No silhouettes or missing-entry view (phase 1) |
 | Ascension (boss ladder) | 10 steps per region boss with handicaps | Region boss cleared | Time | Steps, rewards | Bosses | Yes | When to attempt | Finished. Production: 49 of 50 steps done by the top account (Doc). Too easy for geared characters (Bots) |
-| Seasonal boss | 6 tiers | Not checked | - | - | - | Unknown | - | Not inspected |
+| Seasonal boss | 6 tiers; tier N = region N's boss at first-clear strength, tier 6 +35% attack +50% HP | Event calendar | Attempts (unlimited) | First clear only: 120 diamonds over 6 tiers, gold, currency, 2 titles, a pet | Events, bosses | Yes: Samhain tiers 1-5 by all 3 veterans, tier 6 by 1 (Prod) | Which tier to attempt | Finished, but six fights per event; no repeat goal (G 3.4) |
 
 ### 1.2 Items and economy
 
@@ -119,7 +146,7 @@ one of them.
 | Expeditions | Send a party for 4/8/12 h; slots bought with income-hours; provisions | Not checked | Gold (74.8B in 28 days, the second largest sink) | Chests | Yes | Finished. The best gold sink built so far (Prod) |
 | Nav | Descents by Circle, spirits, banes, frames, workshop, research, ladder | After Malakor (region 5 boss) | Souls, gold (research 6.0B) | Gold, diamonds, chests | Yes (2 accounts) | Finished but heavy: 4,800 px page (phase 1) |
 | World boss (Chernobog, duel) | Weekly boss; duel mini-game; milestones; Sunday payout | Level 10 (Doc) | Attempts | Gold, items, glory | Yes | Finished. Best screen in the game (phase 1) |
-| Great Works | 5 village-scale projects | Not checked | Materials | Permanent bonuses | Unknown | Not inspected in depth |
+| Great Works | 5 solo monuments × 5 stages; 3.6M of the region's log or ore each | Start | Materials (18M in all) | +1 pt yield or +15 min cap a stage (max +15 pts, +225 min); frames; 1 Hall slot | Yes: one account 25/25, one 20/25, one 2/25 (Prod) | Finite: the long material sink has ended for the top account (G 3.2) |
 | Events (Samhain, Yule) | Seasonal currency, decor, event shop, music | Calendar | Event currency | Cosmetics, decor | Yes (Yule live 12-10 to 01-04) | Finished, recurring |
 
 ### 1.4 Village, bloodline and the long game
@@ -127,7 +154,7 @@ one of them.
 | System | What it does | Unlock | Consumes | Produces | Used | Status |
 |---|---|---|---|---|---|---|
 | Village (9 buildings, painted map, decor, paths) | Upgrades to 20 (Town Hall 10); builders and build queue (2,3@6 + queue on in production since 2026-12-08) | Start | Gold, wood, ore | Production, gates (Breeding Grounds, Inn) | Yes | Finished. As a gold sink it is small: Village 1.9B of 230B spent in 28 days (Prod) |
-| Shrine | Town Hall 10 sink, 1B x 1.5^level | Town Hall 10 | Gold | Not checked | Unknown | Bots never reached it (Bots) |
+| Shrine | Town Hall 10 sink, 1B x 1.5^level plus 5,000 × level materials | Town Hall 10 | Gold | +2% damage and max HP a level, additive group | No: 0 levels on any account (Prod) | Gate and price never meet the same player (G 3.3) |
 | Inn + newcomers | Villagers arrive to a population cap; recruitment | Inn | Gold (recruit 3.7B) | Breeding stock | Yes | Finished |
 | Ageing | Characters age only while working: Adult 1-40 h, Senior 40-80 h (x0.95), Elder 80 h+ (x0.90) | Start | Work hours | Pressure to breed | Yes | **Identity mechanic** (A 12). Its pressure is mild: -10% at worst |
 | Breeding (aptitudes, 14 traits, races) | Male + female, of any races; aptitudes Strength / Skill / Endurance / Dolya; traits; forecast | Breeding Grounds | Gold, cooldowns | Children with better aptitudes | Yes, by the 3 endgame accounts | Finished, deep |
@@ -149,7 +176,7 @@ one of them.
 | Chat (world, guild) | 846 messages stored | Low | Crowd-bound |
 | Friends / Social | Friend list | Empty (phase 1) | Crowd-bound |
 | Leaderboards (several, weekly) | World boss, Delve, bloodline, records | Yes, 3 names | Crowd-bound but harmless |
-| Mentorship | XP bonus pairing | Not checked | Not inspected |
+| Mentorship | Removed. Commands drained; Academy out of the valid buildings; dead XP term and stale client text remain. Successor: Hearth node Mentor | No | Retired; cleanup T11 (G 3.5) |
 
 ### 1.6 Return mechanics and platform
 
@@ -216,7 +243,8 @@ flowchart LR
    - Market, guild, friends and chat need a crowd.
    - Crafting: 2 of 16 registrants crafted.
    - Potions: small and optional.
-   - Great Works and the Shrine: not reached by bots.
+   - Great Works: finished by one account, never reached by bots. The
+     Shrine: no level built anywhere (Prod, phase 3).
    - Codex: passive.
    - The 90 legacy monster rows.
    - The single lineage choice.
@@ -235,17 +263,20 @@ flowchart LR
 | Rarity weights and drop volume | Fully | `CombatLootEngine`, Prod `loot_tier_daily_counts` | - | Excitement of a drop |
 | Gold sources and sinks | Fully (28 days) | Prod ledgers | Rerun after the D3 fix | - |
 | Diamond sources and sinks | Fully (28 days) | Prod `diamond_daily` | - | - |
-| Combat formulas | Partially | `STATS_REFERENCE` sections 0 and 7, spot checks in code | Build-diversity simulation (proposed, not run) | - |
-| Skill tree balance | Partially | Doc `SKILL_TREE_V3`, `BuildSituationMatrixTests` names | Yes | - |
+| Combat formulas | Fully for the farm, boss farm and first-clear wall (phase 3) | `STATS_REFERENCE` sections 0 and 7, code, Sim (`BuildDiversityHarnessTests`, G 2) | Walls with potions, pets and tree; loot luck priced as loot | - |
+| Skill tree balance | Fully for the 13 archetypes × 4 attribute splits in region 5 (phase 3) | Sim: `BuildSituationMatrixTests` run, `BuildDiversityHarnessTests` (G 2.4) | Regions 1-4 × keystones | - |
+| Build diversity (attributes × tree × gear × situation) | Fully at the reference character (phase 3) | Sim (G 2), Prod splits of the 3 accounts (G 4) | Other races, lineage aptitudes, potions | Whether players use presets |
 | Funnel and retention | Fully for what is recorded | Prod `player_funnel_events` | Cohort far below 30: no conclusion is valid | Yes |
 | First 5 minutes | Fully | Phase 1 recordings | - | Real new players |
 | First day and week pacing | Partially | Bots runs A-V | Run `vw` (tonight) | Yes |
 | Long game (100+ h) | Partially | Prod top accounts, Doc | Weeks of data | Yes |
 | Village, builders, queue | Partially | Doc and the 2026-12-08 reports | Run `vw` | - |
-| Breeding, ageing, Hall | Partially | `STATS_REFERENCE` section 11, Doc | - | Yes |
+| Breeding, ageing, Hall | Fully for code and production use (phase 3) | `STATS_REFERENCE` 11, `BreedingGateRules`, Prod lineage aggregates (G 4) | - | Yes: the handover proposal (G 5) |
+| Rebirth use | Fully (phase 3) | Prod: rebirths at level 50+ against all rebirths (G 4) | - | - |
+| Materials economy | Fully for 28 days (phase 3) | Prod `material_flow_daily` (G 3.1) | A bot week for any new outlet | - |
 | Dungeon, Delve, Nav, Expeditions | Partially | Prod gold and diamond flows, Doc | - | - |
-| Great Works, Shrine, seasonal boss, mentorship | Not inspected | - | Yes | - |
-| Guild, market, chat, friends | Partially | Prod usage counts | Needs a population | Yes |
+| Great Works, Shrine, seasonal boss, mentorship | Fully (phase 3) | Code, Prod (G 3.2-3.5) | Yule tiers after 2026-12-10 | - |
+| Guild, market, chat, friends | Partially (usage); readiness is the question at this stage | Prod usage counts | Needs a population: closed testing | Yes |
 | Server architecture | Partially | Code reading of the tick, broadcast, checkpoint, queues | Tick-time histogram from production (exists, not read) | - |
 | Database schema and indexes | Not inspected in depth | Table sizes only | `pg_stat_statements` | - |
 | Security | Partially (phase 1 auth review only) | - | Penetration test | - |
@@ -253,8 +284,15 @@ flowchart LR
 | Monetization | Not inspected in depth | Doc only | - | - |
 | Accessibility | Partially (phase 1, `check:touch`, contrast notes) | - | Screen reader pass | Yes |
 
+**Phase 3 (2026-12-09)** closed the build-diversity, materials, Great
+Works, Shrine, seasonal boss, mentorship, breeding and rebirth-use rows above;
+see G. The rows still marked partial are unchanged.
+
 **The most important gap is not in this document, and no audit can close
 it.** No conclusion about retention is statistically valid with 16
 registrations in the funnel cohort. Many of those may be smoke-test guests;
 see C section 2. Everything this audit says about why players leave is a
-hypothesis built from code, bots and three veterans.
+hypothesis built from code, bots and three veterans. *Project stage:* the
+cohort is small because the game is not distributed (owner, 2026-12-09);
+closing this gap is part of preparing closed testing, not a sign of a
+failing product.

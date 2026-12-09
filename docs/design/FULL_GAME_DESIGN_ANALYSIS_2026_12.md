@@ -19,6 +19,35 @@ dependency map and the coverage matrix are in
 **Code**, **Prod**, **Bots**, **Doc**, **Model** (a calculation from code
 formulas, not a measurement) and **Judgement**.
 
+**Phase 3 (2026-12-09)** added `LINEAGE_IDENTITY_BUILDS_AND_GAPS_2026_12.md`
+(G): a build simulation with the live tick (label **Sim**), the systems this
+document left out, production lineage data, and the identity worked out as a
+cycle. Sections 0, 4.2, G5, 12 and 13 here were updated in place and point
+to G; nothing else was rewritten.
+
+> **Project stage (owner, 2026-12-09) - read every finding with this.**
+> FolkIdle is deliberately in development and polish: **Development
+> First.** There is no marketing, no public acquisition and no Google Play
+> release, by the owner's choice, until the game is finished, balanced,
+> attractive and of high quality. Three problems are kept apart:
+>
+> - **Acquisition** (people finding the game) is **not a goal yet**. A low
+>   number of players or registrations follows from having no distribution
+>   or promotion. It is not evidence that the game is unattractive or fails.
+> - **Activation** (the first experience of anyone who does open the game)
+>   is **a goal now**. The findings on the first fight, the larder, death
+>   and onboarding stand.
+> - **Retention** (returning after 1, 7 and 30 days) is **not measurable
+>   yet**: there is no representative sample of real players. Statements
+>   about it are product hypotheses, not measured results, and the low
+>   number of players is not attributed to weak gameplay.
+>
+> Social systems (guild, friends, market, chat) are judged on technical and
+> design readiness; their low use is expected at this population, and no
+> large social build is recommended to fill empty screens. Push
+> notifications move to the stage before or after the public release,
+> depending on closed testing. D orders the roadmap by release stage.
+
 ---
 
 ## 0. The argument in one page
@@ -47,18 +76,30 @@ formulas, not a measurement) and **Judgement**.
      create real choices.
    - Most other systems add a percentage to an additive group.
    - Monsters differ in four numbers and nothing else (Code).
+   - Phase 3 simulated it (G section 2): with food, no build dies in any
+     farm fight, so survival matters only at first-clear walls, and the
+     right attribute split flips between the farm and the wall.
 5. **The bloodline is the identity, and it is buried.**
    - Ageing, breeding, six folklore races granted by bosses, the Hall of
      Ancestors and rebirth make a generational idle RPG. No other idle game
      in its class has one.
    - It is spread over five screens with four vocabularies. A new player
      meets it after many hours.
+   - Phase 3 (G section 4): it is also the veterans' most played long-term
+     system (114 members and 26 generations on one account), and its
+     vertical climb is already exhausted: two accounts hold aptitude 50, and
+     both took 19 of their 20 rebirths below level 50, as a ceiling ratchet.
 6. **No conclusion about retention is valid yet.**
    - The funnel cohort is 16 registrations. Some of them are smoke-test
      guests, and 3 people play.
    - The most valuable early work is to make the first minute work, start
      measuring properly, and bring players back with push. Building more
      content can wait.
+   - *Project-stage correction (owner, 2026-12-09):* the small population
+     is a consequence of no distribution, not a verdict on the game. Push
+     moves to the pre-release stage. What stands is the first minute
+     (activation), and the work now is to finish the loop, the progression,
+     the economy and the identity before closed testing.
 
 ---
 
@@ -465,10 +506,27 @@ The reward is fair as maths and flat as an experience (Judgement). Both
 - **Status effects.** These are player-side only (bleed, burn, thorns). The
   monster has no status effects.
 
-**Dominant strategies.** No single degenerate build was found. The
-attribute model shows a flat optimum, and the tree has situational lanes. A
-real test needs the bots' build harness (`TreeBuildHarnessTests`) run over
-all keystones against every boss. That was not run here (coverage gap).
+**Dominant strategies.** *Updated in phase 3 (G section 2), replacing a
+phase-2 statement that rested on the model alone.* A simulation with the live
+tick (`BuildDiversityHarnessTests`, 11 attribute splits × 13 tree archetypes
+× gear quality × situation) found:
+
+- **One attribute answer per situation, not one degenerate build.** For
+  farming, Might about 70% with Finesse about 30% wins from region 3 on
+  (+43% XP over the Human split in region 5); pure Might wins only in region
+  1 and hits 32% of the time in region 5.
+- **Vigour matters only at first-clear walls.** With food, no build dies in
+  any farm fight, so Vigour is pure loss there (40/0/60 earns 20% of 70/30).
+  At the region 3 wall only splits with 30%+ Vigour win; at region 5 only
+  60% Vigour does.
+- **The tree lanes win their own situations**, as `BuildSituationMatrixTests`
+  pins. Split and tree multiply: the best farm combination earns 2.5 times a
+  Human split with no tree.
+- **The split is a larger lever than gear quality** at the reference point:
+  +27% against +8% for two quality tiers.
+
+So the trap is not a dominant build but an unexplained situational switch.
+Free respec makes styles settings rather than identities (G section 2.6).
 
 ### 4.3 Economy
 
@@ -722,6 +780,10 @@ See C sections 2-4.
 - work for one player;
 - improve for two;
 - scale to hundreds.
+
+*Project stage (owner, 2026-12-09):* this section judges the social
+systems on readiness. Their low use today is expected, because the game is
+not distributed; it is not a design failure.
 
 Anything that needs a crowd to function should wait behind a population
 threshold.
@@ -1126,18 +1188,23 @@ decision after tonight's run is quick. Not implemented.*
 ### G5 - Attribute presets
 
 1. **Current.** 7 points a level to place by hand. Free and unlimited
-   respec. The best split depends on the region.
+   respec. The best split depends on the region **and on the situation**
+   (phase 3, G section 2: the farm wants no Vigour, the first-clear wall
+   needs 30-60%). The three production accounts each keep one split.
 2. **Problem.** The best split is a calculation, and most players will not
    do it. Those who do it once per region gain a lot (4.1).
 3. **Why it hurts.**
    - Chore for veterans, trap for beginners.
    - The account-wide attributes do not fit three characters with different
      jobs.
-4. **Solution.** Add presets:
-   - **Hunter**: the advisor's best split for the current fight.
-   - **Wall-breaker**: boss-oriented, more penetration.
-   - **Survivor**: Vigour-weighted.
+4. **Solution.** Add presets, scoped by **situation** (phase 3):
+   - **Farm**: the advisor's best split for the current regular.
+   - **Wall**: the split that survives the next first-clear boss.
+   - **Dungeon**: survival-weighted.
    - **Gatherer**: Fortune for yield and luck.
+
+   Each preset is a split the player could already set by hand, so it is
+   not a balance change.
 
    The preset is applied on each level-up and on region change. Manual
    placement remains, as "Custom".
@@ -1387,6 +1454,13 @@ decision after tonight's run is quick. Not implemented.*
   - Folklore races as earned family members.
   - Rebirth as inheritance rather than a reset.
 
+**Phase 3 elaboration.** G section 5 works this identity out as a full
+cycle (race, ageing, children, traits, active characters, village, rebirth
+as the handover), with what it offers after 100, 500 and 1,000 hours. G
+section 9 compares it with two other directions (the climb, the home) and
+recommends the family as the spine, the climb as its activity and the home
+as its stage.
+
 **Creative direction:**
 
 - **Keep the painted, candle-lit European folklore look.**
@@ -1407,10 +1481,12 @@ decision after tonight's run is quick. Not implemented.*
 
 - **No real-player observation.** The funnel cohort is too small to use
   (C section 2).
-- **No build-diversity simulation was run.** Section 4.2's dominance
-  question is open.
-- **Materials flow, Great Works, the Shrine, the seasonal boss and
-  mentorship were not analysed.**
-- **The overnight `vw` run was in progress** and is not used here.
+- ~~No build-diversity simulation was run.~~ Closed in phase 3: G
+  section 2. Still open: the value of loot luck as loot, and walls with
+  potions, pets and tree included.
+- ~~Materials flow, Great Works, the Shrine, the seasonal boss and
+  mentorship were not analysed.~~ Closed in phase 3: G section 3.
+- **The overnight `vw` run was in progress** and is not used here (nor in
+  phase 3).
 - **The economy numbers are 28 days of three accounts.** They describe
   these three, not a population.
