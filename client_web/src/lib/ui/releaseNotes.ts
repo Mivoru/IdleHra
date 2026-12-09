@@ -35,6 +35,18 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.145.0',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Village',
+        items: [
+          'The build queue now says why each upgrade waits: what you still need to fetch, a higher Town Hall, or a free builder.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.144.0',
     date: '2026-12-09',
     sections: [
