@@ -788,7 +788,12 @@ character.
 
 ### 13.5 Mentorship
 
-Below level 50, each mentor adds +5% XP.
+Removed as a feature. Its commands are drained
+(`MentorshipTickCoordinator.HandleRetiredMentorship`) and the Academy is no
+longer a valid building. `SimulationEngine.CombatMath` still adds
+`CachedMentorCount × 5%` XP below level 50, but nothing writes that count, so
+the term is always 0. The live successor is the Hearth node **Mentor**: +5 /
+10 / 15% XP while a child works in one of your slots (`HearthTreeRegistry`).
 
 ---
 
