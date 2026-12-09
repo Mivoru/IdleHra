@@ -41,6 +41,24 @@
     "anchorX": 118,
     "anchorY": 190
   },
+  "decorated_spruce": {
+    "width": 135,
+    "height": 230,
+    "anchorX": 68,
+    "anchorY": 212
+  },
+  "egg_basket": {
+    "width": 90,
+    "height": 89,
+    "anchorX": 45,
+    "anchorY": 75
+  },
+  "flower_arch": {
+    "width": 185,
+    "height": 190,
+    "anchorX": 92,
+    "anchorY": 171
+  },
   "flower_bed": {
     "width": 118,
     "height": 92,
@@ -83,6 +101,12 @@
     "anchorX": 56,
     "anchorY": 75
   },
+  "kupala_bonfire": {
+    "width": 220,
+    "height": 173,
+    "anchorX": 110,
+    "anchorY": 149
+  },
   "log_pile": {
     "width": 116,
     "height": 95,
@@ -106,6 +130,18 @@
     "height": 174,
     "anchorX": 123,
     "anchorY": 96
+  },
+  "ribbon_maypole": {
+    "width": 157,
+    "height": 240,
+    "anchorX": 78,
+    "anchorY": 221
+  },
+  "snow_lantern": {
+    "width": 42,
+    "height": 80,
+    "anchorX": 21,
+    "anchorY": 70
   },
   "spruce": {
     "width": 144,
@@ -160,5 +196,23 @@
     "height": 150,
     "anchorX": 76,
     "anchorY": 135
+  },
+  "willow_garland": {
+    "width": 111,
+    "height": 190,
+    "anchorX": 56,
+    "anchorY": 171
+  },
+  "winter_feast_table": {
+    "width": 220,
+    "height": 157,
+    "anchorX": 110,
+    "anchorY": 126
+  },
+  "wreath_stand": {
+    "width": 112,
+    "height": 100,
+    "anchorX": 56,
+    "anchorY": 86
   }
 }

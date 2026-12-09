@@ -48,8 +48,9 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(new DateTimeOffset(2027, 1, 7, 0, 0, 0, TimeSpan.Zero), yule.ShopClose);
             Assert.Equal(Samhain.KillChance, yule.KillChance);
             Assert.Equal(Samhain.GatherChance, yule.GatherChance);
-            Assert.Equal(13, yule.Shop.Count);
-            Assert.Equal(8 * 1000 + 5 * 3000, yule.Shop.Sum(i => i.Price));
+            // 8 avatars, 5 pets, then the two winter decorations (appended).
+            Assert.Equal(15, yule.Shop.Count);
+            Assert.Equal(8 * 1000 + 5 * 3000 + 1000 + 2000, yule.Shop.Sum(i => i.Price));
             Assert.Equal("pet_mari_lwyd", PetRegistry.RareDropOf(yule.Id)!.Id);
             Assert.Equal("pet_rimeclaw", PetRegistry.BossPetOf(yule.Id)!.Id);
 

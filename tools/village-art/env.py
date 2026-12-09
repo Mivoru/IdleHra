@@ -48,6 +48,10 @@ PIECES = {
     'bush': ('A low rounded green shrub with a few small red berries.', 80),
     'rock': ('A mossy grey boulder, rounded, with a few tufts of grass at its foot.', 70),
     'rock_b': ('A cluster of two or three smaller grey stones with moss.', 52),
+    # The figure at a running upgrade (task 139 point 3): the map sways it and
+    # swings nothing else, so the hammer is painted raised mid-blow.
+    'builder': ('A small Slavic village carpenter seen from the side three-quarter view, facing left: a linen shirt with a red embroidered collar, a leather apron, '
+                'bast shoes, a short beard and a felt cap, both hands raising a wooden mallet over his shoulder mid-swing; a cheerful working figure.', 140),
     'stump': ('An old tree stump with roots, an axe-cut top showing rings, a little moss.', 50),
 }
 

@@ -322,6 +322,7 @@ namespace FolkIdle.Server.Domain.Progression
                 // Short of materials or gold, or over the Town Hall's ceiling (a
                 // Town Hall level further on may lift it): it waits, and the
                 // entries behind it may still start.
+                NoteWait(playerId, entry.BuildingId, outcome, row?.CurrentLevel ?? 0, start);
                 i++;
             }
         }
@@ -431,7 +432,34 @@ namespace FolkIdle.Server.Domain.Progression
         /// One line per build event, for the bot measurement (analyze-village.py)
         /// and for reading a player's village history out of the server log.
         /// </summary>
+        // Modul: WHY A QUEUED BUILD WAITS (2026-12-09). The A-E measurement
+        // found builders idle 98% of the time with work queued, but not whether
+        // gold, materials or the Town Hall ceiling held it - which is the whole
+        // question for tuning the village economy. A "wait" line is written
+        // when an entry's reason changes (not every pass, which would flood the
+        // log); any other logged event of the entry forgets it (LogBuild).
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(long, int), StartOutcome> Waiting = new();
+
+        private static void NoteWait(long playerId, int buildingId, StartOutcome outcome, int level, long atEpoch)
+        {
+            var key = (playerId, buildingId);
+            if (Waiting.TryGetValue(key, out var last) && last == outcome) return;
+            Waiting[key] = outcome;
+            string reason = outcome switch
+            {
+                StartOutcome.InsufficientGold => "gold",
+                StartOutcome.InsufficientMaterials => "materials",
+                StartOutcome.CeilingBlocked => "ceiling",
+                _ => outcome.ToString(),
+            };
+            LogBuild("wait", playerId, buildingId, level + 1, atEpoch, atEpoch, reason);
+        }
+
         internal static void LogBuild(string kind, long playerId, int buildingId, int level, long startEpoch, long endEpoch, string via, long queuedAtEpoch = 0)
-            => Console.WriteLine($"[village-build] {kind} p={playerId} b={buildingId} lvl={level} start={startEpoch} end={endEpoch} via={via} queued={queuedAtEpoch}");
+        {
+            // Any other event of the entry (queued, start, dropped, unqueued) ends its wait.
+            if (kind != "wait") Waiting.TryRemove((playerId, buildingId), out _);
+            Console.WriteLine($"[village-build] {kind} p={playerId} b={buildingId} lvl={level} start={startEpoch} end={endEpoch} via={via} queued={queuedAtEpoch}");
+        }
     }
 }

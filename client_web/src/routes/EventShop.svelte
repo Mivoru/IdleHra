@@ -79,7 +79,7 @@
     {
       kind: EVENT_SHOP_KIND.Decoration,
       title: 'Village decorations',
-      note: 'Purely for looks, kept for good. Bought pieces wait in your village storage - place them from Decorate on the Village map.',
+      note: 'Purely for looks, kept for good. Bought pieces wait in your village storage - place them with Edit village on the Village map.',
     },
   ] as const;
   // Decorations are the client's own village art (public/village/decor), not a server sprite.

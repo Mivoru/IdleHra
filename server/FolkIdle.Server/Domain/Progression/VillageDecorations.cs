@@ -91,6 +91,10 @@ namespace FolkIdle.Server.Domain.Progression
         // The milestone: The Cailleach's winter III, the deepest tier the
         // ordinary player of that measurement reached.
         public const int SamhainMilestoneTier = 3;
+        // Yule (proposed 2026-12-09): the Samhain prices and milestone tier.
+        public const int YuleSmallPrice = 1_000;
+        public const int YuleLargePrice = 2_000;
+        public const int YuleMilestoneTier = 3;
 
         private static DecorationKind EventPiece(string id, string name, int size, string collection, int eventId,
             EventDecorationSource source, int price, int tier, bool enabled) =>
@@ -135,12 +139,13 @@ namespace FolkIdle.Server.Domain.Progression
             EventPiece("harvest_lantern", "Carved harvest lantern", 1, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Shop, SamhainSmallPrice, 0, true),
             EventPiece("straw_guardian", "Straw harvest guardian", 2, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Shop, SamhainLargePrice, 0, true),
             EventPiece("harvest_bonfire", "Harvest celebration bonfire", 2, "samhain", SeasonalEventRegistry.SamhainId, EventDecorationSource.Milestone, 0, SamhainMilestoneTier, true),
-            // Future collections: defined, not enabled. Winter belongs to Yule
-            // (event 2, built on its own branch); its prices wait for Yule's
-            // own B (its run is longer than Samhain's) and its art.
-            EventPiece("snow_lantern", "Snow lantern", 1, "winter", 2, EventDecorationSource.Shop, 0, 0, false),
-            EventPiece("winter_feast_table", "Winter feast table", 2, "winter", 2, EventDecorationSource.Shop, 0, 0, false),
-            EventPiece("decorated_spruce", "Decorated village spruce", 2, "winter", 2, EventDecorationSource.Milestone, 0, 3, false),
+            // Yule - event 2. Its rates are Samhain's and it runs 25 days to
+            // Samhain's 21, so its B is ~12,400 embers; the Samhain prices
+            // (owner, 2026-12-08) carry over and are a slightly smaller share.
+            EventPiece("snow_lantern", "Snow lantern", 1, "winter", SeasonalEventRegistry.YuleId, EventDecorationSource.Shop, YuleSmallPrice, 0, true),
+            EventPiece("winter_feast_table", "Winter feast table", 2, "winter", SeasonalEventRegistry.YuleId, EventDecorationSource.Shop, YuleLargePrice, 0, true),
+            EventPiece("decorated_spruce", "Decorated village spruce", 2, "winter", SeasonalEventRegistry.YuleId, EventDecorationSource.Milestone, 0, YuleMilestoneTier, true),
+            // Future collections: defined, not enabled (their events do not exist yet).
             EventPiece("egg_basket", "Painted egg basket", 1, "spring", 0, EventDecorationSource.Shop, 0, 0, false),
             EventPiece("flower_arch", "Flower arch", 2, "spring", 0, EventDecorationSource.Shop, 0, 0, false),
             EventPiece("willow_garland", "Woven willow celebration", 2, "spring", 0, EventDecorationSource.Milestone, 0, 3, false),
