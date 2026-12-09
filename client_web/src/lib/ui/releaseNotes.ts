@@ -44,6 +44,7 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Yule brings a winter set for your village: a snow lantern and a winter feast table in the event shop, and a decorated village spruce for outlasting Karachun\'s third night. Yours to keep.',
           'Your builders now show up at work, hammering away beside every building being upgraded.',
           'You can queue an upgrade even when you are short of materials - it starts by itself once you can pay for it.',
+          'While Yule lasts your village lies under snow, with a frozen stream and snow falling over the roofs.',
           'Zooming the village map is smoother.',
         ],
       },

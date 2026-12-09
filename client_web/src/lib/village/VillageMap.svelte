@@ -38,6 +38,8 @@
   import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
   import { ambientOf, drawAmbient, type AmbientSlot } from './ambient';
   import DecorPanel from './DecorPanel.svelte';
+  import { eventLook } from '../ui/eventTheme';
+  import { flakeCanvas, moveFlakes, snowCanvas, SNOW } from './snow';
   import { play } from '../ui/audio';
   import { formatGold } from '../ui/format';
 
@@ -170,6 +172,7 @@
   /** Names and timers, above every building and tree, so no roof hides one. */
   let labelLayer: Container | null = null;
   let envKey = '';
+  let snowTexture: Texture | null = null;
   let failed = $state(false);
 
   // One colour per building until the art lands, so blocks are told apart.
@@ -313,7 +316,7 @@
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
+    const key = `${grid}|${winter}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -336,6 +339,16 @@
     else g.poly(inner).fill({ color: 0x5f7f3a });
     // A soft rim where the clearing meets the wood.
     g.poly(inner).stroke({ width: 10, color: 0x2e3f1c, alpha: 0.25 });
+    // Modul: SNOW FOR YULE (2026-12-09). While the Yule look is worn the
+    // ground lies under snow: a pale wash over the grass, thicker in the wood
+    // than in the trodden clearing, so the painted grass still reads through
+    // as texture. Paths are drawn after this, so a laid path is a cleared one.
+    if (winter) {
+      snowTexture ??= new pixi.Texture({ source: new pixi.ImageSource({ resource: snowCanvas(), autoGenerateMipmaps: true }) });
+      g.poly(deep).fill({ ...groundFill(snowTexture, 3, 0xe6ecf0), alpha: SNOW.woodAlpha });
+      g.poly(outer).fill({ ...groundFill(snowTexture, 3, 0xf4f7f9), alpha: SNOW.ringAlpha });
+      g.poly(inner).fill({ ...groundFill(snowTexture, 3, 0xffffff), alpha: SNOW.clearingAlpha });
+    }
 
     // The stream along the far-left edge: banks, water, a lighter current.
     const line = streamPath(grid).map((q) => toScreen(q.gx, q.gy));
@@ -344,12 +357,13 @@
       const right = streamPath(grid).map((q) => toScreen(q.gx + half, q.gy)).reverse();
       return [...left, ...right].flatMap((q) => [q.x, q.y]);
     };
-    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: 0x5b4a2c });
-    g.poly(ribbon(STREAM_HALF)).fill({ color: 0x3b6a80 });
-    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: 0x5a92a8, alpha: 0.7 });
+    // In winter the stream is frozen: pale ice, white banks, a crack of light.
+    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: winter ? 0xe4ebef : 0x5b4a2c });
+    g.poly(ribbon(STREAM_HALF)).fill({ color: winter ? SNOW.ice : 0x3b6a80 });
+    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: winter ? SNOW.iceLight : 0x5a92a8, alpha: 0.7 });
     g.moveTo(line[0].x, line[0].y);
     for (const q of line.slice(1)) g.lineTo(q.x, q.y);
-    g.stroke({ width: 3, color: 0xcfe8ee, alpha: 0.35 });
+    g.stroke({ width: 3, color: 0xcfe8ee, alpha: winter ? 0.7 : 0.35 });
 
     // Modul: NO AUTOMATIC PATHS (task 139, owner 2026-12-08). The map used
     // to draw door-to-hall paths and a trodden oval before the Town Hall until
@@ -378,6 +392,8 @@
         sprite.position.set(at.x, at.y);
         sprite.scale.set(d.scale * art.scale * (d.flip ? -1 : 1), d.scale * art.scale);
         sprite.eventMode = 'none';
+        // A cold winter light on the wood, so autumn leaves do not glow in the snow.
+        if (winter) sprite.tint = SNOW.woodTint;
         layer.addChild(sprite);
       } else {
         // Until the painted decor loads: a plain silhouette in the same place.
@@ -1035,7 +1051,7 @@
   let smokeTimer: ReturnType<typeof setInterval> | null = null;
   let smokeStart = 0;
   function ensureSmoke() {
-    const want = (emitters.length > 0 || ambientSlots.length > 0 || builderSlots.length > 0) && !reducedMotion;
+    const want = (emitters.length > 0 || ambientSlots.length > 0 || builderSlots.length > 0 || winter) && !reducedMotion;
     if (want && !smokeTimer) {
       smokeStart = performance.now();
       smokeTimer = setInterval(smokeTick, 50);
@@ -1044,6 +1060,7 @@
       smokeTimer = null;
       smokeLayer?.removeChildren().forEach((c) => c.destroy());
     }
+    if (!winter || !smokeTimer) dropSnow();
   }
 
   function smokeTick() {
@@ -1063,6 +1080,7 @@
       }
     });
     smokeLayer.addChild(f);
+    if (winter) moveSnow(time);
     for (const slot of ambientSlots) {
       if (!slot.g.destroyed) drawAmbient(slot, time);
     }
@@ -1070,6 +1088,32 @@
       if (!b.sprite.destroyed) swingBuilder(b, time);
     }
     app.render();
+  }
+
+  // The falling snow: sprites on the stage above the world, so they keep one
+  // size on screen at any zoom. Made on the first winter frame, taken away
+  // when the look ends.
+  const FLAKE_PX = 16;
+  let snowLayer: Container | null = null;
+  let flakeTexture: Texture | null = null;
+  function moveSnow(time: number) {
+    if (!pixi || !app) return;
+    if (!snowLayer) {
+      flakeTexture ??= pixi.Texture.from(flakeCanvas(FLAKE_PX));
+      snowLayer = new pixi.Container();
+      snowLayer.eventMode = 'none';
+      for (let i = 0; i < SNOW.flakes; i++) {
+        const flake = new pixi.Sprite(flakeTexture);
+        flake.anchor.set(0.5);
+        snowLayer.addChild(flake);
+      }
+      app.stage.addChild(snowLayer);
+    }
+    moveFlakes(snowLayer.children as Sprite[], time, app.screen.width, app.screen.height, FLAKE_PX);
+  }
+  function dropSnow() {
+    snowLayer?.destroy({ children: true });
+    snowLayer = null;
   }
 
   // One blow every BLOW seconds: a slow lift (lean back), a fast strike
@@ -1479,6 +1523,11 @@
       app?.destroy(true, { children: true });
       for (const t of textures.values()) if (typeof t !== 'string') t.destroy(true);
       textures.clear();
+      snowTexture?.destroy(true);
+      snowTexture = null;
+      flakeTexture?.destroy(true);
+      flakeTexture = null;
+      snowLayer = null;
       loads.clear();
       app = null;
       world = null;
@@ -1486,8 +1535,13 @@
     };
   });
 
+  // The Yule look (or the developer's ?devTheme=yule) puts the village under snow.
+  let winter = $state(false);
+  $effect(() => eventLook.subscribe((key) => (winter = key === 'yule')));
+
   // Redraw when anything the map shows changes.
   $effect(() => {
+    void winter;
     void placements;
     void levels;
     void building;
