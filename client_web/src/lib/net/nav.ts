@@ -215,6 +215,21 @@ export function navDescend(slot: number, circle: number): Promise<{ Result: stri
   return authedPost('/api/v1/nav/descend', { Slot: slot, Circle: circle });
 }
 
+export interface NavBatch {
+  Result: string;
+  Runs?: number;
+  Souls?: number;
+  Deepest?: number;
+  Shallowest?: number;
+  Rewards?: string[];
+  Last?: NavRun | null;
+}
+
+/** Every charge at once: the single descent repeated server-side, same pay. */
+export function navDescendAll(slot: number, circle: number): Promise<NavBatch | null> {
+  return authedPost('/api/v1/nav/descend-all', { Slot: slot, Circle: circle });
+}
+
 export function navBuy(key: string, levels: number): Promise<{ Result: string; Level: number } | null> {
   return authedPost('/api/v1/nav/workshop', { Key: key, Levels: levels });
 }
