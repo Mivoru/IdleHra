@@ -31,6 +31,7 @@
   import { play } from '../lib/ui/audio';
   import NavDescentStage from '../lib/ui/NavDescentStage.svelte';
   import { noteNavView } from '../lib/stores/navCharges';
+  import { APTITUDE_LABELS } from '../lib/ui/aptitudes';
 
   const client = useQueryClient();
   const nav = createQuery(() => ({ queryKey: navKeys.state, queryFn: fetchNav, refetchInterval: 60_000 }));
@@ -408,7 +409,7 @@
     <section class="spirits" data-testid="nav-spirits">
       <h3>Spirits of Nav</h3>
       <p class="dim small">
-        Your {data.Spirits.Count} best adults outside the three slots walk beside every descent. Each aptitude point above {data.Spirits.SpiritFloor} adds: Strength damage, Endurance health, Skill speed, Fortune Souls.
+        Your {data.Spirits.Count} best adults outside the three slots walk beside every descent. Each aptitude point above {data.Spirits.SpiritFloor} adds: Strength damage, Endurance health, Skill speed, {APTITUDE_LABELS[3].name} Souls.
       </p>
       {#if data.Spirits.Walking.length === 0}
         <p class="small">No adults rest on your bench yet - breed, and let the grown children rest.</p>
@@ -417,7 +418,7 @@
           {#each data.Spirits.Walking as sp, i (i)}
             <li>
               <span class="who small">{sp.Name}</span>
-              <span class="apt tiny" title="Strength / Skill / Endurance / Fortune">{sp.Strength} / {sp.Skill} / {sp.Endurance} / {sp.Fortune}</span>
+              <span class="apt tiny" title={APTITUDE_LABELS.map((a) => a.name).join(' / ')}>{sp.Strength} / {sp.Skill} / {sp.Endurance} / {sp.Fortune}</span>
             </li>
           {/each}
         </ul>

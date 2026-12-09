@@ -239,7 +239,7 @@ namespace FolkIdle.Server.Domain.Combat
             rewards.Rows.Add(new StatSheetRow
             {
                 Key = "gold", Label = "Gold bonus", Value = Math.Round(CombatGoldReward.FactorsFor(in payload, stats.GoldAcquisitionMultiplierPct).TotalBonusPct, 1), Unit = "pct",
-                Note = "On gold from kills: race, Fortune, inheritance, guild, Ancestral Boons, pet, skill tree, Rebirth Trials and Fortune aptitude milestones together.",
+                Note = "On gold from kills: race, Fortune, inheritance, guild, Ancestral Boons, pet, skill tree, Rebirth Trials and Dolya aptitude milestones together.",
             });
             rewards.Rows.Add(new StatSheetRow
             {

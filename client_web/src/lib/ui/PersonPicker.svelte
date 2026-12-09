@@ -21,6 +21,7 @@
   import { LAYER_Z } from '../net/backButton';
   import { portal } from './portal';
   import { isNarrow } from './media';
+  import { APTITUDE_LABELS } from './aptitudes';
 
   interface Group {
     title: string;
@@ -79,12 +80,6 @@
     return registerOverlay(() => (open = false), LAYER_Z.pickerSheet);
   });
 
-  const APTITUDE_LABELS = [
-    { short: 'STR', name: 'Strength' },
-    { short: 'SKL', name: 'Skill' },
-    { short: 'END', name: 'Endurance' },
-    { short: 'FOR', name: 'Fortune' },
-  ] as const;
 
   function choose(person: PickerPerson) {
     if (person.blocked !== null) return;

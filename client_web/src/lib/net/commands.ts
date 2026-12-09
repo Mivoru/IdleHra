@@ -27,6 +27,7 @@ import { CommandType } from './protocol.generated';
 import { computeGdprConfirmationHash } from './antiCheat';
 import { formatNumber } from '../ui/format';
 import { formatWhen } from '../ui/when';
+import { APTITUDE_LABELS } from '../ui/aptitudes';
 
 export interface CommandRefusal {
   ok: false;
@@ -1424,10 +1425,12 @@ export const APTITUDES: readonly {
   name: string;
   blurb: string;
 }[] = [
-  { field: 'Aptitude_Strength', name: 'Strength', blurb: 'Every blow lands harder' },
-  { field: 'Aptitude_Skill', name: 'Skill', blurb: 'Gathering and crafting finish sooner' },
-  { field: 'Aptitude_Endurance', name: 'Endurance', blurb: 'A deeper health pool' },
-  { field: 'Aptitude_Fortune', name: 'Fortune', blurb: 'Better rarity on what drops' },
+  // Names from aptitudes.ts, the one place an aptitude is named on screen
+  // (audit 2026-12-09: the fourth was "Fortune", the fourth attribute's name).
+  { field: 'Aptitude_Strength', name: APTITUDE_LABELS[0].name, blurb: 'Every blow lands harder' },
+  { field: 'Aptitude_Skill', name: APTITUDE_LABELS[1].name, blurb: 'Gathering and crafting finish sooner' },
+  { field: 'Aptitude_Endurance', name: APTITUDE_LABELS[2].name, blurb: 'A deeper health pool' },
+  { field: 'Aptitude_Fortune', name: APTITUDE_LABELS[3].name, blurb: 'The luck you are born with: better rarity on what drops' },
 ];
 
 /**

@@ -91,12 +91,19 @@ namespace FolkIdle.Server.Engine
         public static int ChildLimit(int father, int mother, int ceiling)
             => Math.Clamp(Math.Max(ceiling, Math.Max(father, mother)), 0, MaxValue);
 
+        /// <summary>The name a player reads. Only the display name: the constant, the columns and the wire stay Fortune.</summary>
+        /// <remarks>
+        /// Modul: "Dolya", not "Fortune" (audit 2026-12-09). The fourth
+        /// ATTRIBUTE is Fortune too (AttributeRegistry), a different number
+        /// from a different system that also feeds loot luck, and the two read
+        /// as one. Pinned to the client's aptitudes.ts by serverMirrors.test.ts.
+        /// </remarks>
         public static string NameOf(int aptitude) => aptitude switch
         {
             Strength => "Strength",
             Skill => "Skill",
             Endurance => "Endurance",
-            Fortune => "Fortune",
+            Fortune => "Dolya",
             _ => "Unknown",
         };
 

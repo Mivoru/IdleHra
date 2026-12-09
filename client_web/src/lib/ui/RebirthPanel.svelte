@@ -53,6 +53,7 @@
   import AncestralBoons from './AncestralBoons.svelte';
   import { formatDuration } from '../net/commands';
   import { requestScreen } from '../stores/navigation';
+  import { APTITUDES, APTITUDE_NAME_LIST } from './aptitudes';
 
   const client = useQueryClient();
   const preview = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
@@ -349,11 +350,10 @@
               <strong>{m.Name || 'Unnamed'}</strong>
               <span class="dim tiny">gen {m.GenerationIndex}{#if m.IsKept} &middot; kept{/if}{#if m.IsEpicMutation} &middot; epic{/if}</span>
             </span>
-            <span class="apts" aria-label="Strength, Skill, Endurance, Fortune">
-              <span title="Strength">STR {m.AptitudeStrength}</span>
-              <span title="Skill">SKL {m.AptitudeSkill}</span>
-              <span title="Endurance">END {m.AptitudeEndurance}</span>
-              <span title="Fortune">FOR {m.AptitudeFortune}</span>
+            <span class="apts" aria-label={APTITUDE_NAME_LIST}>
+              {#each APTITUDES as apt (apt.short)}
+                <span title={apt.name}>{apt.short} {apt.of(m)}</span>
+              {/each}
             </span>
           </li>
         {/each}

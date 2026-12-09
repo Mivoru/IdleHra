@@ -32,6 +32,7 @@
   import { locationName, nodeLocation, LOCATION_NAMES } from '../lib/ui/locations';
   import { professionName, EQUIPMENT_SLOTS, HALT_REASONS, AGE_PHASES } from '../lib/ui/slots';
   import { RACE_NAMES } from '../lib/ui/races';
+  import { APTITUDE_LABELS, APTITUDE_NAME_LIST } from '../lib/ui/aptitudes';
   import { RARITY_TIER_NAMES, rarityColor, MAX_QUALITY_TIER } from '../lib/ui/rarity';
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
@@ -1154,7 +1155,7 @@
             <table>
               <thead><tr><th>Word</th><th>What it means</th></tr></thead>
               <tbody>
-                <tr><td><strong>aptitude</strong></td><td>One of the four bred numbers: Strength, Skill, Endurance, Fortune.</td></tr>
+                <tr><td><strong>aptitude</strong></td><td>One of the four bred numbers: {APTITUDE_NAME_LIST}. {APTITUDE_LABELS[3].name} is the luck a character is born with - not the Fortune attribute, which you place points in.</td></tr>
                 <tr><td><strong>bloodline</strong></td><td>The four aptitudes your line carries, collectively.</td></tr>
                 <tr><td><strong>gene</strong></td><td>The race a character carries, as two copies; the child is born as one of its parents' races.</td></tr>
                 <tr><td><strong>copy</strong></td><td>One half of a gene — the dominant copy and the recessive copy.</td></tr>

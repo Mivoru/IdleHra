@@ -6219,7 +6219,9 @@ await go('Breeding');
     record(
       'the preview quotes what the child would inherit',
       /What the child would inherit/i.test(preview) &&
-        /Strength/.test(preview) && /Fortune/.test(preview),
+        // The fourth aptitude is shown as Dolya since the audit of
+        // 2026-12-09 (it read "Fortune", the fourth attribute's name).
+        /Strength/.test(preview) && /Dolya/.test(preview),
     );
     // On a failure the screen's own refusal is the useful detail - it is a
     // sentence now rather than a server code, so it says what to fix.

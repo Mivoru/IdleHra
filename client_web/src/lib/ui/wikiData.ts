@@ -903,7 +903,7 @@ export const WIKI_SEARCH_INDEX: readonly WikiSearchEntry[] = [
   { tab: 'basics', anchor: 'halts', title: 'Why a character stopped', keywords: 'halt idle stuck nothing happening out of food died quarantine' },
   { tab: 'basics', anchor: 'currencies', title: 'Gold, diamonds and materials', keywords: 'currency premium money commodity' },
 
-  { tab: 'combat', anchor: 'attributes', title: 'STR, DEX, CON and LCK', keywords: 'strength dexterity constitution luck stats attributes armour penetration accuracy' },
+  { tab: 'combat', anchor: 'attributes', title: 'Might, Finesse, Vigour and Fortune', keywords: 'might finesse vigour fortune strength dexterity constitution luck str dex con lck stats attributes armour penetration accuracy' },
   { tab: 'combat', anchor: 'damage', title: 'How a hit is resolved', keywords: 'damage armour mitigation crit dodge block lifesteal' },
   { tab: 'combat', anchor: 'autoeat', title: 'Auto-eat and the larder', keywords: 'food fish heal threshold larder starve' },
   { tab: 'combat', anchor: 'ascension', title: 'Boss Ascension', keywords: 'ascension ladder steps boss again harder title frame cosmetic swift clock' },

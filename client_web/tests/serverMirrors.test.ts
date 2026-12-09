@@ -45,6 +45,8 @@ import {
   SELECTION_UNLOCK_LEVELS,
   APTITUDES,
 } from '../src/lib/net/commands';
+import { APTITUDE_LABELS } from '../src/lib/ui/aptitudes';
+import { RARITY_TIER_NAMES, RARITY_DROP_SHARE, MAX_QUALITY_TIER } from '../src/lib/ui/rarity';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1098,5 +1100,49 @@ describe('seasonal events mirror SeasonalEventRegistry', () => {
     expect(pairs.length).toBeGreaterThanOrEqual(2);
     expect(Object.entries(EVENT_KEYS).map(([id, key]) => [Number(id), key]).sort()).toEqual(pairs.sort());
     for (const [, key] of pairs) expect(EVENT_LORE[key], `lore for ${key}`).toBeDefined();
+  });
+});
+
+// Audit 2026-12-09: three lists the client wrote down by hand with nothing
+// holding them to the server. Each was correct on the day it was checked;
+// these keep it that way, element by element, as the affix ordering learned.
+describe('display names and odds the client copies by hand', () => {
+  it('aptitudes: the names a player reads, in BreedingAptitudes order', () => {
+    const server = read(serverRoot, 'Engine', 'BreedingAptitudes.cs');
+    const body = after(server, 'public static string NameOf(int aptitude)', 'BreedingAptitudes.NameOf');
+    const names = ['Strength', 'Skill', 'Endurance', 'Fortune'].map((constant) => {
+      const m = body.match(new RegExp(`\\b${constant} => "([^"]+)"`));
+      if (!m) throw new Error(`NameOf has no arm for ${constant} - the pattern needs updating, not deleting`);
+      return m[1];
+    });
+    expect(APTITUDE_LABELS.map((a) => a.name)).toEqual(names);
+    expect(APTITUDES.map((a) => a.name)).toEqual(names);
+    // The fourth aptitude must not wear the fourth attribute's name again.
+    expect(names[3]).not.toBe('Fortune');
+    expect(new Set(APTITUDE_LABELS.map((a) => a.short)).size).toBe(4);
+  });
+
+  it('rarity: the fourteen tier names, in CombatLootEngine order', () => {
+    const server = read(serverRoot, 'Engine', 'CombatLootEngine.cs');
+    const body = after(server, 'private static readonly string[] _tierNames', 'CombatLootEngine._tierNames');
+    const list = body.slice(body.indexOf('{') + 1, body.indexOf('}'));
+    const names = [...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    expect(names.length).toBe(MAX_QUALITY_TIER + 1);
+    // Index 0 is a placeholder on both sides ("" on the server, "None" here).
+    expect(RARITY_TIER_NAMES.slice(1)).toEqual(names.slice(1));
+  });
+
+  it('rarity: the drop shares the loot log quotes are RollTier\'s', () => {
+    const server = read(serverRoot, 'Engine', 'CombatLootEngine.cs');
+    const body = after(server, 'private static readonly double[] _explicitWeights', 'CombatLootEngine._explicitWeights');
+    const list = body.slice(body.indexOf('{') + 1, body.indexOf('}'));
+    const weights = [...list.matchAll(/(\d+(?:\.\d+)?)\s*,?\s*\/\//g)].map((m) => Number(m[1]));
+    expect(weights.length).toBe(MAX_QUALITY_TIER + 1);
+    const normal = num(server, /const double normalBaseWeight = ([\d.]+);/, 'RollTier normalBaseWeight');
+    weights[1] = normal;
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    for (let tier = 1; tier <= MAX_QUALITY_TIER; tier++) {
+      expect(RARITY_DROP_SHARE[tier], `tier ${tier} ${RARITY_TIER_NAMES[tier]}`).toBeCloseTo(weights[tier] / total, 12);
+    }
   });
 });
