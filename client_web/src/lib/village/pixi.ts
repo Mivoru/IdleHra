@@ -11,4 +11,4 @@ import 'pixi.js/events';
 // production, the map fell back to "could not start on this device", and no
 // check noticed: the vite dev server sends no CSP, so every local run passed.
 import 'pixi.js/unsafe-eval';
-export { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
+export { Application, Container, Graphics, ImageSource, Matrix, Sprite, Text, Texture } from 'pixi.js';

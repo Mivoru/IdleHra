@@ -28,8 +28,9 @@ const decor = (name: string, anchorY = 0.94): DecorArt => ({
 // tiled across its tiles like the grass; a kind not listed (yet) is drawn in
 // its flat colour with the same soft edge. List a file only once it exists -
 // a missing one costs a 404 on every visit.
-// Interim fills drawn by tools/village-art/paths_procedural.py; env.py's
-// painted ones overwrite the same files once Gemini answers again.
+// Painted by env.py on 2026-12-09, replacing the interim fills of
+// tools/village-art/paths_procedural.py (which still writes the same files
+// if the painted ones ever need a stand-in again).
 const PATH_TEXTURES: Record<string, string> = {
   dirt_path: '/village/env/path_dirt.webp',
   stone_path: '/village/env/path_stone.webp',
