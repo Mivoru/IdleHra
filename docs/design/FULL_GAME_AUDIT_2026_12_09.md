@@ -291,6 +291,82 @@ need a measurement and the owner's yes before code.
 | 11 | Hide or seed the empty social screens | S | Yes |
 | 12 | D8 production chest-size query, then auto-salvage default | S | Yes |
 
+## Addendum - verification and fixes (2026-12-09, later the same evening)
+
+The owner approved items 3 and 4 for work, with item 4 to be **verified
+before any code changed**, and deferred items 1 and 2 until tonight's bot
+measurement. Branch `claude/audit-fixes-2026-12-09`, not pushed.
+
+### D3 - income window: confirmed, and wider than reported
+
+- **The challenge to the finding.** Eight calendar dates can be exactly 168
+  hours if the window ends at today's midnight. So the question was where the
+  window really ends.
+- **What the code does.** `GoldLedger.RecordIncomeAsync` and the checkpoint's
+  tally write each row under the **current** UTC date
+  (`DateOnly.FromDateTime(GameClock.UtcNow)`), so today's row grows all day.
+  `Day >= today - 7` is inclusive. The rows therefore cover
+  `[00:00 UTC seven days ago, now)`, which is `168 + h` hours, where `h` is
+  the hours elapsed today. They were divided by a flat 168.
+- **Result.** Income was overstated by `h/168`: 0% at 00:00 UTC, 7.1% at
+  noon, 14.3% just before midnight. It is not "192 hours always": it is
+  `168 + h`.
+- **A second copy.** `LootChestEngine.GoldPerMinuteAsync` (chest gold,
+  expedition slot and provision prices) had the same window and the same
+  flat divisor. The audit missed it.
+- **Fix** (`95129fe3`). `GoldRewardScale.WindowStart` and `WindowHours`
+  (`168 + h`) are the one definition, and both measures use them.
+- **Impact.** New value = old x `168/(168+h)`. Future rewards and those
+  prices drop by 0% at 00:00 UTC, 6.7% at noon and up to 12.5% before
+  midnight. The average over a day is 6.5%. Nothing already paid is touched.
+  Affected: world boss milestones and the Sunday payout, Gold dungeon,
+  daily login gold, Chronicle pass gold, Nav payouts, loot chest gold,
+  expedition slot and provision prices. The prices fall, which is in the
+  player's favour.
+- **Not changed, on purpose.** An account younger than seven days still has
+  its sum divided by the full window, so it reads low. That is the existing
+  design: the 20,000 floor covers it.
+
+### D4 - quest count: confirmed, display-only
+
+The server's definitions were already one and correct: `Done` counts a done
+step, claimed or not; `Claimed` counts only rewards taken. Home showed `Done`
+and the Book showed `Claimed`. Both now show `Done`, plus "N to claim"
+(`785596ca`).
+
+### D9 - Fortune: confirmed for the aptitude; partly overstated
+
+- The attribute (internal LCK) and the aptitude (internal Fortune) are
+  **intentionally different numbers** from different systems. Both add loot
+  luck as separate terms in `CombatLootEngine`. So only the aptitude's
+  **display** name moved, to **Dolya** (DOL). Fields, columns, wire and
+  calculations are unchanged (`98a96622`). The name is one constant in
+  `aptitudes.ts` plus `BreedingAptitudes.NameOf`, pinned together by a
+  mirror test. Changing it again is a one-line edit on each side.
+- **Overstated:** "STR/DEX/CON/LCK still appears 31 times in the client" is
+  true for the source, but 30 of those are internal keys a player never
+  sees. Only the Wiki search title was visible. It is fixed.
+- **New finding, not fixed (owner decision):** ten attribute milestones share
+  their name with a skill tree node that does something else. They are
+  Sunder, Executioner, Titan's Grip (Might); Keen Eye, Flurry (Finesse);
+  Ironhide (Vigour); Scavenger, Golden Touch, Fortune's Favour (Fortune), all
+  shared with War tree nodes; and Prospector, shared with a Hearth node. For
+  example, "Golden Touch" is +8% gold at Fortune 200 and +20% gold as a War
+  node.
+
+### D10 - rarity: no defect
+
+The order and names match the server everywhere (`RARITY_TIER_NAMES` equals
+`CombatLootEngine._tierNames`, displays index by tier, the Vault lists rarest
+first). The client also copied the drop shares by hand. Both lists matched
+but nothing guarded them; `serverMirrors.test.ts` now does. Presenting the
+14 tiers in colour bands is still a proposal, not built.
+
+### Not done, by decision
+
+D1 (starter larder, risk-aware Fight) and D2 (step down on death by default)
+wait for the overnight bot measurement and a separate decision.
+
 ## Limits of this audit
 
 - Only the dark scheme, two widths. The light scheme and tablet were covered
