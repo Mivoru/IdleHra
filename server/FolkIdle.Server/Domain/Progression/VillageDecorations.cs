@@ -91,7 +91,7 @@ namespace FolkIdle.Server.Domain.Progression
         // The milestone: The Cailleach's winter III, the deepest tier the
         // ordinary player of that measurement reached.
         public const int SamhainMilestoneTier = 3;
-        // Yule (proposed 2026-12-09): the Samhain prices and milestone tier.
+        // Yule (owner-approved 2026-12-09): the Samhain prices and milestone tier.
         public const int YuleSmallPrice = 1_000;
         public const int YuleLargePrice = 2_000;
         public const int YuleMilestoneTier = 3;
