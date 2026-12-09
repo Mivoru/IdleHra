@@ -40,6 +40,7 @@
   import DecorPanel from './DecorPanel.svelte';
   import { eventLook } from '../ui/eventTheme';
   import { flakeCanvas, moveFlakes, snowCanvas, SNOW } from './snow';
+  import { analyseArt, multiply, nightNow, nightTint, LIGHT_COLOURS, type ArtLights } from './night';
   import { play } from '../ui/audio';
   import { formatGold } from '../ui/format';
 
@@ -173,6 +174,10 @@
   let labelLayer: Container | null = null;
   let envKey = '';
   let snowTexture: Texture | null = null;
+  // Decoded paintings, kept so night.ts can read their fires and roof lines.
+  const images = new Map<string, HTMLImageElement>();
+  // Per painting and footprint size: what analyseArt found, and its glow as a texture.
+  const lightsCache = new Map<string, { lights: ArtLights; glow: Texture | null }>();
   let failed = $state(false);
 
   // One colour per building until the art lands, so blocks are told apart.
@@ -190,6 +195,7 @@
     if (known) return known;
     textures.set(url, 'loading');
     const image = new Image();
+    images.set(url, image);
     image.src = url;
     const load = image
       .decode()
@@ -311,12 +317,12 @@
     const m = new pixi!.Matrix();
     const side = (TILE_W / Math.SQRT2) * tiles;
     m.scale(side / texture.width, side / texture.height).rotate(Math.PI / 4).scale(1, 0.5);
-    return { texture, matrix: m, color: tint };
+    return { texture, matrix: m, color: multiply(tint, dark) };
   }
 
   function drawEnvironment() {
     if (!pixi || !groundLayer || !backLayer || !frontLayer) return;
-    const key = `${grid}|${winter}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
+    const key = `${grid}|${winter}|${dark}|${editing || decorating}|${placements.map((p) => `${p.BuildingId}:${p.X},${p.Y}`).join(';')}`;
     if (key === envKey) return;
     envKey = key;
     const { Graphics: G, Sprite: S } = pixi;
@@ -358,9 +364,9 @@
       return [...left, ...right].flatMap((q) => [q.x, q.y]);
     };
     // In winter the stream is frozen: pale ice, white banks, a crack of light.
-    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: winter ? 0xe4ebef : 0x5b4a2c });
-    g.poly(ribbon(STREAM_HALF)).fill({ color: winter ? SNOW.ice : 0x3b6a80 });
-    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: winter ? SNOW.iceLight : 0x5a92a8, alpha: 0.7 });
+    g.poly(ribbon(STREAM_HALF + 0.25)).fill({ color: multiply(winter ? 0xe4ebef : 0x5b4a2c, dark) });
+    g.poly(ribbon(STREAM_HALF)).fill({ color: multiply(winter ? SNOW.ice : 0x3b6a80, dark) });
+    g.poly(ribbon(STREAM_HALF * 0.45)).fill({ color: multiply(winter ? SNOW.iceLight : 0x5a92a8, dark), alpha: 0.7 });
     g.moveTo(line[0].x, line[0].y);
     for (const q of line.slice(1)) g.lineTo(q.x, q.y);
     g.stroke({ width: 3, color: 0xcfe8ee, alpha: winter ? 0.7 : 0.35 });
@@ -393,7 +399,7 @@
         sprite.scale.set(d.scale * art.scale * (d.flip ? -1 : 1), d.scale * art.scale);
         sprite.eventMode = 'none';
         // A cold winter light on the wood, so autumn leaves do not glow in the snow.
-        if (winter) sprite.tint = SNOW.woodTint;
+        sprite.tint = multiply(winter ? SNOW.woodTint : 0xffffff, dark);
         layer.addChild(sprite);
       } else {
         // Until the painted decor loads: a plain silhouette in the same place.
@@ -650,6 +656,7 @@
       // A painted piece has one view; odd quarter turns show it mirrored.
       sprite.scale.set(rotation % 2 === 1 ? -1 : 1, 1);
       sprite.eventMode = 'none';
+      sprite.tint = dark;
       node.addChild(g, sprite);
     } else if (pathKindIds.has(kind)) {
       drawPathTile(g, kind, look.color, p);
@@ -874,6 +881,7 @@
     roofs.clear();
     ambientSlots = [];
     builderSlots = [];
+    bulbSlots = [];
 
     for (const p of drawOrder) {
       if (p.BuildingId >= PIECE_BASE) {
@@ -893,7 +901,7 @@
       const moving = dragging?.id === p.BuildingId;
       const ok = fits(grid, placements, p);
       g.poly([c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y]).fill({
-        color: moving ? (ok ? 0x4caf50 : 0xe53935) : 0x7b6345,
+        color: moving ? (ok ? 0x4caf50 : 0xe53935) : multiply(0x7b6345, nightTint(night * 0.6)),
         alpha: moving ? 0.7 : art && stage !== 0 ? 0.35 : 0.9,
       });
       if (!editing && selected === p.BuildingId) {
@@ -923,8 +931,10 @@
         // The new look pops in: a small overshoot that settles.
         sprite.scale.set(t < 1 ? 1 + Math.sin(t * Math.PI) * 0.06 : 1);
         sprite.eventMode = 'none';
+        sprite.tint = dark;
         if (moving) sprite.alpha = 0.8;
         node.addChild(g, sprite);
+        addLights(node, art, stage, p.Size, centre, sprite.scale.x);
         spriteTop = centre.y - art.anchorY + art.tops[stage - 1];
         for (const [sx, sy] of SMOKE[p.BuildingId]?.[stage] ?? []) {
           smoke.push({ x: centre.x - art.anchorX + sx, y: centre.y - art.anchorY + sy });
@@ -977,6 +987,7 @@
         const sprite = new S(builderTexture);
         sprite.anchor.set(0.5, 0.96);
         sprite.scale.set(-BUILDER_ART.scale, BUILDER_ART.scale);
+        sprite.tint = dark;
         const at = { x: c.left.x + (c.bottom.x - c.left.x) * 0.55 - 6, y: c.left.y + (c.bottom.y - c.left.y) * 0.55 + 8 };
         sprite.position.set(at.x, at.y);
         sprite.eventMode = 'none';
@@ -1051,7 +1062,7 @@
   let smokeTimer: ReturnType<typeof setInterval> | null = null;
   let smokeStart = 0;
   function ensureSmoke() {
-    const want = (emitters.length > 0 || ambientSlots.length > 0 || builderSlots.length > 0 || winter) && !reducedMotion;
+    const want = (emitters.length > 0 || ambientSlots.length > 0 || builderSlots.length > 0 || bulbSlots.length > 0 || winter) && !reducedMotion;
     if (want && !smokeTimer) {
       smokeStart = performance.now();
       smokeTimer = setInterval(smokeTick, 50);
@@ -1076,7 +1087,7 @@
         const k = age / LIFE;
         const x = e.x + Math.sin(age * 1.7 + n) * 6 + k * 22;
         const y = e.y - k * 70;
-        f.circle(x, y, 6 + k * 14).fill({ color: 0xd8d4cc, alpha: 0.45 * (1 - k) * Math.min(1, k * 6) });
+        f.circle(x, y, 6 + k * 14).fill({ color: multiply(0xd8d4cc, dark), alpha: 0.45 * (1 - k) * Math.min(1, k * 6) });
       }
     });
     smokeLayer.addChild(f);
@@ -1086,6 +1097,13 @@
     }
     for (const b of builderSlots) {
       if (!b.sprite.destroyed) swingBuilder(b, time);
+    }
+    for (const bulb of bulbSlots) {
+      if (bulb.core.destroyed) continue;
+      // Each bulb breathes on its own clock; now and then one flares.
+      const k = 0.6 + 0.4 * Math.sin(time * (1.3 + (bulb.seed % 1)) + bulb.seed * 7);
+      bulb.core.alpha = bulb.base * k;
+      if (!bulb.halo.destroyed) bulb.halo.alpha = bulb.haloBase * k;
     }
     app.render();
   }
@@ -1099,11 +1117,10 @@
   function moveSnow(time: number) {
     if (!pixi || !app) return;
     if (!snowLayer) {
-      flakeTexture ??= pixi.Texture.from(flakeCanvas(FLAKE_PX));
       snowLayer = new pixi.Container();
       snowLayer.eventMode = 'none';
       for (let i = 0; i < SNOW.flakes; i++) {
-        const flake = new pixi.Sprite(flakeTexture);
+        const flake = new pixi.Sprite(flakeTex());
         flake.anchor.set(0.5);
         snowLayer.addChild(flake);
       }
@@ -1111,6 +1128,82 @@
     }
     moveFlakes(snowLayer.children as Sprite[], time, app.screen.width, app.screen.height, FLAKE_PX);
   }
+  function flakeTex(): Texture {
+    flakeTexture ??= pixi!.Texture.from(flakeCanvas(FLAKE_PX));
+    return flakeTexture;
+  }
+
+  // The roof lights (Yule) and the fire glow (night) of one building, inside
+  // its node so the buildings in front hide them. Read from the painting the
+  // first time it is needed (night.ts); nothing when neither applies.
+  let bulbSlots: { core: Sprite; halo: Sprite; base: number; haloBase: number; seed: number }[] = [];
+  function addLights(node: Container, art: (typeof VILLAGE_ART)[number], stage: 1 | 2 | 3 | 4, size: number, centre: { x: number; y: number }, scale: number) {
+    if (!pixi || (night <= 0.02 && !winter)) return;
+    const url = artUrl(art, stage);
+    const image = images.get(url);
+    if (!image || !image.complete || image.naturalWidth === 0) return;
+    const key = `${url}|${size}`;
+    let found = lightsCache.get(key);
+    if (!found) {
+      const lights = analyseArt(image, art.anchorX, art.anchorY, size);
+      found = { lights, glow: lights.glow ? pixi.Texture.from(lights.glow) : null };
+      lightsCache.set(key, found);
+    }
+    const ox = centre.x - art.anchorX * scale, oy = centre.y - art.anchorY * scale;
+    if (night > 0.02) {
+      // Lamplight spilling onto the ground in front of a lived-in building.
+      const pool = new pixi.Sprite(flakeTex());
+      pool.anchor.set(0.5);
+      pool.position.set(centre.x, centre.y + size * 18);
+      pool.scale.set((size * 70) / FLAKE_PX, (size * 30) / FLAKE_PX);
+      pool.tint = 0xffa448;
+      pool.blendMode = 'add';
+      pool.alpha = 0.45 * night;
+      pool.eventMode = 'none';
+      node.addChildAt(pool, Math.min(1, node.children.length));
+    }
+    if (night > 0.02 && found.glow) {
+      const glow = new pixi.Sprite(found.glow);
+      glow.anchor.set(art.anchorX / art.width, art.anchorY / art.height);
+      glow.position.set(centre.x, centre.y);
+      glow.scale.set(scale);
+      glow.blendMode = 'add';
+      glow.alpha = night;
+      glow.eventMode = 'none';
+      node.addChild(glow);
+    }
+    if (!winter) return;
+    const P = pixi;
+    const tex = flakeTex();
+    found.lights.roof.forEach(([x, y], i) => {
+      const colour = LIGHT_COLOURS[(i + art.anchorX) % LIGHT_COLOURS.length];
+      const seed = i * 1.7 + size * 3.1 + art.anchorY * 0.01;
+      const halo = new P.Sprite(tex);
+      halo.anchor.set(0.5);
+      halo.position.set(ox + x * scale, oy + y * scale);
+      halo.scale.set(26 / FLAKE_PX);
+      halo.tint = colour;
+      halo.blendMode = 'add';
+      halo.eventMode = 'none';
+      const core = new P.Sprite(tex);
+      core.anchor.set(0.5);
+      core.position.copyFrom(halo.position);
+      core.scale.set(7 / FLAKE_PX);
+      core.tint = colour;
+      core.eventMode = 'none';
+      const slot = { core, halo, base: 0.85 + 0.15 * night, haloBase: 0.12 + 0.5 * night, seed };
+      core.alpha = slot.base;
+      halo.alpha = slot.haloBase;
+      // By day a halo would not show; leaving it out halves the sprites.
+      if (night > 0.1) node.addChild(halo, core);
+      else {
+        halo.destroy();
+        node.addChild(core);
+      }
+      bulbSlots.push(slot);
+    });
+  }
+
   function dropSnow() {
     snowLayer?.destroy({ children: true });
     snowLayer = null;
@@ -1527,6 +1620,9 @@
       snowTexture = null;
       flakeTexture?.destroy(true);
       flakeTexture = null;
+      for (const { glow } of lightsCache.values()) glow?.destroy(true);
+      lightsCache.clear();
+      images.clear();
       snowLayer = null;
       loads.clear();
       app = null;
@@ -1539,9 +1635,22 @@
   let winter = $state(false);
   $effect(() => eventLook.subscribe((key) => (winter = key === 'yule')));
 
+  // The time of day (night.ts), re-read every minute; a change of a few
+  // percent redraws the ground and the tints, which is cheap once a minute.
+  let night = $state(nightNow());
+  const dark = $derived(nightTint(night));
+  $effect(() => {
+    const timer = setInterval(() => {
+      const next = nightNow();
+      if (Math.abs(next - night) >= 0.02 || (next === 0) !== (night === 0)) night = next;
+    }, 60_000);
+    return () => clearInterval(timer);
+  });
+
   // Redraw when anything the map shows changes.
   $effect(() => {
     void winter;
+    void night;
     void placements;
     void levels;
     void building;
@@ -1716,7 +1825,7 @@
   }
 </script>
 
-<div class="map-wrap" data-testid="village-map" data-bursts={bursts} data-ready={shown}>
+<div class="map-wrap" data-testid="village-map" data-bursts={bursts} data-ready={shown} data-night={night.toFixed(2)}>
   <div class="map" bind:this={host} class:editing={editing || decorating} class:shown></div>
   {#if builders && !editing && !decorating}
     <span class="builders-chip" data-testid="village-map-builders" title="Builders at work">

@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.146.0',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Village',
+        items: [
+          'Your village now follows your own clock: evenings fall blue and quiet, and forges, hearths and braziers glow in the dark.',
+          'For Yule every roof is strung with twinkling coloured lights.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.145.0',
     date: '2026-12-09',
     sections: [
