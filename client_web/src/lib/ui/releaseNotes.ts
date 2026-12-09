@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.143.0',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Village',
+        items: [
+          'Bonfires crackle and throw sparks, and the fountain splashes and ripples.',
+          'Dirt and cobblestone paths are freshly painted, and cobbles look like stones from far away too.',
+          'The Edit village button no longer crowds the first building in the list.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.142.0',
     date: '2026-12-09',
     sections: [

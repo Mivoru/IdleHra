@@ -10664,6 +10664,76 @@
       "estimatedUsd": 0.134,
       "seconds": 14,
       "at": "2026-12-08T14:30:55.381Z"
+    },
+    {
+      "id": "village_env_path_dirt",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A seamless, tileable top-down texture of a trodden earth footpath for a painted fantasy village game: packed warm brown dirt with faint cart ruts, a few small pebbles and dry grass blades, soft hand-painted brushwork in the palette of the reference image, evenly lit, no strong shadows, no borders, no grass edges, no objects, no perspective - viewed straight from above, filling the whole image edge to edge.",
+      "file": "tools/assets/staging/village_env_path_dirt.jpg",
+      "bytes": 468125,
+      "usage": {
+        "promptTokenCount": 347,
+        "candidatesTokenCount": 1262,
+        "totalTokenCount": 1772,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 89
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 163,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-09T09:28:09.651Z"
+    },
+    {
+      "id": "village_env_path_stone",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A seamless, tileable top-down texture of an old cobblestone village lane for a painted fantasy game: rounded grey and warm-grey cobbles of uneven size, earth and a little moss in the joints, soft hand-painted brushwork in the palette of the reference image, evenly lit, no strong shadows, no borders, no objects, no perspective - viewed straight from above, filling the whole image edge to edge.",
+      "file": "tools/assets/staging/village_env_path_stone.jpg",
+      "bytes": 695335,
+      "usage": {
+        "promptTokenCount": 345,
+        "candidatesTokenCount": 1274,
+        "totalTokenCount": 1782,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 87
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 163,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 13,
+      "at": "2026-12-09T09:28:22.580Z"
     }
   ]
 }

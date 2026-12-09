@@ -36,6 +36,7 @@
   import { ENV_ART, SMOKE } from './envArt';
   import type { CardAnchor, MapMark } from './buildingLinks';
   import { lookOf, DECOR_ART, decorArtUrl } from './decorArt';
+  import { ambientOf, drawAmbient, type AmbientSlot } from './ambient';
   import DecorPanel from './DecorPanel.svelte';
   import { play } from '../ui/audio';
   import { formatGold } from '../ui/format';
@@ -191,7 +192,18 @@
       .decode()
       .then(() => {
         if (!pixi) return;
-        textures.set(url, pixi.Texture.from(image));
+        // Modul: GROUND FILLS GET MIPMAPS (task 139). The grass and path
+        // textures are drawn at a third of their size or less at the fitted
+        // zoom; sampled without mipmaps the painted cobbles broke up into
+        // speckled "gravel". Sprites (buildings, trees) are drawn near their
+        // own size and keep the plain texture.
+        const ground = url === ENV_ART.grass || Object.values(ENV_ART.paths).includes(url);
+        textures.set(
+          url,
+          ground
+            ? new pixi.Texture({ source: new pixi.ImageSource({ resource: image, autoGenerateMipmaps: true }) })
+            : pixi.Texture.from(image),
+        );
         envKey = '';
         if (shown) render();
       })
@@ -635,6 +647,13 @@
       ring.poly(ground).stroke({ width: 3 / world!.scale.x, color: 0xf2c94c, alpha: 0.95 });
       node.addChild(ring);
     }
+    const ambient = ghost ? undefined : ambientOf(kind);
+    if (ambient) {
+      const fx = new G();
+      fx.eventMode = 'none';
+      node.addChild(fx);
+      ambientSlots.push({ g: fx, kind: ambient, x: centre.x, y: centre.y, mirror: rotation % 2 === 1, seed: (id * 0.618) % 1 * 10 });
+    }
     if (ghost) node.alpha = 0.85;
     // Modul: ONE EDIT MODE (task 139). A placed piece is pressed and dragged
     // like a building (pressPiece); a tap picks it for the toolbar beside it.
@@ -676,14 +695,16 @@
     g.lineTo(b.x, b.y);
   }
 
+  const PATH_REPEAT: Record<string, number> = { stone_path: 7 };
   function drawPathTile(g: Graphics, kind: string, color: number, p: Placement) {
     const c = corners(p);
     const url = ENV_ART.paths[kind];
     const texture = url ? textureFor(url) : null;
     const diamond = [c.top.x, c.top.y, c.right.x, c.right.y, c.bottom.x, c.bottom.y, c.left.x, c.left.y];
-    // One texture repeat covers 4x4 tiles, as the grass does: cobbles read as
-    // cobbles at the fitted zoom instead of sand.
-    if (texture) g.poly(diamond).fill(groundFill(texture, 4, 0xffffff));
+    // One texture repeat covers 4x4 tiles, as the grass does; the painted
+    // cobbles (about 16 across their picture) need a wider repeat to read as
+    // stones rather than grey grain at the fitted zoom.
+    if (texture) g.poly(diamond).fill(groundFill(texture, PATH_REPEAT[kind] ?? 4, 0xffffff));
     else g.poly(diamond).fill({ color });
     const same = (dx: number, dy: number) => pathAt.get(`${p.X + dx},${p.Y + dy}`) === kind;
     const open: [{ x: number; y: number }, { x: number; y: number }, number][] = [];
@@ -810,6 +831,8 @@
 
   /** Smoke emitters of the painted buildings now on the map, in world coordinates. */
   let emitters: { x: number; y: number }[] = [];
+  /** Animated decorations (bonfire, fountain) now on the map; refilled by render(). */
+  let ambientSlots: AmbientSlot[] = [];
 
   function render() {
     if (!pixi || !app || !world || !buildingLayer || !shown) return;
@@ -821,6 +844,7 @@
     const smoke: { x: number; y: number }[] = [];
     const badges: Badge[] = [];
     roofs.clear();
+    ambientSlots = [];
 
     for (const p of drawOrder) {
       if (p.BuildingId >= PIECE_BASE) {
@@ -971,14 +995,16 @@
   }
 
   // Modul: AMBIENT SMOKE (2026-12-08). The only continuous animation on the
-  // map: a few puffs per chimney, moved at 20 frames a second on a timer that
-  // runs only while there is a chimney, the page is visible and the player
+  // map (with the bonfire/fountain overlays of ambient.ts, task 139, which
+  // ride the same timer and keep it alive): a few puffs per chimney, moved at
+  // 20 frames a second on a timer that runs only while there is a chimney or
+  // an animated piece, the page is visible and the player
   // has not asked for reduced motion. It touches only the fx layer, so a
   // frame costs a handful of circles, not a rebuild of the village.
   let smokeTimer: ReturnType<typeof setInterval> | null = null;
   let smokeStart = 0;
   function ensureSmoke() {
-    const want = emitters.length > 0 && !reducedMotion;
+    const want = (emitters.length > 0 || ambientSlots.length > 0) && !reducedMotion;
     if (want && !smokeTimer) {
       smokeStart = performance.now();
       smokeTimer = setInterval(smokeTick, 50);
@@ -1006,6 +1032,9 @@
       }
     });
     smokeLayer.addChild(f);
+    for (const slot of ambientSlots) {
+      if (!slot.g.destroyed) drawAmbient(slot, time);
+    }
     app.render();
   }
 
@@ -1687,16 +1716,23 @@
   .map.editing {
     outline: 2px dashed rgba(255, 255, 255, 0.35);
   }
+  /* Modul: THE MAP'S OWN ROW (task 139). "Edit village" sat 4 px above the
+     first building's Upgrade in the same gilded style, so the two read as one
+     stack of buttons. The row is now a band of its own - a rule under it and
+     clear space before the list - and its buttons get a thumb's height. */
   .map-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
     justify-content: flex-end;
-    margin-top: 0.4rem;
+    margin: 0.5rem 0 0.9rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--line);
   }
   .map-actions button {
     white-space: nowrap;
+    min-height: 44px;
   }
   .map-actions .hint {
     margin-right: auto;

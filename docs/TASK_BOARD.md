@@ -171,9 +171,15 @@ Work, in three PRs (all in `client_web/src/lib/village/`, mostly
    else was drawn), so taps never reached it. Long press (450 ms) on a
    building or decoration opens the editor with it lifted. Path kinds in the
    shop arm the swipe tool ("Draw") instead of being bought per tile.
-   `check:village-map` covers drag, tap-Remove and long press. **Still open:**
-   bonfire/fountain animation, and the action-row spacing against the first
-   building card (check:overlap / check:touch).
+   `check:village-map` covers drag, tap-Remove and long press. **Rest BUILT
+   2026-12-09 (branch `claude/village-139-anim`, client 1.143.0):** bonfires
+   and the fountain animate through `lib/village/ambient.ts` - an overlay
+   inside the piece's own node (so buildings in front still hide it), redrawn
+   on the smoke timer, which now also runs when such a piece is placed;
+   reduced motion keeps them still. The map's action row is a band of its own
+   (rule + space before the list, 44 px buttons). Painted path textures came
+   from Gemini (~$0.27, the new key) and the ground fills got mipmaps - without
+   them the cobbles sampled into grey grain; stone repeats every 7 tiles.
    - Merge Arrange and Decorate into one "Edit" mode (accepted). Long-press
      on a building OR a placed decoration picks it up and drags it, as in
      similar games; placed decorations become movable like buildings.
