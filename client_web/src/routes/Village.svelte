@@ -217,6 +217,32 @@
     return level >= absoluteMaxLevelFor(buildingId) ? 'Maxed' : 'Town Hall cap';
   }
 
+  // Modul: WHY A QUEUED UPGRADE WAITS (2026-12-09). The queue used to say
+  // "waits for materials" or nothing, so a player with a builder idle could
+  // not tell what to fetch. Each entry now names its hold-up, in the order the
+  // server's build pass checks them: the Town Hall ceiling, then the price
+  // (with what is missing), then a free builder. Read from the same quotes and
+  // snapshot as the list rows - the server still decides when it starts.
+  // Walks the queue in order as the pass does: an entry that can start takes
+  // a free builder, so the next one that could start waits for a builder.
+  const queueWaits = $derived.by(() => {
+    const waits = new Map<number, string>();
+    let free = freeBuilders;
+    for (const entry of queue) {
+      const row = rows.find((r) => r.building.id === entry.BuildingId);
+      const short = row?.lines?.filter((line) => heldOf(line) < line.Quantity) ?? [];
+      if (!row) waits.set(entry.BuildingId, '');
+      else if (row.blocked !== null) waits.set(entry.BuildingId, 'waits for a higher Town Hall');
+      else if (short.length > 0)
+        waits.set(entry.BuildingId, `needs ${short.map((line) => `${formatNumber(line.Quantity - heldOf(line))} ${lineName(line)}`).join(', ')}`);
+      else if (free > 0) {
+        free--;
+        waits.set(entry.BuildingId, 'starting soon');
+      } else waits.set(entry.BuildingId, 'waits for a builder');
+    }
+    return waits;
+  });
+
   const rows = $derived.by(() => {
     if (!snap) return [];
     const list = BUILDINGS.map((building, order) => {
@@ -421,8 +447,10 @@
         <div class="pending" role="status" data-testid="village-builders">
           {#if builders > 1 || queueOn}
             <p class="pending-line dim tiny">
-              Builders: {active.length} of {builders} at work{#if builds.data?.NextBuilderAtTownHall}
-                &middot; another at Town Hall {builds.data.NextBuilderAtTownHall}{/if}
+              <!-- One text node: the line is a flex row, which drops the space before a separate "·" node. -->
+              {`Builders: ${active.length} of ${builders} at work`}{builds.data?.NextBuilderAtTownHall
+                ? ` · another at Town Hall ${builds.data.NextBuilderAtTownHall}`
+                : ''}
             </p>
           {/if}
           {#each active as build (build.BuildingId)}
@@ -447,9 +475,7 @@
               {#each queue as entry, index (entry.BuildingId)}
                 <li data-building-id={entry.BuildingId}>
                   <span>{index + 1}. {nameOf(entry.BuildingId)} to {entry.TargetLevel}</span>
-                  {#if shortfall(linesFor(entry.BuildingId))}
-                    <span class="dim">waits for materials</span>
-                  {/if}
+                  <span class="dim" data-testid="village-queue-wait">{queueWaits.get(entry.BuildingId) ?? ''}</span>
                   <button type="button" class="link" onclick={() => changeQueue(entry.BuildingId, false)}>Remove</button>
                 </li>
               {/each}
