@@ -346,7 +346,16 @@ and the Book showed `Claimed`. Both now show `Done`, plus "N to claim"
 - **Overstated:** "STR/DEX/CON/LCK still appears 31 times in the client" is
   true for the source, but 30 of those are internal keys a player never
   sees. Only the Wiki search title was visible. It is fixed.
-- **New finding, not fixed (owner decision):** ten attribute milestones share
+- **New finding, fixed after the owner chose the recommendation:** the
+  milestones were renamed, not the tree nodes (a node has an icon, a card and
+  saved loadouts; a milestone is a row on the attribute panel). Display names
+  only. `PermanentBonusNameTests` compares milestones, both trees and traits
+  loosely (case, apostrophes, trailing plural); it found an eleventh pair,
+  Heavy Hands / Heavy Hand, and two traits named like Hearth nodes (Quick
+  Hands, Green Thumb, now Nimble Fingers and Forager's Eye). Dungeon perks
+  still share names (Keen Eye, Second Wind, Evasion, Bastion) and are left
+  out on purpose: they last one run and their card says what they do.
+- **Original finding:** ten attribute milestones share
   their name with a skill tree node that does something else. They are
   Sunder, Executioner, Titan's Grip (Might); Keen Eye, Flurry (Finesse);
   Ironhide (Vigour); Scavenger, Golden Touch, Fortune's Favour (Fortune), all

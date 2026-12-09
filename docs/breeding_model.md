@@ -166,8 +166,8 @@ Fourteen traits exist, eleven helpful and three flaws:
 |---|---|---|
 | Stout Heart | Common | +5% max HP |
 | Keen Edge | Common | +4% attack damage |
-| Quick Hands | Common | +5% gathering speed |
-| Green Thumb | Common | +5% gathering yield |
+| Nimble Fingers | Common | +5% gathering speed |
+| Forager's Eye | Common | +5% gathering yield |
 | Iron Blood | Rare | +8% max HP |
 | Hawk Eye | Rare | +3 crit chance |
 | Swift Blood | Rare | +6% attack speed |

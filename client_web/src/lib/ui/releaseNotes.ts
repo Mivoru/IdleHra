@@ -50,6 +50,8 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'Clearer names',
         items: [
           'The fourth bred aptitude is now called Dolya (DOL), after the Slavic spirit of the luck you are born with. It used to be called Fortune, the same name as the Fortune attribute you place points in, and the two are different numbers. Nothing about how it works has changed.',
+          'Eleven attribute milestones shared a name with a skill tree node that does something else, so the stat sheet could show two different bonuses under one name. The milestones are renamed; what they give is unchanged. Might: Strong Arm (25), Armour Biter (60), Bogatyr\'s Arm (120), Mailrender (200). Finesse: True Aim (60), Swift Hands (200). Vigour: Oak Heart (200). Fortune: Lucky Find (25), Bountiful Hands (60), Gilded Purse (200), Smith\'s Favour (300).',
+          'Two inherited traits had the same problem with Hearth tree nodes: Quick Hands is now Nimble Fingers and Green Thumb is now Forager\'s Eye. Characters keep the traits they have.',
           'Book of Deeds: the Getting started chapter now counts finished steps, the same number the quest card on Home shows, and says how many rewards are still waiting to be claimed.',
         ],
       },

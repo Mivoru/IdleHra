@@ -274,7 +274,7 @@ namespace FolkIdle.Server.Tests
             // perk is an honest shape for a fee discount.
             Assert.Equal(0f, StatsFor(0, 0, 0, 299).ForgeSuccessPct);
             Assert.True(StatsFor(0, 0, 0, 300).ForgeSuccessPct > 0f,
-                "Fortune's Favour at 300 should still be the fusion-fee discount.");
+                "Smith's Favour at 300 should still be the fusion-fee discount.");
         }
 
         [Fact]

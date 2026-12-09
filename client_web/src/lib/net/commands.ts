@@ -1223,29 +1223,29 @@ export const ATTRIBUTE_MILESTONES: readonly {
   name: string;
   effect: string;
 }[] = [
-  { attribute: 0, threshold: 25, name: 'Heavy Hands', effect: '+5% attack power' },
-  { attribute: 0, threshold: 60, name: 'Sunder', effect: '+40 armour penetration' },
-  { attribute: 0, threshold: 120, name: 'Executioner', effect: '+8% attack power' },
-  { attribute: 0, threshold: 200, name: "Titan's Grip", effect: '+80 armour penetration' },
+  { attribute: 0, threshold: 25, name: 'Strong Arm', effect: '+5% attack power' },
+  { attribute: 0, threshold: 60, name: 'Armour Biter', effect: '+40 armour penetration' },
+  { attribute: 0, threshold: 120, name: "Bogatyr's Arm", effect: '+8% attack power' },
+  { attribute: 0, threshold: 200, name: 'Mailrender', effect: '+80 armour penetration' },
   { attribute: 0, threshold: 300, name: 'Worldbreaker', effect: '+12% attack power' },
 
   { attribute: 1, threshold: 25, name: 'Quick Step', effect: '+3% attack speed' },
-  { attribute: 1, threshold: 60, name: 'Keen Eye', effect: '+25 accuracy' },
+  { attribute: 1, threshold: 60, name: 'True Aim', effect: '+25 accuracy' },
   { attribute: 1, threshold: 120, name: 'Deadly Precision', effect: '+15% crit damage' },
-  { attribute: 1, threshold: 200, name: 'Flurry', effect: '+4% attack speed' },
+  { attribute: 1, threshold: 200, name: 'Swift Hands', effect: '+4% attack speed' },
   { attribute: 1, threshold: 300, name: 'Perfect Form', effect: '+25% crit damage' },
 
   { attribute: 2, threshold: 25, name: 'Hardy', effect: '+5% max health' },
   { attribute: 2, threshold: 60, name: 'Thick Skin', effect: '+10% armour' },
   { attribute: 2, threshold: 120, name: 'Second Wind', effect: '+2.0 health regen a second' },
-  { attribute: 2, threshold: 200, name: 'Ironhide', effect: '+8% max health' },
+  { attribute: 2, threshold: 200, name: 'Oak Heart', effect: '+8% max health' },
   { attribute: 2, threshold: 300, name: 'Unbreakable', effect: '+25% crit mitigation' },
 
-  { attribute: 3, threshold: 25, name: 'Scavenger', effect: '+8% loot luck' },
-  { attribute: 3, threshold: 60, name: 'Prospector', effect: '+5% gathering yield' },
+  { attribute: 3, threshold: 25, name: 'Lucky Find', effect: '+8% loot luck' },
+  { attribute: 3, threshold: 60, name: 'Bountiful Hands', effect: '+5% gathering yield' },
   { attribute: 3, threshold: 120, name: 'Lucky Strike', effect: '+2% crit chance' },
-  { attribute: 3, threshold: 200, name: 'Golden Touch', effect: '+8% gold' },
-  { attribute: 3, threshold: 300, name: "Fortune's Favour", effect: '8% off fusion fees' },
+  { attribute: 3, threshold: 200, name: 'Gilded Purse', effect: '+8% gold' },
+  { attribute: 3, threshold: 300, name: "Smith's Favour", effect: '8% off fusion fees' },
 ];
 
 /**
