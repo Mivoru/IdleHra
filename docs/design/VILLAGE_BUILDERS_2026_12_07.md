@@ -23,7 +23,7 @@ So more builders and a queue **speed the village up**. Neither is a new limit.
 
 | Topic | Decision |
 |---|---|
-| Builders at the start | 2 (target, pending the measurement) |
+| Builders at the start | 2, a third from Town Hall 6 (live 2026-12-09) |
 | Further builder | a third at Town Hall 6, earned by play, never bought (provisional) |
 | A fourth builder | not promised |
 | Timers | unchanged; any rebalancing is decided from the measurement |
@@ -110,4 +110,26 @@ Results: see the section below once the runs are in.
 
 ## Results
 
-(pending)
+Analysed 2026-12-09 from the first set (`va`-`ve`, 168 h, seed 1) with
+`analyze-village.py`; medians over the bots that got there.
+
+| run | casual TH3 / TH5 | idle TH3 | optimal TH5 | builders busy |
+|---|---|---|---|---:|
+| A: 1, queue off | 84 h / 100 h | never | 31 h | 1% |
+| B: 1, queue on | 48 h / 72 h | 120 h | 29 h | 2% |
+| C: 2, queue on | 44 h / 68 h | 108 h | 32 h | 1% |
+| D: 3, queue on | 40 h / 68 h | 96 h | 33 h | 1% |
+| E: 2,3@6, queue on | 44 h / 68 h | 108 h | 31 h | 1% |
+
+- The queue is the effect: a casual player reaches TH3 in about half the
+  time and an idle player progresses at all. An optimal player is unchanged.
+- The builder count barely matters: builders sit idle 98-99% of the time with
+  work queued, waiting for resources and gold, not for a free builder.
+- Caveat: B-E ran on the login-settle defect (`4062d1ec`), so the queue did
+  not start builds on login; the real queue effect is the same or larger. The
+  re-runs (`ra`-`re`) were stopped by the owner as not worth a day.
+
+**Decision (owner, 2026-12-09):** production runs `FOLKIDLE_VILLAGE_BUILDERS=2,3@6`
+and `FOLKIDLE_VILLAGE_QUEUE=on` (set in `ops/oracle/.env`, app restarted; log
+"Village: builders 2, 3 from Town Hall 6, queue on."). Revert = remove the two
+lines and `docker compose up -d app`.
