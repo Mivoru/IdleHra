@@ -97,6 +97,12 @@ production. The owner then played it and listed what is wrong. Plan below was
 proposed and the owner answered "dobře" (both recommendations accepted;
 confirm the path-art approach once more before generating art).
 
+**Owed checks: RUN 2026-12-09 on main 843121e5 (client 1.142.0)** - server
+suite 2526/2526; exercise 23 sections, 0 FAIL (pre-release main b1a0be8a had
+1 FAIL in market); check:village-map, overlap, touch, clipping, safearea, perf
+all exit 0. new-player stopped mid-run once on a welcome-back modal after its
+reload - a flake, fixed in exercise.mjs (dismissLoginModals), 54/54 since.
+Previously written as:
 **Before anything: the checks still owed from the release** (overnight only):
 `bash ops/village-release-overnight.sh` (suite + exercise, release vs main)
 and `check:overlap` logged to a FILE (one daytime try was cut at the 10-minute

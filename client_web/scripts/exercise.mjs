@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import { readFileSync as readFileSyncTop } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { navButton } from './screens.mjs';
+import { navButton, dismissLoginModals } from './screens.mjs';
 
 const results = [];
 function record(name, ok, detail) {
@@ -7932,6 +7932,11 @@ if (want('new-player')) {
     //    It does not fight: winning is minutes of real combat, and the claim
     //    worth holding here is that the entrance opens, not how long region 1
     //    takes.
+    // Modul: the reload makes this a returning player: when its first fight
+    // earned anything, the welcome-back summary opens and its backdrop
+    // swallowed this click - the section failed on some nights and passed on
+    // others (2026-12-09), the same flake check:village-map had.
+    await dismissLoginModals(fresh);
     await (await navButton(fresh, 'Gathering')).click();
     await fresh.waitForTimeout(1500);
     const rod = fresh
