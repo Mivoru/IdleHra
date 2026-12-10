@@ -304,9 +304,86 @@ namespace FolkIdle.Server.Models
             await EnsureLineagesAsync(db, playerId);
             await EnsureVillagersAsync(db, playerId);
             await EnsureEquipmentAsync(db, playerId);
+            await EnsureRegionOneBossDefeatedAsync(db, playerId);
 
             await db.SaveChangesAsync();
             return playerId;
+        }
+
+        // Modul: THE FIXTURE HAS BEATEN THE BOSS ITS GEAR COMES FROM BEHIND
+        // (F9, release sprint 2026-12-10). It is handed the Sentry set, which
+        // region 1's boss guards, but on a freshly seeded database it had
+        // killed no boss at all - so the equip gate refused to put its own
+        // helmet back on ("has not unlocked the region") and exercise.mjs
+        // failed a re-equip check on fixture state, not code, everywhere but
+        // the long-lived dev database. The unlock is read from the codex
+        // (RegionUnlockGate.LoadDefeatedBossesAsync), so the codex gets the
+        // one kill a real player would have. No trophy, no first-clear
+        // reward: only the fact the gate asks about.
+        private static async Task EnsureRegionOneBossDefeatedAsync(FolkIdleDbContext db, long playerId)
+        {
+            int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(RaceUnlockRegistry.FirstRegion);
+            if (bossId == 0)
+            {
+                return;
+            }
+
+            var entry = await db.MonsterCodexEntries.FirstOrDefaultAsync(e => e.PlayerId == playerId && e.MonsterId == bossId);
+            if (entry == null)
+            {
+                db.MonsterCodexEntries.Add(new MonsterCodexEntry { PlayerId = playerId, MonsterId = bossId, KillCount = 1, FirstDrawnRarity = 1 });
+            }
+            else if (entry.KillCount < 1)
+            {
+                entry.KillCount = 1;
+            }
+        }
+
+        public const string FixtureGuildName = "Dev Fixture Guild";
+
+        /// <summary>
+        /// Puts the fixture in a guild if it is in none, through the same
+        /// engine call as the Found button. Returns the guild id.
+        /// </summary>
+        /// <remarks>
+        /// Modul: F9, release sprint 2026-12-10. --seed-dev made no guild, so
+        /// on a fresh database market and cosmetic Sell stayed disabled and
+        /// ten guild and whisper checks failed on the fixture. Founding it
+        /// from inside exercise.mjs broke the combat section and was
+        /// withdrawn; the release harness founded it over HTTP instead. This
+        /// is that same founding, done once by the seeder: the guild engine's
+        /// own level gate, name check and membership row, nothing written
+        /// around it.
+        /// </remarks>
+        public static async Task<long> EnsureGuildAsync(RetryingDbContextOptions retryingOptions, long playerId)
+        {
+            await using (var db = new FolkIdleDbContext(retryingOptions.Options))
+            {
+                long existing = await db.PlayerRecords.AsNoTracking().Where(p => p.Id == playerId).Select(p => p.GuildId).FirstOrDefaultAsync();
+                if (existing > 0)
+                {
+                    return existing;
+                }
+            }
+
+            var engine = new Domain.Social.GuildManagementEngine(retryingOptions, new PlayerSessionRegistry());
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                string name = attempt == 0 ? FixtureGuildName : $"{FixtureGuildName} {attempt + 1}";
+                var outcome = await engine.CreateGuildAsync(playerId, name);
+                if (outcome.GuildId > 0)
+                {
+                    return outcome.GuildId;
+                }
+
+                if (outcome.Refusal != Domain.Social.GuildManagementEngine.GuildCreateRefusal.NameTaken)
+                {
+                    Console.WriteLine($"Dev fixture guild not founded: {outcome.Refusal}.");
+                    return 0;
+                }
+            }
+
+            return 0;
         }
 
         private static async Task UpsertCommodityAsync(FolkIdleDbContext db, long playerId, string itemId, long quantity)

@@ -97,7 +97,19 @@ if (args.Length > 0 && args[0] == "--seed-dev")
     {
         await seedContext.Database.MigrateAsync();
         long seededPlayerId = await DevFixtureSeeder.SeedAsync(seedContext);
-        Console.WriteLine($"Dev fixture ready. PlayerId {seededPlayerId}, login {DevFixtureSeeder.Email} / {DevFixtureSeeder.Password}");
+
+        // F9: the fixture's guild, founded through the guild engine (which
+        // opens its own Serializable transactions, so it gets the retrying
+        // options the server uses).
+        var seedRetrying = new RetryingDbContextOptions(new DbContextOptionsBuilder<FolkIdleDbContext>()
+            .UseNpgsql(seedConnectionString, npgsqlOptions => npgsqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 6,
+                maxRetryDelay: TimeSpan.FromSeconds(8),
+                errorCodesToAdd: new[] { Npgsql.PostgresErrorCodes.SerializationFailure, Npgsql.PostgresErrorCodes.DeadlockDetected }))
+            .Options);
+        long fixtureGuildId = await DevFixtureSeeder.EnsureGuildAsync(seedRetrying, seededPlayerId);
+
+        Console.WriteLine($"Dev fixture ready. PlayerId {seededPlayerId}, guild {fixtureGuildId}, login {DevFixtureSeeder.Email} / {DevFixtureSeeder.Password}");
     }
     return;
 }

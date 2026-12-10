@@ -79,6 +79,60 @@ namespace FolkIdle.Server.Tests
 
         private FolkIdleDbContext NewContext() => new(_options);
 
+        // Modul: F9 (release sprint 2026-12-10). THE FIXTURE MAY WEAR WHAT IT
+        // IS GIVEN. Its Sentry set sits behind region 1's boss, and on a
+        // fresh database it had beaten none, so it could not put its own
+        // helmet back on once something took it off. Asked of every worn
+        // piece, so a stronger loadout later needs the matching boss too.
+        [Fact]
+        public async Task Seeder_HasBeatenTheBossesItsGearIsBehind()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+
+            var defeated = await RegionUnlockGate.LoadDefeatedBossesAsync(db, playerId);
+            Assert.True(RegionUnlockGate.HighestUnlockedRegion(defeated) >= 2, "region 1's boss is not down, so region 2 is closed");
+
+            var worn = await db.EquipmentInstances.AsNoTracking()
+                .Where(e => e.PlayerId == playerId)
+                .Select(e => e.BaseItemId)
+                .ToListAsync();
+            Assert.NotEmpty(worn);
+            var refused = worn.Where(id => !RegionUnlockGate.CanWearItem(id, defeated)).Distinct().ToArray();
+            Assert.True(refused.Length == 0, "the fixture owns gear the region gate refuses it: " + string.Join(", ", refused));
+
+            // And running the seeder again does not count a second kill.
+            await DevFixtureSeeder.SeedAsync(db);
+            int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(RaceUnlockRegistry.FirstRegion);
+            Assert.Equal(1, await db.MonsterCodexEntries.AsNoTracking().Where(e => e.PlayerId == playerId && e.MonsterId == bossId).Select(e => e.KillCount).SingleAsync());
+        }
+
+        // Modul: F9. THE FIXTURE IS IN A GUILD, founded by the guild engine
+        // itself, once.
+        [Fact]
+        public async Task Seeder_FoundsTheFixtureGuildOnce()
+        {
+            long playerId;
+            await using (var db = NewContext())
+            {
+                playerId = await DevFixtureSeeder.SeedAsync(db);
+            }
+
+            var retrying = new RetryingDbContextOptions(_options);
+            long first = await DevFixtureSeeder.EnsureGuildAsync(retrying, playerId);
+            long second = await DevFixtureSeeder.EnsureGuildAsync(retrying, playerId);
+
+            Assert.True(first > 0, "no guild was founded");
+            Assert.Equal(first, second);
+
+            await using var verify = NewContext();
+            var member = await verify.GuildMembers.AsNoTracking().SingleAsync(m => m.PlayerId == playerId);
+            Assert.Equal(first, member.GuildId);
+            Assert.Equal(Domain.Social.GuildManagementEngine.RoleChieftain, member.Role);
+            Assert.Equal(first, (await verify.PlayerRecords.AsNoTracking().SingleAsync(p => p.Id == playerId)).GuildId);
+            Assert.Equal(1, await verify.GuildRecords.AsNoTracking().CountAsync());
+        }
+
         [Fact]
         public async Task Seeder_GivesTheMainCharacterThePlayersGuid()
         {
