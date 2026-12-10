@@ -177,6 +177,25 @@ namespace FolkIdle.Server.Tests
                 $"the fixture holds {gold:N0} gold, under ten region-5 gates ({10 * DelveRegistry.EntryFeeForRegion(5):N0})");
         }
 
+        // Modul: THE FIXTURE MUST BE ABLE TO DRAFT A HEARTH LEVEL. Craft points
+        // are derived from gathering mastery and never stored, so a fixture
+        // seeded with none had zero and the Hearth half was inert on every
+        // fresh database - a screen that looks empty because of the fixture.
+        [Fact]
+        public async Task Seeder_HasCraftPointsForTheHearthHalf()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            var player = await db.PlayerRecords.AsNoTracking().FirstAsync(p => p.Id == playerId);
+
+            int earned = HearthPoints.Earned(player.WoodcuttingMasteryLevel, player.MiningMasteryLevel,
+                player.FishingMasteryLevel, player.HerbalismMasteryLevel);
+            Assert.True(earned >= 1, $"the fixture earns {earned} craft points");
+            int summed = player.WoodcuttingMasteryLevel + player.MiningMasteryLevel
+                       + player.FishingMasteryLevel + player.HerbalismMasteryLevel;
+            Assert.True(summed < 100, $"summed mastery {summed} would finish the gathering deed the deed checks expect open");
+        }
+
         // Modul: THE FIXTURE MUST BE ABLE TO BREED.
         //
         // Three separate absences each made the Breeding screen dead on the one

@@ -39,6 +39,7 @@ namespace FolkIdle.Server.Models
         private const int Diamonds = 5_000;
         /// <summary>Enough for exercise.mjs to spend some and still leave a balance.</summary>
         public const int FixtureUnspentAttributePoints = 25;
+        public const int FixtureMasteryLevel = 10;
 
         private const int PlayerLevel = 40;
 
@@ -168,6 +169,25 @@ namespace FolkIdle.Server.Models
             // rather than incremented, like everything else here - a re-seed
             // returns this account to a known state.
             player.UnspentAttributePoints = FixtureUnspentAttributePoints;
+
+            // Modul: AND SOME GATHERING MASTERY, because craft points are derived
+            // from it (HearthPoints: one per ten summed levels) and never stored.
+            // A freshly seeded fixture had none, so the Hearth half of the skill
+            // tree had nothing to draft and exercise.mjs's "a drafted Hearth level
+            // is priced in craft points" failed on every fresh-database run. It
+            // passed only on an old database whose gathering runs had raised the
+            // mastery. Ten in each gives four points, and the summed 40 stays well
+            // under the gathering deed's 100, so the deed checks still see an
+            // unfinished deed. Assigned, like everything here: a re-seed returns
+            // the account to a known state.
+            player.WoodcuttingMasteryLevel = FixtureMasteryLevel;
+            player.MiningMasteryLevel = FixtureMasteryLevel;
+            player.FishingMasteryLevel = FixtureMasteryLevel;
+            player.HerbalismMasteryLevel = FixtureMasteryLevel;
+            player.WoodcuttingMasteryXp = 0;
+            player.MiningMasteryXp = 0;
+            player.FishingMasteryXp = 0;
+            player.HerbalismMasteryXp = 0;
 
             // Modul: RESET THE INHERITANCE LADDER, 2026-09-01, for the same
             // reason the attributes above are recomputed rather than
