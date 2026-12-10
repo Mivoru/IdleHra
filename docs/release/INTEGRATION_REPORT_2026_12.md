@@ -71,7 +71,7 @@ original branch was rebased, rewritten or moved.
 | `e3d1bdbb` | test | Income window at UTC midnight; concurrent decoration purchases |
 | `8d2aeb73` | test | A path stroke the gold covers only in part lays nothing; racing strokes charge once |
 | `643ac3e6` | test (exercise) | The new-player section knows a live event's introduction comes before the login week |
-| (last) | docs (release) | The five `docs/release/` documents |
+| `d5652919` | docs (release) | The five `docs/release/` documents |
 
 ## 4. Files changed against origin/main
 

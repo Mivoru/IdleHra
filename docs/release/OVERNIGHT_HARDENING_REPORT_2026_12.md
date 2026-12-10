@@ -184,7 +184,7 @@ On `rc/prerelease-2026-12-10` (the candidate):
 | `e3d1bdbb` | test: pin the income window at UTC midnight and decoration purchase races |
 | `8d2aeb73` | test: a path stroke the gold covers only in part lays nothing |
 | `643ac3e6` | test(exercise): a new player meets the live event before the login week |
-| (last) | docs(release): the five pre-release documents - see `git log` |
+| `d5652919` | docs(release): pre-release audit, integration, tests, runbook, verdict |
 
 On `proposal/new-player-safety` (local, not in the candidate):
 
