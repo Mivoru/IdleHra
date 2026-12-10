@@ -6572,8 +6572,11 @@ await go('Progress');
   const meters = await page.locator('.deeds .count').allInnerTexts();
   record(
     'unfinished deeds carry a live counter',
-    // formatNumber shortens big ones ("49.5 M / 100 M").
-    meters.length > 0 && meters.every((m) => /\d[\d,.\s]*[KMB]?\s*\/\s*\d/.test(m)),
+    // formatNumber shortens big ones ("49.5 M / 100 M", "289 k / 1 M").
+    // Modul: the thousands suffix is a lowercase k (format.ts SUFFIXES); the
+    // class here said [KMB], so every run with a deed between 100 k and 1 M
+    // failed this on a working counter (2026-12-10: "289 k / 1 M").
+    meters.length > 0 && meters.every((m) => /\d[\d,.\s]*[kMBT]?\s*\/\s*\d/.test(m)),
     meters.slice(0, 3).join(', '),
   );
 
