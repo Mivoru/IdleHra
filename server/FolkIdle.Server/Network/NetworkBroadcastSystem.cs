@@ -688,6 +688,17 @@ namespace FolkIdle.Server.Network
             return gates;
         }
 
+        // Modul: ONE CLOSE REASON FOR "A NEWER LOGIN TOOK OVER", on every path
+        // that means it - the handshake replacing a session on this pod, an
+        // eviction notice from another, a lease lost to another login, and a
+        // login that finished after a newer one. The client reads /superseded/
+        // as "stay down and say where the game went" (connection.ts,
+        // interpretClose). Two of these paths used to close with the generic
+        // kick, whose "token" made the client refresh and reconnect, and the
+        // other two with a reason it read as a drop, so it reconnected at
+        // once: either way the older tab took the session back.
+        internal const string SupersededCloseReason = "Superseded by a new login";
+
         private object SessionGate(long playerId) => _sessionGates[(int)((ulong)playerId % (ulong)_sessionGates.Length)];
 
         // Removes this exact session (never a newer one under the same
@@ -1112,7 +1123,7 @@ namespace FolkIdle.Server.Network
             }
 
             Console.WriteLine($"Session eviction: player {playerId} superseded by a new login, disconnecting stale connection.");
-            ForceDisconnect(playerId, session);
+            ForceDisconnect(playerId, session, SupersededCloseReason);
         }
 
         public void Stop()
@@ -4367,7 +4378,7 @@ namespace FolkIdle.Server.Network
                     {
                         Console.WriteLine($"Session eviction: player {playerId} login {loginGeneration} finished after a newer login, closing it.");
                         newSession.Shutdown();
-                        await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None);
+                        await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, SupersededCloseReason, CancellationToken.None);
                         return;
                     }
 
@@ -4375,7 +4386,7 @@ namespace FolkIdle.Server.Network
 
                     if (staleSession != null && staleSession.Socket.State == WebSocketState.Open)
                     {
-                        _ = staleSession.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None)
+                        _ = staleSession.CloseAsync(WebSocketCloseStatus.PolicyViolation, SupersededCloseReason, CancellationToken.None)
                             .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
                     }
 
@@ -4581,7 +4592,7 @@ namespace FolkIdle.Server.Network
                 {
                     // F18: this session lost the lock - only this session
                     // goes, never whichever one now holds the player's id.
-                    ForceDisconnect(playerId, session);
+                    ForceDisconnect(playerId, session, SupersededCloseReason);
                     return;
                 }
             }
@@ -4730,7 +4741,7 @@ namespace FolkIdle.Server.Network
         // cross-pod eviction notice). ForceDisconnect(playerId) above
         // removes whatever session the player has NOW, which for those
         // paths could be a newer login than the one they judged.
-        public void ForceDisconnect(long playerId, WebSocketSession expected)
+        public void ForceDisconnect(long playerId, WebSocketSession expected, string? closeReason = null)
         {
             WebSocketSession? session;
             lock (SessionGate(playerId))
@@ -4738,10 +4749,10 @@ namespace FolkIdle.Server.Network
                 session = RetireSessionLocked(playerId, expected) ? expected : null;
             }
 
-            KickRetiredSession(playerId, session, DescribeKickOrigin(1));
+            KickRetiredSession(playerId, session, DescribeKickOrigin(1), closeReason);
         }
 
-        private void KickRetiredSession(long playerId, WebSocketSession? session, string origin)
+        private void KickRetiredSession(long playerId, WebSocketSession? session, string origin, string? closeReason = null)
         {
             Interlocked.Increment(ref _forcedDisconnectsTotal);
             Console.WriteLine($"[kick] player {playerId} force-disconnected by {origin}");
@@ -4761,7 +4772,7 @@ namespace FolkIdle.Server.Network
                 // cross-pod "superseded by a new login", and the new session
                 // revocation path - wants the same outcome: stop, don't retry
                 // with this token. Keep the word "token" in this string.
-                session.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Violent termination - token no longer valid", CancellationToken.None)
+                session.CloseAsync(WebSocketCloseStatus.PolicyViolation, closeReason ?? "Violent termination - token no longer valid", CancellationToken.None)
                     .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
             }
         }

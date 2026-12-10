@@ -136,7 +136,7 @@
     </span>
 
     {#if message.showRetry}
-      <button class="retry" onclick={retryNow}>Try again</button>
+      <button class="retry" onclick={retryNow}>{message.retryLabel ?? 'Try again'}</button>
     {/if}
   </div>
 {/if}

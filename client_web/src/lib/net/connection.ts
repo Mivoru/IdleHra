@@ -31,7 +31,12 @@ export type ConnectionPhase =
   | 'reconnecting'
   | 'failed'
   /** The server rejected the token. Reconnecting cannot fix it; signing in can. */
-  | 'signedout';
+  | 'signedout'
+  /**
+   * A newer login of this account took over (another tab, window or device).
+   * Not retried on its own: the player chooses where to play.
+   */
+  | 'superseded';
 
 /**
  * What a socket close MEANS, separated from what the connection does about it.
@@ -53,6 +58,19 @@ export function interpretClose(
   code: number,
   reason: string,
 ): { phase: ConnectionPhase; detail: string; reconnect: boolean } {
+  // Modul: A SUPERSEDED SESSION STAYS DOWN (F18 follow-up, release sprint
+  // 2026-12-10). One account plays in one place: a newer login closes the
+  // older one with "Superseded by a new login". This used to read as an
+  // ordinary drop, so the older tab reconnected at once - superseding the
+  // newer one, which reconnected in turn - and two open tabs took the session
+  // from each other until one of them landed on the login screen. Measured on
+  // a two-browser run: ten takeovers in ten seconds, and the simulation
+  // loading a stale row on the way. Checked before the token rule, because a
+  // 'signedout' tab refreshes its token and reconnects too.
+  if (code === 1008 && /superseded/i.test(reason)) {
+    return { phase: 'superseded', detail: '', reconnect: false };
+  }
+
   if (code === 1008 && /token/i.test(reason)) {
     return {
       phase: 'signedout',

@@ -58,6 +58,8 @@ namespace FolkIdle.Server.Tests
                 WebSocketSession secondSession = await WaitForSessionAsync(network, playerId, previous: firstSession);
 
                 Assert.True(await CompletesWithin(firstClosed, TimeSpan.FromSeconds(5)), "The superseded socket was never closed.");
+                // The reason the client reads as "stay down" (interpretClose).
+                Assert.Equal(NetworkBroadcastSystem.SupersededCloseReason, first.CloseStatusDescription);
 
                 // The first connection's receive loop has ended by now; its
                 // cleanup used to remove whatever session the player id held.
@@ -108,6 +110,7 @@ namespace FolkIdle.Server.Tests
                     RedisPlayerSessionLock.FormatEvictionNotice(playerId, "another-pod", secondSession.Generation + 1));
 
                 Assert.True(await CompletesWithin(secondClosed, TimeSpan.FromSeconds(5)), "A notice from a newer login must still evict.");
+                Assert.Equal(NetworkBroadcastSystem.SupersededCloseReason, second.CloseStatusDescription);
                 Assert.Null(network.PeekSession(playerId));
                 Assert.Equal(new[] { CommandType.Login, CommandType.Logout, CommandType.Login, CommandType.Logout }, LifecycleCommands(network, playerId));
 

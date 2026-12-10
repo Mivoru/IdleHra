@@ -31,6 +31,16 @@ describe('interpretClose', () => {
     expect(outcome.detail).toMatch(/LogicEpochCounter/);
   });
 
+  // F18 follow-up: two open tabs took the session from each other, because
+  // the older one read "Superseded" as a drop and reconnected at once.
+  it('stays down when a newer login took the session, and does not refresh', () => {
+    for (const reason of ['Superseded by a new login', 'Superseded by a new login - token no longer valid']) {
+      const outcome = interpretClose(1008, reason);
+      expect(outcome.phase).toBe('superseded');
+      expect(outcome.reconnect).toBe(false);
+    }
+  });
+
   it('reconnects on an ordinary drop', () => {
     const outcome = interpretClose(1006, '');
 

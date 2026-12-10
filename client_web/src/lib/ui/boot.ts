@@ -62,6 +62,7 @@ export function bootStage(input: {
     case 'reconnecting':
     case 'failed':
     case 'signedout':
+    case 'superseded':
       return 'done';
   }
 }
