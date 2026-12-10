@@ -9,7 +9,7 @@
   import { spriteUrl } from './spriteUrl';
   import { formatExact, formatNumber } from './format';
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchSeasonalEvent, seasonalEventKeys } from '../net/seasonalEvent';
+  import { fetchSeasonalEvent, seasonalEventIsStale, seasonalEventKeys } from '../net/seasonalEvent';
 
   interface Props {
     onOpen: () => void;
@@ -47,7 +47,7 @@
   */
   let refetchedFor = 0;
   $effect(() => {
-    if (eventId > 0 && event.data && event.data.Id !== eventId && !event.isFetching && refetchedFor !== eventId) {
+    if (seasonalEventIsStale(eventId, event.data) && !event.isFetching && refetchedFor !== eventId) {
       refetchedFor = eventId;
       void event.refetch();
     }
