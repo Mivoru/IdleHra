@@ -5030,6 +5030,23 @@ await go('Character');
     if (!(await owned())) {
       await apiPost('/api/v1/dev/pet-drop', { PetId: target.Id });
       record('a found monster pet becomes yours', await waitFor(owned), target.Id);
+      // Modul: A FIRST FIND IS ITS OWN WINDOW (2026-12-10). On a fresh
+      // database the pet is new here, so its "new pet" window opens now - and
+      // left open, it was still the window on screen after the duplicate
+      // below, so the duplicate check read duplicate=false and failed on
+      // every fresh-database run (four of four), passing only where an
+      // earlier run had already owned and closed it. Check the first-find
+      // window, close it the way a player would, then drop the duplicate.
+      const firstWindow = page.locator('.pet-found').first();
+      const firstShown = await page.getByTestId('pet-found').first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      const firstDuplicate = firstShown ? await firstWindow.getAttribute('data-duplicate') : null;
+      record(
+        'a newly found pet opens a window naming it as new',
+        firstShown && (await firstWindow.getAttribute('data-pet').catch(() => null)) === target.Id && firstDuplicate === 'false',
+        firstShown ? `duplicate=${firstDuplicate}` : 'no window',
+      );
+      await closePetWindows();
+      await waitFor(async () => !((await apiGet('/api/v1/pets').catch(() => null))?.Pets ?? []).some((p) => p.Id === target.Id && p.Unseen));
     } else {
       record('a found monster pet becomes yours', true, `${target.Id} already owned from an earlier run`);
     }
