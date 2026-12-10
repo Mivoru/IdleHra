@@ -40,6 +40,11 @@ it to reload.
 | Economy | Income window reads 7 days plus today so far (was divided by 168 h only); chest and expedition measure share it | None |
 | UI copy | Quest progress counts done steps and shows rewards waiting; aptitude "Fortune" shown as "Dolya"; 11 milestone and 2 trait display names | None |
 | Client | Version 1.148.0 with release notes | None |
+| New players (phase 2, A) | The first character of a new account starts with "fish when the larder runs dry"; existing characters untouched | None (written at registration) |
+| New players (phase 2, B) | Fight is drawn quiet while the larder is empty and the fight is lethal | None (client only) |
+| Sessions (phase 2, F18) | Login generation in Redis (`lock:player:{id}:gen`, no expiry, one small key per player who logs in); eviction notice gains a third field; a superseded tab stays down with "Play here" | None in Postgres. A new Redis key; an old pod's two-part notice is still understood |
+| Server dependency (phase 2, F12) | `Microsoft.Extensions.Caching.Memory` pinned 8.0.1 | None |
+| Dev fixture (phase 2, F9) | `--seed-dev` records a boss clear and founds a guild | Dev databases only; production never runs `--seed-dev` |
 | Docs and tests | Audit documents, build harness, regression tests | None |
 
 **The candidate carries no migration.** Production is at
@@ -163,8 +168,18 @@ into.
 | Decorations and paths | Placed pieces and paths where they were |
 | Book of Deeds | Getting started shows "N / 17" equal to Home's "N of 17 done", plus "to claim" if rewards wait |
 | Bloodline | Aptitude reads "Dolya", not "Fortune" |
+| Two places | Open the game in a second tab: the second plays; the first says "Playing somewhere else". "Play here" brings it back. No "Split-brain" line in the log |
+| New account | Register a throwaway account: the first character shows the fishing order in automation |
 
 **Logs to read:** `docker compose logs --since 30m app | grep -i -E "exception|error|fail"`.
+Also `grep -c "Split-brain"` and `grep -c "ignored a late notice"`. A split-brain
+after this release is worth reading. A late notice that was ignored is the F18
+fix working.
+
+**Throwaway account.** Delete the account registered for the "New account"
+check through the game's own account deletion. Until F6 lands, that leaves
+its game rows behind. They are harmless, and the F6 orphan cleanup will
+count them.
 
 ---
 

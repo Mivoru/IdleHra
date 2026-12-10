@@ -12,6 +12,13 @@ Nothing was pushed, merged into the real `main`, deployed, or run against
 production. Production data was only ever read as the owner's own nightly
 backup dumps, restored into a throwaway local Postgres 17 container.
 
+> **Phase 2 (2026-12-10, day).** The owner approved F1 with its release
+> note, proposals A and B, and the Dolya rename, and asked for work on F6,
+> F9, F12, F13, F17 and F18. That work is on a new local candidate,
+> `rc/prerelease-2026-12-11`. Each finding below ends with a "Phase 2"
+> line, and F19 is new. The summary and verdict are in
+> `PHASE2_RELEASE_REPORT_2026_12_11.md`.
+
 ## 1. Repository status
 
 | Item | State |
@@ -79,7 +86,7 @@ milestones, nodes and traits - PASS.
 Order, names and drop shares match between `CombatLootEngine` and the client;
 `serverMirrors.test.ts` now pins them. Probabilities were not changed.
 
-### F6 - Account deletion leaves most of a player's game data behind (P1, pre-existing, NOT FIXED - owner decision)
+### F6 - Account deletion leaves most of a player's game data behind (P1, pre-existing, NOT FIXED - proposal ready, owner decision)
 
 - **Evidence (code).** `CompliancePurgeEngine.ExecuteGdprPurgeAsync` deletes
   13 named tables and then `PlayerRecords`. The schema has **no foreign key
@@ -113,8 +120,27 @@ Order, names and drop shares match between `CombatLootEngine` and the client;
   after a backup, as its own reviewed step.
 - Not a regression: `main` and production behave the same. Blocks push: no.
   Blocks deploy: no. Blocks a **public** release: yes, in my view.
+- **Phase 2 (proposal only, not in the candidate).** Branch
+  `proposal/f6-complete-erasure`, commit `4da19c1e` (worktree `IdleHra-f6`).
+  - `AccountErasurePlan` lists every table holding a person: 64 deleted by
+    player id, 13 handled separately, and 4 kept on purpose as the
+    allow-list. The 13: the account row, refresh tokens, analytics,
+    quotas, guild membership with succession, relationships in both
+    directions, lineage, market orders, guild trade and cosmetic listings,
+    chat, conversations, and the market archive anonymised. The 4 kept:
+    `PrimaryPurchaseLedgers`, `ProcessedTransactions`,
+    `EventHorizonPremiumLedgers`, `account_penalties`.
+  - A schema guard test fails when a new table with a person column is
+    in none of the lists. A purge test puts one row in every table and
+    asserts that only the allow-list survives.
+  - `ops/maintenance/f6-orphan-cleanup.sql` is a dry run of counts for
+    rows that previous deletions left behind. Its delete part ends in
+    `ROLLBACK`. It was **never run against any real data**.
+  - Decisions R1-R7 for the owner are in
+    `docs/release/F6_ACCOUNT_ERASURE_PROPOSAL_2026_12.md` on that branch.
+    No production row was deleted, and no purge was run.
 
-### F7 - The first fight can kill a new player who skips the tutorial (P1, design - owner decision)
+### F7 - The first fight can kill a new player who skips the tutorial (P1, design - proposal B APPROVED, in `rc/prerelease-2026-12-11`)
 
 Audit item D1, re-checked tonight.
 - The 40 starter fish and the claymore are granted into the **chest**, by the
@@ -142,8 +168,12 @@ Audit item D1, re-checked tonight.
   `quietFight` (client only), with unit tests; not in the candidate.
 - Blocks push: no. Blocks deploy: no. Blocks a public release: until the
   owner decides.
+- **Phase 2.** Proposal B, approved on 2026-12-10, is merged into the
+  candidate (`24fe9cb7`). While the larder is empty, a fight the character
+  would not survive shows Fight quiet and "Stock the larder" filled. The
+  change is client-only.
 
-### F8 - Death leaves a new character idle while the player is away (P1, design - owner decision)
+### F8 - Death leaves a new character idle while the player is away (P1, design - proposal A APPROVED, in `rc/prerelease-2026-12-11`)
 
 Audit item D2 / R8, re-checked tonight.
 - New characters start with `AutomationRules = 0`. A death sets the activity
@@ -163,8 +193,12 @@ Audit item D2 / R8, re-checked tonight.
   candidate. See section 5.
 - Blocks push: no. Blocks deploy: no. Blocks a public release: until the
   owner decides.
+- **Phase 2.** Proposal A, approved on 2026-12-10, is merged into the
+  candidate (`24fe9cb7`). The first character of a new account starts with
+  the order "fish when the larder runs dry". Existing characters are
+  unchanged.
 
-### F9 - `exercise.mjs` depends on a hand-grown dev database (P2, test infrastructure, NOT FIXED - worked around)
+### F9 - `exercise.mjs` depends on a hand-grown dev database (P2, test infrastructure, FIXED in phase 2)
 
 - On a freshly migrated and seeded database the run fails or stops early,
   for reasons that are all fixture state, not code:
@@ -197,6 +231,15 @@ Audit item D2 / R8, re-checked tonight.
 - **Consequence for this release.** Exercise results are judged against the
   baseline (`main`) run on an identical database copy: a check is a
   regression only if it passes on `main` and fails on the candidate.
+- **Phase 2 (`68855874`).** `--seed-dev` now records the region-1 boss
+  kill in the codex, which is the one gate the fixture's gear is behind.
+  It founds "Dev Fixture Guild" through `GuildManagementEngine`, the same
+  path a player takes, including the level-20 gate. Both steps are
+  idempotent. Nothing skips game rules: the clear is the codex row the
+  game itself writes on a kill. `DevFixtureInvariantTests` gained two
+  tests. Every owned item must be wearable, and re-seeding must not add a
+  second guild. The guild-founding workaround in the evidence script now
+  turns itself off when the seed reports a guild.
 
 ### F10 - Server tests bind fixed ports 8081-8099 (P2, test infrastructure)
 
@@ -216,7 +259,7 @@ local `folk-idle-db` is Postgres 16.14; `pg_restore` refuses with
 `unsupported version (1.16) in file header`. The runbook now restores into a
 throwaway `postgres:17-alpine` container. Drill done tonight: PASS.
 
-### F12 - Dependency advisories (P2/P3, not changed)
+### F12 - Dependency advisories (P2/P3, the high server one FIXED in phase 2)
 
 - **Server:** `Microsoft.Extensions.Caching.Memory` 8.0.0 (transitive, through
   EF Core 8.0.4) - GHSA-qj66-m88j-hmgj, high. Fix: move EF Core and Npgsql to
@@ -230,13 +273,28 @@ throwaway `postgres:17-alpine` container. Drill done tonight: PASS.
   build and test tools, not shipped code. Capacitor 8.5.1 is a patch bump and
   worth doing before the next APK; vitest 5 is a major bump.
 - Nothing was auto-updated.
+- **Phase 2 (`63468450`).** `Microsoft.Extensions.Caching.Memory` is pinned
+  to 8.0.1, a patch release on the same major as EF Core 8.0.4. Build: 0
+  warnings for the package. Targeted suites PASS (51 tests). The full
+  suite is in the night run. Still flagged and **not changed**:
+  - `System.Text.Json` 10.0.9 (GHSA-jhxf-6qff-p2jg, fixed in 10.0.16). It
+    is a separate bump, proposed.
+  - The test project's transitive `SSH.NET`, `System.Net.Http` 4.3.0 and
+    `System.Text.RegularExpressions` 4.3.0. They are test-only.
+  - The client tooling advisories.
 
-### F13 - A Google-API-key-shaped string in a design document (P2, owner check)
+### F13 - A Google-API-key-shaped string in a design document (P2 - CHECKED in phase 2: not an active key)
 
 `IdleHraGDD/CombinedGDD.txt:2712`, committed in `e836bc79`, inside an example
 JSON payload. Its value was not printed or used. If it was ever a real key,
 it should be rotated in the Google console; if it is a placeholder, nothing
 is needed. Owner check.
+- **Phase 2.** The string was sent once to two free, read-only Google APIs.
+  It went in the `x-goog-api-key` header and was not printed or logged.
+  Both answered HTTP 400 `API_KEY_INVALID`. **It is not an active key, so
+  no rotation is needed.** It still sits in `origin/main` history since
+  2026-07-13. Replacing it with a placeholder in the document is optional
+  and cosmetic. Nothing was changed or revoked.
 
 ### F14 - Old memory note: "STR/DEX/CON/LCK appears 31 times" (no defect)
 
@@ -277,7 +335,7 @@ fixed in the candidate.
   know every window the client may show before it. Seasonal events change
   that order for about a month a year.
 
-### F17 - Two mobile checks are red during the Yule event, on `main` too (P3, test infrastructure)
+### F17 - Two mobile checks are red during the Yule event, on `main` too (P3, test infrastructure, FIXED in phase 2)
 
 - `check:safearea`: 33 of 66 screen/orientation pairs report "3 under a
   system bar", every portrait screen, identically on `main` and the
@@ -293,8 +351,19 @@ fixed in the candidate.
   `pointer-events: none` and `aria-hidden`, and have `mobile-check` sign in
   through `screens.mjs` (`signIn`, which already closes the introduction).
 - Status: BASELINE FAILURE. Blocks push: no. Blocks deploy: no.
+- **Phase 2 (`17cf1621`).** Both proposals were carried out.
+  `safearea-check` skips a layer that is `aria-hidden` and
+  `pointer-events: none` (the Yule snow), and still checks everything else.
+  `mobile-check` signs in through `screens.mjs`. Once it got past the
+  introduction it reported 5 overflows. All 5 were false: the plate
+  ribbons on Home were measured with their padding and border, and
+  Progress's tab row sits in a side-scroller (`overflow-x: auto`) that
+  scrolls inside a page that does not. Both rules were corrected. Result
+  on a fresh database: `check:safearea` 66 pairs, 0 findings (was 33).
+  `check:mobile` reports "nothing overflows at 320, 360 or 414px". A
+  negative control (a forced wrap) is still flagged.
 
-### F18 - A late eviction notice can disconnect the NEWER session of the same account (P2, pre-existing, NOT FIXED - proposal)
+### F18 - A late eviction notice can disconnect the NEWER session of the same account (P2, pre-existing, FIXED in phase 2)
 
 Found in the bot measurement `measure-vw` (code `5a3cb4c9`, an ancestor of
 `main`), confirmed by reading the code; not reproduced in a test.
@@ -337,6 +406,50 @@ Found in the bot measurement `measure-vw` (code `5a3cb4c9`, an ancestor of
   on the dev copy, which show the same storm of "superseded" and "[kick]"
   lines.
 - Blocks push: no. Blocks deploy: no (unchanged from production).
+- **Phase 2 fix (`86c9ac97`, `0b34c5cd`).**
+  - Every forced login takes a per-player **generation** from Redis
+    (`INCR lock:player:{id}:gen`). The notice now reads
+    `"{playerId}:{token}:{generation}"`. A session whose own generation is
+    at least the notice's ignores it and logs "ignored a late notice". A
+    legacy two-part notice keeps the old token rule.
+  - Registration and removal for one player run under a per-player gate.
+    Removal is conditional (`TryRemove(KeyValuePair)`), so a retired
+    session's cleanup can no longer remove its successor. The old
+    session's Logout is queued **before** the new Login, so the simulation
+    sees `Login, Logout, Login`, never `Login, Login, Logout`. Without that
+    order, the late Logout took the new session's player out of the
+    simulation. That is the "logged in but no state arrived" storm.
+  - A login that loses to a newer one closes itself.
+  - Tests: `SessionSupersedeTests`, 4 of 4, three runs in a row. They
+    cover a replaced session's cleanup, a late notice sent directly and
+    through Redis, a legacy notice, and six concurrent logins. With the old
+    cleanup restored, 3 of the 4 fail.
+  - **The follow-up was found only by a browser test.** A two-browser
+    end-to-end run (`session-recovery.mjs` in the evidence folder) failed
+    on `86c9ac97` alone: the newer tab got 0 frames in 10 s, and the run
+    showed 13 takeovers and one split-brain. The client read the
+    "Superseded" close as an ordinary drop, reconnected at once, and took
+    the session back; the two tabs ping-ponged. `0b34c5cd` closes every
+    "newer login" path with one reason (`SupersededCloseReason`). The
+    client reads it as a new phase, `superseded`: the tab stays down and
+    says "Playing somewhere else", with a **Play here** button. The same
+    run then passed 9 of 9: no split-brain, no reconnect from the old tab
+    in 30 s, and "Play here" moves the game back.
+  - This is a visible behaviour change. A second tab or device no longer
+    reconnects on its own. It is in the 1.148.0 release notes.
+
+### F19 - Two tabs of one account can trigger split-brain compensation (P2, pre-existing on `main`, FIXED with F18)
+
+Found in phase 2 by the same two-browser run, on the **baseline** `main`
+(`0e36c63b`). It passed its checks, but in 60 s its server logged two
+"Split-brain: player 1 db epoch N > session epoch N-1" lines. Each one
+mailed `SplitBrainCompensationGold` (1000 gold, owner decision D1) and
+discarded the session's unsaved state. The cause is the reconnect
+ping-pong described under F18. Each takeover loads the player row while
+the other session's flush is in flight. The candidate with `0b34c5cd`
+logged none. On production this means: a player with the game open in two
+places can be paid 1000 gold per incident and lose up to one checkpoint of
+progress. Blocks push: no. Blocks deploy: no (fixed by the candidate).
 
 ## 3. Database and persistence
 
@@ -374,14 +487,15 @@ village, decoration and queue rows, and the idempotent migrate kept every one.
 
 ## 5. Proposals waiting for the owner
 
-| # | Decision | Recommendation | Ready? |
+| # | Decision | Recommendation | State after phase 2 |
 |---|---|---|---|
-| A | F8: new accounts start with the "fish when the larder runs dry" order | Yes | Implemented and tested on `proposal/new-player-safety`; merge on approval |
-| B | F7: first fight with an empty larder | Option 1 (Fight secondary while the larder is empty and lethal) | Implemented and tested on the same proposal branch (client only); merge on approval |
-| C | F6: complete account deletion | Yes, with an allow-list for purchase ledgers | Not implemented; needs the retention decision |
-| D | F9: seed the fixture's boss clears | Yes | Not implemented |
-| E | F12: server dependency patch bump | Yes, in its own PR with a full suite run | Not implemented |
-| G | F18: a late eviction notice must not disconnect a newer session | Yes, in its own PR with a regression test and a full suite run | Not implemented |
+| A | F8: new accounts start with the "fish when the larder runs dry" order | Yes | **Approved 2026-12-10**, in the candidate (`24fe9cb7`) |
+| B | F7: first fight with an empty larder | Option 1 | **Approved 2026-12-10**, in the candidate (`24fe9cb7`) |
+| C | F6: complete account deletion | Yes, with the allow-list | Implemented and tested on `proposal/f6-complete-erasure` (`4da19c1e`); **waits for decisions R1-R7**; orphan cleanup not run |
+| D | F9: seed the fixture's boss clears | Yes | Done (`68855874`) |
+| E | F12: server dependency patch bump | Yes | `Caching.Memory` 8.0.1 done (`63468450`); `System.Text.Json` 10.0.16 proposed, not done |
+| F | F13: key-shaped string | - | Checked: not an active key; no rotation |
+| G | F18: a late eviction notice must not disconnect a newer session | Yes | Done (`86c9ac97`, `0b34c5cd`); changes what a second tab does |
 
 ## Appendix - account deletion coverage (finding F6)
 

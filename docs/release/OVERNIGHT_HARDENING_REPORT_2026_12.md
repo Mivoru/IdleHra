@@ -12,6 +12,11 @@ documents beside this one:
 | `RELEASE_TEST_RESULTS_2026_12.md` | Every command run and its raw result |
 | `DEPLOYMENT_RUNBOOK_2026_12.md` | Backup, deploy, health checks, rollback, restore drill |
 
+> **Superseded on 2026-12-10 by phase 2.** The owner approved this sprint
+> and asked for a second phase. Its candidate is `rc/prerelease-2026-12-11`
+> and its report is `PHASE2_RELEASE_REPORT_2026_12_11.md`. This document is
+> kept as the record of the night of 2026-12-09/10.
+
 **What was not done, by the brief's rules.** Nothing was pushed. Nothing was
 merged into the real `main`. Nothing was deployed. No production database,
 environment variable or player account was touched. No paid API was called.

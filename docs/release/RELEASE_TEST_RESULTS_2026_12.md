@@ -174,3 +174,49 @@ signal: repeated "no state arrived" reconnects for one bot, finding F18.
 | `npm audit --omit=dev` | 1 high (`devalue`, not in the bundle) | F12 |
 | `npm audit` (all) | 18 (6 moderate, 7 high, 5 critical), tooling only | F12 |
 | `dotnet list package --vulnerable --include-transitive` | 1 high (`Microsoft.Extensions.Caching.Memory` 8.0.0) | F12 |
+
+## Phase 2: `rc/prerelease-2026-12-11` (2026-12-10)
+
+Same environment. The candidate stack runs on 8130/5330 with Redis db 13
+and the baseline on 8140/5340 with db 14. Each run used a fresh database,
+`folkidle_sec_<label>`, migrated and seeded by `run-sections.sh` and
+dropped afterwards. Day runs were targeted; the full runs are in the night
+run (below).
+
+### Day (targeted)
+
+| Check | Command | Status | Detail |
+|---|---|---|---|
+| F18 regression tests | `--filter SessionSupersedeTests` | PASS, 4 of 4, 3 runs | With the old cleanup restored: 3 of 4 FAIL (negative control) |
+| Session paths | `--filter Session\|NetworkBroadcast\|Evict\|WebSocket\|Login\|Kick` | 99 PASS | after `86c9ac97` |
+| Session paths after the follow-up | `--filter SessionSupersedeTests\|Session\|Evict\|WebSocket` | 56 PASS | after `0b34c5cd`; close reason asserted |
+| After the package pin | `--filter DevFixture\|Register\|Migration\|AutomationRules\|SessionSupersede` | 51 PASS | `63468450` |
+| Dev fixture | `DevFixtureInvariantTests` | 9 PASS | two new |
+| `dotnet list package --vulnerable --include-transitive` | | `Caching.Memory` gone; `System.Text.Json` 10.0.9 remains | F12 |
+| Client unit tests | `npx vitest run` | 983 PASS, 3 SKIPPED | after `0b34c5cd` |
+| Typecheck ratchet | `node scripts/typecheck-ratchet.mjs` | PASS | 4 errors = baseline |
+| Wire | `generate-protocol.mjs --check` | PASS | up to date; no packet change |
+| Client build | `npm run build` | PASS | after `17cf1621` |
+| `check:safearea`, fresh DB | | PASS | 66 pairs, 0 findings (it was 33 before F17) |
+| `check:mobile`, fresh DB | | PASS | "nothing overflows at 320, 360 or 414px"; a forced wrap is still flagged |
+| Two browsers, one account (`session-recovery.mjs`) | candidate at `86c9ac97` | **FAIL** 3 of 6 | newer tab got 0 frames in 10 s; 13 takeovers; 1 split-brain. Led to `0b34c5cd` |
+| the same | baseline `main` | PASS 6 of 6 | but 2 split-brains, each mailing 1000 gold (F19) |
+| the same, extended to 9 checks | candidate at `0b34c5cd` | PASS 9 of 9 | 0 split-brains; old tab reconnects 0 times in 30 s; "Play here" moves the game back; reload recovers |
+| F6 proposal | `AccountErasureTests`, `CompliancePurge`, `LostRaceRecovery`, `VillageDecorations` on `proposal/f6-complete-erasure` | 38 PASS | not in the candidate |
+| F13 key check | two free read-only Google APIs | key INVALID | value not printed or stored |
+| Migrations | `git diff 0e36c63b..HEAD -- server/FolkIdle.Server/Migrations` | none | |
+
+### Night run (started 22:00)
+
+Script: `IdleHra-rc-evidence/night-1210.sh`, log `night-1210.log`. In order:
+
+1. The full server suite on the candidate (`suite-1210.trx`).
+2. `exercise.mjs`, 23 sections, each on a fresh database (run `rc6`, with
+   65 s pauses for the login throttle). Then `check:safearea`,
+   `check:mobile`, `check:touch`, `check:overlap`, `check:clipping`,
+   `check:perf` and `check:village-map`, and three `session-recovery.mjs`
+   runs.
+3. The same on the baseline (run `base4`), with one session run.
+4. `compare-sections.sh rc6 base4` writes `compare-rc6-base4.txt`.
+
+Results: see `PHASE2_RELEASE_REPORT_2026_12_11.md`, section "Night run".

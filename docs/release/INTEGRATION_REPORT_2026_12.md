@@ -73,6 +73,28 @@ original branch was rebased, rewritten or moved.
 | `643ac3e6` | test (exercise) | The new-player section knows a live event's introduction comes before the login week |
 | `d5652919` | docs (release) | The five `docs/release/` documents |
 
+### Phase 2: `rc/prerelease-2026-12-11` (2026-12-10, day)
+
+Branched from `3b0f9c18`, the end of `rc/prerelease-2026-12-10`. That branch
+is kept unchanged as the previous candidate. Against it: 23 files, +935/-75.
+Against `origin/main` `0e36c63b`: 67 files, no migration, no packet change.
+
+| Commit | Kind | What |
+|---|---|---|
+| `9d3a9ff6`, `5c395343` | proposal (A, B) | New accounts start with a fishing order; Fight drawn quiet on an empty larder when the fight is lethal |
+| `24fe9cb7` | merge (no-ff) | The two proposal commits, approved by the owner on 2026-12-10 |
+| `86c9ac97` | **fix (session, F18)** | Login generation in Redis, late notices ignored, per-player session gate, conditional removal, Logout before Login; `SessionSupersedeTests` |
+| `63468450` | build (F12) | `Microsoft.Extensions.Caching.Memory` pinned 8.0.1 |
+| `68855874` | fix (dev fixture, F9) | Seeder records the region-1 boss clear and founds the fixture guild; two invariant tests |
+| `17cf1621` | test (F17) | `safearea-check` skips decorative layers; `mobile-check` signs in through `screens.mjs`, skips side scrollers, measures plate content height |
+| `ce26d251` | docs (notes) | 1.148.0 notes: a safer first day, the session fix |
+| `0b34c5cd` | **fix (session, F18 follow-up)** | One close reason for "a newer login took over"; client phase `superseded` with "Playing somewhere else" and "Play here" |
+| `30ba24f4` | docs (notes) | 1.148.0 notes: what a second tab or device does now |
+
+Not integrated, by decision: `proposal/f6-complete-erasure` (`4da19c1e`,
+cut from `63468450`). It changes what account deletion removes and waits
+for the owner's decisions R1-R7. It merges cleanly onto the candidate.
+
 ## 4. Files changed against origin/main
 
 40 files at `e3d1bdbb` (5,446 insertions, 88 deletions), of which most
@@ -106,5 +128,7 @@ Exact commands, counts and statuses are in `RELEASE_TEST_RESULTS_2026_12.md`.
 
 - `claude/village-ambience` stays out until it plays something and the owner
   wants it.
+- F6 stays on its proposal branch until the owner decides R1-R7.
+- `System.Text.Json` 10.0.16 is proposed, not done (F12).
 - The candidate is a branch, not a pull request. Pushing it and opening the
   pull request is the owner's step.
