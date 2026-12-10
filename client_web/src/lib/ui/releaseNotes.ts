@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'Fixes',
         items: [
           'Signing in again while an older connection of the same account was still closing could leave the new one without game state, and the game kept reconnecting. The older connection can no longer close the newer one.',
+          'With the game open in two tabs or on two devices, the two used to take the game from each other over and over. Now the one you opened last plays, and the other says "Playing somewhere else" with a Play here button to bring the game back to it.',
         ],
       },
     ],
