@@ -31,7 +31,8 @@
   import { workersOf, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import { fetchBreedingRoster } from '../lib/net/rest';
-  import { locationBackground } from '../lib/ui/sprites';
+  import { locationBackground, raceIcon } from '../lib/ui/sprites';
+  import { beatFor, createBeatGate, unplayedLine, type HeroMotion } from '../lib/ui/heroScene';
   import { onMount } from 'svelte';
   import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
   import {
@@ -110,39 +111,51 @@
   // The mask says which bosses are already down; every fifth monster of a
   // region is its boss, which is content canon rather than an inference from
   // this screen.
-  // Modul: A HIT HAS TO LAND SOMEWHERE.
+  // Modul: A HIT HAS TO LAND SOMEWHERE - AND THE HERO DELIVERS IT.
   //
-  // The bar simply got shorter, which is information without impact - the
-  // difference between a progress meter and a fight. The portrait now flinches
-  // when the monster loses health.
+  // The bar simply got shorter, which is information without impact. The
+  // monster flinches when a blow lands and, since the hero scene
+  // (COMBAT_HERO_SCENE_PROPOSAL_2026_12.md), the hero beside it lunges,
+  // flinches or guards. Both read the COMBAT EVENT FEED, keyed on the
+  // server's sequence number (heroScene.ts). The monster's flinch used to
+  // read a drop in the snapshot's health; that inference is deleted rather
+  // than kept as a fallback, because two readings of one fight disagree.
   //
-  // Driven off the SERVER's HP field, not the interpolated one: the smoothed
-  // value changes every animation frame, so keying on it would restart the
-  // flash sixty times a second. This codebase has already paid for an effect
-  // keyed to a per-frame signal - it starved the main thread.
+  // Never keyed on a per-frame value: the interpolated health changes every
+  // animation frame, and an effect keyed on such a signal has starved this
+  // codebase's main thread before. At most one motion per portrait per 140 ms
+  // (createBeatGate): ten blows a second must not strobe.
   //
-  // Rate-limited to one flash per 140ms. At ten ticks a second an unthrottled
-  // class toggle is a strobe, and a strobing screen is a health problem rather
-  // than a flourish.
+  // Only slot 1 fights on the live tick, so only its feed exists; another
+  // slot's portrait stands still, as its health bar does.
   let struck = $state(false);
-  let lastServerMonsterHp = 0;
-  let lastFlashAtMs = 0;
+  let heroMotion = $state<HeroMotion>(null);
+  let heroBeat = $state(0);
+  let lastPlayedId = 0;
+  const beatGate = createBeatGate();
 
   $effect(() => {
-    const hp = bars.monsterHp;
-    const previous = lastServerMonsterHp;
-    lastServerMonsterHp = hp;
+    const line = unplayedLine($combatLog, lastPlayedId);
+    if (!line) return;
+    lastPlayedId = line.id;
+    if (chosenSlot !== 1) return;
 
-    if (previous <= 0 || hp >= previous) return;
-
-    const now = Date.now();
-    if (now - lastFlashAtMs < 140) return;
-    lastFlashAtMs = now;
-
-    struck = true;
+    const beat = beatGate.pass(beatFor(line.kind, line.flags), Date.now());
+    if (beat.hero) {
+      heroMotion = beat.hero;
+      heroBeat++;
+    }
+    if (beat.monster) struck = true;
+    if (!beat.monster) return;
     const handle = setTimeout(() => (struck = false), 120);
     return () => clearTimeout(handle);
   });
+
+  // The hero is the character chosen in "Who fights": its own race and sex
+  // (the roster carries IsFemale; the wire carries only the race).
+  const heroFemale = $derived((rosterNames.data ?? []).find((c) => c.CharacterId === chosen?.id)?.IsFemale ?? false);
+  const heroArt = $derived(chosen ? raceIcon(chosen.raceId, heroFemale) : null);
+  const heroName = $derived(chosen ? (nameById.get(chosen.id) ?? 'Your character') : 'Your character');
 
   // Modul: A MONSTER USED TO SIMPLY VANISH AND BE REPLACED.
   //
@@ -716,6 +729,22 @@
                flashes. Outside the shake, so the mark stays where it hit. -->
           <HitSpark />
           <span class="floatwrap"><FloatingDamage /></span>
+          {#if heroArt}
+            <!-- The hero faces the monster from the left. data-motion and
+                 data-beat are the scene's STATE (exercise.mjs reads them):
+                 a blow from the feed changes them, not only a picture. -->
+            <span
+              class="hero-wrap"
+              data-testid="combat-hero"
+              data-race={chosen?.raceId ?? 0}
+              data-motion={heroMotion ?? 'idle'}
+              data-beat={heroBeat}
+            >
+              {#key heroBeat}
+                <img class="hero-art {heroMotion ?? ''}" src={heroArt} alt={heroName} decoding="async" />
+              {/key}
+            </span>
+          {/if}
         </div>
         <div class="scene-foot">
           <div class="hpblock grow">
@@ -1134,6 +1163,68 @@
 
   @media (prefers-reduced-motion: reduce) {
     .struckwrap.struck {
+      animation: none;
+    }
+  }
+
+  /* Modul: THE HERO (2026-12-10). Bottom left of the stage, facing the
+     monster, a third of the stage's height at most so the monster stays the
+     subject. Transform and opacity only, so the motion stays on the
+     compositor; the duel's lunge, shortened. Phone: smaller, same corner. */
+  .hero-wrap {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.25rem;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .hero-art {
+    display: block;
+    width: clamp(3.5rem, 16vw, 8rem);
+    height: auto;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    transform-origin: 50% 100%;
+  }
+
+  .hero-art.lunge {
+    animation: hero-lunge 220ms ease-out 1;
+  }
+
+  .hero-art.flinch {
+    animation: hero-flinch 200ms ease-out 1;
+  }
+
+  .hero-art.guard {
+    animation: hero-guard 260ms ease-out 1;
+  }
+
+  @keyframes hero-lunge {
+    0% { transform: translateX(0); }
+    40% { transform: translateX(0.9rem) scale(1.04); }
+    100% { transform: translateX(0); }
+  }
+
+  @keyframes hero-flinch {
+    0% { transform: translateX(0); opacity: 1; }
+    35% { transform: translateX(-0.45rem); opacity: 0.8; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+
+  /* A blocked blow: a small push back and a blink, the glint. Opacity, not
+     a filter, so it stays on the compositor. */
+  @keyframes hero-guard {
+    0% { transform: scale(1); opacity: 1; }
+    35% { transform: scale(0.95); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-art.lunge,
+    .hero-art.flinch,
+    .hero-art.guard {
       animation: none;
     }
   }

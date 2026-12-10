@@ -629,6 +629,26 @@ await page.waitForTimeout(4000);
   const frameMs = Date.now() - started;
   record('the page stays responsive during combat', frameMs < 400, `${frameMs}ms to the next frame`);
 
+  // Modul: THE HERO SCENE (2026-12-10). The scene shows the character who
+  // fights - its race, from the wire's slot race - and a blow from the combat
+  // feed changes the scene's STATE (data-beat counts played motions), not only
+  // a picture. A hero that renders and never moves is the inert-screen shape.
+  {
+    const hero = page.getByTestId('combat-hero').first();
+    const shown = await hero.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+    const race = Number(await hero.getAttribute('data-race').catch(() => NaN));
+    const art = await hero.locator('img').getAttribute('src').catch(() => '');
+    record('the fight scene shows the hero who fights', shown && race > 0 && Boolean(art), `race ${race}, ${art}`);
+    const beat0 = Number(await hero.getAttribute('data-beat').catch(() => 0));
+    let beat1 = beat0;
+    for (let i = 0; i < 40 && beat1 === beat0; i++) {
+      await page.waitForTimeout(250);
+      beat1 = Number(await hero.getAttribute('data-beat').catch(() => beat0));
+    }
+    record('a blow from the combat feed moves the hero', beat1 > beat0,
+      `beat ${beat0} -> ${beat1}, motion ${await hero.getAttribute('data-motion').catch(() => '?')}`);
+  }
+
   // Modul: THE FIGHT LOG HAS TO FILL, not merely render.
   //
   // A panel that draws perfectly and never receives anything is this project's
