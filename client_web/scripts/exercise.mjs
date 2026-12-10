@@ -5676,18 +5676,38 @@ await go('Chest');
       `tier ${tier} -> ${settings.MaxSweepableQualityTier}: ${shown} -> ${widened}`,
     );
 
-    await sweep.locator('select').selectOption(String(tier));
+    // Modul: NOTHING TO BIN IS A DISABLED BUTTON, NOT A HANG (2026-12-10).
+    // This step went back to the player's own tier and clicked Bin them all.
+    // On a fresh database the fixture held nothing at tier 1 ("tier 1 -> 8:
+    // 0 -> 4"), the button was rightly disabled, and the click waited 30 s
+    // and aborted the whole section. With nothing at the player's tier, the
+    // disabled button is checked, and the confirmation is checked at the
+    // widest tier instead - and cancelled, so nothing is destroyed either way.
+    const bin = page.getByRole('button', { name: 'Bin them all' });
+    let confirmTier = tier;
+    if (shown === 0) {
+      record('Bin them all is disabled with nothing to bin', await bin.isDisabled().catch(() => false), `tier ${tier}`);
+      if (widened > 0) confirmTier = settings.MaxSweepableQualityTier;
+    }
+    await sweep.locator('select').selectOption(String(confirmTier));
+    await page.waitForTimeout(400);
 
     // Both halves confirm before doing anything, because both are irreversible
     // across thousands of items. A one-click bulk destroy is the finding.
-    await page.getByRole('button', { name: 'Bin them all' }).click();
-    await page.waitForTimeout(300);
-    const confirming = await sweep.innerText();
-    record(
-      'a bulk bin asks before destroying anything',
-      /Permanently bin/i.test(confirming) && (await page.getByRole('button', { name: 'Cancel' }).count()) > 0,
-    );
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    if (await bin.isEnabled().catch(() => false)) {
+      await bin.click();
+      await page.waitForTimeout(300);
+      const confirming = await sweep.innerText();
+      record(
+        'a bulk bin asks before destroying anything',
+        /Permanently bin/i.test(confirming) && (await page.getByRole('button', { name: 'Cancel' }).count()) > 0,
+        confirmTier === tier ? '' : `at tier ${confirmTier}`,
+      );
+      await page.getByRole('button', { name: 'Cancel' }).click();
+    } else {
+      record('a bulk bin asks before destroying anything', false, 'nothing sweepable at any tier - the fixture holds no junk');
+    }
+    await sweep.locator('select').selectOption(String(tier));
   }
 }
 
