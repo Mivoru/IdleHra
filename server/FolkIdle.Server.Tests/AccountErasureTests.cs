@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
+using System.Threading.Tasks;
+using FolkIdle.Server.Domain.Social;
+using FolkIdle.Server.Engine;
+using FolkIdle.Server.Models;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace FolkIdle.Server.Tests
+{
+    /// <summary>
+    /// F6 (release sprint 2026-12-10): an erasure request erases every table
+    /// that names the player, except the ones the plan keeps on purpose.
+    /// </summary>
+    /// <remarks>
+    /// Modul: THE SCHEMA IS THE CHECKLIST, NOT A LIST SOMEONE REMEMBERED. The
+    /// old purge named 13 tables and was right about each of them; it was
+    /// wrong about the 59 nobody listed. The guard below reads the live
+    /// schema for every column that names a player, a character or an
+    /// account, so a table added next month fails here until someone decides
+    /// what an erasure does to it.
+    /// </remarks>
+    [Collection("Postgres collection")]
+    public class AccountErasureTests
+    {
+        // Columns that name a person (or a person's character) in this schema.
+        private static readonly string[] PersonColumns =
+        {
+            "PlayerId", "CharacterId", "AccountId", "SellerId", "BuyerId",
+            "SenderPlayerId", "RecipientPlayerId", "TargetPlayerId",
+            "LowPlayerId", "HighPlayerId", "ParentMaternalId", "ParentPaternalId",
+        };
+
+        private readonly PostgresTestFixture _fixture;
+
+        public AccountErasureTests(PostgresTestFixture fixture)
+        {
+            _fixture = fixture;
+        }
+
+        [Fact]
+        public async Task EveryTableThatNamesAPlayer_HasAnAnswerInTheErasurePlan()
+        {
+            var planned = new HashSet<string>(AccountErasurePlan.DeletedByPlayerId, StringComparer.Ordinal);
+            planned.UnionWith(AccountErasurePlan.HandledSeparately.Keys);
+            planned.UnionWith(AccountErasurePlan.Retained.Keys);
+
+            int sections = AccountErasurePlan.DeletedByPlayerId.Length + AccountErasurePlan.HandledSeparately.Count + AccountErasurePlan.Retained.Count;
+            Assert.True(planned.Count == sections, "A table is listed in two sections of AccountErasurePlan.");
+
+            var personTables = await QueryStringsAsync(
+                "SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = ANY(@p0)",
+                PersonColumns);
+
+            var unplanned = personTables.Where(t => !planned.Contains(t)).OrderBy(t => t).ToArray();
+            Assert.True(unplanned.Length == 0,
+                "These tables name a player but AccountErasurePlan says nothing about them - decide whether an erasure deletes, anonymises or keeps them: "
+                + string.Join(", ", unplanned));
+
+            var allTables = await QueryStringsAsync(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> ALL(@p0)",
+                Array.Empty<string>());
+            var missing = planned.Where(t => !allTables.Contains(t)).OrderBy(t => t).ToArray();
+            Assert.True(missing.Length == 0, "AccountErasurePlan names tables the schema does not have: " + string.Join(", ", missing));
+
+            var byPlayerIdWithoutTheColumn = (await QueryStringsAsync(
+                    "SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'PlayerId' AND table_name = ANY(@p0)",
+                    AccountErasurePlan.DeletedByPlayerId));
+            var lacking = AccountErasurePlan.DeletedByPlayerId.Where(t => !byPlayerIdWithoutTheColumn.Contains(t)).ToArray();
+            Assert.True(lacking.Length == 0, "Deleted by PlayerId, but has no PlayerId column: " + string.Join(", ", lacking));
+        }
+
+        [Fact]
+        public async Task APurgeEmptiesEveryPlannedTable_KeepsTheAllowList_AndSparesOtherPlayers()
+        {
+            long playerId = 9_500_000 + Random.Shared.Next(1, 99_999);
+            long otherId = playerId + 100_000;
+            Guid accountId = Guid.NewGuid();
+            Guid characterId = Guid.NewGuid();
+
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = accountId, AuthenticatorToken = Guid.NewGuid() });
+                db.PlayerRecords.Add(new PlayerRecord { Id = otherId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
+                await db.SaveChangesAsync();
+            }
+
+            // One row of the player's in every table the plan deletes, and in
+            // every table it keeps - and one of another player's beside it.
+            foreach (string table in AccountErasurePlan.DeletedByPlayerId.Concat(AccountErasurePlan.Retained.Keys))
+            {
+                await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = playerId });
+                await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = otherId });
+            }
+
+            await ExecAsync("UPDATE characters SET \"Id\" = @p0 WHERE \"PlayerId\" = @p1", characterId, playerId);
+            await InsertRowAsync("character_lineage_registry", new Dictionary<string, object> { ["CharacterId"] = characterId });
+            await InsertRowAsync("PlayerRelationships", new Dictionary<string, object> { ["PlayerId"] = otherId, ["TargetPlayerId"] = playerId });
+            await InsertRowAsync("conversation_messages", new Dictionary<string, object>
+            {
+                ["LowPlayerId"] = playerId, ["HighPlayerId"] = otherId, ["SenderPlayerId"] = otherId, ["RecipientPlayerId"] = playerId,
+            });
+            await InsertRowAsync("chat_channel_messages", new Dictionary<string, object> { ["SenderPlayerId"] = playerId });
+            await InsertRowAsync("cosmetic_market_listings", new Dictionary<string, object> { ["SellerId"] = playerId });
+            await InsertRowAsync("historical_market_archives", new Dictionary<string, object> { ["BuyerId"] = otherId, ["SellerId"] = playerId });
+            await InsertRowAsync("AccountAnalyticsLogs", new Dictionary<string, object> { ["AccountId"] = accountId });
+            await InsertRowAsync("AccountSecurityQuotas", new Dictionary<string, object> { ["AccountId"] = accountId });
+
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null);
+            Assert.True(await engine.ExecuteGdprPurgeAsync(playerId), "the purge reported failure - see the console line it printed");
+
+            foreach (string table in AccountErasurePlan.DeletedByPlayerId)
+            {
+                Assert.True(await CountAsync(table, "PlayerId", playerId) == 0, $"{table} kept the erased player's row");
+                Assert.True(await CountAsync(table, "PlayerId", otherId) == 1, $"{table} lost another player's row");
+            }
+
+            foreach (string table in AccountErasurePlan.Retained.Keys)
+            {
+                Assert.True(await CountAsync(table, "PlayerId", playerId) == 1, $"{table} is on the allow-list but lost its row");
+            }
+
+            Assert.Equal(0, await CountAsync("PlayerRecords", "Id", playerId));
+            Assert.Equal(1, await CountAsync("PlayerRecords", "Id", otherId));
+            Assert.Equal(0, await CountAsync("character_lineage_registry", "CharacterId", characterId));
+            Assert.Equal(0, await CountAsync("PlayerRelationships", "TargetPlayerId", playerId));
+            Assert.Equal(0, await CountAsync("conversation_messages", "LowPlayerId", playerId));
+            Assert.Equal(0, await CountAsync("chat_channel_messages", "SenderPlayerId", playerId));
+            Assert.Equal(0, await CountAsync("cosmetic_market_listings", "SellerId", playerId));
+            Assert.Equal(0, await CountAsync("historical_market_archives", "SellerId", playerId));
+            Assert.Equal(1, await CountAsync("historical_market_archives", "BuyerId", otherId));
+            Assert.Equal(0, await CountAsync("AccountAnalyticsLogs", "AccountId", accountId));
+            Assert.Equal(0, await CountAsync("AccountSecurityQuotas", "AccountId", accountId));
+        }
+
+        [Fact]
+        public async Task AnErasedGuildLeader_HandsTheGuildOn()
+        {
+            long leaderId = 9_600_000 + Random.Shared.Next(1, 99_999);
+            long memberId = leaderId + 100_000;
+            long guildId;
+
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                var guild = new GuildRecord { Name = "Erasure " + leaderId, ActiveMembers = 2, MaxMembers = 20 };
+                db.GuildRecords.Add(guild);
+                await db.SaveChangesAsync();
+                guildId = guild.Id;
+
+                db.PlayerRecords.Add(new PlayerRecord { Id = leaderId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid(), GuildId = guildId });
+                db.PlayerRecords.Add(new PlayerRecord { Id = memberId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid(), GuildId = guildId });
+                db.GuildMembers.Add(new GuildMember { GuildId = guildId, PlayerId = leaderId, Role = GuildManagementEngine.RoleChieftain });
+                db.GuildMembers.Add(new GuildMember { GuildId = guildId, PlayerId = memberId, Role = 0 });
+                await db.SaveChangesAsync();
+            }
+
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null);
+            Assert.True(await engine.PurgeWithRetryAsync(leaderId));
+
+            await using var verify = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.False(await verify.GuildMembers.AnyAsync(m => m.PlayerId == leaderId));
+            var successor = await verify.GuildMembers.SingleAsync(m => m.PlayerId == memberId);
+            Assert.Equal(GuildManagementEngine.RoleChieftain, successor.Role);
+            Assert.Equal(1, (await verify.GuildRecords.SingleAsync(g => g.Id == guildId)).ActiveMembers);
+        }
+
+        // ---------- helpers ----------
+
+        // Inserts one row, filling every NOT NULL column without a default
+        // with a throwaway value of its type, so the test does not have to
+        // know the 60 entity shapes - only the column that names the player.
+        private async Task InsertRowAsync(string table, Dictionary<string, object> values)
+        {
+            var columns = new List<(string Name, string Type, bool Required)>();
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                var connection = db.Database.GetDbConnection();
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT column_name, data_type, is_nullable = 'NO' AND column_default IS NULL FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @t";
+                AddParameter(command, "t", table);
+                await using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    columns.Add((reader.GetString(0), reader.GetString(1), reader.GetBoolean(2)));
+                }
+            }
+
+            Assert.True(columns.Count > 0, $"No such table: {table}");
+
+            // A required foreign key points at a row that must exist: the
+            // first one of the referenced table, made if there is none.
+            var foreignKeys = new Dictionary<string, (string Table, string Column)>(StringComparer.Ordinal);
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                var connection = db.Database.GetDbConnection();
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText =
+                    "SELECT kcu.column_name, ccu.table_name, ccu.column_name FROM information_schema.table_constraints tc " +
+                    "JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema " +
+                    "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema " +
+                    "WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public' AND tc.table_name = @t";
+                AddParameter(command, "t", table);
+                await using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    foreignKeys[reader.GetString(0)] = (reader.GetString(1), reader.GetString(2));
+                }
+            }
+
+            foreach (var column in columns.Where(c => c.Required && !values.ContainsKey(c.Name) && foreignKeys.ContainsKey(c.Name)))
+            {
+                var target = foreignKeys[column.Name];
+                if (await CountAllAsync(target.Table) == 0)
+                {
+                    await InsertRowAsync(target.Table, new Dictionary<string, object>());
+                }
+            }
+
+            var names = new List<string>();
+            var expressions = new List<string>();
+            var parameters = new List<object>();
+            foreach (var column in columns)
+            {
+                if (values.TryGetValue(column.Name, out var value))
+                {
+                    names.Add(column.Name);
+                    expressions.Add("@p" + parameters.Count);
+                    parameters.Add(value);
+                }
+                else if (column.Required && foreignKeys.TryGetValue(column.Name, out var target))
+                {
+                    names.Add(column.Name);
+                    expressions.Add("(SELECT \"" + target.Column + "\" FROM \"" + target.Table + "\" LIMIT 1)");
+                }
+                else if (column.Required)
+                {
+                    names.Add(column.Name);
+                    expressions.Add(DummyFor(column.Type));
+                }
+            }
+
+            string sql = "INSERT INTO \"" + table + "\" (" + string.Join(", ", names.Select(n => "\"" + n + "\"")) + ") VALUES (" + string.Join(", ", expressions) + ")";
+            await ExecAsync(sql, parameters.ToArray());
+        }
+
+        private static string DummyFor(string type) => type switch
+        {
+            "bigint" or "integer" or "smallint" => (Random.Shared.Next(1, int.MaxValue) % (type == "smallint" ? 30000 : int.MaxValue)).ToString(),
+            "numeric" or "double precision" or "real" => "0",
+            "boolean" => "false",
+            "text" or "character varying" or "character" => "'x" + Guid.NewGuid().ToString("N").Substring(0, 8) + "'",
+            "uuid" => "gen_random_uuid()",
+            "timestamp with time zone" or "timestamp without time zone" => "now()",
+            "date" => "current_date",
+            "json" or "jsonb" => "'{}'",
+            "bytea" => "'\\x00'::bytea",
+            "ARRAY" => "'{}'",
+            _ => throw new InvalidOperationException("No throwaway value for column type " + type),
+        };
+
+        private async Task<long> CountAllAsync(string table)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var connection = db.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT count(*) FROM \"" + table + "\"";
+            return Convert.ToInt64(await command.ExecuteScalarAsync());
+        }
+
+        private async Task<long> CountAsync(string table, string column, object value)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var connection = db.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT count(*) FROM \"" + table + "\" WHERE \"" + column + "\" = @v";
+            AddParameter(command, "v", value);
+            return Convert.ToInt64(await command.ExecuteScalarAsync());
+        }
+
+        private async Task<HashSet<string>> QueryStringsAsync(string sql, string[] arrayParameter)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var connection = db.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            AddParameter(command, "p0", arrayParameter);
+            var result = new HashSet<string>(StringComparer.Ordinal);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                result.Add(reader.GetString(0));
+            }
+
+            return result;
+        }
+
+        private async Task ExecAsync(string sql, params object[] parameters)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var connection = db.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                AddParameter(command, "p" + i, parameters[i]);
+            }
+
+            await command.ExecuteNonQueryAsync();
+        }
+
+        private static void AddParameter(DbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
+        }
+    }
+}

@@ -20,14 +20,16 @@ namespace FolkIdle.Server.Engine
         private readonly IServiceProvider _serviceProvider;
         private readonly IConnectionMultiplexer? _redis;
         private readonly StateCheckpointManager? _checkpointManager;
+        private readonly PlayerSessionRegistry _playerRegistry;
 
         internal const int PurgeAttempts = 3;
 
-        public CompliancePurgeEngine(IServiceProvider serviceProvider, IConnectionMultiplexer? redis, StateCheckpointManager? checkpointManager = null)
+        public CompliancePurgeEngine(IServiceProvider serviceProvider, IConnectionMultiplexer? redis, StateCheckpointManager? checkpointManager = null, PlayerSessionRegistry? playerRegistry = null)
         {
             _serviceProvider = serviceProvider;
             _redis = redis;
             _checkpointManager = checkpointManager;
+            _playerRegistry = playerRegistry ?? new PlayerSessionRegistry();
         }
 
         public void QueueGdprPurge(long playerId)
@@ -62,6 +64,8 @@ namespace FolkIdle.Server.Engine
                     await _checkpointManager.WaitForPendingFlushesAsync(playerId);
                 }
 
+                await LeaveGuildBeforeErasureAsync(playerId);
+
                 for (int attempt = 1; attempt <= PurgeAttempts; attempt++)
                 {
                     if (await ExecuteGdprPurgeAsync(playerId)) return true;
@@ -76,6 +80,31 @@ namespace FolkIdle.Server.Engine
 
             Console.WriteLine($"GDPR PURGE FAILED for player {playerId} after {PurgeAttempts} attempts - the account still exists and must be erased by hand.");
             return false;
+        }
+
+        // Modul: F6. A member's row cannot simply be deleted: a leader who
+        // vanished would leave a guild nobody leads, and a last member a guild
+        // nobody is in. Leaving through the guild engine hands the guild on
+        // or closes it, the same as the Leave button. It runs in its own
+        // transaction before the purge's; if the purge then fails, the
+        // player has left their guild, which an erasure request asked for
+        // anyway.
+        private async Task LeaveGuildBeforeErasureAsync(long playerId)
+        {
+            var retrying = _serviceProvider.GetService<RetryingDbContextOptions>();
+            if (retrying == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await new GuildManagementEngine(retrying, _playerRegistry).LeaveAsync(playerId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"GDPR purge for player {playerId}: leaving the guild failed ({ex.Message}); the membership row is deleted with the rest.");
+            }
         }
 
         private async Task<bool> PlayerExistsAsync(long playerId)
@@ -105,26 +134,36 @@ namespace FolkIdle.Server.Engine
                     return false;
                 }
 
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"VillageResidents\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"VillageInfrastructures\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM village_build_queue WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM village_layout WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM village_decoration WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                // Modul: the mentorship tables are dropped, so a purge no
-                // longer has rows to delete there. Kept as raw SQL against a
-                // table that may still exist in an old database would fail the
-                // purge outright, and a purge that throws is worse than one
-                // that has nothing to do.
+// Modul: F6. Rows found through the player's other rows go
+                // first, while the rows that find them still exist.
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM character_lineage_registry WHERE \"CharacterId\" IN (SELECT \"Id\" FROM characters WHERE \"PlayerId\" = {0})",
+                    new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM \"GuildTradeListings\" WHERE \"MarketOrderRecordId\" IN (SELECT \"Id\" FROM \"MarketOrderRecords\" WHERE \"SellerId\" = {0}) " +
+                    "OR \"MarketEquipmentInstanceId\" IN (SELECT \"Id\" FROM \"MarketEquipmentInstances\" WHERE \"PlayerId\" = {0})",
+                    new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"MarketOrderRecords\" WHERE \"SellerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerDeviceRegistrations\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                // Task 83: a Workshop commission in progress.
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerCraftingSlots\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                // Task 79: the gold ledger is per-player history.
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM gold_spend_daily WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                // 2026-11-20: the diamond ledger is per-player history too.
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM diamond_daily WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                // The quest line's latches and claims.
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM quest_line_claims WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+
+                // Every table whose rows are the player's own. The table names
+                // come from AccountErasurePlan, a constant list, never from
+                // input; the player id is a parameter.
+                foreach (string table in AccountErasurePlan.DeletedByPlayerId)
+                {
+                    string deleteSql = "DELETE FROM \"" + table + "\" WHERE \"PlayerId\" = {0}";
+                    await db.Database.ExecuteSqlRawAsync(deleteSql, new object[] { playerId }, timeout.Token);
+                }
+
+                // Rows that name the player beside someone else.
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"GuildMembers\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerRelationships\" WHERE \"PlayerId\" = {0} OR \"TargetPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM cosmetic_market_listings WHERE \"SellerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM chat_channel_messages WHERE \"SenderPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM conversation_messages WHERE \"LowPlayerId\" = {0} OR \"HighPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("UPDATE historical_market_archives SET \"BuyerId\" = 0 WHERE \"BuyerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("UPDATE historical_market_archives SET \"SellerId\" = 0 WHERE \"SellerId\" = {0}", new object[] { playerId }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"AccountAnalyticsLogs\" WHERE \"AccountId\" = {0}", new object[] { player.PlayerGuid }, timeout.Token);
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"AccountSecurityQuotas\" WHERE \"AccountId\" = {0}", new object[] { player.PlayerGuid }, timeout.Token);
 
                 // Modul: A PURGED ACCOUNT MUST NOT LEAVE A WORKING CREDENTIAL
                 // BEHIND, and a refresh token is one.
@@ -153,7 +192,8 @@ namespace FolkIdle.Server.Engine
                 // line - so no erasure request had ever completed. Found when
                 // the same sequence was run by hand to delete the smoke-test
                 // guests. ExecuteDeleteAsync asks EF for the table name.
-                await db.PasswordResetTokens.Where(t => t.PlayerId == playerId).ExecuteDeleteAsync(timeout.Token);
+                // F6: now one of AccountErasurePlan.DeletedByPlayerId, by the
+                // name the guard test checks against the live schema.
 
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerRecords\" WHERE \"Id\" = {0}", new object[] { playerId }, timeout.Token);
 
