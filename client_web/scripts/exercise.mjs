@@ -7791,7 +7791,17 @@ if (want('new-player')) {
       if (ev?.Event?.Phase === 1) {
         const close = fresh.getByTestId('event-intro-close');
         const shown = await close.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
-        record('a new account meets the live event after the guided minute, not over it', shown, shown ? '' : 'no introduction');
+        // Modul: WHY NOT, when not (2026-12-10). Failed once on the RC with
+        // "no introduction" while the daily window, which waits for the
+        // introduction, opened at once - so the client did not think one was
+        // pending. Either it had already been closed (the seen key is set:
+        // something earlier dismissed it, over the onboarding) or the event
+        // never reached the state the gate reads. The detail tells them apart.
+        const why = shown ? '' : await fresh.evaluate(() => {
+          const seen = Object.keys(localStorage).filter((k) => k.startsWith('folkidle.eventIntro.')).join(',') || 'none';
+          return `no introduction; seen keys: ${seen}`;
+        }).catch(() => 'no introduction');
+        record('a new account meets the live event after the guided minute, not over it', shown, why);
         if (shown) {
           await close.click();
           await fresh.waitForTimeout(400);
