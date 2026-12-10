@@ -45,7 +45,7 @@ export function quietFight(
   bestExists: boolean,
   isBest: boolean,
   larderEmpty: boolean,
-  tone: SafetyTone | null,
+  tone: SafetyTone | string | null,
 ): boolean {
   if (bestExists && !isBest) return true;
   return larderEmpty && tone !== null && tone !== 'safe';
