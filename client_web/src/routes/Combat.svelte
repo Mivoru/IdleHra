@@ -22,7 +22,7 @@
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, type HuntingEstimate } from '../lib/net/rest';
-  import { bestPick, estimateLine, killTimeText, quietFight, safety } from '../lib/ui/huntingEstimate';
+  import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -878,7 +878,7 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
-                <li class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)}>
+                <li class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(larderEmpty, verdict?.tone ?? null)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
                        One flex-wrapped line left the verdict ("you would die")
                        as an orphaned last token, and Fight was styled like the
@@ -1484,13 +1484,24 @@
     height: 2.75rem;
     padding-block: 0;
     width: 100%;
-    /* In Combat's ember, lit at the top (sections.ts / app.css). */
+    /* Modul: THE ACTION COLOUR, BRASS (sprint 1, visual audit B1). It
+       was Combat's ember on every row, so a "safe" monster offered its
+       fight in the danger colour. Red is now only li.risky-fight below. */
+    background-color: var(--action-primary-fill);
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--action-primary) 88%, #fff), var(--action-primary-fill) 45%, var(--action-primary-deep));
+    border-color: color-mix(in srgb, var(--action-primary) 70%, #fff);
+    color: var(--action-primary-ink);
+    font-weight: 700;
+  }
+
+  /* A fight the character would not hold (riskyFight): Combat's ember,
+     lit at the top, as every Fight used to be. */
+  .monsters li.risky-fight .fight:not(:disabled) {
     background-color: var(--sec-combat-deep);
     background-image: linear-gradient(180deg, color-mix(in srgb, var(--sec-combat) 88%, #fff), var(--sec-combat) 45%, var(--sec-combat-deep));
     border-color: color-mix(in srgb, var(--sec-combat) 70%, #fff);
     color: #fff4ef;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
-    font-weight: 700;
   }
 
   .fight:disabled {
@@ -1656,9 +1667,16 @@
   .monsters li.quiet-fight .fight:not(:disabled) {
     background: transparent;
     background-image: none;
+    border-color: color-mix(in srgb, var(--action-primary) 75%, transparent);
+    color: var(--action-primary);
+    text-shadow: none;
+  }
+
+  /* Quiet AND risky: the outline in the danger colour (proposal B's lethal
+     empty-larder row looks exactly as it did). */
+  .monsters li.quiet-fight.risky-fight .fight:not(:disabled) {
     border-color: color-mix(in srgb, var(--sec-combat) 75%, transparent);
     color: var(--sec-combat);
-    text-shadow: none;
   }
 
   @media (min-width: 64rem) {

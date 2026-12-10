@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HuntingEstimate } from '../src/lib/net/rest';
-import { bestPick, estimateLine, killTimeText, quietFight, safety } from '../src/lib/ui/huntingEstimate';
+import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../src/lib/ui/huntingEstimate';
 
 const base: HuntingEstimate = {
   MonsterId: 91,
@@ -78,5 +78,26 @@ describe('quietFight', () => {
     expect(quietFight(false, false, true, 'safe')).toBe(false);
     expect(quietFight(false, false, false, 'danger')).toBe(false);
     expect(quietFight(false, false, true, null)).toBe(false);
+  });
+});
+
+// Sprint 1 (2026-12-10, visual audit B1): red marks a risky fight, never a safe one.
+describe('riskyFight', () => {
+  it('never paints a safe fight, or one still loading, in the danger colour', () => {
+    expect(riskyFight(false, 'safe')).toBe(false);
+    expect(riskyFight(true, 'safe')).toBe(false);
+    expect(riskyFight(true, null)).toBe(false);
+  });
+  it('paints a fight the character would not survive', () => {
+    expect(riskyFight(false, 'danger')).toBe(true);
+    expect(riskyFight(true, 'danger')).toBe(true);
+  });
+  it('paints a food fight only while the larder is empty', () => {
+    expect(riskyFight(false, 'food')).toBe(false);
+    expect(riskyFight(true, 'food')).toBe(true);
+  });
+  it('reads the same tone the row chip shows', () => {
+    expect(riskyFight(false, safety({ ...base, SurvivesWithoutFood: true }).tone)).toBe(false);
+    expect(riskyFight(false, safety({ ...base, SurvivesWithoutFood: false, SurvivesWithFood: false }).tone)).toBe(true);
   });
 });

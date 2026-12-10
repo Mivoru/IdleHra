@@ -1168,6 +1168,11 @@
     <!-- Modul: the page's one main landmark, so a screen reader can jump past
          the header to the screen. display: contents keeps it out of the
          layout - every screen was styled as a direct child of this level. -->
+    <!-- Sprint 1 (visual audit N1): on a desktop the onboarding coach moves
+         in here, in the flow above the screen, so it never covers the
+         screen. Empty, it takes no room. -->
+    <div id="coach-dock" class="coach-dock"></div>
+
     <main class="screen-main">
     {#if screen === 'hub' && ActiveScreen}
       <ActiveScreen onNavigate={(next: ScreenKey) => goTo(next)} />
@@ -1253,6 +1258,13 @@
 <style>
   .screen-main {
     display: contents;
+  }
+
+  .coach-dock {
+    padding: 0 1rem;
+  }
+  .coach-dock:empty {
+    display: none;
   }
 
   /* Task 95: the family's name, then the tab you are on, above the tabs. */
