@@ -339,6 +339,8 @@ export function saveChestSettings(
 export interface EmailConsent {
   Consented: boolean;
   HasEmailAddress: boolean;
+  /** N4: a pure guest, offered "keep your game" in Settings. */
+  CanClaimGuest?: boolean;
 }
 
 export function fetchEmailConsent(): Promise<EmailConsent> {

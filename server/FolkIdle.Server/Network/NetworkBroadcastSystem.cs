@@ -3452,6 +3452,11 @@ namespace FolkIdle.Server.Network
             /// has none, and the toggle says so instead of pretending it works.
             /// </summary>
             public bool HasEmailAddress { get; set; }
+            /// <summary>
+            /// N4: a pure guest (no password, address or external identity),
+            /// so Settings offers "keep your game" (GuestClaimEngine.IsPureGuest).
+            /// </summary>
+            public bool CanClaimGuest { get; set; }
         }
 
         private sealed class OnboardingSeenResponse

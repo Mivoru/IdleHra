@@ -112,7 +112,8 @@ namespace FolkIdle.Server.Network
                 var response = new EmailConsentResponse
                 {
                     Consented = player.EmailNotificationsConsented,
-                    HasEmailAddress = !string.IsNullOrWhiteSpace(player.Email)
+                    HasEmailAddress = !string.IsNullOrWhiteSpace(player.Email),
+                    CanClaimGuest = GuestClaimEngine.IsPureGuest(player),
                 };
 
                 context.Response.StatusCode = 200;

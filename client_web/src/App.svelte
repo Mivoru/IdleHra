@@ -1,5 +1,7 @@
 <script lang="ts">
   import Login from './routes/Login.svelte';
+  import ClaimGuest from './lib/ui/ClaimGuestPage.svelte';
+  import { takeClaimTokenFromUrl } from './lib/net/guestClaim';
   import Modal from './lib/ui/Modal.svelte';
   import { storedToken, storedRefreshToken, refreshSession } from './lib/net/auth';
   import { resolveBackPress, watchHardwareBack, exitApp, isCloseOutcome, LAYER_Z, type BackOutcome } from './lib/net/backButton';
@@ -24,6 +26,11 @@
 
   // 49 screens are modal panels, not URLs, so this is a screen store rather
   // than a router - closer to the existing design and one dependency fewer.
+  // Modul: N4. A claim link opens this page before anything else, signed in
+  // or not. Read once, here: takeClaimTokenFromUrl also clears the fragment.
+  // After Confirm the server has revoked every session, so leaving the page
+  // re-reads the token store (now empty) and the sign-in screen follows.
+  let claimToken = $state<string | null>(takeClaimTokenFromUrl());
   let token = $state<string | null>(storedToken());
 
   // Modul: OPENING THE APP TOMORROW USED TO MEAN THE LOGIN FORM.
@@ -150,6 +157,10 @@
   // carries it to the first snapshot, and until Game has loaded it sits at the
   // first connecting step.
   $effect(() => {
+    if (claimToken !== null) {
+      bootDone();
+      return;
+    }
     if (gameAnswersBack) return;
     if (gameFailed) return;
     const stage = bootStage({ restoring, signedIn: token !== null, phase: 'idle', hasState: false });
@@ -164,7 +175,16 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-{#if token}
+{#if claimToken !== null}
+  <ClaimGuest
+    token={claimToken}
+    onDone={() => {
+      claimToken = null;
+      token = storedToken();
+      if (token) loadGame();
+    }}
+  />
+{:else if token}
   {#if Game}
     <Game {token} onToken={(next: string) => (token = next)} onSignedOut={() => (token = null)} />
   {:else if gameFailed}

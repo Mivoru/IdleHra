@@ -8309,6 +8309,132 @@ if (want('new-player')) {
 
 // --- icons actually loaded ---------------------------------------------------
 }
+if (want('guest-claim')) {
+// --- N4: a guest keeps their game (2026-12-10) --------------------------------
+//
+// Modul: A FRESH GUEST, CLAIMED END TO END. "Play now" provisions a guest in
+// its own browser context; Settings > Keep your game asks for the link; the
+// link's page shows what it would attach and binds NOTHING until Confirm; the
+// guest's open tab is signed out; the password then signs in to the SAME
+// account (the JWT's aid), and the guest-era token is refused. The link is
+// read from the development mail sender's console output, so the run needs
+// FOLKIDLE_E2E_SERVER_LOG (the server's stdout file). Without it the section
+// records a skip rather than pretend. The guest page's console is kept apart:
+// a 401 from the revoked session is the feature working.
+{
+  const logPath = process.env.FOLKIDLE_E2E_SERVER_LOG ?? '';
+  if (!logPath) {
+    record('guest claim (skipped: FOLKIDLE_E2E_SERVER_LOG is not set)', true);
+  } else {
+    const { readFileSync } = await import('node:fs');
+    const aidOf = (jwt) => {
+      try {
+        return JSON.parse(Buffer.from(String(jwt).split('.')[1], 'base64url').toString('utf8')).aid ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const authed = async (jwt, path) => {
+      const r = await fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${jwt}` } });
+      return { status: r.status, json: r.ok ? await r.json().catch(() => null) : null };
+    };
+
+    const context = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem('folkidle.eventIntro.samhain', '1');
+        localStorage.setItem('folkidle.eventIntro.yule', '1');
+        // The guided first steps cover the menu; the new-player section walks
+        // them. This one is about keeping the game, so it skips them.
+        localStorage.setItem('folkidle.tutorialDismissed', '1');
+      } catch {
+        // storage blocked: the step will meet the window and report it
+      }
+    });
+    const guestPage = await context.newPage();
+    guestPage.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+    await guestPage.goto(BASE, { waitUntil: 'networkidle' });
+    const notNowButton = guestPage.getByRole('button', { name: 'Not now', exact: true });
+    if ((await notNowButton.count()) > 0) await notNowButton.click();
+    await guestPage.getByRole('button', { name: 'Play now', exact: true }).click();
+    const inGame = await guestPage
+      .waitForFunction(() => document.querySelector('header [data-nav="combat"]') !== null, { timeout: 25000 })
+      .then(() => true)
+      .catch(() => false);
+    const guestJwt = await guestPage.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
+    const guestAid = aidOf(guestJwt);
+    const before = await authed(guestJwt, '/api/v1/player/email-consent');
+    record('a guest is told it can keep its game', inGame && before.json?.CanClaimGuest === true,
+      `in game ${inGame}, ${JSON.stringify(before.json)}`);
+
+    const stamp = Date.now();
+    const email = `claim${stamp}@folkidle.local`;
+    const password = 'FolkIdleClaim123!';
+    // A new account's first day opens the Daily reward window by itself.
+    const later = guestPage.getByRole('button', { name: 'Later', exact: true });
+    if (await later.waitFor({ timeout: 5000 }).then(() => true).catch(() => false)) await later.click();
+    await (await navButton(guestPage, 'Settings')).click();
+    await guestPage.waitForTimeout(1000);
+    if ((await later.count()) > 0) await later.click().catch(() => {});
+    const fold = guestPage.locator('[data-fold="keepGame"] .fold-toggle');
+    if ((await fold.getAttribute('aria-expanded').catch(() => null)) !== 'true') await fold.click().catch(() => {});
+    const formShown = await guestPage.getByTestId('guest-claim-email').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+    if (!formShown) await guestPage.screenshot({ path: process.env.FOLKIDLE_E2E_SHOT_DIR ? `${process.env.FOLKIDLE_E2E_SHOT_DIR}/guest-claim-settings.png` : 'guest-claim-settings.png' }).catch(() => {});
+    record('Settings shows a guest "Keep your game"', formShown);
+    await guestPage.getByTestId('guest-claim-email').fill(email, { timeout: 5000 });
+    await guestPage.getByTestId('guest-claim-username').fill(`claim${stamp % 1_000_000}`);
+    await guestPage.getByTestId('guest-claim-password').fill(password);
+    await guestPage.getByTestId('guest-claim-submit').click();
+    const sent = await guestPage.getByTestId('guest-claim-sent').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+
+    let claimToken = null;
+    for (let i = 0; i < 20 && !claimToken; i++) {
+      const log = readFileSync(logPath, 'utf8');
+      const mails = [...log.matchAll(new RegExp(`to:\\s+${email.replace(/[.]/g, '\\.')}[\\s\\S]*?#claim=([A-Za-z0-9_-]+)`, 'g'))];
+      claimToken = mails.length > 0 ? mails[mails.length - 1][1] : null;
+      if (!claimToken) await guestPage.waitForTimeout(500);
+    }
+    record('Settings > Keep your game mails a claim link', sent && Boolean(claimToken), sent ? (claimToken ? 'link found in the mail' : 'no mail in the server log') : 'no "check your mail" state');
+
+    if (claimToken) {
+      const claimPage = await context.newPage();
+      await claimPage.goto(`${BASE}#claim=${claimToken}`, { waitUntil: 'networkidle' });
+      const ready = await claimPage.locator('[data-testid="claim-page"][data-phase="ready"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record('the claim link opens a page that asks before it attaches anything',
+        ready && !claimPage.url().includes('claim='),
+        `ready ${ready}, address bar ${claimPage.url().includes('claim=') ? 'still holds the token' : 'clean'}`);
+      const stillGuest = await authed(guestJwt, '/api/v1/player/email-consent');
+      record('opening the link changed nothing', stillGuest.status === 200 && stillGuest.json?.CanClaimGuest === true, `HTTP ${stillGuest.status}`);
+
+      await claimPage.getByTestId('claim-confirm').click();
+      const done = await claimPage.getByTestId('claim-done').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record('Confirm attaches the address', done, done ? email : await claimPage.locator('[data-testid="claim-page"]').innerText().catch(() => ''));
+
+      const oldTabSignedOut = await guestPage
+        .waitForFunction(() => document.querySelector('header [data-nav="combat"]') === null, { timeout: 20000 })
+        .then(() => true)
+        .catch(() => false);
+      record('the guest tab leaves the game after the claim', oldTabSignedOut);
+
+      const oldToken = await authed(guestJwt, '/api/v1/player/email-consent');
+      record('the guest-era token is refused', oldToken.status === 401, `HTTP ${oldToken.status}`);
+
+      const login = await fetch(`${API_BASE}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const session = login.ok ? await login.json() : null;
+      record('the new password signs in to the same account', aidOf(session?.Token) === guestAid && guestAid !== null,
+        `HTTP ${login.status}, same account ${aidOf(session?.Token) === guestAid}`);
+      const after = session ? await authed(session.Token, '/api/v1/player/email-consent') : null;
+      record('and that account is no longer a guest', after?.json?.HasEmailAddress === true && after?.json?.CanClaimGuest === false,
+        JSON.stringify(after?.json ?? null));
+    }
+    await context.close();
+  }
+}
+}
 {
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0).length,

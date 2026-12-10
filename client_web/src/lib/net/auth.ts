@@ -114,6 +114,21 @@ export function deviceId(): string {
   return id;
 }
 
+/**
+ * Forgets this browser's device id. N4: a completed guest claim unbinds the
+ * id on the server, and keeping it here would let "Play as guest" provision a
+ * new, empty guest on it by accident.
+ */
+export function forgetDeviceId(): void {
+  localStorage.removeItem(DEVICE_KEY);
+}
+
+/** Forgets every credential this browser holds: the JWT and the refresh token. */
+export function clearSession(): void {
+  clearToken();
+  clearRefreshToken();
+}
+
 async function postJson(path: string, body: unknown): Promise<Response> {
   return fetch(api(path), {
     method: 'POST',
