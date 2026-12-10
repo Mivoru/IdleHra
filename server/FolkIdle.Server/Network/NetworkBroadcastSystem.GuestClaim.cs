@@ -1,0 +1,239 @@
+using System;
+using System.Net;
+using System.Text.Json;
+using System.Threading.Tasks;
+using FolkIdle.Server.Engine;
+using FolkIdle.Server.Models;
+using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
+
+namespace FolkIdle.Server.Network
+{
+    // Modul: N4, the guest claim (docs/design/GUEST_ACCOUNT_CLAIM_SECURITY_REVIEW_2026_12.md).
+    // Three POST routes and NO GET route: a mail scanner, a link preview or a
+    // browser prefetch issues GETs, and none of them may complete a claim
+    // (design 4.4a). All three are in the auth IP budget (RouteCoreAsync).
+    // None of them logs a request body or a token.
+    public partial class NetworkBroadcastSystem
+    {
+        internal const string GuestClaimStartPath = "/api/v1/auth/claim-guest";
+        internal const string GuestClaimPreviewPath = "/api/v1/auth/claim-guest/preview";
+        internal const string GuestClaimConfirmPath = "/api/v1/auth/claim-guest/confirm";
+
+        internal static string GuestClaimAddressCapKey(string normalizedEmail)
+            => "guestclaim:addr:" + PasswordResetEngine.HashToken(normalizedEmail);
+
+        /// <summary>
+        /// POST claim-guest {email, username, password}, from the signed-in
+        /// guest. Answers 202 "check your mail" whether or not the address
+        /// already has an account (design 4.5).
+        /// </summary>
+        private async Task HandleGuestClaimStart(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId == 0L)
+                {
+                    context.Response.StatusCode = 401;
+                    context.Response.Close();
+                    return;
+                }
+
+                // Modul: NO MAIL, NO CLAIM. With the disabled sender the start
+                // says so rather than promise a mail nothing sends (design 4.3).
+                var sender = _serviceProvider.GetService<IEmailSender>();
+                if (sender is null or DisabledEmailSender)
+                {
+                    await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
+                    return;
+                }
+
+                string email = string.Empty, username = string.Empty, password = string.Empty;
+                try
+                {
+                    using var document = JsonDocument.Parse(await ReadBodyAsync(context));
+                    if (document.RootElement.TryGetProperty("email", out var e)) email = e.GetString() ?? string.Empty;
+                    if (document.RootElement.TryGetProperty("username", out var u)) username = u.GetString() ?? string.Empty;
+                    if (document.RootElement.TryGetProperty("password", out var p)) password = p.GetString() ?? string.Empty;
+                }
+                catch (JsonException)
+                {
+                    context.Response.StatusCode = 400;
+                    context.Response.Close();
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                long nowEpoch = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var start = await GuestClaimEngine.PrepareStartAsync(db, playerId, email, username, password, nowEpoch);
+
+                switch (start.Outcome)
+                {
+                    case GuestClaimStartOutcome.NotAGuest:
+                        await WriteGuestClaimAnswerAsync(context, 403, new { Reason = "NotAGuest" });
+                        return;
+                    case GuestClaimStartOutcome.UsernameInUse:
+                        await WriteGuestClaimAnswerAsync(context, 409, new { Reason = "UsernameInUse" });
+                        return;
+                    case GuestClaimStartOutcome.AccountCapReached:
+                        context.Response.Headers["Retry-After"] = start.RetryAfterSeconds.ToString();
+                        await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
+                        return;
+                    case GuestClaimStartOutcome.InvalidEmail:
+                    case GuestClaimStartOutcome.InvalidUsername:
+                    case GuestClaimStartOutcome.InvalidPassword:
+                        await WriteGuestClaimAnswerAsync(context, 400, new { Reason = start.Outcome.ToString() });
+                        return;
+                }
+
+                // Modul: PER-ADDRESS CAP, across accounts (design 4.8), in
+                // Redis with a one-hour life. It FAILS CLOSED: without Redis
+                // nothing is sent, because an open failure would let anybody
+                // mail a stranger without limit.
+                var redis = _serviceProvider.GetService<IConnectionMultiplexer>();
+                if (redis == null || !redis.IsConnected)
+                {
+                    await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
+                    return;
+                }
+                var redisDb = redis.GetDatabase();
+                string capKey = GuestClaimAddressCapKey(start.EmailNormalized);
+                long sentToAddress;
+                try
+                {
+                    sentToAddress = await redisDb.StringIncrementAsync(capKey);
+                    if (sentToAddress == 1) await redisDb.KeyExpireAsync(capKey, TimeSpan.FromSeconds(GuestClaimEngine.CapWindowSeconds));
+                }
+                catch (RedisException)
+                {
+                    await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
+                    return;
+                }
+                if (sentToAddress > GuestClaimEngine.MailsPerAddressPerHour)
+                {
+                    context.Response.Headers["Retry-After"] = GuestClaimEngine.CapWindowSeconds.ToString();
+                    await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
+                    return;
+                }
+
+                bool sent;
+                if (start.Outcome == GuestClaimStartOutcome.LinkMailed)
+                {
+                    // THE TOKEN TRAVELS IN THE FRAGMENT, like the reset link:
+                    // a browser never sends it, so it is in no access log and
+                    // no Referer header (design 4.4b).
+                    string claimUrl = ResolveClientOrigin(context.Request) + "/#claim=" + start.Token;
+                    sent = await sender.SendAsync(start.EmailNormalized, "Keep your FolkIdle guest game", GuestClaimEngine.BuildLinkMailBody(claimUrl));
+                }
+                else
+                {
+                    sent = await sender.SendAsync(start.EmailNormalized, "About your FolkIdle guest game", GuestClaimEngine.BuildAddressTakenMailBody());
+                }
+
+                if (!sent)
+                {
+                    // Nothing saved, the address counter given back: a mail
+                    // that never left must not spend either cap.
+                    try { await redisDb.StringDecrementAsync(capKey); } catch (RedisException) { }
+                    await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
+                    return;
+                }
+
+                await db.SaveChangesAsync();
+                await GuestClaimEngine.SweepAsync(db, nowEpoch);
+                await WriteGuestClaimAnswerAsync(context, 202, new { EmailDelivery = true });
+            }
+            catch (Exception ex)
+            {
+                // The type only: a message could carry the address.
+                Console.WriteLine("Guest claim start error: " + ex.GetType().Name);
+                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// POST claim-guest/preview {token}: what the /claim page shows before
+        /// Confirm. Changes nothing; 410 when the link is not live.
+        /// </summary>
+        private async Task HandleGuestClaimPreview(HttpListenerContext context)
+        {
+            try
+            {
+                string token = await ReadGuestClaimTokenAsync(context);
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var preview = await GuestClaimEngine.PreviewAsync(db, token, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                if (preview == null)
+                {
+                    await WriteGuestClaimAnswerAsync(context, 410, new { Reason = "LinkInvalidOrExpired" });
+                    return;
+                }
+
+                await WriteGuestClaimAnswerAsync(context, 200, new { Email = preview.Value.MaskedEmail, Username = preview.Value.Username });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Guest claim preview error: " + ex.GetType().Name);
+                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// POST claim-guest/confirm {token}: binds the claim. Sent only by the
+        /// /claim page's Confirm button. Issues no session (owner decision 2).
+        /// </summary>
+        private async Task HandleGuestClaimConfirm(HttpListenerContext context)
+        {
+            try
+            {
+                string token = await ReadGuestClaimTokenAsync(context);
+                var authOptions = _serviceProvider.GetRequiredService<RetryingDbContextOptions>();
+                var result = await GuestClaimEngine.ConfirmAsync(authOptions, token, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+                if (result.Outcome == GuestClaimConfirmOutcome.Success)
+                {
+                    // Modul: AFTER THE COMMIT, THE CACHE. The nonce is in the
+                    // database, but every handshake and REST call reads the
+                    // in-memory cache; without this every pre-claim token stays
+                    // valid until a restart, and the open socket keeps playing.
+                    await EvictAccountSessionAsync(result.AccountId, result.NewNonce);
+                    Console.WriteLine($"Guest claim completed for player {result.PlayerId}.");
+                    await WriteGuestClaimAnswerAsync(context, 200, new { Email = result.Email });
+                    return;
+                }
+
+                int status = result.Outcome == GuestClaimConfirmOutcome.LinkInvalidOrExpired ? 410 : 409;
+                await WriteGuestClaimAnswerAsync(context, status, new { Reason = result.Outcome.ToString() });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Guest claim confirm error: " + ex.GetType().Name);
+                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+            }
+        }
+
+        private async Task<string> ReadGuestClaimTokenAsync(HttpListenerContext context)
+        {
+            if (!context.Request.HasEntityBody) return string.Empty;
+            try
+            {
+                using var document = JsonDocument.Parse(await ReadBodyAsync(context));
+                return document.RootElement.TryGetProperty("token", out var t) ? (t.GetString() ?? string.Empty) : string.Empty;
+            }
+            catch (JsonException)
+            {
+                return string.Empty;
+            }
+        }
+
+        private static async Task WriteGuestClaimAnswerAsync(HttpListenerContext context, int status, object body)
+        {
+            context.Response.StatusCode = status;
+            context.Response.ContentType = "application/json";
+            await JsonSerializer.SerializeAsync(context.Response.OutputStream, body);
+            context.Response.Close();
+        }
+    }
+}

@@ -37,6 +37,8 @@ namespace FolkIdle.Server.Engine
             "diamond_daily",
             "quest_line_claims",
             "password_reset_tokens",
+            // N4: a pending guest claim holds an address and a password hash.
+            "guest_account_claims",
 
             // F6: the ones it never reached.
             "CommodityRecords",

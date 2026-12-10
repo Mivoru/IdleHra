@@ -998,6 +998,54 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("great_works_progress");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.GuestAccountClaim", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CreatedEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EmailNormalized")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<long>("ExpiresAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("MailsSentInWindow")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("WindowStartedEpoch")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasFilter("\"TokenHash\" <> ''");
+
+                    b.ToTable("guest_account_claims");
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.GuildActiveBuff", b =>
                 {
                     b.Property<long>("Id")

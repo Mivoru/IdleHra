@@ -1578,6 +1578,11 @@ namespace FolkIdle.Server.Network
                 // guess against a token.
                 || requestPath == "/api/v1/auth/request-password-reset"
                 || requestPath == "/api/v1/auth/reset-password"
+                // Modul: N4. The start mails a stranger's address and hashes a
+                // password; preview and confirm are guesses against a token.
+                || requestPath == GuestClaimStartPath
+                || requestPath == GuestClaimPreviewPath
+                || requestPath == GuestClaimConfirmPath
                 || requestPath == "/api/v1/auth/refresh"
                 // Modul: Task 10's step-up gate made this endpoint
                 // verify a password too (HandleBillingVerify, for a
@@ -1637,6 +1642,14 @@ namespace FolkIdle.Server.Network
             {
                 await HandleResetPassword(context);
                 return;
+            }
+
+            // Modul: N4 guest claim - POST only, see NetworkBroadcastSystem.GuestClaim.cs.
+            if (context.Request.HttpMethod == "POST")
+            {
+                if (requestPath == GuestClaimStartPath) { await HandleGuestClaimStart(context); return; }
+                if (requestPath == GuestClaimPreviewPath) { await HandleGuestClaimPreview(context); return; }
+                if (requestPath == GuestClaimConfirmPath) { await HandleGuestClaimConfirm(context); return; }
             }
 
             // Modul: EXCHANGING A REFRESH TOKEN FOR A JWT, AND WHY IT

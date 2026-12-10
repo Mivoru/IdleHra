@@ -88,17 +88,31 @@ namespace FolkIdle.Server.Engine
             _fromAddress = fromAddress;
         }
 
+        /// <summary>
+        /// The request body. TEXT ONLY, and that is load-bearing.
+        /// </summary>
+        /// <remarks>
+        /// Modul: N4, design 4.4b. Resend's click tracking (a per-domain
+        /// setting) rewrites the links of the HTML part through its own
+        /// domain; a rewritten claim or reset link would hand the provider the
+        /// token. A text-only mail has no HTML part to rewrite and no open
+        /// pixel. GuestClaimTests asserts there is no "html" key here, so
+        /// adding one is a decision, not an accident.
+        /// </remarks>
+        internal static string BuildPayloadJson(string fromAddress, string toAddress, string subject, string body)
+            => System.Text.Json.JsonSerializer.Serialize(new
+            {
+                from = fromAddress,
+                to = new[] { toAddress },
+                subject,
+                text = body,
+            });
+
         public async Task<bool> SendAsync(string toAddress, string subject, string body)
         {
             try
             {
-                var payload = new
-                {
-                    from = _fromAddress,
-                    to = new[] { toAddress },
-                    subject,
-                    text = body,
-                };
+                string payload = BuildPayloadJson(_fromAddress, toAddress, subject, body);
 
                 using var client = _httpClientFactory.CreateClient();
                 client.Timeout = TimeSpan.FromSeconds(10);
@@ -106,7 +120,7 @@ namespace FolkIdle.Server.Engine
                 using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
                 request.Content = new StringContent(
-                    System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                    payload, Encoding.UTF8, "application/json");
 
                 using var response = await client.SendAsync(request);
                 if (!response.IsSuccessStatusCode)

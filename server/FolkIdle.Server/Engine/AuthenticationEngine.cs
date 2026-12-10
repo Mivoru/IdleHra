@@ -950,7 +950,7 @@ namespace FolkIdle.Server.Engine
             return (EmailLoginOutcome.Success, player.Id, player.PlayerGuid);
         }
 
-        private static string NormalizeEmail(string? email)
+        internal static string NormalizeEmail(string? email)
         {
             return (email ?? string.Empty).Trim().ToLowerInvariant();
         }
@@ -960,7 +960,7 @@ namespace FolkIdle.Server.Engine
         // shape-checking to reject obvious garbage before it reaches the
         // database: exactly one '@', not at either end, at least one '.'
         // somewhere after it.
-        private static bool IsValidEmailFormat(string normalizedEmail)
+        internal static bool IsValidEmailFormat(string normalizedEmail)
         {
             if (string.IsNullOrEmpty(normalizedEmail) || normalizedEmail.Length > 254)
             {

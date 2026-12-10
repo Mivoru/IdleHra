@@ -14,6 +14,7 @@ namespace FolkIdle.Server.Models
         public DbSet<EquipmentInstance> EquipmentInstances { get; set; }
         public DbSet<MailboxInstance> MailboxInstances { get; set; }
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+        public DbSet<GuestAccountClaim> GuestAccountClaims { get; set; }
         public DbSet<MarketOrderRecord> MarketOrderRecords { get; set; }
         public DbSet<HistoricalMarketArchive> HistoricalMarketArchives { get; set; }
         public DbSet<GuildRecord> GuildRecords { get; set; }
@@ -438,6 +439,14 @@ namespace FolkIdle.Server.Models
             modelBuilder.Entity<PasswordResetToken>()
                 .HasIndex(t => t.TokenHash)
                 .IsUnique();
+
+            // Modul: N4 guest claim. The token hash is the confirm's only
+            // lookup key and must be unique; rows whose mail carried no link
+            // hold an empty hash, so the index skips them.
+            modelBuilder.Entity<GuestAccountClaim>()
+                .HasIndex(c => c.TokenHash)
+                .IsUnique()
+                .HasFilter("\"TokenHash\" <> ''");
 
             modelBuilder.Entity<MonsterCodexEntry>()
                 .HasKey(m => new { m.PlayerId, m.MonsterId });
