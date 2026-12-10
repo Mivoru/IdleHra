@@ -44,6 +44,7 @@ it to reload.
 | New players (phase 2, B) | Fight is drawn quiet while the larder is empty and the fight is lethal | None (client only) |
 | Sessions (phase 2, F18) | Login generation in Redis (`lock:player:{id}:gen`, no expiry, one small key per player who logs in); eviction notice gains a third field; a superseded tab stays down with "Play here" | None in Postgres. A new Redis key; an old pod's two-part notice is still understood |
 | Server dependency (phase 2, F12) | `Microsoft.Extensions.Caching.Memory` pinned 8.0.1 | None |
+| Server dependency (phase 2, F12) | `System.Text.Json` pinned 10.0.16 (CVE-2026-128145); a local image build was checked to contain it | None |
 | Dev fixture (phase 2, F9) | `--seed-dev` records a boss clear and founds a guild | Dev databases only; production never runs `--seed-dev` |
 | Docs and tests | Audit documents, build harness, regression tests | None |
 
@@ -116,6 +117,13 @@ Tick every line; stop at the first one that fails.
     connected players see a reconnect.
 
 ---
+
+**Base image.** A local image built on 2026-12-10 from a cached
+`aspnet:8.0` ran .NET 8.0.33, but the last .NET 8 release is 8.0.34
+(F20). Build the release image with a fresh pull of the base images
+(`docker compose build --pull app`, or the CI equivalent), then check with
+`docker compose exec app dotnet --list-runtimes`. .NET 8 gets no further
+patches after 8.0.34.
 
 ## 4. Deployment sequence
 
