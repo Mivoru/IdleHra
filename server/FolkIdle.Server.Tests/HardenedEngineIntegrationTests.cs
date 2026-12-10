@@ -3960,6 +3960,15 @@ namespace FolkIdle.Server.Tests
                     .SingleAsync();
                 Assert.Equal(StarterEquipmentGrant.StarterFishCount, fish);
 
+                // Proposal D2 (2026-12-10): the first character starts with
+                // the "fish when the larder runs dry" order, the second none.
+                var orders = await verifyDb.CharacterRecords.AsNoTracking()
+                    .Where(c => c.PlayerId == playerId)
+                    .Select(c => c.AutomationRules)
+                    .ToListAsync();
+                Assert.Single(orders, o => o == StarterEquipmentGrant.StarterOrders());
+                Assert.Single(orders, o => o == 0L);
+
                 // What replaced it: the three tools gathering actually needs.
                 // An account owning none of them could not usefully work any of
                 // the three professions the game opens on.

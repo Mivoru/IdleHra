@@ -30,6 +30,27 @@ export function safety(e: HuntingEstimate): { tone: SafetyTone; text: string } {
   return { tone: 'danger', text: 'you would die' };
 }
 
+/**
+ * Whether a monster row's Fight button is drawn quiet (outlined) instead of
+ * filled.
+ *
+ * Modul: PROPOSAL B, OWNER DECISION PENDING (release sprint 2026-12-10, audit
+ * item D1). Quiet already meant "not the recommended fight". It now also means
+ * "a fight this character would not hold with the larder empty": a level-1
+ * player who skipped the tutorial saw a filled Fight beside "you would die"
+ * and died in eighteen seconds. Advice, not a gate - the button still works,
+ * and the larder warning's "Stock the larder" becomes the filled action.
+ */
+export function quietFight(
+  bestExists: boolean,
+  isBest: boolean,
+  larderEmpty: boolean,
+  tone: SafetyTone | string | null,
+): boolean {
+  if (bestExists && !isBest) return true;
+  return larderEmpty && tone !== null && tone !== 'safe';
+}
+
 /** The whole line, for a title attribute and for tests. */
 export function estimateLine(e: HuntingEstimate): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';

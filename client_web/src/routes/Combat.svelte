@@ -22,7 +22,7 @@
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, type HuntingEstimate } from '../lib/net/rest';
-  import { bestPick, estimateLine, killTimeText, safety } from '../lib/ui/huntingEstimate';
+  import { bestPick, estimateLine, killTimeText, quietFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -789,7 +789,7 @@
       {#if larderEmpty}
         <div class="larder-warning" role="note">
           <p>Your larder is empty. Without food a fight is usually lost.</p>
-          <button onclick={() => requestScreen('larder')}>Stock the larder</button>
+          <button class="primary" data-testid="larder-warning-stock" onclick={() => requestScreen('larder')}>Stock the larder</button>
         </div>
       {/if}
       {#if registry}
@@ -878,7 +878,7 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
-                <li class:selected={open} class:best class:quiet-fight={bestMonster !== null && !best}>
+                <li class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
                        One flex-wrapped line left the verdict ("you would die")
                        as an orphaned last token, and Fight was styled like the

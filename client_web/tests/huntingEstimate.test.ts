@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HuntingEstimate } from '../src/lib/net/rest';
-import { bestPick, estimateLine, killTimeText, safety } from '../src/lib/ui/huntingEstimate';
+import { bestPick, estimateLine, killTimeText, quietFight, safety } from '../src/lib/ui/huntingEstimate';
 
 const base: HuntingEstimate = {
   MonsterId: 91,
@@ -59,5 +59,24 @@ describe('huntingEstimate', () => {
     ];
     expect(bestPick(rows, () => true, false)).toBe(91);
     expect(bestPick(rows, () => true, true)).toBe(92);
+  });
+});
+
+// Proposal B (release sprint 2026-12-10, audit D1): with the larder empty, a
+// fight the character would not hold is never the filled button.
+describe('quietFight', () => {
+  it('keeps the old rule: a recommended fight exists and this is not it', () => {
+    expect(quietFight(true, false, false, 'safe')).toBe(true);
+    expect(quietFight(true, true, false, 'safe')).toBe(false);
+  });
+  it('quiets a lethal or food-dependent fight while the larder is empty', () => {
+    expect(quietFight(false, false, true, 'danger')).toBe(true);
+    expect(quietFight(false, false, true, 'food')).toBe(true);
+    expect(quietFight(true, true, true, 'danger')).toBe(true);
+  });
+  it('leaves a safe fight, a stocked larder, or a row without an estimate alone', () => {
+    expect(quietFight(false, false, true, 'safe')).toBe(false);
+    expect(quietFight(false, false, false, 'danger')).toBe(false);
+    expect(quietFight(false, false, true, null)).toBe(false);
   });
 });
