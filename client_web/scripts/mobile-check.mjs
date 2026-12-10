@@ -7,9 +7,8 @@
 // 360px is the common Android logical width; 320 is the narrowest phone still
 // worth supporting.
 import { chromium } from 'playwright';
-import { navButton } from './screens.mjs';
+import { navButton, signIn } from './screens.mjs';
 
-const BASE = process.env.FOLKIDLE_E2E_BASE ?? 'http://localhost:5173/';
 const WIDTHS = [320, 360, 414];
 const SCREENS = [
   'Character', 'Chest', 'Combat', 'Gathering', 'Forge', 'Market',
@@ -23,35 +22,14 @@ const browser = await chromium.launch();
 
 for (const width of WIDTHS) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, deviceScaleFactor: 2 });
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  // The once-per-browser Android popup covers the login buttons on a fresh page.
-  await page.getByRole('button', { name: 'Play now', exact: true }).waitFor();
-  const notNow = page.getByRole('button', { name: 'Not now', exact: true });
-  if ((await notNow.count()) > 0) await notNow.click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.locator('input[type="email"]').fill('dev@folkidle.local');
-  await page.locator('input[type="password"]').fill('FolkIdleDev123!');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).last().click();
-  // Modul: NOT 'text=Combat' - that is a nav entry, and on these widths the
-  // nav is folded into the tab bar and the More sheet, so it is not visible.
-  // Signed-in is signed-in regardless of what the nav is doing.
-  await page.waitForSelector('header button.navtoggle', { timeout: 20000 });
-  await page.waitForTimeout(2500);
-
-  // Modul: the offline summary is a modal whose backdrop swallows every click,
-  // and it ARRIVES LATE - built from the first state packet. Sampled once
-  // instead of polled, it is missed, and the miss surfaces thirty seconds later
-  // as an unrelated button "not receiving pointer events". exercise.mjs learned
-  // this the same way.
-  const deadline = Date.now() + 6000;
-  while (Date.now() < deadline) {
-    const cont = page.getByRole('button', { name: 'Continue', exact: true });
-    if ((await cont.count()) > 0) {
-      await cont.first().click();
-      break;
-    }
-    await page.waitForTimeout(250);
-  }
+  // Modul: THE SHARED SIGN-IN, which closes what a signed-in screen opens
+  // over itself (F17, release sprint 2026-12-10). This file signed in by hand
+  // and closed only the offline summary, so while the Yule event ran its
+  // one-time introduction stayed up, its scrim took the first Menu click and
+  // the whole run timed out - on main as much as anywhere. screens.mjs's
+  // signIn also closes the introduction, What's new, the big-chest prompt
+  // and the login week, and is where the next such window gets added.
+  await signIn(page);
 
   for (let i = await page.locator('.toast button').count(); i > 0; i--) {
     await page.locator('.toast button').first().click().catch(() => {});
@@ -70,9 +48,23 @@ for (const width of WIDTHS) {
     const worst = await page.evaluate((vw) => {
       let worstOverflow = 0;
       let worstDescription = '';
+      // Modul: A STRIP THAT SCROLLS SIDEWAYS IS NOT OVERFLOWING (F17 follow-up,
+      // 2026-12-10). Progress's tab row is `overflow-x: auto`, so its last tab
+      // sits past a 320px edge and is one swipe away - the page itself does
+      // not move sideways. This counted that tab as the page overflowing. A
+      // box inside a scroller that the player can scroll is reachable; a box
+      // inside `overflow-x: hidden` is the cut-off this file exists for, and
+      // still counts.
+      const insideSideScroller = (el) => {
+        for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+          if (/(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
+        }
+        return false;
+      };
       for (const element of document.querySelectorAll('body *')) {
         const box = element.getBoundingClientRect();
         if (box.width === 0) continue;
+        if (box.right - vw > 2 && insideSideScroller(element)) continue;
         const overflow = Math.round(box.right - vw);
         if (overflow > worstOverflow) {
           worstOverflow = overflow;
@@ -99,8 +91,16 @@ for (const width of WIDTHS) {
             // taller than the lines it was written with is wrapping by
             // accident.
             const authoredLines = (el.textContent ?? '').trim().split(String.fromCharCode(10)).length;
-            const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 1;
-            return el.getBoundingClientRect().height > lineHeight * authoredLines + 2;
+            const style = getComputedStyle(el);
+            const lineHeight = parseFloat(style.lineHeight) || 1;
+            // Modul: the TEXT's height, not the ribbon's. Since task 109 the
+            // label is a ribbon with padding and a border, which made every
+            // plate "wrap" by 3-4px at every width while one line of text
+            // sat inside it (F17 follow-up, 2026-12-10).
+            // An inline box has no clientHeight; fall back to its drawn box.
+            const outer = el.clientHeight || el.getBoundingClientRect().height;
+            const content = outer - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0);
+            return content > lineHeight * authoredLines + 2;
           })
           .map((el) => (el.textContent ?? '').trim()),
       );
