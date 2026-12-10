@@ -226,6 +226,22 @@ namespace FolkIdle.Server.Network
         /// </summary>
         public volatile bool IsWedged;
 
+        /// <summary>
+        /// This login's place in the player's sequence of logins (Redis INCR,
+        /// see RedisPlayerSessionLock.ForceAcquireAndEvictAsync); 0 when Redis
+        /// could not be asked. An eviction notice from an older login than
+        /// this one is late, and must not evict it.
+        /// </summary>
+        public long Generation { get; internal set; }
+
+        // Modul: F18. Every session that was registered (and so had its
+        // Login queued) queues exactly one Logout, whichever path retires it
+        // first - a newer login, a kick, a flood abort or its own receive
+        // loop ending. See NetworkBroadcastSystem.RetireSessionLocked.
+        private int _logoutClaimed;
+
+        internal bool TryClaimLogout() => Interlocked.Exchange(ref _logoutClaimed, 1) == 0;
+
         private readonly struct OutboundFrame
         {
             public readonly byte[] Buffer;
@@ -647,6 +663,59 @@ namespace FolkIdle.Server.Network
         private readonly HttpListener _httpListener;
         private readonly ConcurrentDictionary<long, WebSocketSession> _connectedClients = new();
 
+        // Modul: ONE PLAYER'S SESSIONS CHANGE HANDS UNDER ONE GATE (F18,
+        // release sprint 2026-12-10). Replacing a player's session and
+        // queueing the commands that go with it - the old session's Logout,
+        // the new one's Login - happen together under this gate, so the
+        // simulation always reads Logout(old) before Login(new). Before it,
+        // a superseded session's receive loop ended AFTER the new login had
+        // registered: its cleanup removed the dictionary entry by player id
+        // (the NEW session's) and queued a Logout behind the new Login, and
+        // the simulation dropped the player the new socket was waiting for.
+        // The client saw no state, reconnected, and its own late cleanup did
+        // it again - 194 reconnects for one bot in the 2026-12-09 week run.
+        // Nothing awaits inside the gate.
+        private readonly object[] _sessionGates = CreateSessionGates();
+
+        private static object[] CreateSessionGates()
+        {
+            var gates = new object[64];
+            for (int i = 0; i < gates.Length; i++)
+            {
+                gates[i] = new object();
+            }
+
+            return gates;
+        }
+
+        private object SessionGate(long playerId) => _sessionGates[(int)((ulong)playerId % (ulong)_sessionGates.Length)];
+
+        // Removes this exact session (never a newer one under the same
+        // player id) and queues its Logout if nothing has yet. The caller
+        // holds SessionGate(playerId).
+        private bool RetireSessionLocked(long playerId, WebSocketSession session)
+        {
+            bool removed = _connectedClients.TryRemove(new KeyValuePair<long, WebSocketSession>(playerId, session));
+            if (session.TryClaimLogout())
+            {
+                CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
+            }
+
+            return removed;
+        }
+
+        private bool RetireSession(long playerId, WebSocketSession session)
+        {
+            lock (SessionGate(playerId))
+            {
+                return RetireSessionLocked(playerId, session);
+            }
+        }
+
+        // Test seam: which session this pod holds for a player, if any.
+        internal WebSocketSession? PeekSession(long playerId)
+            => _connectedClients.TryGetValue(playerId, out var session) ? session : null;
+
         private bool _isRunning;
 
         public ref long GetThrottledCounter() => ref _throttledCounter;
@@ -1016,25 +1085,34 @@ namespace FolkIdle.Server.Network
 
         private void HandleSessionEvictionMessage(RedisChannel channel, RedisValue message)
         {
-            string payload = message.ToString();
-            int separatorIndex = payload.IndexOf(':');
-            if (separatorIndex <= 0)
+            HandleSessionEvictionNotice(message.ToString());
+        }
+
+        // Modul: F18. A notice evicts only a session OLDER than the login
+        // that sent it. Pub/Sub gives no promise that a notice arrives before
+        // the next login registers; one that arrives after it used to evict
+        // the session that login had just made. A notice without a
+        // generation (an older build's) keeps the old token-only rule.
+        internal void HandleSessionEvictionNotice(string payload)
+        {
+            if (!RedisPlayerSessionLock.TryParseEvictionNotice(payload, out long playerId, out string newToken, out long generation))
             {
                 return;
             }
 
-            if (!long.TryParse(payload.AsSpan(0, separatorIndex), out long playerId))
+            if (!_connectedClients.TryGetValue(playerId, out var session) || session.RedisLockToken == newToken)
             {
                 return;
             }
 
-            string newToken = payload.Substring(separatorIndex + 1);
-
-            if (_connectedClients.TryGetValue(playerId, out var session) && session.RedisLockToken != newToken)
+            if (generation > 0 && session.Generation >= generation)
             {
-                Console.WriteLine($"Session eviction: player {playerId} superseded by a new login, disconnecting stale connection.");
-                ForceDisconnect(playerId);
+                Console.WriteLine($"Session eviction: player {playerId} ignored a late notice (login {generation}, live session is login {session.Generation}).");
+                return;
             }
+
+            Console.WriteLine($"Session eviction: player {playerId} superseded by a new login, disconnecting stale connection.");
+            ForceDisconnect(playerId, session);
         }
 
         public void Stop()
@@ -3806,7 +3884,7 @@ namespace FolkIdle.Server.Network
                 // 2026-11-01, the 20-bot lockstep run in 2026-11-03).
                 Console.WriteLine($"[flood] player {playerId} aborted: token bucket empty on command {packet.Command} (reason {reasonCode})");
                 session.Socket.Abort();
-                _connectedClients.TryRemove(playerId, out _);
+                RetireSession(playerId, session);
                 _ = MarkFloodInfractionAsync(playerId);
                 TelemetryStreamer.TryWrite(new TelemetryEvent
                 {
@@ -4226,12 +4304,10 @@ namespace FolkIdle.Server.Network
                     // this account's single live session, so it always wins
                     // against whatever connection existed before it, closing
                     // the multi-boxing exploit this task's Part 2 exists to fix.
+                    long loginGeneration = 0;
                     if (_redisSessionLock != null)
                     {
-                        redisLockToken = await _redisSessionLock.ForceAcquireAndEvictAsync(playerId);
-
-                        lockRenewalCts = new CancellationTokenSource();
-                        lockRenewalTask = RunRedisLockRenewalAsync(playerId, redisLockToken, lockRenewalCts.Token);
+                        (redisLockToken, loginGeneration) = await _redisSessionLock.ForceAcquireAndEvictAsync(playerId);
                     }
 
                     if (!ClientCommandValidator.ValidateAssetIntegrity(authPacket.AssetHash, authPacket.PlatformSignature, playerId))
@@ -4246,20 +4322,71 @@ namespace FolkIdle.Server.Network
                     // for a simple reconnect), it is force-disconnected here
                     // immediately rather than waiting on the eviction message
                     // this same handshake just published to itself.
-                    if (_connectedClients.TryRemove(playerId, out var staleSession))
+                    //
+                    // Modul: F18. The stale session's Logout is queued before
+                    // this session's Login, under the player's gate - see
+                    // SessionGate. The session this loop serves is the one it
+                    // created, never re-read from the dictionary by player id:
+                    // a third login may already have replaced it there.
+                    var newSession = new WebSocketSession(socket, redisLockToken ?? string.Empty, useJsonProtocol, compressFrames)
                     {
-                        if (staleSession.Socket.State == WebSocketState.Open)
+                        Generation = loginGeneration,
+                    };
+                    //
+                    // Two handshakes can also finish in the other order from
+                    // the one Redis numbered them in. The higher generation
+                    // wins here too, as it does for an eviction notice: a
+                    // login that finds a NEWER login already registered is
+                    // the superseded one, and is turned away rather than
+                    // evicting it.
+                    WebSocketSession? staleSession = null;
+                    bool outranked = false;
+                    lock (SessionGate(playerId))
+                    {
+                        if (_connectedClients.TryGetValue(playerId, out var existing))
                         {
-                            _ = staleSession.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None)
-                                .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                            if (loginGeneration > 0 && existing.Generation > loginGeneration)
+                            {
+                                outranked = true;
+                            }
+                            else
+                            {
+                                RetireSessionLocked(playerId, existing);
+                                staleSession = existing;
+                            }
+                        }
+
+                        if (!outranked)
+                        {
+                            _connectedClients[playerId] = newSession;
+                            CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Login, TargetId = playerId } });
                         }
                     }
 
-                    _connectedClients[playerId] = new WebSocketSession(socket, redisLockToken ?? string.Empty, useJsonProtocol, compressFrames);
-                    CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Login, TargetId = playerId } });
+                    if (outranked)
+                    {
+                        Console.WriteLine($"Session eviction: player {playerId} login {loginGeneration} finished after a newer login, closing it.");
+                        newSession.Shutdown();
+                        await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None);
+                        return;
+                    }
+
+                    session = newSession;
+
+                    if (staleSession != null && staleSession.Socket.State == WebSocketState.Open)
+                    {
+                        _ = staleSession.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None)
+                            .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                    }
+
+                    if (_redisSessionLock != null && redisLockToken != null)
+                    {
+                        lockRenewalCts = new CancellationTokenSource();
+                        lockRenewalTask = RunRedisLockRenewalAsync(playerId, redisLockToken, newSession, lockRenewalCts.Token);
+                    }
                 }
 
-                if (!_connectedClients.TryGetValue(playerId, out session)) return;
+                if (session == null) return;
 
                 while (socket.State == WebSocketState.Open)
                 {
@@ -4403,8 +4530,16 @@ namespace FolkIdle.Server.Network
 
                 if (playerId != 0)
                 {
-                    _connectedClients.TryRemove(playerId, out _);
-                    CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
+                    // Modul: F18. Retires THIS session only. A login that has
+                    // replaced it already queued its Logout (before its own
+                    // Login), and its entry in _connectedClients is not ours
+                    // to remove. A handshake that failed before registering
+                    // queued no Login, so it owes no Logout either.
+                    if (session != null)
+                    {
+                        RetireSession(playerId, session);
+                    }
+
                     if (lockRenewalCts != null)
                     {
                         lockRenewalCts.Cancel();
@@ -4431,7 +4566,7 @@ namespace FolkIdle.Server.Network
             }
         }
 
-        private async Task RunRedisLockRenewalAsync(long playerId, string token, CancellationToken cancellationToken)
+        private async Task RunRedisLockRenewalAsync(long playerId, string token, WebSocketSession session, CancellationToken cancellationToken)
         {
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -4444,7 +4579,9 @@ namespace FolkIdle.Server.Network
                 bool renewed = await _redisSessionLock.RenewAsync(playerId, token);
                 if (!renewed)
                 {
-                    ForceDisconnect(playerId);
+                    // F18: this session lost the lock - only this session
+                    // goes, never whichever one now holds the player's id.
+                    ForceDisconnect(playerId, session);
                     return;
                 }
             }
@@ -4469,7 +4606,7 @@ namespace FolkIdle.Server.Network
             if (session.IsWedged)
             {
                 Console.WriteLine($"Evicting wedged socket for player {playerId}: sends stopped completing.");
-                ForceDisconnect(playerId);
+                ForceDisconnect(playerId, session);
                 return;
             }
 
@@ -4575,9 +4712,40 @@ namespace FolkIdle.Server.Network
 
         public void ForceDisconnect(long playerId)
         {
+            WebSocketSession? session;
+            lock (SessionGate(playerId))
+            {
+                if (!_connectedClients.TryGetValue(playerId, out session) || !RetireSessionLocked(playerId, session))
+                {
+                    session = null;
+                }
+            }
+
+            KickRetiredSession(playerId, session, DescribeKickOrigin(1));
+        }
+
+        // Modul: F18. Disconnects one particular session, and only if it is
+        // still that player's live one - for the paths that hold a session
+        // and decide about IT (a lost lock lease, a wedged writer, a
+        // cross-pod eviction notice). ForceDisconnect(playerId) above
+        // removes whatever session the player has NOW, which for those
+        // paths could be a newer login than the one they judged.
+        public void ForceDisconnect(long playerId, WebSocketSession expected)
+        {
+            WebSocketSession? session;
+            lock (SessionGate(playerId))
+            {
+                session = RetireSessionLocked(playerId, expected) ? expected : null;
+            }
+
+            KickRetiredSession(playerId, session, DescribeKickOrigin(1));
+        }
+
+        private void KickRetiredSession(long playerId, WebSocketSession? session, string origin)
+        {
             Interlocked.Increment(ref _forcedDisconnectsTotal);
-            Console.WriteLine($"[kick] player {playerId} force-disconnected by {DescribeKickOrigin(1)}");
-            if (_connectedClients.TryRemove(playerId, out var session))
+            Console.WriteLine($"[kick] player {playerId} force-disconnected by {origin}");
+            if (session != null)
             {
                 if (_redisSessionLock != null && !string.IsNullOrEmpty(session.RedisLockToken))
                 {
