@@ -2153,7 +2153,23 @@ await openCommissions();
     if ((await regionChip.count()) > 0) await regionChip.first().click();
     await panel.locator('[data-testid="workshop-pieces"] button').first().click();
     await panel.locator('[data-testid="workshop-affixes"] button').first().click();
-    await panel.locator('[data-testid="workshop-commission"]').click();
+    // Modul: A DISABLED BUTTON IS A RESULT, NOT A HANG (2026-12-10). On the
+    // RC run of 2026-12-10 this button stayed disabled although the API
+    // called region 1 affordable; the click waited 30 s and aborted the whole
+    // Crafting section. Now it waits up to 10 s, and when the button stays
+    // disabled the check fails with what the panel showed, and the section goes on.
+    const commissionButton = panel.locator('[data-testid="workshop-commission"]');
+    let commissionReady = false;
+    for (let i = 0; i < 20 && !commissionReady; i++) {
+      commissionReady = await commissionButton.isEnabled().catch(() => false);
+      if (!commissionReady) await page.waitForTimeout(500);
+    }
+    if (commissionReady) {
+      await commissionButton.click();
+    } else {
+      const shownPanel = (await panel.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 220);
+      record('the commission button opens once a piece and an affix are chosen', false, `still disabled; panel: ${shownPanel}`);
+    }
     const started = await panel
       .locator('[data-testid="workshop-running"]')
       .waitFor({ timeout: 10000 })
