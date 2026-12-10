@@ -577,10 +577,10 @@ namespace FolkIdle.Server.Engine
                 dbContext.CharacterLineages.Add(newLineage);
                 // F1: the birth commits with the child. The newcomer parent has
                 // no character row and its own row goes at the next rebirth, so
-                // the chronicle keeps its race and sex here.
+                // the chronicle snapshots all of its blood here.
                 FamilyChronicle.RecordBirth(dbContext, child, newLineage, ChronicleBirthOrigin.BredWithNewcomer,
                     await FamilyChronicle.CurrentLifeAsync(dbContext, playerId), nowEpoch,
-                    newcomerRaceId: newcomer.RaceId, newcomerIsFemale: newcomer.IsFemale);
+                    newcomer: newcomer);
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 

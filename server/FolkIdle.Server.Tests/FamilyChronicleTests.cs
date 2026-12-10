@@ -130,15 +130,18 @@ namespace FolkIdle.Server.Tests
         // newcomer has no character row and is deleted at the next rebirth,
         // so the birth keeps its race and sex.
         [Fact]
-        public async Task AChildWithANewcomerOfAnotherRace_KeepsWhatIsKnownOfTheNewcomer()
+        public async Task AChildWithANewcomerOfAnotherRace_KeepsTheNewcomersWholeBlood_AfterTheNewcomerIsGone()
         {
             const long playerId = 972_100_003L;
             var (father, _) = await SeedBreedersAsync(playerId);
             long newcomerId;
+            const long arrivedAt = 1_765_000_000L;
+            const long traitMask = 1L;
             await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
             {
-                var newcomer = new VillageNewcomer { PlayerId = playerId, RaceId = RaceIds.Vila, IsFemale = true };
-                newcomer.SetAptitudeVector(new[] { 9, 9, 9, 9 });
+                var newcomer = new VillageNewcomer { PlayerId = playerId, RaceId = RaceIds.Vila, IsFemale = true, ArrivedAtEpoch = arrivedAt, TraitMask = traitMask };
+                // Four DIFFERENT values, so a swapped column cannot pass.
+                newcomer.SetAptitudeVector(new[] { 11, 7, 13, 5 });
                 db.VillageNewcomers.Add(newcomer);
                 await db.SaveChangesAsync();
                 newcomerId = newcomer.Id;
@@ -146,12 +149,44 @@ namespace FolkIdle.Server.Tests
 
             await new BreedingEngine(_fixture.ServiceProvider, new PlayerSessionRegistry()).ExecuteHeroVillagerBreedingAsync(playerId, father, newcomerId);
 
+            // The rebirth deletes every newcomer (SeasonalRotationEngine). Do
+            // the same, then read the birth back from a fresh context: the
+            // snapshot must not depend on the newcomer row existing.
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"village_newcomers\" WHERE \"PlayerId\" = {0}", playerId);
+                Assert.False(await db.VillageNewcomers.AnyAsync(n => n.PlayerId == playerId));
+            }
+
             var birth = Assert.Single(await ChronicleAsync(playerId));
             Assert.Equal((short)ChronicleBirthOrigin.BredWithNewcomer, birth.Origin);
             Assert.Equal(father, birth.ParentPaternalId);
             Assert.Null(birth.ParentMaternalId);
+            Assert.Equal(newcomerId, birth.NewcomerId);
             Assert.Equal(RaceIds.Vila, birth.NewcomerRaceId);
             Assert.True(birth.NewcomerIsFemale);
+            Assert.Equal(11, birth.NewcomerAptitudeStrength);
+            Assert.Equal(7, birth.NewcomerAptitudeSkill);
+            Assert.Equal(13, birth.NewcomerAptitudeEndurance);
+            Assert.Equal(5, birth.NewcomerAptitudeFortune);
+            Assert.Equal(traitMask, birth.NewcomerTraitMask);
+            Assert.Equal(arrivedAt, birth.NewcomerArrivedAtEpoch);
+        }
+
+        // A birth between two heroes names no newcomer at all.
+        [Fact]
+        public async Task AChildOfTwoHeroes_HasNoNewcomerSnapshot()
+        {
+            const long playerId = 972_100_014L;
+            var (father, mother) = await SeedBreedersAsync(playerId);
+
+            await new BreedingEngine(_fixture.ServiceProvider, new PlayerSessionRegistry()).ExecuteBreedingAsync(playerId, father, mother);
+
+            var birth = Assert.Single(await ChronicleAsync(playerId));
+            Assert.Null(birth.NewcomerId);
+            Assert.Null(birth.NewcomerRaceId);
+            Assert.Null(birth.NewcomerAptitudeStrength);
+            Assert.Null(birth.NewcomerTraitMask);
         }
 
         // Test 8: a refused breeding (not enough gold) writes no birth.

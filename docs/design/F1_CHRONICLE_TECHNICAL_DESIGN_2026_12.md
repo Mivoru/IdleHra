@@ -9,6 +9,16 @@ on `proposal/f6-complete-erasure` at `06255c3c`. It is based on F6 so that
 the new tables join `AccountErasurePlan` and its guard test from the start.
 The consequence: F1 cannot merge before F6.
 
+**F6 relationship, verified 2026-12-10 (owner review of sprint 1).** The
+F6 branch tip is `06255c3c` (round 4: the journal must be durable, old tokens
+stay out, logs rotate). Round 3 is `c365dff8` (the erasure journal against
+restores, late writes closed). `git merge-base --is-ancestor` confirms
+`c365dff8` is an ancestor of `06255c3c`, and the F6 tip is an ancestor of this
+branch; the F6 worktree has no uncommitted changes. So F1 already contains
+every F6 round 3 and round 4 change, and no integration branch was needed.
+If F6 gets a further round, this branch must be rebased onto it or merge it,
+and section 7's runs repeated.
+
 ## 1. Character lifecycle (traced in code, 2026-12-10)
 
 ### Create paths
@@ -99,7 +109,7 @@ birth (section 1), so the Birth row is complete and is never rewritten.
 | `IsBackfill` | bool | Written from surviving rows when the chronicle began |
 | `Origin` | smallint, null | Birth only: 1 Founder, 2 RaceGrant, 3 BredWithKin, 4 BredWithNewcomer, 0 unknown |
 | `Name`, `IsFemale`, `GeneticVector`, `GenerationIndex`, `ParentPaternalId`, `ParentMaternalId`, four aptitudes, `TraitMask`, `IsEpicMutation`, `IsInbred` | Birth only | The identity at birth, copied from the character and lineage rows. The race is the genome's first locus |
-| `NewcomerRaceId`, `NewcomerIsFemale` | Birth only | What is known of a parent from the Inn, which has no character row and is deleted at the next rebirth |
+| `NewcomerId`, `NewcomerRaceId`, `NewcomerIsFemale`, `NewcomerAptitudeStrength`, `NewcomerAptitudeSkill`, `NewcomerAptitudeEndurance`, `NewcomerAptitudeFortune`, `NewcomerTraitMask`, `NewcomerArrivedAtEpoch` | Birth only, null otherwise | A snapshot of the parent from the Inn, which has no character row, no lineage row and no name, and whose row is deleted at the next rebirth. Every immutable field is copied. `NewcomerId` is a plain value, not a foreign key: it only tells two children of one newcomer from children of two. Not copied: `IsElder` (state that this very birth sets, not identity). The first slice kept only race and sex, which contradicted finding 3 of section 1; the second migration `AddChronicleNewcomerSnapshot` (additive, seven nullable columns) closed that gap |
 | `Value` | int, null | Handover: the level the life ended at |
 
 Indexes: unique `(PlayerId, DedupKey)`, and `(PlayerId, Kind)`.
@@ -212,13 +222,16 @@ insert. Nothing existing is altered.
 
 ## 7. Tests
 
-`FamilyChronicleTests` (real PostgreSQL), 9 tests:
+`FamilyChronicleTests` (real PostgreSQL), **11 test methods** (counted from
+the test run, 2026-12-10). The first version of this section said 9 while its
+table already listed 10; the 11th is the hero-pair test added with the
+newcomer snapshot.
 
 | # | Owner's test list | Test |
 |---|---|---|
 | 1 | A new character gets exactly one memorial | `ANewAccount_RecordsItsTwoFounders_Once` |
 | 2 | A child records both parents | `AChildBredFromKin_RecordsBothParentsAndItsBirthIdentity` |
-| 3 | Mixed-race parents | `AChildWithANewcomerOfAnotherRace_KeepsWhatIsKnownOfTheNewcomer` |
+| 3 | Mixed-race parents; the Inn parent's whole snapshot survives its deletion | `AChildWithANewcomerOfAnotherRace_KeepsTheNewcomersWholeBlood_AfterTheNewcomerIsGone`, `AChildOfTwoHeroes_HasNoNewcomerSnapshot` |
 | 4, 5, 6, 11 | Removal and the cull keep memorials; rebirth keeps history; honest backfill | `ARebirthCull_KeepsEveryMemorial_RecordsEachRetirementAndOneHandover` |
 | 7, 10 | No duplicates; concurrent attempts | `ADoubleSubmittedRebirth_RecordsOneHandover`, `TheSameFactTwice_IsRefusedByTheDatabase` |
 | 8, 9 | Failed operations and rollbacks leave nothing | `ARefusedBreeding_LeavesNoBirth`, `ARefusedRebirth_LeavesNoChronicleRow` |
@@ -231,15 +244,24 @@ insert. Nothing existing is altered.
 - `family_chronicle_events` removed from the erasure plan: the guard test
   failed.
 
-Both controls were reverted, and the code was rebuilt.
+- Newcomer snapshot dropped (`newcomer: null` at the call site): the
+  snapshot test failed, the other 10 passed.
 
-**Results:**
-- 12/12 for the chronicle tests plus the two erasure guards;
-- **238/238** on the related filter (chronicle, erasure, journal, token,
+All controls were reverted, and the code was rebuilt.
+
+**Results (after the newcomer snapshot, 2026-12-10 evening):**
+- 11/11 `FamilyChronicleTests`;
+- every `AccountErasureTests`, `ErasureJournalTests` and
+  `ErasedAccountTokenTests` test passes on this branch, including
+  `ARestoredBackupFromBeforeTheErasure_DoesNotBringTheAccountBack` and
+  `LateWritesAfterTheErasure_AreRemovedByTheNextPass_AndOthersAreUntouched`;
+- **433/433** on the related filter (chronicle, erasure, journal, token,
   rebirth, breeding, Hall, registration, dev fixture, lost race, Great
-  Works).
+  Works, newcomer, village).
 
-Not run: the full suite, and `exercise.mjs` (no UI in this slice).
+The full suite and `exercise.mjs` on a fresh isolated database are queued
+for the night after the RC and F6 runs; their results are recorded in the
+sprint record, not here. This targeted result is not a full-suite result.
 
 ## 8. Complexity and risks
 
@@ -251,7 +273,7 @@ Not run: the full suite, and `exercise.mjs` (no UI in this slice).
 | The frozen backfill constant is edited later | The `// Modul` comment on it. A later change needs a new migration |
 | F1 waits for F6 | Accepted. Built on the F6 branch for that reason |
 
-**Size:** S-M as built (one table, one writer, five call sites, nine
+**Size:** S-M as built (one table, one writer, five call sites, eleven
 tests).
 
 **Next (F2):**

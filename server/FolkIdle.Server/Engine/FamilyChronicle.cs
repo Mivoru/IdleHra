@@ -75,8 +75,7 @@ namespace FolkIdle.Server.Engine
             ChronicleBirthOrigin origin,
             int life,
             long occurredAtEpoch,
-            int? newcomerRaceId = null,
-            bool? newcomerIsFemale = null)
+            VillageNewcomer? newcomer = null)
         {
             db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
             {
@@ -102,8 +101,16 @@ namespace FolkIdle.Server.Engine
                 TraitMask = lineage.TraitMask,
                 IsEpicMutation = lineage.IsEpicMutation,
                 IsInbred = lineage.IsInbred,
-                NewcomerRaceId = newcomerRaceId,
-                NewcomerIsFemale = newcomerIsFemale,
+                // The Inn parent, snapshotted (see FamilyChronicleEvent).
+                NewcomerId = newcomer?.Id,
+                NewcomerRaceId = newcomer?.RaceId,
+                NewcomerIsFemale = newcomer?.IsFemale,
+                NewcomerAptitudeStrength = newcomer?.AptitudeStrength,
+                NewcomerAptitudeSkill = newcomer?.AptitudeSkill,
+                NewcomerAptitudeEndurance = newcomer?.AptitudeEndurance,
+                NewcomerAptitudeFortune = newcomer?.AptitudeFortune,
+                NewcomerTraitMask = newcomer?.TraitMask,
+                NewcomerArrivedAtEpoch = newcomer?.ArrivedAtEpoch,
             });
         }
 

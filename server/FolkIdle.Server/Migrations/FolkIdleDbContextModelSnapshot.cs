@@ -857,11 +857,32 @@ namespace FolkIdle.Server.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("NewcomerAptitudeEndurance")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeFortune")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeSkill")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeStrength")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("NewcomerArrivedAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("NewcomerId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool?>("NewcomerIsFemale")
                         .HasColumnType("boolean");
 
                     b.Property<int?>("NewcomerRaceId")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("NewcomerTraitMask")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("OccurredAtEpoch")
                         .HasColumnType("bigint");

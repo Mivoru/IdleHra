@@ -94,14 +94,40 @@ namespace FolkIdle.Server.Models
         public bool? IsInbred { get; set; }
 
         /// <summary>
-        /// A parent from the Inn has no character row and its newcomer row is
-        /// deleted at the next rebirth, so the child's birth keeps what is
-        /// known about it here. Its aptitudes and traits already live on in
-        /// the child.
+        /// THE PARENT FROM THE INN, AS IT WAS AT THE BIRTH (owner review of
+        /// sprint 1, 2026-12-10). A newcomer has no character row, no name and
+        /// no lineage row, and its village_newcomers row is deleted at the next
+        /// rebirth. So this birth row is the only place its blood survives.
+        ///
+        /// Every immutable field is copied: the row id (to tell two children
+        /// of the same newcomer apart from children of two newcomers), race,
+        /// sex, the four aptitudes, the trait mask and the arrival time. The
+        /// first draft kept only race and sex and argued that "its aptitudes
+        /// and traits live on in the child". They do not: a child takes each
+        /// aptitude from ONE parent and may lose a trait, so the newcomer's own
+        /// values cannot be recovered from the child.
+        ///
+        /// Deliberately NOT copied: IsElder. It is state, not identity - it
+        /// turns true because of this very birth - and the chronicle already
+        /// says it (this row exists). A newcomer has no name to copy.
         /// </summary>
+        public long? NewcomerId { get; set; }
+
         public int? NewcomerRaceId { get; set; }
 
         public bool? NewcomerIsFemale { get; set; }
+
+        public int? NewcomerAptitudeStrength { get; set; }
+
+        public int? NewcomerAptitudeSkill { get; set; }
+
+        public int? NewcomerAptitudeEndurance { get; set; }
+
+        public int? NewcomerAptitudeFortune { get; set; }
+
+        public long? NewcomerTraitMask { get; set; }
+
+        public long? NewcomerArrivedAtEpoch { get; set; }
 
         // ---- Handover: the level the life ended at. Retired: unused. ----
 
