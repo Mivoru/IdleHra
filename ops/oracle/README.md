@@ -104,6 +104,21 @@ three rules:
 - A dump older than 40 days may contain accounts the journal has already
   forgotten. Do not restore one without the owner's decision.
 
+**Where the journal lives.** `ops/oracle/erasure/` on the box's own disk,
+bind-mounted into the container. It is not in the image (a rebuild keeps
+it), not in a Docker volume a `docker compose down -v` would remove, not
+in the database, and not in any dump. In production the app refuses to
+start if `FOLKIDLE_ERASURE_JOURNAL` is unset or cannot be written, so a
+broken mount shows at the deploy, not at the next restore.
+
+**Container logs are rotated** (`x-logging` in `docker-compose.yml`: five
+files of 10 MB per container). The setting applies to a container when it
+is recreated. Check it after the deploy with
+`docker inspect --format '{{.HostConfig.LogConfig}}' $(docker compose ps -q app)`.
+A log written before the change keeps its size until the container is
+recreated. Whether the box's `/etc/docker/daemon.json` sets anything else
+has not been checked: that is a read on production and needs the owner.
+
 ### Where the database time goes
 
 `pg_stat_statements` is preloaded (see the compose `command:`). To look:

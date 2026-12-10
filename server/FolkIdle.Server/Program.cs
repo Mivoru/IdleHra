@@ -590,7 +590,7 @@ var pushNotificationTriggerEngine = new PushNotificationTriggerEngine(servicePro
 var liveOpsTickEngine = new LiveOpsTickEngine(serviceProvider, playerRegistry, worldBossEngine, pushNotificationTriggerEngine);
 // Modul: R8. The erasure journal lives outside the database (and its
 // backups): FOLKIDLE_ERASURE_JOURNAL, a mounted volume in production.
-var erasureJournal = ErasureJournal.FromEnvironment();
+var erasureJournal = ErasureJournal.FromEnvironment(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "Production");
 var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager, playerRegistry, erasureJournal);
 compliancePurgeEngine.AccountErased += (_, accountId) => networkSystem.ForgetErasedAccount(accountId);
 var erasureJournalSweeper = new ErasureJournalSweeper(serviceProvider, redisMultiplexer, compliancePurgeEngine, erasureJournal);

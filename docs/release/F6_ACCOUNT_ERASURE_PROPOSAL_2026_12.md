@@ -5,6 +5,19 @@ Status: **PROPOSAL, not merged into the release candidate.** Branch
 `rc/prerelease-2026-12-11`. Nothing here has been run against production,
 and no production row has been deleted.
 
+**Round 4 (2026-12-10, owner review of round 3).** The owner asked for three
+checks before approval. Each now has an answer on the branch:
+
+| Check | Answer |
+|---|---|
+| The journal must be on lasting storage, outside the image and outside the restored database | A bind mount of `ops/oracle/erasure/` on the box's own disk. A rebuild, a `docker compose down -v` and a `pg_restore` leave it alone. In production the server **refuses to start** if `FOLKIDLE_ERASURE_JOURNAL` is unset or cannot be written (`ErasureJournal.FromEnvironment`), and three tests pin that. The fallback file inside the container exists only outside production. |
+| An old JWT must not write again, also after a restart | `ErasedAccountTokenTests`: a player with a REST call and a game session behind them (both caches warm) is erased. The same token then gets 401 from an authenticated route, and "Unknown account" from the WebSocket handshake, with no session lock, login generation or push-token key in Redis. A second, freshly started server answers the same. With `ForgetErasedAccount` disabled the route answers 503, not 401: the token got through. |
+| Production log rotation not checked | Rotation is now in the repository: `x-logging` in `docker-compose.yml`, five files of 10 MB per container, on all four services. It takes effect when the containers are recreated at the next deploy. The box's `daemon.json` is still unread, because reading it is a production action; the README gives the one command to check after the deploy. **This part stays open until that check.** |
+
+Also from the review: the round-3 start smoke used the shared local Redis
+db 12, which held another run's keys. Further smoke starts run against a
+Redis of their own.
+
 **Round 3 (2026-12-10, afternoon).** The owner accepted R1 (with a
 condition), R2-R7, and the two-step guild leave. They asked for four more
 things. Each is now on the branch:
@@ -392,7 +405,9 @@ hold.
 | `ARestoredBackupFromBeforeTheErasure_DoesNotBringTheAccountBack` | R8 restore, with `pg_dump` / `pg_restore` | PASS; FAILS without the journal write |
 | `LateWritesAfterTheErasure_AreRemovedByTheNextPass_AndOthersAreUntouched` | Late writes, database and Redis | PASS; FAILS without the late-row pass |
 | `AccountErased_FiresAfterTheCommit_Only` | The cache eviction trigger | PASS |
-| `ErasureJournalTests` (4) | Format, retention, a damaged line, a missing file | PASS |
+| `ErasureJournalTests` (7) | Format, retention, a damaged line, a missing file; in production a missing or unwritable path stops the start | PASS |
+| `ErasedAccountTokenTests` | An old JWT after the erasure: 401 and "Unknown account" on the erasing server and after a restart; no Redis key written | PASS; FAILS (503, token accepted) without the cache eviction |
+| Filter `Erase\|Erasure\|CompliancePurge\|Guild\|Session\|Auth` | Round 4 with the auth and session paths | 148 PASS |
 | Filter `AccountErasureTests\|ErasureJournalTests\|CompliancePurge\|Guild\|Session` | Round 3, with session and guild paths | 115 PASS |
 | Start-up smoke | The F6 server, a throwaway database and a journal with one entry | "Erasure journal: 1 entries ..." printed before "Gateway is now open"; the server started |
 
@@ -431,6 +446,6 @@ Rollback: restore the backup from step 1. A delete has no other undo.
 | Legal hold procedure (written above, no code) | Owner |
 | R3 row-level generalisation (done) or daily aggregation | Owner (recommended: row-level) |
 | R8: copy the journal off the box (PC pull), against disk loss | Owner |
-| Log rotation on the box (`daemon.json` or compose `logging:`) | Owner (reading or changing it touches production) |
+| Log rotation: compose `logging:` is on the branch; confirm on the box after the deploy (`docker inspect`), and read `daemon.json` | Owner (a production read) |
 | Approval to merge the branch into a candidate | Owner, after the full suite |
 | Running the orphan cleanup | Owner, after steps 1-4 above |

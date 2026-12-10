@@ -54,6 +54,64 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(new long[] { 5, 6 }, entries.Select(e => e.PlayerId).ToArray());
         }
 
+        // Owner review 2026-12-10: in production the journal must be on a
+        // mounted volume, never a silent file inside the container.
+        [Fact]
+        public void InProduction_AMissingPath_StopsTheStart()
+        {
+            string? saved = Environment.GetEnvironmentVariable(ErasureJournal.PathVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, null);
+                var ex = Assert.Throws<InvalidOperationException>(() => ErasureJournal.FromEnvironment(isProduction: true));
+                Assert.Contains(ErasureJournal.PathVariable, ex.Message);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, saved);
+            }
+        }
+
+        [Fact]
+        public void InProduction_APathThatCannotBeWritten_StopsTheStart()
+        {
+            // A directory where the file should be: opening it for append fails.
+            string blocked = Path.Combine(Path.GetTempPath(), "folkidle-journal-dir-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(blocked);
+            string? saved = Environment.GetEnvironmentVariable(ErasureJournal.PathVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, blocked);
+                Assert.Throws<InvalidOperationException>(() => ErasureJournal.FromEnvironment(isProduction: true));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, saved);
+                Directory.Delete(blocked);
+            }
+        }
+
+        [Fact]
+        public void AMountedPath_IsCreatedAndAccepted()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "folkidle-journal-mount-" + Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(directory, "journal.log");
+            string? saved = Environment.GetEnvironmentVariable(ErasureJournal.PathVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, path);
+                var journal = ErasureJournal.FromEnvironment(isProduction: true);
+                Assert.Equal(path, journal.FilePath);
+                Assert.True(File.Exists(path));
+                Assert.Equal(0, new FileInfo(path).Length);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ErasureJournal.PathVariable, saved);
+                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            }
+        }
+
         [Fact]
         public async Task NoFileIsAnEmptyJournal()
         {

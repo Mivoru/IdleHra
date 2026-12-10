@@ -65,11 +65,30 @@ namespace FolkIdle.Server.Engine
         /// sits beside the server, which is fine for development and WRONG in
         /// a container: it would vanish with the next image. Said loudly.
         /// </summary>
-        public static ErasureJournal FromEnvironment()
+        /// <summary>
+        /// The journal named by <see cref="PathVariable"/>, checked to be writable.
+        /// </summary>
+        /// <remarks>
+        /// Modul: owner review 2026-12-10 - the journal must be on lasting
+        /// storage, outside the image and outside the database it protects.
+        /// A journal that silently fell back to a file inside the container
+        /// would be lost at the next image rebuild, and every erasure of the
+        /// last 40 days with it. So in production a missing variable, or a
+        /// path that cannot be written, STOPS THE START rather than warning:
+        /// the deploy shows it at once, where a warning in a log would not be
+        /// read until a restore had already brought an account back.
+        /// Compose sets the variable and mounts the directory.
+        /// </remarks>
+        public static ErasureJournal FromEnvironment(bool isProduction = false)
         {
             string? path = Environment.GetEnvironmentVariable(PathVariable);
             if (string.IsNullOrWhiteSpace(path))
             {
+                if (isProduction)
+                {
+                    throw new InvalidOperationException($"{PathVariable} must be set when DOTNET_ENVIRONMENT is Production: the erasure journal has to live on a mounted volume outside the database backups.");
+                }
+
                 path = "erasure-journal.log";
                 Console.WriteLine($"ERASURE JOURNAL: {PathVariable} is not set; using {Path.GetFullPath(path)}. In production it must point at a mounted volume outside the database backups.");
             }
@@ -80,7 +99,32 @@ namespace FolkIdle.Server.Engine
                 days = parsed;
             }
 
-            return new ErasureJournal(path, days);
+            var journal = new ErasureJournal(path, days);
+            try
+            {
+                journal.EnsureWritable();
+            }
+            catch (Exception ex) when (isProduction && ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException($"The erasure journal at {path} cannot be written ({ex.Message}). Check the volume mount.", ex);
+            }
+
+            return journal;
+        }
+
+        /// <summary>
+        /// Creates the directory and opens the file for appending, writing
+        /// nothing, so a read-only or missing mount fails at start.
+        /// </summary>
+        internal void EnsureWritable()
+        {
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(FilePath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            using var probe = new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
         }
 
         /// <summary>Appends one entry and waits until it is on disk.</summary>
