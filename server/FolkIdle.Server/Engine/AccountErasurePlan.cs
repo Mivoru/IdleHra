@@ -66,6 +66,9 @@ namespace FolkIdle.Server.Engine
             "boss_challenge_completions",
             "characters",
             "cosmetic_items",
+            // F1: the family chronicle. Kept for ever in play, erased with
+            // the account like everything else the player owns.
+            "family_chronicle_events",
             "gold_income_daily",
             "great_works_progress",
             "loot_tier_daily_counts",

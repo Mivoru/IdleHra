@@ -342,6 +342,12 @@ namespace FolkIdle.Server.Engine
 
                     await SeasonalRotationEngine.ResetPlayersAsync(db, playerId, cancellationToken, keep);
 
+                    // F1: the end of this life, in the rebirth's transaction.
+                    // Keyed on the count after it, which the expectedRebirthCount
+                    // check above already makes single.
+                    FamilyChronicle.RecordHandover(db, playerId, player.RebirthCount + 1, player.CurrentLevel,
+                        GameClock.UtcNowOffset.ToUnixTimeSeconds());
+
                     // The Vault lock: each kept piece waits for this life to
                     // reach its region again (EquipmentInstance.VaultLockRegion).
                     // ResetPlayersAsync put LifeHighestRegion back to 0.

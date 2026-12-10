@@ -30,8 +30,10 @@ namespace FolkIdle.Server.Engine
         // activity once the village can support a second worker.
         public static void SeedStarterHumanPair(FolkIdleDbContext db, long playerId, Guid mainCharacterId)
         {
-            AddCharacter(db, playerId, mainCharacterId, RaceIds.Human, isFemale: false, slotIndex: 0);
-            AddCharacter(db, playerId, Guid.NewGuid(), RaceIds.Human, isFemale: true, slotIndex: 1);
+            // F1: a new account is in its first life.
+            int life = FamilyChronicle.LifeOf(0);
+            AddCharacter(db, playerId, mainCharacterId, RaceIds.Human, isFemale: false, slotIndex: 0, ChronicleBirthOrigin.Founder, life);
+            AddCharacter(db, playerId, Guid.NewGuid(), RaceIds.Human, isFemale: true, slotIndex: 1, ChronicleBirthOrigin.Founder, life);
         }
 
         // The race-unlock reward. Both characters are adults so they can work
@@ -50,8 +52,9 @@ namespace FolkIdle.Server.Engine
             usedSlotIndices.Add(maleSlot);
             int femaleSlot = NextFreeSlotIndex(usedSlotIndices);
 
-            AddCharacter(db, playerId, Guid.NewGuid(), raceId, isFemale: false, slotIndex: maleSlot);
-            AddCharacter(db, playerId, Guid.NewGuid(), raceId, isFemale: true, slotIndex: femaleSlot);
+            int life = await FamilyChronicle.CurrentLifeAsync(db, playerId, cancellationToken);
+            AddCharacter(db, playerId, Guid.NewGuid(), raceId, isFemale: false, slotIndex: maleSlot, ChronicleBirthOrigin.RaceGrant, life);
+            AddCharacter(db, playerId, Guid.NewGuid(), raceId, isFemale: true, slotIndex: femaleSlot, ChronicleBirthOrigin.RaceGrant, life);
         }
 
         // The lowest slot index nobody on this player's roster occupies.
@@ -88,9 +91,9 @@ namespace FolkIdle.Server.Engine
             return slotIndex;
         }
 
-        private static void AddCharacter(FolkIdleDbContext db, long playerId, Guid characterId, byte raceId, bool isFemale, int slotIndex)
+        private static void AddCharacter(FolkIdleDbContext db, long playerId, Guid characterId, byte raceId, bool isFemale, int slotIndex, ChronicleBirthOrigin origin, int life)
         {
-            db.CharacterRecords.Add(new CharacterRecord
+            var character = new CharacterRecord
             {
                 Id = characterId,
                 PlayerId = playerId,
@@ -112,7 +115,8 @@ namespace FolkIdle.Server.Engine
                 SlotIndex = slotIndex,
                 ActiveActivityId = 0L,
                 IsFemale = isFemale
-            });
+            };
+            db.CharacterRecords.Add(character);
 
             // Race occupies the genome's first locus, dominant AND recessive,
             // so the pair breeds true rather than reverting through a recessive
@@ -120,12 +124,16 @@ namespace FolkIdle.Server.Engine
             var genome = new GeneticVector(0L);
             genome.LocusRace = new Locus { Dominant = raceId, Recessive = raceId };
 
-            db.CharacterLineages.Add(new CharacterLineageRegistry
+            var lineage = new CharacterLineageRegistry
             {
                 CharacterId = characterId,
                 GenerationIndex = 0,
                 GeneticVector = genome.RawValue
-            });
+            };
+            db.CharacterLineages.Add(lineage);
+
+            // F1: the birth goes into the same transaction as the rows above.
+            FamilyChronicle.RecordBirth(db, character, lineage, origin, life, GameClock.UtcNowOffset.ToUnixTimeSeconds());
         }
     }
 }

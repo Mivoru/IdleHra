@@ -310,7 +310,7 @@ namespace FolkIdle.Server.Engine
             }
 
             var players = await roster
-                .Select(p => new { p.Id, p.PlayerGuid, p.AncestorSlotsPurchased })
+                .Select(p => new { p.Id, p.PlayerGuid, p.AncestorSlotsPurchased, p.RebirthCount })
                 .ToListAsync(cancellationToken);
 
             for (int i = 0; i < players.Count; i++)
@@ -338,6 +338,16 @@ namespace FolkIdle.Server.Engine
                 if (releasedCharacters.Count == 0) continue;
 
                 var releasedIds = releasedCharacters.Select(c => c.Id).ToHashSet();
+
+                // F1: every released member leaves a Retired row in the
+                // chronicle, in this same transaction, before its rows go.
+                // RebirthEngine has already raised RebirthCount inside this
+                // transaction, so it now names the life that just ended.
+                long retiredAt = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+                foreach (var released in releasedCharacters)
+                {
+                    FamilyChronicle.RecordRetired(db, player.Id, released.Id, player.RebirthCount, retiredAt);
+                }
 
                 db.CharacterLineages.RemoveRange(lineages.Where(l => releasedIds.Contains(l.CharacterId)));
                 db.CharacterRecords.RemoveRange(releasedCharacters);
