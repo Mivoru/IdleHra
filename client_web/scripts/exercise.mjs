@@ -7721,6 +7721,33 @@ if (want('new-player')) {
     await fresh.waitForTimeout(600);
     record('the guided layer lets go once both are done', (await guided()) === null);
 
+    // Modul: A LIVE EVENT INTRODUCES ITSELF FIRST (release sprint 2026-12-10).
+    // DailyLoginWindow waits for the event's one-time introduction
+    // (`introPending`), so while an event is live a new player meets that
+    // window after the guided minute and the login week only after "Got it".
+    // This block used to wait for the daily window alone: on the first day of
+    // the Yule event it found none, and the introduction's scrim then ate the
+    // World Boss click below and aborted the section before the new player's
+    // first fight was ever checked.
+    {
+      const ev = await fetch(`${API_BASE}/api/v1/event`, {
+        headers: {
+          Authorization: `Bearer ${await fresh.evaluate(
+            () => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'),
+          )}`,
+        },
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (ev?.Event?.Phase === 1) {
+        const close = fresh.getByTestId('event-intro-close');
+        const shown = await close.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+        record('a new account meets the live event after the guided minute, not over it', shown, shown ? '' : 'no introduction');
+        if (shown) {
+          await close.click();
+          await fresh.waitForTimeout(400);
+        }
+      }
+    }
+
     // Modul: THE LOGIN WEEK MEETS A NEW PLAYER (2026-11-15) - after the guided
     // minute, never over it. Claiming day 1 must actually pay (the window lists
     // what came) and close, or every step below sits behind its scrim.
