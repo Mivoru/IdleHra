@@ -697,11 +697,18 @@ await page.waitForTimeout(4000);
     lootPanel.sections.length === 2,
     lootPanel.sections.join(' / '),
   );
-  record(
-    'the loot panel fills from the server feed',
-    lootPanel.rows > 0,
-    `${lootPanel.rows} rows`,
-  );
+  // Modul: A RARE DROP IS NOT A DEAD FEED (2026-12-10). The fight above is the
+  // strongest unlocked region, where nine runs averaged about 1.2 rows in 60 s:
+  // zero rows then happens in roughly three runs of ten on a working feed (one
+  // did, on the hero-scene branch, with a Mythic drop and wearable rows later
+  // in the same run). So zero rows here does not decide it yet. The wear step
+  // below falls back to region 1 after 20 s, where drops are frequent, and the
+  // verdict is taken after it, over the same panel. The check still fails when
+  // no row arrives in either fight; no other wait changed.
+  const lootFillStarted = Date.now() - 60000;
+  const recordLootFill = (rows, note) =>
+    record('the loot panel fills from the server feed', rows > 0, `${rows} rows${note}`);
+  if (lootPanel.rows > 0) recordLootFill(lootPanel.rows, '');
 
   // The layout half of the same request: the fight goes under the monster, the
   // drops go beside it.
@@ -803,6 +810,12 @@ await page.waitForTimeout(4000);
         }
         record('an empty slot is emptied again after the loot-row Wear', cleared, `slot ${worn.SlotIndex}`);
       }
+    }
+    if (lootPanel.rows === 0) {
+      const rows = await page.evaluate(() =>
+        [...document.querySelectorAll('.loot .lootsection')].reduce((n, sec) => n + sec.querySelectorAll('li').length, 0),
+      );
+      recordLootFill(rows, `, none in the first 60 s; after ${Math.round((Date.now() - lootFillStarted) / 1000)} s${switchedToRegionOne ? ', region 1 included' : ''}`);
     }
     // Back to the fight every later step was written against.
     if (switchedToRegionOne) {
