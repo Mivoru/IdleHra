@@ -98,6 +98,44 @@ namespace FolkIdle.Server.Engine
         /// holding all three - the first thing they saw looked like a missing
         /// grant. Slots 8, 9 and 10 (CLAUDE.md "ELEVEN equipment slots").
         /// </remarks>
+        /// <summary>
+        /// Rule parameter for region 1's first fishing spot (node 3001), the one
+        /// a new account can reach before it has killed anything.
+        /// </summary>
+        public const int StarterFishingSpotParam = 1;
+
+        /// <summary>
+        /// The order a brand-new account's first character starts with: when
+        /// the larder runs dry, fish region 1's first spot instead of fighting
+        /// on unhealed.
+        /// </summary>
+        /// <remarks>
+        /// Modul: PROPOSAL, OWNER DECISION PENDING (release sprint 2026-12-10,
+        /// audit item D2 / R8). New characters started with no orders at all,
+        /// so the first night away ended the same way for everyone who had not
+        /// found the Orders panel: the larder ran dry, the character died and
+        /// stood idle for the rest of the window (measured 2026-11-21: level
+        /// 7 -> 10 instead of 7 -> 16, every casual and idle bot, every first
+        /// night). Slot 1 opens at level 1 for exactly this reason, but an
+        /// empty slot does nothing. This fills it for NEW accounts only - an
+        /// existing character's orders are never touched, so there is no
+        /// migration and nothing a player chose is overwritten. The player
+        /// can clear or change it in Orders like any other rule.
+        /// </remarks>
+        public static long StarterOrders() => AutomationRules.Pack(new[]
+        {
+            new AutomationRules.Rule { Type = AutomationRules.FishWhenLarderDry, Param = StarterFishingSpotParam },
+        });
+
+        /// <summary>Gives a new account's first character <see cref="StarterOrders"/>. Call before the save.</summary>
+        public static async Task GiveStarterOrdersAsync(FolkIdleDbContext db, Guid characterId)
+        {
+            var character = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                ?? await db.CharacterRecords.FindAsync(characterId);
+            if (character == null || character.AutomationRules != 0) return;
+            character.AutomationRules = StarterOrders();
+        }
+
         /// <summary>The starter fish, into the chest. See StarterFishCount.</summary>
         public static async Task SeedStarterFoodAsync(FolkIdleDbContext db, long playerId)
         {
