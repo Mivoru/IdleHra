@@ -34,7 +34,7 @@ export function safety(e: HuntingEstimate): { tone: SafetyTone; text: string } {
  * Whether a monster row's Fight button is drawn quiet (outlined) instead of
  * filled.
  *
- * Modul: PROPOSAL B, OWNER DECISION PENDING (release sprint 2026-12-10, audit
+ * Modul: PROPOSAL B, APPROVED BY THE OWNER 2026-12-10 (release sprint, audit
  * item D1). Quiet already meant "not the recommended fight". It now also means
  * "a fight this character would not hold with the larder empty": a level-1
  * player who skipped the tutorial saw a filled Fight beside "you would die"

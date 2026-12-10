@@ -55,6 +55,19 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Book of Deeds: the Getting started chapter now counts finished steps, the same number the quest card on Home shows, and says how many rewards are still waiting to be claimed.',
         ],
       },
+      {
+        title: 'A safer first day',
+        items: [
+          'A new account\'s first character starts with one order already set: go fishing when the larder runs dry. Before, a new player\'s larder ran out during the first night away and the character stood idle until they came back. You can change or clear the order under Orders, like any other.',
+          'When the larder is empty and a fight would kill your character, Fight is no longer the highlighted button on that monster - Stock the larder is. Fight still works if you choose it.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Signing in again while an older connection of the same account was still closing could leave the new one without game state, and the game kept reconnecting. The older connection can no longer close the newer one.',
+        ],
+      },
     ],
   },
   {

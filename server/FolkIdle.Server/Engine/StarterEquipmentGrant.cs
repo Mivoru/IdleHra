@@ -110,7 +110,7 @@ namespace FolkIdle.Server.Engine
         /// on unhealed.
         /// </summary>
         /// <remarks>
-        /// Modul: PROPOSAL, OWNER DECISION PENDING (release sprint 2026-12-10,
+        /// Modul: PROPOSAL A, APPROVED BY THE OWNER 2026-12-10 (release sprint 2026-12-10,
         /// audit item D2 / R8). New characters started with no orders at all,
         /// so the first night away ended the same way for everyone who had not
         /// found the Orders panel: the larder ran dry, the character died and
