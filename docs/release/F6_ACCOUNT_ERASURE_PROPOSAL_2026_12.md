@@ -5,6 +5,17 @@ Status: **PROPOSAL, not merged into the release candidate.** Branch
 `rc/prerelease-2026-12-11`. Nothing here has been run against production,
 and no production row has been deleted.
 
+**Round 3 (2026-12-10, afternoon).** The owner accepted R1 (with a
+condition), R2-R7, and the two-step guild leave. They asked for four more
+things. Each is now on the branch:
+- R8: an erasure journal and a restore rule. Section "R8".
+- A log inventory. Section "Logs".
+- An answer to late Redis writes. Section "Late writes".
+- A narrow legal-hold proposal. Section "Legal hold".
+
+Still open: the payment retention period (accountant) and the decision to
+merge.
+
 **Round 2 (2026-12-10, afternoon).** The owner approved the approach in
 principle, but not for merge. They decided R1-R7, set five technical
 blockers, and asked for the exact retained fields and retention periods.
@@ -31,7 +42,10 @@ data-protection completeness problem, not a security hole.
 | `server/FolkIdle.Server/Engine/CompliancePurgeEngine.cs` | Leaves the guild, refuses to erase a player who is still a guild member, deletes or rewrites every planned table in one Serializable transaction, then clears every Redis key in the inventory. |
 | `server/FolkIdle.Server/Engine/TelemetryStreamer.cs`, `LeaderboardCronEngine.cs`, `RedisPlayerSessionLock.cs` | Name their Redis keys so the erasure uses the same names. Behaviour unchanged. |
 | `server/FolkIdle.Server/Program.cs` | Passes the session registry to the purge, so guild members hear about the leave. |
-| `server/FolkIdle.Server.Tests/AccountErasureTests.cs` | 6 tests (below). |
+| `server/FolkIdle.Server.Tests/AccountErasureTests.cs`, `ErasureJournalTests.cs` | 10 + 4 tests (below). |
+| `server/FolkIdle.Server/Engine/ErasureJournal.cs`, `ErasureJournalSweeper.cs` | R8: the journal, and its start-up and hourly pass. |
+| `server/FolkIdle.Server/Network/NetworkBroadcastSystem.Auth.cs` | `ForgetErasedAccount`: an erased account leaves the auth caches at once. |
+| `ops/oracle/docker-compose.yml`, `ops/oracle/README.md`, `.gitignore` | The journal's volume and path, the restore rules, and the journal kept out of git. |
 | `ops/maintenance/f6-orphan-cleanup.sql` | The one-time cleanup of rows already orphaned. Dry run, then a transaction that ends in `ROLLBACK`. **Not run.** |
 
 ## Owner decisions R1-R7, and what the branch does
@@ -58,6 +72,12 @@ the game account. An orphaned numeric `PlayerId` is not proof of anonymity.
 - **What still identifies.** The store's order id can lead to the payer
   only through the store's own records. Keeping it is the point of the
   record (GDPR Art. 17(3)(b), a legal obligation).
+- **Owner's condition (round 3).** These rows are **pseudonymised, not
+  anonymous**, and must be treated that way:
+  - Keep them only for the accountant's period.
+  - Restrict who can read them. Today that means anyone with database
+    access, which is the owner alone.
+  - Never join them back to game data.
 
 **Retention period: open, for the owner's accountant.** Czech accounting
 law sets 5 years for accounting records (10 for financial statements). It
@@ -85,10 +105,7 @@ appeal, and recognising a repeat offence. Both need the account.
 So no purpose survives the erasure, and the 12-month option has nothing to
 serve.
 
-**Open: a legal hold.** If a penalty ever becomes part of an appeal or a
-legal claim, the account must not be erased until the matter is
-resolved. That needs a "hold" flag that makes the purge refuse. It does
-not exist today, and nothing has needed it.
+**Legal hold.** Under the owner's round-3 direction, a dispute never blocks the erasure. Specific evidence is exported beforehand under a written case record; see "Legal hold" below.
 
 ### R3 - `historical_market_archives`: only in a genuinely anonymised form
 
@@ -111,8 +128,9 @@ public price chart already shows to every player. Prices are unchanged.
 The price history and the 7-day rolling average move only by where these
 trades fall within a day.
 
-**Residual risk.** A rare item traded on a given day is still visible as
-a trade, as it was on the public chart before. Anyone who saw that trade
+**Residual risk, accepted by the owner (round 3) as stated, not as absolute
+anonymity.** A rare item traded on a given day is still visible as a
+trade, as it was on the public chart before. Anyone who saw that trade
 in chat could still connect it to a name. Aggregating the archive into
 daily price buckets would remove even that, but it would change how
 price history is stored for everyone. I recommend the row-level version
@@ -229,24 +247,135 @@ moment of erasure could recreate a buffer key. The session is closed and
 its flushes are awaited before the erasure starts, so this needs a write
 that outlives both. It is a residual risk, not a reproduced one.
 
-## R8 (new, for the owner) - backups and logs
+## R8 - backups: the erasure journal (round 3, implemented)
 
-The owner asked how an erasure shows in backups and logs.
+The box keeps 7 nightly dumps and the PC keeps 30, so a restore could bring
+back an account erased up to 30 days earlier. The owner set the rules; this
+is how the branch meets each one.
 
-- **Backups.** The box keeps 7 nightly dumps and the PC keeps 30
-  (`backup-db.sh`, `pull-backups.ps1`). So an erased account is still in
-  the backups for up to 30 days, then rotates out. That is acceptable if
-  it is stated, and if a restore cannot bring an erased account back to
-  life.
-- **Proposal.** Keep an erasure journal: player id and erasure date only,
-  for 30 days (the backup retention), then delete it. After any restore,
-  re-run the erasure for every id in the journal newer than the backup.
-  Add that step to the runbook's restore section. **Not built: owner
-  decision.**
-- **Logs.** The purge writes the player id to the container log (for
-  example "GDPR purge for player N"). The id is the only personal data
-  there. The Docker log retention on the box was not checked in this
-  round.
+| Owner's rule | On the branch |
+|---|---|
+| Keep only a stable, opaque id and the erasure date | `ErasureJournal` writes one line, `{playerId} {UTC time}`. No email, name, IP or account guid. |
+| Store it outside the database backups, where an older version cannot overwrite it | A file: `FOLKIDLE_ERASURE_JOURNAL`, mounted from `ops/oracle/erasure/` on the box (`docker-compose.yml`). Git ignores it, and the push-to-deploy only updates tracked files. The ops README forbids restoring or copying over it. |
+| Apply every journaled erasure after a restore, before the app accepts logins | `ErasureJournalSweeper.RunAtStartupAsync` runs in `Program.cs` before cold recovery and before the gateway opens. A journaled account that exists again is erased again through the full purge, and its Redis keys are cleared. The restore procedure itself is unchanged: stop, `pg_restore`, start. |
+| Remove an entry only after every backup with the account has expired | 40 days: the PC's 30, plus a margin for a late pull or a drill copy. Configurable with `FOLKIDLE_ERASURE_JOURNAL_DAYS`. Pruned by an atomic rewrite. |
+| An automated restore test | `ARestoredBackupFromBeforeTheErasure_DoesNotBringTheAccountBack`, with the real tools (below). |
+
+**Write-ahead.** The journal entry is written before anything is
+erased, so an erasure that fails or is cut short is finished by the next
+pass. If the journal cannot be written, the erasure still goes ahead,
+because the player asked for it. That one id is reported loudly, since it
+is then unprotected against a restore.
+
+**The automated restore test** works in its own database:
+1. Migrate it and add two players with a character each.
+2. Back it up with `pg_dump -Fc`.
+3. Erase one player.
+4. Restore with `pg_restore --clean --if-exists --no-owner`, the
+   runbook's command. The test asserts the account really came back.
+5. Run the start-up pass and assert the account and its character are
+   gone again, while the other player is intact.
+
+With the journal write disabled, this test fails.
+
+**What this does not cover:**
+- A dump older than 40 days. The README says not to restore one without
+  the owner's decision.
+- Loss of the box's disk. If the box is rebuilt from the PC's dumps, the
+  journal is gone with the disk. Proposal, not built: let the PC's backup
+  pull also copy the journal as dated files, and treat the union of those
+  copies as the journal.
+
+## Logs (round 3): what they hold, why, how long
+
+| Where | What it holds about a player | Why | How long |
+|---|---|---|---|
+| Server stdout (`docker compose logs app`) | Player ids, in about 120 log lines (kicks, purges, split-brain, failures). No email, name, IP, chat text or password-reset link in production: the console mail sender that prints a link is registered outside Production only. | Diagnosis | Docker's default `json-file` driver, and compose sets no `logging:` options. That means **no rotation unless the box's `daemon.json` sets one: not checked**, because it would mean reading production. Proposal: `logging: {driver: json-file, options: {max-size: 10m, max-file: 5}}` on every service, which keeps days to weeks. |
+| Caddy (reverse proxy) | No access log: the Caddyfile has no `log` directive, so Caddy writes no per-request lines with IPs. Runtime messages go to its stdout. | TLS and certificates | As above |
+| Postgres container log | Errors and connection problems; no statements, by default | Diagnosis | As above |
+| Telemetry | Redis only (`telemetry:*`, erased with the player) and stdout | Hot counters | Erased with the player |
+| `AccountAnalyticsLogs`, `player_funnel_events` | Per-account events | Analytics | Erased with the player |
+| Database dumps | Everything | Restore | 7 days on the box, 30 on the PC; the R8 journal covers them |
+| Resend (password-reset mail) | The recipient address and the message | Delivering the mail | Resend's own retention; outside this repo |
+| Firebase Cloud Messaging | Push tokens | Push delivery | Google's retention; the tokens are erased here |
+| External logging or error tracking | None in use (no Sentry, Application Insights, OpenTelemetry, Serilog sinks) | | |
+
+## Late writes (round 3)
+
+The owner asked for either proof that every write path is closed once
+the erasure starts, or a lasting marker against late writes. The branch
+does both parts that are possible, and states what is left.
+
+**Found, and fixed.** The network layer caches account id to player id,
+and each account's session nonce, for the whole life of the process. A
+token issued before the erasure (JWTs live 24 hours) still resolved to
+the erased player from that cache. So for up to a day:
+- REST routes would accept it and write rows for a player who no longer
+  existed;
+- a WebSocket handshake would write the session lock and the login
+  generation key, which never expires, back into Redis.
+
+The purge now raises `AccountErased` after its commit. `Program.cs`
+wires it to `NetworkBroadcastSystem.ForgetErasedAccount`, which drops
+both cache entries. The next lookup reads the database, finds no account,
+and refuses with "Unknown account".
+
+**Every Redis writer, and what it needs.**
+- These need a live session: session state, the four buffers, world boss
+  damage, telemetry, the dirty set. The session is closed and its flushes
+  are awaited before the erasure.
+- These need a signed-in request: push tokens, the session lock, the
+  login generation. After the commit, no request can resolve the erased
+  account any more.
+
+**What is left is a window of milliseconds.** A request that passed its
+auth check just before the commit can still write a moment after it. The
+journal's hourly pass covers that, for 40 days:
+- It runs the Redis erasure again for every journaled id.
+- It deletes any row written for an erased id after the erasure
+  (`EraseLateRowsAsync`). A leader's guild membership row is reported for
+  a hand fix, not guessed.
+
+Test: `LateWritesAfterTheErasure_AreRemovedByTheNextPass_AndOthersAreUntouched`
+writes a character row, a title row and both session keys after an
+erasure; one pass removes them, and another player's rows stay. With the
+late-row pass disabled, it fails. A second test,
+`AccountErased_FiresAfterTheCommit_Only`, checks the event fires once on a
+commit and never on a rollback.
+
+**Cost.** The hourly pass runs about 75 small statements per journaled
+id. With today's handful of erasures that is nothing. At hundreds of
+erasures a month it is still well under a second an hour.
+
+## Legal hold (round 3): a narrow proposal, not built
+
+The owner's direction: ordinary erasure always runs, and a specific legal
+dispute may justify keeping exactly defined evidence, with a recorded
+reason, scope, people with access and a review date, deleted when the
+reason ends. Penalties are not kept for hypothetical repeat offences.
+
+The proposal, none of it built:
+1. **No flag on the account and no blocking of the erasure.** The
+   erasure runs as for anyone else.
+2. **Evidence is exported before the erasure, only when a dispute already
+   exists.** The owner exports the specific rows the dispute concerns,
+   for example the penalty rows, or the purchase and its refund. They go
+   to a restricted place outside the game database (an encrypted folder),
+   never back into the game.
+3. **A record per case**, kept with the evidence: the reason (which
+   dispute or claim), the scope (which tables and rows), who may access
+   it, the date it was taken, and a review date (at most 12 months, then
+   reviewed again).
+4. **Deletion when the reason ends**: the dispute is resolved, or the
+   review finds no further need. The deletion date is written into the
+   same record.
+5. **The erasure journal is unaffected.** The evidence lives outside the
+   game, so a restore or a sweep never touches it.
+
+This is a written procedure for the owner, not code. Nothing in the game
+needs to know about a hold, which is what keeps it from becoming a general
+"do not erase" switch. Today there is no dispute, so there is nothing to
+hold.
 
 ## Tests (2026-12-10, local Docker Postgres and Redis)
 
@@ -259,6 +388,13 @@ The owner asked how an erasure shows in backups and logs.
 | `ARolledBackErasure_SendsOnlyTheNoticeOfTheCommittedLeave_AndARetryAddsNone` | Blocker 2: three rolled-back attempts, then a good one; exactly one notice throughout | PASS |
 | `TheErasureClearsEveryRedisKeyOfThePlayer_SparesOthers_AndCanRunAgain` | Blocker 3: 15 entries for the erased player and the same for a player whose id starts with the same digits | PASS; FAILS with one key left out |
 | Filter `AccountErasureTests\|CompliancePurge\|Guild` | Existing purge and guild tests still hold | 52 PASS |
+| `TheJournalIsWrittenFirst_SoAFailedErasureIsFinishedByTheSweep` | R8 write-ahead | PASS; FAILS without the journal write |
+| `ARestoredBackupFromBeforeTheErasure_DoesNotBringTheAccountBack` | R8 restore, with `pg_dump` / `pg_restore` | PASS; FAILS without the journal write |
+| `LateWritesAfterTheErasure_AreRemovedByTheNextPass_AndOthersAreUntouched` | Late writes, database and Redis | PASS; FAILS without the late-row pass |
+| `AccountErased_FiresAfterTheCommit_Only` | The cache eviction trigger | PASS |
+| `ErasureJournalTests` (4) | Format, retention, a damaged line, a missing file | PASS |
+| Filter `AccountErasureTests\|ErasureJournalTests\|CompliancePurge\|Guild\|Session` | Round 3, with session and guild paths | 115 PASS |
+| Start-up smoke | The F6 server, a throwaway database and a journal with one entry | "Erasure journal: 1 entries ..." printed before "Gateway is now open"; the server started |
 
 The full server suite on this branch is queued for the night of
 2026-12-10/11, after the release candidate's run.
@@ -292,8 +428,9 @@ Rollback: restore the backup from step 1. A delete has no other undo.
 | Item | Who |
 |---|---|
 | R1 retention period for the two payment tables | Owner's accountant |
-| R2 legal hold, if ever needed | Owner |
+| Legal hold procedure (written above, no code) | Owner |
 | R3 row-level generalisation (done) or daily aggregation | Owner (recommended: row-level) |
-| R8 erasure journal and restore rule | Owner |
+| R8: copy the journal off the box (PC pull), against disk loss | Owner |
+| Log rotation on the box (`daemon.json` or compose `logging:`) | Owner (reading or changing it touches production) |
 | Approval to merge the branch into a candidate | Owner, after the full suite |
 | Running the orphan cleanup | Owner, after steps 1-4 above |

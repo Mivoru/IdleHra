@@ -588,7 +588,12 @@ var pendingGrantDrainEngine = new PendingGrantDrainEngine(serviceProvider, playe
 var redisWriteBehindEngine = new RedisWriteBehindEngine(serviceProvider, redisMultiplexer);
 var pushNotificationTriggerEngine = new PushNotificationTriggerEngine(serviceProvider, redisMultiplexer);
 var liveOpsTickEngine = new LiveOpsTickEngine(serviceProvider, playerRegistry, worldBossEngine, pushNotificationTriggerEngine);
-var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager, playerRegistry);
+// Modul: R8. The erasure journal lives outside the database (and its
+// backups): FOLKIDLE_ERASURE_JOURNAL, a mounted volume in production.
+var erasureJournal = ErasureJournal.FromEnvironment();
+var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager, playerRegistry, erasureJournal);
+compliancePurgeEngine.AccountErased += (_, accountId) => networkSystem.ForgetErasedAccount(accountId);
+var erasureJournalSweeper = new ErasureJournalSweeper(serviceProvider, redisMultiplexer, compliancePurgeEngine, erasureJournal);
 var leaderboardCronEngine = new LeaderboardCronEngine(serviceProvider, redisMultiplexer);
 // Modul: reads the ZSET leaderboardCronEngine publishes, so the payout and the
 // board a player looked at cannot disagree. Idempotent per ISO week off the
@@ -796,6 +801,12 @@ if (isBenchmarking)
 }
 else
 {
+    // Modul: R8. Before cold recovery and before the gateway: an account a
+    // restored backup brought back is erased again before anyone can reach
+    // it, and before its Redis session could be rebuilt.
+    await erasureJournalSweeper.RunAtStartupAsync();
+    erasureJournalSweeper.StartHourly(cts.Token);
+
     // Cold boot recovery: reconstruct sessions before opening gateway.
     var coldRecovery = new ColdRecoveryCoordinator(serviceProvider, playerRegistry, checkpointManager);
     await coldRecovery.StartAsync(CancellationToken.None);

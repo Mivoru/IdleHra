@@ -349,7 +349,211 @@ namespace FolkIdle.Server.Tests
             }
         }
 
+        // R8 (owner, 2026-12-10): the journal is written BEFORE the erasure,
+        // so an erasure that rolled back is still owed, and the sweep pays it.
+        [Fact]
+        public async Task TheJournalIsWrittenFirst_SoAFailedErasureIsFinishedByTheSweep()
+        {
+            string journalPath = TempJournalPath();
+            try
+            {
+                long playerId = 9_910_000 + Random.Shared.Next(1, 9_999);
+                await AddPlayerWithACharacterAsync(playerId);
+
+                var journal = new ErasureJournal(journalPath);
+                var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null, journal: journal)
+                {
+                    BeforeCommitForTests = _ => throw new InvalidOperationException("injected failure before the commit"),
+                };
+                Assert.False(await engine.PurgeWithRetryAsync(playerId));
+                Assert.Equal(1, await CountAsync("PlayerRecords", "Id", playerId));
+                Assert.Contains(playerId, (await journal.ReadAsync()).Select(e => e.PlayerId));
+
+                engine.BeforeCommitForTests = null;
+                var result = await new ErasureJournalSweeper(_fixture.ServiceProvider, null, engine, journal).RunOnceAsync(DateTimeOffset.UtcNow);
+                Assert.Equal(1, result.Reerased);
+                Assert.Equal(0, await CountAsync("PlayerRecords", "Id", playerId));
+                Assert.Equal(0, await CountAsync("characters", "PlayerId", playerId));
+            }
+            finally
+            {
+                File.Delete(journalPath);
+            }
+        }
+
+        // R8 (owner, 2026-12-10): "restore a backup made before the erasure,
+        // start the app the way the restore procedure does, and check that
+        // neither the account nor its data comes back". With the real tools:
+        // pg_dump before the erasure, pg_restore --clean after it (the
+        // runbook's command), then the start-up pass.
+        [Fact]
+        public async Task ARestoredBackupFromBeforeTheErasure_DoesNotBringTheAccountBack()
+        {
+            string dbName = "erasure_restore_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            string dump = "/tmp/" + dbName + ".dump";
+            string journalPath = TempJournalPath();
+            string connection = new Npgsql.NpgsqlConnectionStringBuilder(_fixture.ConnectionString) { Database = dbName }.ConnectionString;
+            await ExecAsync("CREATE DATABASE " + dbName);
+            try
+            {
+                var services = new ServiceCollection();
+                services.AddDbContext<FolkIdleDbContext>(o => o.UseNpgsql(connection));
+                services.AddSingleton(new RetryingDbContextOptions(new DbContextOptionsBuilder<FolkIdleDbContext>().UseNpgsql(connection).Options));
+                using var provider = services.BuildServiceProvider();
+                long playerId = 9_920_000 + Random.Shared.Next(1, 9_999);
+                long otherId = playerId + 100_000;
+
+                using (var scope = provider.CreateScope())
+                {
+                    var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                    await db.Database.MigrateAsync();
+                    db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
+                    db.PlayerRecords.Add(new PlayerRecord { Id = otherId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
+                    await db.SaveChangesAsync();
+                }
+
+                _connectionOverride = connection;
+                await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = playerId });
+                await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = otherId });
+                _connectionOverride = null;
+
+                var backup = await _fixture.ExecInPostgresAsync("pg_dump", "-U", "postgres", "-Fc", "-d", dbName, "-f", dump);
+                Assert.True(backup.ExitCode == 0, backup.Stderr);
+
+                var journal = new ErasureJournal(journalPath);
+                var engine = new CompliancePurgeEngine(provider, redis: null, journal: journal);
+                Assert.True(await engine.PurgeWithRetryAsync(playerId));
+                Assert.Equal(0L, await CountInAsync(connection, "characters", playerId));
+
+                Npgsql.NpgsqlConnection.ClearAllPools();
+                var restore = await _fixture.ExecInPostgresAsync("pg_restore", "-U", "postgres", "-d", dbName, "--clean", "--if-exists", "--no-owner", dump);
+                Assert.True(restore.ExitCode == 0, restore.Stderr);
+                // The restore really brought the account back...
+                Assert.Equal(1L, await CountInAsync(connection, "characters", playerId));
+
+                // ...and the start-up pass takes it away again.
+                var result = await new ErasureJournalSweeper(provider, null, engine, journal).RunOnceAsync(DateTimeOffset.UtcNow);
+                Assert.Equal(1, result.Reerased);
+                Assert.Equal(0L, await CountInAsync(connection, "characters", playerId));
+                Assert.Equal(0L, await CountInAsync(connection, "PlayerRecords", playerId, "Id"));
+                Assert.Equal(1L, await CountInAsync(connection, "characters", otherId));
+                Assert.Equal(1L, await CountInAsync(connection, "PlayerRecords", otherId, "Id"));
+            }
+            finally
+            {
+                _connectionOverride = null;
+                Npgsql.NpgsqlConnection.ClearAllPools();
+                await _fixture.ExecInPostgresAsync("rm", "-f", dump);
+                await ExecAsync("DROP DATABASE IF EXISTS " + dbName + " WITH (FORCE)");
+                File.Delete(journalPath);
+            }
+        }
+
+        // Owner, 2026-12-10: a write that lands after the erasure. A token
+        // issued before it could still reach the server for up to 24 hours,
+        // and a request already past its auth check can write a moment later.
+        // The hourly pass removes both what it wrote to Postgres and to Redis.
+        [Fact]
+        public async Task LateWritesAfterTheErasure_AreRemovedByTheNextPass_AndOthersAreUntouched()
+        {
+            string journalPath = TempJournalPath();
+            var redis = _fixture.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            var rdb = redis.GetDatabase();
+            long playerId = 9_930_000 + Random.Shared.Next(1, 9_999);
+            long otherId = playerId + 100_000;
+            try
+            {
+                await AddPlayerWithACharacterAsync(playerId);
+                await AddPlayerWithACharacterAsync(otherId);
+
+                var journal = new ErasureJournal(journalPath);
+                var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis, journal: journal);
+                Assert.True(await engine.PurgeWithRetryAsync(playerId));
+
+                // The late writes: a row through a REST route, the keys a
+                // WebSocket handshake writes before it loads the player.
+                await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = playerId });
+                await InsertRowAsync("player_titles", new Dictionary<string, object> { ["PlayerId"] = playerId });
+                await rdb.StringIncrementAsync(RedisPlayerSessionLock.GenerationKey(playerId));
+                await rdb.StringSetAsync(RedisPlayerSessionLock.LockKey(playerId), "late");
+
+                var result = await new ErasureJournalSweeper(_fixture.ServiceProvider, redis, engine, journal).RunOnceAsync(DateTimeOffset.UtcNow);
+                Assert.Equal(0, result.Reerased);
+                Assert.True(result.LateRows >= 2, $"late rows removed: {result.LateRows}");
+                Assert.Equal(0, await CountAsync("characters", "PlayerId", playerId));
+                Assert.Equal(0, await CountAsync("player_titles", "PlayerId", playerId));
+                Assert.False(await rdb.KeyExistsAsync(RedisPlayerSessionLock.GenerationKey(playerId)));
+                Assert.False(await rdb.KeyExistsAsync(RedisPlayerSessionLock.LockKey(playerId)));
+                Assert.Equal(1, await CountAsync("characters", "PlayerId", otherId));
+                Assert.Equal(1, await CountAsync("PlayerRecords", "Id", otherId));
+            }
+            finally
+            {
+                File.Delete(journalPath);
+            }
+        }
+
+        // The network layer's auth caches are emptied through this event, so
+        // it must fire once per committed erasure, with the account id, and
+        // never for one that rolled back.
+        [Fact]
+        public async Task AccountErased_FiresAfterTheCommit_Only()
+        {
+            long playerId = 9_940_000 + Random.Shared.Next(1, 9_999);
+            Guid accountId = await AddPlayerWithACharacterAsync(playerId);
+            var fired = new List<(long, Guid)>();
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null)
+            {
+                BeforeCommitForTests = _ => throw new InvalidOperationException("injected"),
+            };
+            engine.AccountErased += (p, a) => fired.Add((p, a));
+
+            Assert.False(await engine.ExecuteGdprPurgeAsync(playerId));
+            Assert.Empty(fired);
+
+            engine.BeforeCommitForTests = null;
+            Assert.True(await engine.ExecuteGdprPurgeAsync(playerId));
+            Assert.Equal(new[] { (playerId, accountId) }, fired);
+        }
+
         // ---------- helpers ----------
+
+        // The helpers below write to the fixture's database, or to another
+        // one while a test sets this (the restore test's own database).
+        private string? _connectionOverride;
+
+        private async Task<Npgsql.NpgsqlConnection> OpenConnectionAsync()
+        {
+            var connection = new Npgsql.NpgsqlConnection(_connectionOverride ?? _fixture.ConnectionString);
+            await connection.OpenAsync();
+            return connection;
+        }
+
+        private static string TempJournalPath() =>
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "folkidle-journal-" + Guid.NewGuid().ToString("N") + ".log");
+
+        private async Task<Guid> AddPlayerWithACharacterAsync(long playerId)
+        {
+            Guid accountId = Guid.NewGuid();
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = accountId, AuthenticatorToken = Guid.NewGuid() });
+                await db.SaveChangesAsync();
+            }
+
+            await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = playerId });
+            return accountId;
+        }
+
+        private static async Task<long> CountInAsync(string connectionString, string table, long playerId, string column = "PlayerId")
+        {
+            await using var connection = new Npgsql.NpgsqlConnection(connectionString);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT count(*) FROM \"" + table + "\" WHERE \"" + column + "\" = @v";
+            command.Parameters.AddWithValue("v", playerId);
+            return Convert.ToInt64(await command.ExecuteScalarAsync());
+        }
 
         private async Task<(long LeaderId, long MemberId, long GuildId)> SeedGuildAsync(long baseId)
         {
@@ -370,9 +574,7 @@ namespace FolkIdle.Server.Tests
         // "OriginalOrderId|SellerId|EquipmentInstanceId|CommodityId|ExecutionTimestampEpoch|ExecutionPrice"
         private async Task<string> ArchiveRowAsync(string where)
         {
-            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var connection = db.Database.GetDbConnection();
-            await connection.OpenAsync();
+            await using var connection = await OpenConnectionAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "SELECT concat_ws('|', \"OriginalOrderId\", \"SellerId\", coalesce(\"EquipmentInstanceId\"::text, ''), coalesce(\"CommodityId\"::text, ''), \"ExecutionTimestampEpoch\", \"ExecutionPrice\") FROM historical_market_archives WHERE " + where;
             return (string)(await command.ExecuteScalarAsync())!;
@@ -384,10 +586,8 @@ namespace FolkIdle.Server.Tests
         private async Task InsertRowAsync(string table, Dictionary<string, object> values)
         {
             var columns = new List<(string Name, string Type, bool Required)>();
-            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            await using (var connection = await OpenConnectionAsync())
             {
-                var connection = db.Database.GetDbConnection();
-                await connection.OpenAsync();
                 await using var command = connection.CreateCommand();
                 command.CommandText = "SELECT column_name, data_type, is_nullable = 'NO' AND column_default IS NULL FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @t";
                 AddParameter(command, "t", table);
@@ -403,10 +603,8 @@ namespace FolkIdle.Server.Tests
             // A required foreign key points at a row that must exist: the
             // first one of the referenced table, made if there is none.
             var foreignKeys = new Dictionary<string, (string Table, string Column)>(StringComparer.Ordinal);
-            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            await using (var connection = await OpenConnectionAsync())
             {
-                var connection = db.Database.GetDbConnection();
-                await connection.OpenAsync();
                 await using var command = connection.CreateCommand();
                 command.CommandText =
                     "SELECT kcu.column_name, ccu.table_name, ccu.column_name FROM information_schema.table_constraints tc " +
@@ -474,9 +672,7 @@ namespace FolkIdle.Server.Tests
 
         private async Task<long> CountAllAsync(string table)
         {
-            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var connection = db.Database.GetDbConnection();
-            await connection.OpenAsync();
+            await using var connection = await OpenConnectionAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "SELECT count(*) FROM \"" + table + "\"";
             return Convert.ToInt64(await command.ExecuteScalarAsync());
@@ -484,9 +680,7 @@ namespace FolkIdle.Server.Tests
 
         private async Task<long> CountAsync(string table, string column, object value)
         {
-            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var connection = db.Database.GetDbConnection();
-            await connection.OpenAsync();
+            await using var connection = await OpenConnectionAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "SELECT count(*) FROM \"" + table + "\" WHERE \"" + column + "\" = @v";
             AddParameter(command, "v", value);
@@ -495,9 +689,7 @@ namespace FolkIdle.Server.Tests
 
         private async Task<HashSet<string>> QueryStringsAsync(string sql, string[] arrayParameter)
         {
-            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var connection = db.Database.GetDbConnection();
-            await connection.OpenAsync();
+            await using var connection = await OpenConnectionAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             AddParameter(command, "p0", arrayParameter);
@@ -513,9 +705,7 @@ namespace FolkIdle.Server.Tests
 
         private async Task ExecAsync(string sql, params object[] parameters)
         {
-            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var connection = db.Database.GetDbConnection();
-            await connection.OpenAsync();
+            await using var connection = await OpenConnectionAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             for (int i = 0; i < parameters.Length; i++)

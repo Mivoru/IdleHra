@@ -71,6 +71,25 @@ namespace FolkIdle.Server.Network
         private async Task<long> TryResolveAuthenticatedPlayerAsync(HttpListenerRequest request)
             => (await TryResolveAuthenticatedPlayerWithMethodAsync(request)).PlayerId;
 
+        /// <summary>
+        /// Forgets an erased account in the auth caches.
+        /// </summary>
+        /// <remarks>
+        /// Modul: F6, owner 2026-12-10 ("late writes"). Both caches live for
+        /// the whole process. Before this, a token issued before an erasure
+        /// still resolved to the erased player id from the cache for the rest
+        /// of its 24 hours: REST routes accepted it and wrote rows for a
+        /// player who no longer existed, and a WebSocket handshake wrote the
+        /// session lock and login generation keys back into Redis. With the
+        /// entries gone, the next lookup reads the database, finds no account
+        /// and refuses ("Unknown account").
+        /// </remarks>
+        public void ForgetErasedAccount(Guid accountId)
+        {
+            _accountIdToPlayerIdCache.TryRemove(accountId, out _);
+            _accountCurrentNonce.TryRemove(accountId, out _);
+        }
+
         private async Task<long> ResolvePlayerIdFromAccountIdAsync(Guid accountId)
         {
             if (_accountIdToPlayerIdCache.TryGetValue(accountId, out long cachedPlayerId))

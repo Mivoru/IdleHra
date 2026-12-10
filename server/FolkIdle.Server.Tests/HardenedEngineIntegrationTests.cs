@@ -124,6 +124,12 @@ namespace FolkIdle.Server.Tests
             await DbSeeder.SeedAllAsync(db);
         }
 
+        /// <summary>
+        /// Runs a command inside the Postgres container (pg_dump, pg_restore):
+        /// the erasure journal's restore test uses the real tools.
+        /// </summary>
+        public Task<DotNet.Testcontainers.Containers.ExecResult> ExecInPostgresAsync(params string[] command) => _container.ExecAsync(command);
+
         public async Task DisposeAsync()
         {
             await _container.DisposeAsync();

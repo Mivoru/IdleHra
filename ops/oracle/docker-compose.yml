@@ -56,6 +56,13 @@ services:
       # Supabase's 15-client session pooler; this Postgres allows 100, and
       # fourteen StartCron workers plus request handlers queued behind twelve.
       FOLKIDLE_DB_MAX_POOL: "40"
+      # Modul: F6/R8. The erasure journal: the ids of accounts erased in the
+      # last 40 days, re-applied at every start. On a bind mount OUTSIDE the
+      # database and its dumps, so restoring a dump cannot take an erasure
+      # back. Never restore this file from an older copy - only add to it.
+      FOLKIDLE_ERASURE_JOURNAL: /var/lib/folkidle/erasure/journal.log
+    volumes:
+      - ./erasure:/var/lib/folkidle/erasure
     depends_on:
       redis:
         condition: service_healthy

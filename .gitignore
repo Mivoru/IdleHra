@@ -72,6 +72,9 @@ __pycache__/
 
 # The published APK (ops/oracle/publish-apk.ps1) - a build output, not source.
 ops/oracle/downloads/
+# The erasure journal (F6/R8): player ids the app must keep erased. Lives on
+# the box only, outside the database dumps; never commit or overwrite it.
+ops/oracle/erasure/
 
 # Skill icon masters (2-3 MB each); only the 256px WebP beside them ships.
 client/Assets/Images/SpritesWeb/SkillIcons/*.jpg
