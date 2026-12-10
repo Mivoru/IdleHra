@@ -4676,11 +4676,32 @@ await go('The Delve');
     // Modul: the boss's name is the server's (Yule, 2026-12-08) - Karachun when Yule is live.
     record('and the World Boss screen stays where it was', (await page.getByTestId('seasonal-boss').count()) > 0);
 
+    // Modul: THE WAIT FOLLOWS THE FIGHT, NOT A FIXED CLOCK (2026-12-10). The
+    // step waited 90 s, and the fixture's tier-1 fight takes about 100: the
+    // boss has 22,815 HP and loses about 230 a second (a direct repro was
+    // still at 2,191 HP at 90 s). Tier 1 has no time limit, so its length is
+    // the fixture's damage, which drifts with gear. The step now waits while
+    // either health bar still moves and fails if both stand still for 30 s - a
+    // stuck fight is the defect this guards. Five minutes is the ceiling for
+    // this one step only; no other timeout changed.
     const ended = page.locator('[data-testid="seasonal-fight-won"], [data-testid="seasonal-fight-lost"]').first();
-    await ended.waitFor({ timeout: 90000 }).catch(() => {});
+    const bars = page.locator('[data-testid="seasonal-fight-bars"] [role="progressbar"]');
+    const readBars = async () => (await bars.evaluateAll((els) => els.map((e) => e.getAttribute('aria-valuenow')).join('/')).catch(() => ''));
+    const fightStart = Date.now();
+    let lastBars = await readBars();
+    let lastMove = Date.now();
+    let stalled = false;
+    while ((await ended.count()) === 0 && Date.now() - fightStart < 300000) {
+      await page.waitForTimeout(2000);
+      const now = await readBars();
+      if (now !== lastBars) { lastBars = now; lastMove = Date.now(); }
+      if (Date.now() - lastMove > 30000) { stalled = true; break; }
+    }
+    const fightSeconds = Math.round((Date.now() - fightStart) / 1000);
     const outcome = (await page.getByTestId('seasonal-fight-won').count()) > 0 ? 'won'
       : (await page.getByTestId('seasonal-fight-lost').count()) > 0 ? 'lost' : 'none';
-    record('the fight ends in the window, won or lost', outcome !== 'none', outcome);
+    record('the fight ends in the window, won or lost', outcome !== 'none',
+      `${outcome} after ${fightSeconds} s${stalled ? `, both health bars stood still for 30 s at ${lastBars}` : ''}`);
     record('a death to her shows no second death card', (await page.getByText('killed you').count()) === 0);
     if (outcome === 'won') {
       record('a win offers the next winter', (await page.getByTestId('seasonal-fight-next').count()) > 0);
