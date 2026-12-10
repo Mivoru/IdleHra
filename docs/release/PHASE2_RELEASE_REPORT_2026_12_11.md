@@ -19,6 +19,21 @@ variable or account was touched. No paid API was called. No economy, drop,
 XP or combat balance was changed. No mass deletion (F6) was run, and no key
 was rotated (F13).
 
+### Owner review of 2026-12-10 (second)
+
+The owner approved:
+- the new F18 behaviour: one active session per account, with the older
+  tab showing "Playing somewhere else" and "Play here";
+- F7 and F8 (proposals A and B), F9, F17, and F12 (`Caching.Memory`
+  8.0.1);
+- keeping every fix and its regression tests.
+
+F18 still has to pass the full night run and the comparison with `main`
+before final integration. F6 stays separate. The owner decided R1-R7 and
+set blockers; that work is on the proposal branch (section 2). The
+`System.Text.Json` update is held until it is documented; the evidence is
+in the audit under F12. A new finding, F20, came out of that check.
+
 ## 1. The candidate
 
 `rc/prerelease-2026-12-11`, local, in the worktree `IdleHra-rc`. It branches
@@ -99,6 +114,23 @@ The owner's decisions R1-R7 are in
 cover retention of the ledgers, penalties, the market archive, chat and
 the guild treasury.
 
+**Round 2, after the owner's decisions (`cbb06767`, same branch).**
+- **R1:** the payment rows stay, without the player; wallet movements
+  are deleted.
+- **R2:** penalties are deleted.
+- **R3:** the market archive is generalised, not just re-keyed.
+- **R7:** no code writes a player's name into another inbox.
+- **Blocker 1:** the purge refuses while a guild membership is left.
+- **Blocker 2:** the guild notice is sent only after a commit, never
+  twice.
+- **Blocker 3:** ten Redis key categories are cleared, up from four.
+
+There are three new tests, each shown to fail without its fix. 52
+targeted tests pass, and the branch's full suite is queued after the
+night run. The decisions still open are the payment retention period
+(accountant), the backup rule (R8, new) and a legal hold. Exact fields
+and periods are in the F6 proposal document on that branch.
+
 ### F13 - key-shaped string
 
 Checked without printing it: two free, read-only Google APIs answered
@@ -108,9 +140,26 @@ Replacing it with a placeholder is optional.
 ### F12 - dependency
 
 `Microsoft.Extensions.Caching.Memory` 8.0.1 is a patch release on the same
-major. The high advisory is gone. `System.Text.Json` 10.0.9 still has
-GHSA-jhxf-6qff-p2jg, fixed in 10.0.16. That is proposed as its own bump,
-one package at a time as the owner asked.
+major. The high advisory is gone.
+
+**`System.Text.Json` (not updated, as the owner asked).**
+- **Advisory.** CVE-2026-128145, published today: a CPU denial of service
+  on crafted JSON, unauthenticated, CVSS 7.5.
+- **Version in use.** The server really loads the affected 10.0.9.
+- **Where it comes from.** It arrives through
+  `Microsoft.Extensions.Configuration.Json` 10.0.9 and through EF Core
+  Design.
+- **Reachable.** The sign-in routes parse untrusted bodies.
+- **Fix.** 10.0.16 has a `net8.0` build.
+- **Recommendation.** A one-line pin, in its own commit with a full suite
+  and an exercise run. Details and options are in the audit under F12.
+
+### F20 - .NET 8 is out of support (new)
+
+.NET 8 reached end of support on 2026-11-10 (Microsoft's release
+metadata). Production builds on `sdk:8.0` and runs on `aspnet:8.0`, so its
+runtime gets no more security fixes. Recommendation: a separate move to
+.NET 10 LTS after this release.
 
 ### F9 - dev fixture
 
@@ -156,7 +205,8 @@ _To be filled in after the night run of 2026-12-10/11 (starts 22:00):_
 | | Problem | Blocks push? | Blocks deploy? |
 |---|---|---|---|
 | F6 | Account deletion leaves game data behind; the fix waits for R1-R7 | No | No (pre-existing) |
-| F12 | `System.Text.Json` 10.0.16 bump not done; client tooling advisories | No | No |
+| F12 | `System.Text.Json` 10.0.16 bump held for the owner's decision (evidence ready); client tooling advisories | No | No |
+| F20 | .NET 8 out of support since 2026-11-10 | No | No (same as production today); next project |
 | F10 | Server tests bind fixed ports | No | No |
 | F15 | Intermittent 401s in the browser console, not traced | No | No |
 | Product | A second tab no longer reconnects by itself. The owner may want a different rule, such as asking before taking over | No | Owner's call |

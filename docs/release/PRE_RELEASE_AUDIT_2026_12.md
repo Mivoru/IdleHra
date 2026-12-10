@@ -282,6 +282,66 @@ throwaway `postgres:17-alpine` container. Drill done tonight: PASS.
   - The test project's transitive `SSH.NET`, `System.Net.Http` 4.3.0 and
     `System.Text.RegularExpressions` 4.3.0. They are test-only.
   - The client tooling advisories.
+- **`System.Text.Json`: the evidence the owner asked for (2026-12-10).
+  Not updated.**
+  - **Advisory.** GHSA-jhxf-6qff-p2jg = CVE-2026-128145, published
+    2026-12-10 01:42 UTC. ".NET Denial of Service": validating crafted
+    JSON or CBOR input can consume excessive CPU, so an unauthenticated
+    attacker can cause a denial of service. CVSS 3.1 7.5 (High),
+    `AV:N/AC:L/PR:N/UI:N`, CWE-407. Affected: `System.Text.Json` 10.0.0 to
+    10.0.15 and 11.0.0. Fixed in 10.0.16 and 11.0.1. Announcement:
+    dotnet/announcements#527.
+  - **Why the server has a 10.x package.** `dotnet nuget why` shows it
+    comes in two ways:
+    - `Microsoft.Extensions.Configuration.Json` 10.0.9, a direct
+      reference since the first commit (`e836bc79`, 2026-07-13);
+    - `Microsoft.EntityFrameworkCore.Design` 8.0.4, through
+      `Microsoft.Extensions.DependencyModel` 8.0.0, which needs 8.0 or
+      later and so resolves to 10.0.9.
+  - **It is the one that runs.** `FolkIdle.Server.deps.json` loads
+    `lib/net8.0/System.Text.Json.dll` from the 10.0.9 package (assembly
+    10.0.0.0), not the framework's own 8.0 copy. So production runs an
+    affected version.
+  - **The path is reachable.** The sign-in and registration routes
+    (`NetworkBroadcastSystem.Auth.cs`) parse request bodies with
+    `JsonDocument.Parse` before any authentication. The login throttle
+    limits the rate but not the cost of one request.
+  - **Compatibility with .NET 8.** 10.0.16 exists on NuGet and ships a
+    `net8.0` build, as do `Microsoft.Extensions.Configuration.Json`
+    10.0.16 and its dependencies. It is a patch release on the same line
+    as today's 10.0.9.
+  - **Options.**
+    - A, recommended: pin `System.Text.Json` 10.0.16, one line, the same
+      pattern as the `Caching.Memory` pin.
+    - B: move `Microsoft.Extensions.Configuration.Json` to 10.0.16, which
+      brings `System.Text.Json` 10.0.16 and four other
+      `Microsoft.Extensions.Configuration.*` packages to 10.0.16.
+    - C: drop to the 8.0 line. This is rejected, because .NET 8 is no
+      longer patched (F20).
+  - **Risks.** A patch release can still change behaviour at the edges,
+    such as error messages or limits on malformed input. The server
+    serialises every REST answer and every saved JSON column with it. So
+    the bump needs its own commit and a full server suite, as the owner
+    asked, and `exercise.mjs`, because the client reads those answers.
+
+### F20 - .NET 8 reached end of support on 2026-11-10 (P1, platform, pre-existing)
+
+Found while checking the advisory above.
+- **Evidence.** Microsoft's release metadata for .NET 8
+  (`release-metadata/8.0/releases.json`): `support-phase` "eol",
+  `eol-date` 2026-11-10, last release 8.0.34 on 2026-11-10.
+- **What uses it.** The server targets `net8.0`. Its image is built on
+  `mcr.microsoft.com/dotnet/sdk:8.0` and runs on `aspnet:8.0`
+  (`server/Dockerfile`). So production runs a runtime that receives no
+  more security fixes.
+- **Why the advisory does not mention .NET 8.** It lists only the
+  serviced lines, 10 and 11. Whether .NET 8's own `System.Text.Json` has
+  the same flaw is therefore unknown, not "no".
+- **Proposal.** Move the server to .NET 10 (LTS, supported to November
+  2028) as its own project, with its own branch, full suite, exercise and
+  a staged deploy. Not part of this candidate.
+- Blocks push: no. Blocks deploy: no, because the risk is the same as
+  today's production. It is a priority for after the release.
 
 ### F13 - A Google-API-key-shaped string in a design document (P2 - CHECKED in phase 2: not an active key)
 
