@@ -7,6 +7,8 @@ using FolkIdle.Server.Domain.Social;
 using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
 using Xunit;
 
 namespace FolkIdle.Server.Tests
@@ -46,9 +48,9 @@ namespace FolkIdle.Server.Tests
         {
             var planned = new HashSet<string>(AccountErasurePlan.DeletedByPlayerId, StringComparer.Ordinal);
             planned.UnionWith(AccountErasurePlan.HandledSeparately.Keys);
-            planned.UnionWith(AccountErasurePlan.Retained.Keys);
+            planned.UnionWith(AccountErasurePlan.KeptWithoutThePlayer.Keys);
 
-            int sections = AccountErasurePlan.DeletedByPlayerId.Length + AccountErasurePlan.HandledSeparately.Count + AccountErasurePlan.Retained.Count;
+            int sections = AccountErasurePlan.DeletedByPlayerId.Length + AccountErasurePlan.HandledSeparately.Count + AccountErasurePlan.KeptWithoutThePlayer.Count;
             Assert.True(planned.Count == sections, "A table is listed in two sections of AccountErasurePlan.");
 
             var personTables = await QueryStringsAsync(
@@ -71,6 +73,11 @@ namespace FolkIdle.Server.Tests
                     AccountErasurePlan.DeletedByPlayerId));
             var lacking = AccountErasurePlan.DeletedByPlayerId.Where(t => !byPlayerIdWithoutTheColumn.Contains(t)).ToArray();
             Assert.True(lacking.Length == 0, "Deleted by PlayerId, but has no PlayerId column: " + string.Join(", ", lacking));
+
+            var keptWithTheColumn = await QueryStringsAsync(
+                "SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'PlayerId' AND table_name = ANY(@p0)",
+                AccountErasurePlan.KeptWithoutThePlayer.Keys.ToArray());
+            Assert.Equal(AccountErasurePlan.KeptWithoutThePlayer.Count, keptWithTheColumn.Count);
         }
 
         [Fact]
@@ -88,9 +95,15 @@ namespace FolkIdle.Server.Tests
                 await db.SaveChangesAsync();
             }
 
+            long keptBefore0 = 0;
+            foreach (string table in AccountErasurePlan.KeptWithoutThePlayer.Keys)
+            {
+                keptBefore0 += await CountAsync(table, "PlayerId", 0L);
+            }
+
             // One row of the player's in every table the plan deletes, and in
             // every table it keeps - and one of another player's beside it.
-            foreach (string table in AccountErasurePlan.DeletedByPlayerId.Concat(AccountErasurePlan.Retained.Keys))
+            foreach (string table in AccountErasurePlan.DeletedByPlayerId.Concat(AccountErasurePlan.KeptWithoutThePlayer.Keys))
             {
                 await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = playerId });
                 await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = otherId });
@@ -105,7 +118,20 @@ namespace FolkIdle.Server.Tests
             });
             await InsertRowAsync("chat_channel_messages", new Dictionary<string, object> { ["SenderPlayerId"] = playerId });
             await InsertRowAsync("cosmetic_market_listings", new Dictionary<string, object> { ["SellerId"] = playerId });
-            await InsertRowAsync("historical_market_archives", new Dictionary<string, object> { ["BuyerId"] = otherId, ["SellerId"] = playerId });
+            // R3: one trade where the erased player sold, one where they bought.
+            const long SoldAt = 1_700_000_123_456L;
+            const long DayStart = SoldAt - (SoldAt % 86_400_000L);
+            long sellOrder = playerId * 10 + 1, buyFromOrder = playerId * 10 + 2;
+            await InsertRowAsync("historical_market_archives", new Dictionary<string, object>
+            {
+                ["BuyerId"] = otherId, ["SellerId"] = playerId, ["OriginalOrderId"] = sellOrder,
+                ["EquipmentInstanceId"] = 77L, ["CommodityId"] = 78L, ["ExecutionTimestampEpoch"] = SoldAt, ["ExecutionPrice"] = 1234L,
+            });
+            await InsertRowAsync("historical_market_archives", new Dictionary<string, object>
+            {
+                ["BuyerId"] = playerId, ["SellerId"] = otherId, ["OriginalOrderId"] = buyFromOrder,
+                ["EquipmentInstanceId"] = 79L, ["ExecutionTimestampEpoch"] = SoldAt, ["ExecutionPrice"] = 4321L,
+            });
             await InsertRowAsync("AccountAnalyticsLogs", new Dictionary<string, object> { ["AccountId"] = accountId });
             await InsertRowAsync("AccountSecurityQuotas", new Dictionary<string, object> { ["AccountId"] = accountId });
 
@@ -118,10 +144,16 @@ namespace FolkIdle.Server.Tests
                 Assert.True(await CountAsync(table, "PlayerId", otherId) == 1, $"{table} lost another player's row");
             }
 
-            foreach (string table in AccountErasurePlan.Retained.Keys)
+            long keptAfter0 = 0;
+            foreach (string table in AccountErasurePlan.KeptWithoutThePlayer.Keys)
             {
-                Assert.True(await CountAsync(table, "PlayerId", playerId) == 1, $"{table} is on the allow-list but lost its row");
+                Assert.True(await CountAsync(table, "PlayerId", playerId) == 0, $"{table} still names the erased player");
+                Assert.True(await CountAsync(table, "PlayerId", otherId) == 1, $"{table} lost another player's row");
+                keptAfter0 += await CountAsync(table, "PlayerId", 0L);
             }
+
+            // R1: the payment rows are still there, now without the player.
+            Assert.Equal(keptBefore0 + AccountErasurePlan.KeptWithoutThePlayer.Count, keptAfter0);
 
             Assert.Equal(0, await CountAsync("PlayerRecords", "Id", playerId));
             Assert.Equal(1, await CountAsync("PlayerRecords", "Id", otherId));
@@ -131,7 +163,14 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(0, await CountAsync("chat_channel_messages", "SenderPlayerId", playerId));
             Assert.Equal(0, await CountAsync("cosmetic_market_listings", "SellerId", playerId));
             Assert.Equal(0, await CountAsync("historical_market_archives", "SellerId", playerId));
-            Assert.Equal(1, await CountAsync("historical_market_archives", "BuyerId", otherId));
+            Assert.Equal(0, await CountAsync("historical_market_archives", "BuyerId", playerId));
+
+            // R3: the trade they sold - no order id, no row ids, the day only,
+            // the price as it was, the buyer's side intact.
+            Assert.Equal("0|0|||" + DayStart + "|1234", await ArchiveRowAsync("\"BuyerId\" = " + otherId + " AND \"ExecutionPrice\" = 1234"));
+            // The trade they bought: the seller's order id stays, the seller's
+            // "sold" check reads it.
+            Assert.Equal(buyFromOrder + "|" + otherId + "|||" + DayStart + "|4321", await ArchiveRowAsync("\"SellerId\" = " + otherId + " AND \"ExecutionPrice\" = 4321"));
             Assert.Equal(0, await CountAsync("AccountAnalyticsLogs", "AccountId", accountId));
             Assert.Equal(0, await CountAsync("AccountSecurityQuotas", "AccountId", accountId));
         }
@@ -167,7 +206,177 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(1, (await verify.GuildRecords.SingleAsync(g => g.Id == guildId)).ActiveMembers);
         }
 
+        // Owner blocker 1 (2026-12-10): LeaveAsync logs its own failure and
+        // reports "not left", the same as for a player in no guild. The purge
+        // used to delete the membership row anyway, leaving a guild whose
+        // leader no longer existed. Now it refuses and erases nothing.
+        [Fact]
+        public async Task AFailedGuildLeave_StopsTheErasure_AndKeepsEverything()
+        {
+            var (leaderId, memberId, guildId) = await SeedGuildAsync(9_700_000);
+            await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = leaderId });
+
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null)
+            {
+                LeaveGuildForTests = _ => Task.CompletedTask,
+            };
+            Assert.False(await engine.PurgeWithRetryAsync(leaderId));
+
+            await using var verify = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.True(await verify.PlayerRecords.AnyAsync(p => p.Id == leaderId));
+            Assert.Equal(1, await CountAsync("characters", "PlayerId", leaderId));
+            Assert.Equal(GuildManagementEngine.RoleChieftain, (await verify.GuildMembers.SingleAsync(m => m.PlayerId == leaderId)).Role);
+            Assert.Equal(0, (await verify.GuildMembers.SingleAsync(m => m.PlayerId == memberId)).Role);
+            Assert.Equal(2, (await verify.GuildRecords.SingleAsync(g => g.Id == guildId)).ActiveMembers);
+        }
+
+        // Owner blocker 2 (2026-12-10): no guild member may hear about a
+        // change the database does not hold, and a retried purge must not
+        // tell them twice. The leave commits on its own, so its one notice is
+        // true even when every erasure attempt after it rolls back.
+        [Fact]
+        public async Task ARolledBackErasure_SendsOnlyTheNoticeOfTheCommittedLeave_AndARetryAddsNone()
+        {
+            var (leaderId, memberId, guildId) = await SeedGuildAsync(9_800_000);
+            await InsertRowAsync("characters", new Dictionary<string, object> { ["PlayerId"] = leaderId });
+
+            var registry = new PlayerSessionRegistry();
+            var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis: null, checkpointManager: null, playerRegistry: registry)
+            {
+                BeforeCommitForTests = _ => throw new InvalidOperationException("injected failure before the commit"),
+            };
+            Assert.False(await engine.PurgeWithRetryAsync(leaderId));
+
+            await using (var verify = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                // Every attempt rolled back: the account and its rows are there.
+                Assert.True(await verify.PlayerRecords.AnyAsync(p => p.Id == leaderId));
+                Assert.Equal(1, await CountAsync("characters", "PlayerId", leaderId));
+                // The leave committed, and it is exactly what the notice says.
+                Assert.False(await verify.GuildMembers.AnyAsync(m => m.PlayerId == leaderId));
+                Assert.Equal(GuildManagementEngine.RoleChieftain, (await verify.GuildMembers.SingleAsync(m => m.PlayerId == memberId)).Role);
+            }
+
+            var notices = registry.GuildMembershipChangeQueue.ToArray();
+            var notice = Assert.Single(notices);
+            Assert.Equal(leaderId, notice.PlayerId);
+            Assert.Equal(guildId, notice.OldGuildId);
+            Assert.Equal(0, notice.NewGuildId);
+
+            engine.BeforeCommitForTests = null;
+            Assert.True(await engine.PurgeWithRetryAsync(leaderId));
+            Assert.Single(registry.GuildMembershipChangeQueue.ToArray());
+            Assert.Equal(0, await CountAsync("characters", "PlayerId", leaderId));
+        }
+
+        // Owner blocker 3 (2026-12-10): one key of every category in
+        // AccountErasurePlan.RedisKeys, for the erased player and for another.
+        [Fact]
+        public async Task TheErasureClearsEveryRedisKeyOfThePlayer_SparesOthers_AndCanRunAgain()
+        {
+            var redis = _fixture.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            var rdb = redis.GetDatabase();
+            long playerId = 9_900_000 + Random.Shared.Next(1, 99_999);
+            long otherId = playerId * 10 + 3; // shares the erased id as a prefix
+            RedisKey bossKey = WorldBossEngine.ContributionKey((uint)(4_000_000_000L + Random.Shared.Next(1, 1_000_000)));
+
+            async Task SeedAsync(long id)
+            {
+                await rdb.HashSetAsync(RedisSessionCache.SessionStateKey(id), "x", 1);
+                await rdb.HashSetAsync(RedisSessionCache.GoldBufferKey(id), "delta", 1);
+                await rdb.HashSetAsync(RedisSessionCache.WoodBufferKey(id), "delta", 1);
+                await rdb.HashSetAsync(RedisSessionCache.StoneBufferKey(id), "delta", 1);
+                await rdb.HashSetAsync(RedisSessionCache.IronOreBufferKey(id), "delta", 1);
+                await rdb.HashSetAsync(PushNotificationTriggerEngine.PushTokenCacheKey(id), "t", 1);
+                await rdb.StringSetAsync(RedisPlayerSessionLock.LockKey(id), "token");
+                await rdb.StringIncrementAsync(RedisPlayerSessionLock.GenerationKey(id));
+                await rdb.HashSetAsync(TelemetryStreamer.LastEventKey(id), "event_type", 7);
+                await rdb.HashIncrementAsync(TelemetryStreamer.HotCountsKey, $"{id}:7", 1);
+                await rdb.HashIncrementAsync(TelemetryStreamer.HotCountsKey, $"{id}:5", 1);
+                await rdb.SetAddAsync(RedisSessionCache.DirtyPlayersSetKey, id);
+                await rdb.SortedSetAddAsync(PushNotificationTriggerEngine.DelayedTriggerZSetKey, $"{id}|1|0", 1);
+                await rdb.SortedSetAddAsync(LeaderboardCronEngine.MasteryBoardKey, id, 1);
+                await rdb.HashIncrementAsync(bossKey, id, 10);
+            }
+
+            async Task<string[]> LeftAsync(long id)
+            {
+                var left = new List<string>();
+                foreach (var key in new[]
+                {
+                    RedisSessionCache.SessionStateKey(id), RedisSessionCache.GoldBufferKey(id), RedisSessionCache.WoodBufferKey(id),
+                    RedisSessionCache.StoneBufferKey(id), RedisSessionCache.IronOreBufferKey(id), PushNotificationTriggerEngine.PushTokenCacheKey(id),
+                    RedisPlayerSessionLock.LockKey(id), RedisPlayerSessionLock.GenerationKey(id), TelemetryStreamer.LastEventKey(id),
+                })
+                {
+                    if (await rdb.KeyExistsAsync(key)) left.Add(key.ToString());
+                }
+
+                if (await rdb.HashExistsAsync(TelemetryStreamer.HotCountsKey, $"{id}:7")) left.Add("hot_counts 7");
+                if (await rdb.HashExistsAsync(TelemetryStreamer.HotCountsKey, $"{id}:5")) left.Add("hot_counts 5");
+                if (await rdb.SetContainsAsync(RedisSessionCache.DirtyPlayersSetKey, id)) left.Add("dirty set");
+                if (await rdb.SortedSetScoreAsync(PushNotificationTriggerEngine.DelayedTriggerZSetKey, $"{id}|1|0") != null) left.Add("delayed trigger");
+                if (await rdb.SortedSetScoreAsync(LeaderboardCronEngine.MasteryBoardKey, id) != null) left.Add("mastery board");
+                if (await rdb.HashExistsAsync(bossKey, id)) left.Add("boss contribution");
+                return left.ToArray();
+            }
+
+            try
+            {
+                await SeedAsync(playerId);
+                await SeedAsync(otherId);
+                await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+                {
+                    db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
+                    await db.SaveChangesAsync();
+                }
+
+                // Through the purge, the way an erasure request runs it.
+                var engine = new CompliancePurgeEngine(_fixture.ServiceProvider, redis);
+                Assert.True(await engine.ExecuteGdprPurgeAsync(playerId));
+                Assert.Empty(await LeftAsync(playerId));
+                Assert.Equal(15, (await LeftAsync(otherId)).Length);
+
+                // Again, after nothing is left: no error, nothing else touched.
+                await CompliancePurgeEngine.EraseRedisAsync(redis, playerId);
+                Assert.Empty(await LeftAsync(playerId));
+                Assert.Equal(15, (await LeftAsync(otherId)).Length);
+            }
+            finally
+            {
+                await CompliancePurgeEngine.EraseRedisAsync(redis, otherId);
+                await rdb.KeyDeleteAsync(bossKey);
+            }
+        }
+
         // ---------- helpers ----------
+
+        private async Task<(long LeaderId, long MemberId, long GuildId)> SeedGuildAsync(long baseId)
+        {
+            long leaderId = baseId + Random.Shared.Next(1, 99_999);
+            long memberId = leaderId + 100_000;
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var guild = new GuildRecord { Name = "Erasure " + leaderId, ActiveMembers = 2, MaxMembers = 20 };
+            db.GuildRecords.Add(guild);
+            await db.SaveChangesAsync();
+            db.PlayerRecords.Add(new PlayerRecord { Id = leaderId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid(), GuildId = guild.Id });
+            db.PlayerRecords.Add(new PlayerRecord { Id = memberId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid(), GuildId = guild.Id });
+            db.GuildMembers.Add(new GuildMember { GuildId = guild.Id, PlayerId = leaderId, Role = GuildManagementEngine.RoleChieftain });
+            db.GuildMembers.Add(new GuildMember { GuildId = guild.Id, PlayerId = memberId, Role = 0 });
+            await db.SaveChangesAsync();
+            return (leaderId, memberId, guild.Id);
+        }
+
+        // "OriginalOrderId|SellerId|EquipmentInstanceId|CommodityId|ExecutionTimestampEpoch|ExecutionPrice"
+        private async Task<string> ArchiveRowAsync(string where)
+        {
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var connection = db.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT concat_ws('|', \"OriginalOrderId\", \"SellerId\", coalesce(\"EquipmentInstanceId\"::text, ''), coalesce(\"CommodityId\"::text, ''), \"ExecutionTimestampEpoch\", \"ExecutionPrice\") FROM historical_market_archives WHERE " + where;
+            return (string)(await command.ExecuteScalarAsync())!;
+        }
 
         // Inserts one row, filling every NOT NULL column without a default
         // with a throwaway value of its type, so the test does not have to

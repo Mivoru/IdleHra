@@ -195,11 +195,11 @@ namespace FolkIdle.Server.Engine
             }
         }
 
-        private static RedisKey LockKey(long playerId) => $"lock:player:{playerId}";
+        internal static RedisKey LockKey(long playerId) => $"lock:player:{playerId}";
 
         // Modul: no expiry, deliberately. A generation that restarted at 1
         // while an older session was still alive would rank the newer login
         // below it. One small integer per player who ever signed in.
-        private static RedisKey GenerationKey(long playerId) => $"lock:player:{playerId}:gen";
+        internal static RedisKey GenerationKey(long playerId) => $"lock:player:{playerId}:gen";
     }
 }

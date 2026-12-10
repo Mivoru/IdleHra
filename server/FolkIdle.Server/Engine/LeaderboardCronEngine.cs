@@ -15,6 +15,9 @@ namespace FolkIdle.Server.Engine
 {
     public sealed class LeaderboardCronEngine
     {
+        /// <summary>The player mastery board: one member per player id.</summary>
+        internal const string MasteryBoardKey = "leaderboard:mastery";
+
         private const int TickIntervalMs = 300000; // 5 minutes
         private readonly IServiceProvider _serviceProvider;
         private readonly IConnectionMultiplexer _redis;
@@ -196,7 +199,7 @@ namespace FolkIdle.Server.Engine
 
                 // 2. Stream to Staging ZSET
                 string stagingKey = "leaderboard:mastery:staging";
-                string prodKey = "leaderboard:mastery";
+                string prodKey = MasteryBoardKey;
                 
                 await dbRedis.KeyDeleteAsync(stagingKey);
 

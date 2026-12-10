@@ -6,8 +6,9 @@ namespace FolkIdle.Server.Engine
     /// What an account deletion does to every table that names a player.
     /// </summary>
     /// <remarks>
-    /// Modul: F6, release sprint 2026-12-10. PROPOSAL - THE RETENTION LIST
-    /// IS THE OWNER'S DECISION. The purge used to delete 13 tables by name.
+    /// Modul: F6, release sprint 2026-12-10. PROPOSAL - THE OWNER DECIDED
+    /// R1-R7 ON 2026-12-10 (docs/release/F6_ACCOUNT_ERASURE_PROPOSAL_2026_12.md);
+    /// NOT MERGED UNTIL THEY APPROVE THE RESULT. The purge used to delete 13 tables by name.
     /// The schema has no foreign key to PlayerRecords, so nothing cascaded,
     /// and 59 tables with a PlayerId column were never touched: in the
     /// 2026-12-09 backup, 66 deleted accounts still had characters, gear,
@@ -91,6 +92,18 @@ namespace FolkIdle.Server.Engine
             "split_brain_incidents",
             "village_newcomers",
             "world_boss_profiles",
+
+            // R1 (owner, 2026-12-10): the premium balance movements are not
+            // accounting records - the store's own order is - so they go.
+            "EventHorizonPremiumLedgers",
+
+            // R2 (owner, 2026-12-10): no penalty kept without a documented
+            // purpose. Both purposes it had - judging an appeal and spotting a
+            // repeat offence - need the account, and the account is what is
+            // being erased: nothing kept would link a new account to this one.
+            // An active appeal or legal claim would need a hold that stops the
+            // erasure; none exists today (see the proposal document).
+            "account_penalties",
         };
 
         /// <summary>
@@ -103,7 +116,7 @@ namespace FolkIdle.Server.Engine
             ["PlayerRefreshTokens"] = "deleted by \"AccountId\" (the account's PlayerGuid)",
             ["AccountAnalyticsLogs"] = "deleted by \"AccountId\"",
             ["AccountSecurityQuotas"] = "deleted by \"AccountId\"",
-            ["GuildMembers"] = "left through GuildManagementEngine.LeaveAsync first: a leader hands the guild on, the last member closes it",
+            ["GuildMembers"] = "left through GuildManagementEngine.LeaveAsync first (a leader hands the guild on, the last member closes it); the erasure refuses to run while a membership row remains",
             ["PlayerRelationships"] = "deleted in both directions: \"PlayerId\" and \"TargetPlayerId\"",
             ["character_lineage_registry"] = "deleted by \"CharacterId\" for the player's characters, before the characters",
             ["MarketOrderRecords"] = "the player's own listings, deleted by \"SellerId\"",
@@ -111,19 +124,53 @@ namespace FolkIdle.Server.Engine
             ["cosmetic_market_listings"] = "the player's own listings, deleted by \"SellerId\"",
             ["chat_channel_messages"] = "messages the player wrote, deleted by \"SenderPlayerId\"",
             ["conversation_messages"] = "every private message to or from the player, deleted by \"LowPlayerId\" / \"HighPlayerId\"",
-            ["historical_market_archives"] = "KEPT, ANONYMISED: \"BuyerId\" / \"SellerId\" set to 0, so the price history stays and names no one",
+            ["historical_market_archives"] = "R3: KEPT GENERALISED - the erased side's id and order id set to 0, the item and commodity row ids cleared, the time cut to the UTC day; what is left is what the public price chart shows",
         };
 
         /// <summary>
-        /// The allow-list: tables kept on purpose, and why. PROPOSAL - each
-        /// line needs the owner's yes before this ships.
+        /// R1, the allow-list: payment records kept for accounting, refunds
+        /// and receipt replay protection, with "PlayerId" set to 0 so they no
+        /// longer lead to the game account.
         /// </summary>
-        internal static readonly IReadOnlyDictionary<string, string> Retained = new Dictionary<string, string>
+        /// <remarks>
+        /// Modul: R1 (owner, 2026-12-10): "do not assume an orphaned numeric
+        /// PlayerId is anonymous" - a backup or a log still maps it to the
+        /// person, so the id goes. The rest of the row is the purchase itself
+        /// (store order id, product, time, refund state, diamonds granted).
+        /// HandleRefundAlertAsync finds a purchase by its order id and treats
+        /// a missing player as nothing to claw back, so a refund after the
+        /// erasure still marks the purchase refunded. Retention period: for
+        /// the owner's accountant to confirm (the proposal document).
+        /// </remarks>
+        internal static readonly IReadOnlyDictionary<string, string> KeptWithoutThePlayer = new Dictionary<string, string>
         {
-            ["PrimaryPurchaseLedgers"] = "payment record: store order, amount and date, kept for accounting and refunds",
-            ["ProcessedTransactions"] = "payment record: replay protection for store receipts, kept so a receipt cannot be redeemed twice",
-            ["EventHorizonPremiumLedgers"] = "payment record: the premium balance movements a purchase caused, kept with the purchase",
-            ["account_penalties"] = "anti-cheat history: kept so an appeal or a repeat offence can be judged",
+            ["PrimaryPurchaseLedgers"] = "store order id, product, time, refund state: accounting and refunds",
+            ["ProcessedTransactions"] = "store transaction id, product, diamonds granted, time: a receipt cannot be redeemed twice",
+        };
+
+        /// <summary>
+        /// What Redis holds about a player, and what the erasure does to it.
+        /// AccountErasureTests writes one of each and checks it is gone.
+        /// </summary>
+        /// <remarks>
+        /// Modul: owner blocker 3, 2026-12-10. Found by listing every Redis
+        /// write in the server. Pub/sub channels (chat, session eviction)
+        /// store nothing; "migration:{token}" lives 30 seconds; everything
+        /// else that names a player is here. Guild-level keys (guild board,
+        /// locks, world firsts) name no player.
+        /// </remarks>
+        internal static readonly string[] RedisKeys =
+        {
+            "player:{id}:session_state - deleted",
+            "player:{id}:gold_buffer, wood_buffer, stone_buffer, iron_ore_buffer - deleted",
+            "player:{id}:push_tokens - deleted",
+            "lock:player:{id} and lock:player:{id}:gen - deleted",
+            "telemetry:last_event:{id} - deleted",
+            "telemetry:hot_counts, fields {id}:* - deleted",
+            "players:dirty_session_state, member {id} - removed",
+            "global:delayed_push_triggers, members {id}|* - removed",
+            "leaderboard:mastery, member {id} - removed (the next rebuild reads the database, where the player is gone)",
+            "boss:*:contributions, field {id} - removed",
         };
     }
 }

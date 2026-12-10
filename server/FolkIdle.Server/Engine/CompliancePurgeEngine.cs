@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading;
@@ -23,6 +24,13 @@ namespace FolkIdle.Server.Engine
         private readonly PlayerSessionRegistry _playerRegistry;
 
         internal const int PurgeAttempts = 3;
+
+        // Test seams. LeaveGuildForTests replaces the guild leave (a test can
+        // make it do nothing, as LeaveAsync does when it fails);
+        // BeforeCommitForTests runs inside the purge transaction just before
+        // the commit (a test can make it throw).
+        internal Func<long, Task>? LeaveGuildForTests { get; set; }
+        internal Func<FolkIdleDbContext, Task>? BeforeCommitForTests { get; set; }
 
         public CompliancePurgeEngine(IServiceProvider serviceProvider, IConnectionMultiplexer? redis, StateCheckpointManager? checkpointManager = null, PlayerSessionRegistry? playerRegistry = null)
         {
@@ -64,10 +72,12 @@ namespace FolkIdle.Server.Engine
                     await _checkpointManager.WaitForPendingFlushesAsync(playerId);
                 }
 
-                await LeaveGuildBeforeErasureAsync(playerId);
-
                 for (int attempt = 1; attempt <= PurgeAttempts; attempt++)
                 {
+                    // Every attempt leaves first: a player who left on an
+                    // earlier attempt is no member now, so this does nothing
+                    // and sends no second notice.
+                    await LeaveGuildBeforeErasureAsync(playerId);
                     if (await ExecuteGdprPurgeAsync(playerId)) return true;
                     if (!await PlayerExistsAsync(playerId)) return true;
                     if (attempt < PurgeAttempts) await Task.Delay(200 * attempt);
@@ -85,26 +95,36 @@ namespace FolkIdle.Server.Engine
         // Modul: F6. A member's row cannot simply be deleted: a leader who
         // vanished would leave a guild nobody leads, and a last member a guild
         // nobody is in. Leaving through the guild engine hands the guild on
-        // or closes it, the same as the Leave button. It runs in its own
-        // transaction before the purge's; if the purge then fails, the
-        // player has left their guild, which an erasure request asked for
-        // anyway.
+        // or closes it, the same as the Leave button.
+        //
+        // Modul: THE ERASURE IS TWO COMMITTED STEPS, AND EACH IS A STATE THE
+        // GAME ALREADY KNOWS (owner blockers 1 and 2, 2026-12-10).
+        //   1. Leave the guild: its own transaction, and its notice to the
+        //      other members is queued only after that commit (LeaveAsync).
+        //   2. Erase: one Serializable transaction, which first checks that
+        //      no membership row is left and refuses otherwise.
+        // So a leave that failed - LeaveAsync logs the exception and returns
+        // "not left", the same as for a player who was in no guild - can no
+        // longer be followed by a purge that deletes the membership row
+        // anyway and leaves a guild with no leader. And an erasure that rolls
+        // back after step 1 leaves a player who has left their guild: true,
+        // consistent, and what the notice said. A retry leaves again, finds
+        // no membership and sends nothing.
         private async Task LeaveGuildBeforeErasureAsync(long playerId)
         {
+            if (LeaveGuildForTests != null)
+            {
+                await LeaveGuildForTests(playerId);
+                return;
+            }
+
             var retrying = _serviceProvider.GetService<RetryingDbContextOptions>();
             if (retrying == null)
             {
                 return;
             }
 
-            try
-            {
-                await new GuildManagementEngine(retrying, _playerRegistry).LeaveAsync(playerId);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"GDPR purge for player {playerId}: leaving the guild failed ({ex.Message}); the membership row is deleted with the rest.");
-            }
+            await new GuildManagementEngine(retrying, _playerRegistry).LeaveAsync(playerId);
         }
 
         private async Task<bool> PlayerExistsAsync(long playerId)
@@ -112,6 +132,97 @@ namespace FolkIdle.Server.Engine
             using var scope = _serviceProvider.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
             return await db.PlayerRecords.AsNoTracking().AnyAsync(p => p.Id == playerId);
+        }
+
+        private async Task EraseRedisWithRetryAsync(long playerId)
+        {
+            if (_redis == null)
+            {
+                return;
+            }
+
+            for (int attempt = 1; attempt <= PurgeAttempts; attempt++)
+            {
+                try
+                {
+                    await EraseRedisAsync(_redis, playerId);
+                    return;
+                }
+                catch (Exception ex) when (ex is RedisException || ex is TimeoutException)
+                {
+                    if (attempt == PurgeAttempts)
+                    {
+                        Console.WriteLine($"GDPR PURGE: Redis erasure for player {playerId} failed ({ex.Message}). The database is erased; run CompliancePurgeEngine.EraseRedisAsync for this player again.");
+                        return;
+                    }
+
+                    await Task.Delay(200 * attempt);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Removes everything Redis holds about one player
+        /// (AccountErasurePlan.RedisKeys). Safe to run again.
+        /// </summary>
+        internal static async Task EraseRedisAsync(IConnectionMultiplexer redis, long playerId)
+        {
+            var redisDb = redis.GetDatabase();
+            await redisDb.KeyDeleteAsync(new RedisKey[]
+            {
+                RedisSessionCache.SessionStateKey(playerId),
+                RedisSessionCache.GoldBufferKey(playerId),
+                RedisSessionCache.WoodBufferKey(playerId),
+                RedisSessionCache.StoneBufferKey(playerId),
+                RedisSessionCache.IronOreBufferKey(playerId),
+                PushNotificationTriggerEngine.PushTokenCacheKey(playerId),
+                RedisPlayerSessionLock.LockKey(playerId),
+                RedisPlayerSessionLock.GenerationKey(playerId),
+                TelemetryStreamer.LastEventKey(playerId),
+            });
+            await redisDb.SetRemoveAsync(RedisSessionCache.DirtyPlayersSetKey, playerId);
+            await redisDb.SortedSetRemoveAsync(LeaderboardCronEngine.MasteryBoardKey, playerId);
+
+            // Fields and members that start with the id. The separator in the
+            // pattern keeps player 12 from matching player 123.
+            var hotCounts = new List<RedisValue>();
+            await foreach (var entry in redisDb.HashScanAsync(TelemetryStreamer.HotCountsKey, $"{playerId}:*"))
+            {
+                hotCounts.Add(entry.Name);
+            }
+
+            if (hotCounts.Count > 0)
+            {
+                await redisDb.HashDeleteAsync(TelemetryStreamer.HotCountsKey, hotCounts.ToArray());
+            }
+
+            var triggers = new List<RedisValue>();
+            await foreach (var entry in redisDb.SortedSetScanAsync(PushNotificationTriggerEngine.DelayedTriggerZSetKey, $"{playerId}|*"))
+            {
+                triggers.Add(entry.Element);
+            }
+
+            if (triggers.Count > 0)
+            {
+                await redisDb.SortedSetRemoveAsync(PushNotificationTriggerEngine.DelayedTriggerZSetKey, triggers.ToArray());
+            }
+
+            // World boss contributions: one hash per boss instance, a field per
+            // player. The live instance id is not the purge's to know, and the
+            // keys are few, so they are found by pattern on the primary.
+            foreach (var endpoint in redis.GetEndPoints())
+            {
+                var server = redis.GetServer(endpoint);
+                if (!server.IsConnected || server.IsReplica)
+                {
+                    continue;
+                }
+
+                await foreach (var key in server.KeysAsync(redisDb.Database, "boss:*:contributions"))
+                {
+                    await redisDb.HashDeleteAsync(key, playerId);
+                }
+            }
         }
 
         /// <summary>Runs one purge now. True when the account is gone.</summary>
@@ -131,6 +242,15 @@ namespace FolkIdle.Server.Engine
                 if (player == null)
                 {
                     await transaction.SafeRollbackAsync(timeout.Token);
+                    return false;
+                }
+
+                // Owner blocker 1: never erase a guild member. See
+                // LeaveGuildBeforeErasureAsync.
+                if (await db.GuildMembers.AnyAsync(m => m.PlayerId == playerId, timeout.Token))
+                {
+                    await transaction.SafeRollbackAsync(timeout.Token);
+                    Console.WriteLine($"GDPR purge for player {playerId} refused: still a guild member, the guild leave did not happen. Nothing was erased.");
                     return false;
                 }
 
@@ -154,14 +274,37 @@ namespace FolkIdle.Server.Engine
                     await db.Database.ExecuteSqlRawAsync(deleteSql, new object[] { playerId }, timeout.Token);
                 }
 
+                // R1: payment records stay, without the player.
+                foreach (string table in AccountErasurePlan.KeptWithoutThePlayer.Keys)
+                {
+                    string dissociateSql = "UPDATE \"" + table + "\" SET \"PlayerId\" = 0 WHERE \"PlayerId\" = {0}";
+                    await db.Database.ExecuteSqlRawAsync(dissociateSql, new object[] { playerId }, timeout.Token);
+                }
+
                 // Rows that name the player beside someone else.
-                await db.Database.ExecuteSqlRawAsync("DELETE FROM \"GuildMembers\" WHERE \"PlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerRelationships\" WHERE \"PlayerId\" = {0} OR \"TargetPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM cosmetic_market_listings WHERE \"SellerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM chat_channel_messages WHERE \"SenderPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM conversation_messages WHERE \"LowPlayerId\" = {0} OR \"HighPlayerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("UPDATE historical_market_archives SET \"BuyerId\" = 0 WHERE \"BuyerId\" = {0}", new object[] { playerId }, timeout.Token);
-                await db.Database.ExecuteSqlRawAsync("UPDATE historical_market_archives SET \"SellerId\" = 0 WHERE \"SellerId\" = {0}", new object[] { playerId }, timeout.Token);
+                // Modul: R3 (owner, 2026-12-10): ids set to 0 are not
+                // anonymisation on their own. The order id leads back to the
+                // seller, the item and commodity row ids to whoever holds
+                // them, and a millisecond timestamp can match a chat line or
+                // a mail. What stays - item, quality, price and the day - is
+                // what the public price chart already shows for every trade.
+                // The order id stays when the erased player only bought: it is
+                // the other player's sell order, and their "sold" check reads
+                // it. Prices are untouched, so price history and the rolling
+                // average move by at most a day's placement of these trades.
+                await db.Database.ExecuteSqlRawAsync(
+                    "UPDATE historical_market_archives SET " +
+                    "\"OriginalOrderId\" = CASE WHEN \"SellerId\" = {0} THEN 0 ELSE \"OriginalOrderId\" END, " +
+                    "\"SellerId\" = CASE WHEN \"SellerId\" = {0} THEN 0 ELSE \"SellerId\" END, " +
+                    "\"BuyerId\" = CASE WHEN \"BuyerId\" = {0} THEN 0 ELSE \"BuyerId\" END, " +
+                    "\"EquipmentInstanceId\" = NULL, \"CommodityId\" = NULL, " +
+                    "\"ExecutionTimestampEpoch\" = \"ExecutionTimestampEpoch\" - (\"ExecutionTimestampEpoch\" % 86400000) " +
+                    "WHERE \"SellerId\" = {0} OR \"BuyerId\" = {0}",
+                    new object[] { playerId }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"AccountAnalyticsLogs\" WHERE \"AccountId\" = {0}", new object[] { player.PlayerGuid }, timeout.Token);
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"AccountSecurityQuotas\" WHERE \"AccountId\" = {0}", new object[] { player.PlayerGuid }, timeout.Token);
 
@@ -197,23 +340,22 @@ namespace FolkIdle.Server.Engine
 
                 await db.Database.ExecuteSqlRawAsync("DELETE FROM \"PlayerRecords\" WHERE \"Id\" = {0}", new object[] { playerId }, timeout.Token);
 
-                await transaction.CommitAsync(timeout.Token);
-
-                if (_redis?.IsConnected == true)
+                if (BeforeCommitForTests != null)
                 {
-                    var redisDb = _redis.GetDatabase();
-                    await redisDb.KeyDeleteAsync(new RedisKey[]
-                    {
-                        RedisSessionCache.SessionStateKey(playerId),
-                        RedisSessionCache.GoldBufferKey(playerId),
-                        PushNotificationTriggerEngine.PushTokenCacheKey(playerId)
-                    });
-                    await redisDb.SetRemoveAsync(RedisSessionCache.DirtyPlayersSetKey, playerId);
+                    await BeforeCommitForTests(db);
                 }
 
+                await transaction.CommitAsync(timeout.Token);
+
+                await EraseRedisWithRetryAsync(playerId);
+
+                // Modul: no player id on this event. The streamer writes
+                // telemetry:last_event:{id} and a hot_counts field for the id
+                // it is given - after the Redis erasure above, which would put
+                // the erased player back into Redis.
                 TelemetryStreamer.TryWrite(new TelemetryEvent
                 {
-                    PlayerId = playerId,
+                    PlayerId = 0,
                     EventType = 7,
                     Value1 = 57,
                     Value2 = 1,
