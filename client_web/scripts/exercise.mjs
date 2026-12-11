@@ -102,6 +102,7 @@ const SUB_TABS = {
   Ancestors: ['Bloodline', 'ancestors'],
   Family: ['Bloodline', 'family'],
   Household: ['Bloodline', 'household'],
+  History: ['Bloodline', 'familyhistory'],
   Inheritance: ['Bloodline', 'inheritance'],
   // Task 76 made Friends, Market, Guild and Leaderboards one family. Task 95
   // gave Community (which opens Friends), Market and Guild menu entries of
@@ -7476,8 +7477,26 @@ await go('Ancestors');
     record('Make Head moves the Head and keeps the heir', afterHead?.HeadId === headPick.CharacterId && afterHead?.HeirId === heirPick.CharacterId,
       `head ${afterHead?.HeadId}, heir ${afterHead?.HeirId}`);
     const historyRows = await page.locator('[data-testid="household-history"] li').count();
-    record('the history records both changes', (afterHead?.History.length ?? 0) >= Math.min(historyBefore + 2, 100) && historyRows === afterHead?.History.length,
+    // F4: the tab lists the latest three; the History tab has the rest.
+    record('the history records both changes', (afterHead?.History.length ?? 0) >= Math.min(historyBefore + 2, 100) && historyRows === Math.min(3, afterHead?.History.length ?? 0),
       `${historyBefore} -> ${afterHead?.History.length} rows, ${historyRows} drawn`);
+
+    // F4: the same changes in the family History tab, reached from the
+    // Household tab's own link, filtered to heads and heirs.
+    await page.getByTestId('household-history-all').click();
+    await page.getByTestId('family-history').waitFor({ timeout: 10000 }).catch(() => {});
+    await page.getByTestId('family-history-filter-household').click().catch(() => {});
+    const heirLine = page.locator('[data-testid="family-history-rows"] li[data-kind="heir"]', { hasText: `${heirPick.Name} was named the heir.` });
+    await heirLine.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const kinds = await page.locator('[data-testid="family-history-rows"] li').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-kind')))]);
+    record('the History tab tells the heir change in words, and the household filter shows only heads, heirs and handovers',
+      (await heirLine.count()) > 0 && kinds.length > 0 && kinds.every((k) => k === 'head' || k === 'heir' || k === 'handover'),
+      `heir lines ${await heirLine.count()}, kinds ${kinds.join(',')}`);
+    const page1 = await apiGet('/api/v1/family/chronicle?kind=all&limit=200').catch(() => null);
+    const births = await page.getByTestId('family-history-filter-births').click().then(() =>
+      page.locator('[data-testid="family-history-rows"] li[data-kind="birth"]').first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+    record('the History tab lists the births the chronicle holds', births === ((page1?.Counts?.Births ?? 0) > 0),
+      `births in chronicle ${page1?.Counts?.Births}, drawn ${births}`);
 
     await go('Ancestors');
     const heirBadge = page.locator(`[data-character-id="${heirPick.CharacterId}"] [data-testid="hall-heir"]`);

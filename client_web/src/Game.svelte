@@ -231,11 +231,16 @@
       name: 'Bloodline',
       tabs: [
         { key: 'breeding', label: 'Breeding' },
-        { key: 'ancestors', label: 'Ancestors' },
+        // F4: "Hall" in the tab - "ancestor" now means everyone in the
+        // chronicle, and the screen itself is the Hall of Ancestors.
+        { key: 'ancestors', label: 'Hall' },
         // F2: the family tree, read from the F1 chronicle.
         { key: 'family', label: 'Family' },
         // F3: the Head of the household and the heir.
         { key: 'household', label: 'Household' },
+        // F4: the family chronicle as one timeline, with the family in
+        // numbers. "History", not "Chronicle": that word is the daily pass.
+        { key: 'familyhistory', label: 'History' },
         { key: 'inheritance', label: 'Inheritance' },
       ],
     },
@@ -249,7 +254,7 @@
       ],
     },
   };
-  const TAB_ONLY_KEYS = ['ancestors', 'family', 'household', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
+  const TAB_ONLY_KEYS = ['ancestors', 'family', 'household', 'familyhistory', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
 
   // Modul: SCREENS REACHED THROUGH A HEADER CHIP, not a menu entry. The
   // seasonal event's screen exists only while an event runs, and a menu
@@ -372,6 +377,7 @@
     ancestors: () => import('./routes/Ancestors.svelte'),
     family: () => import('./routes/Family.svelte'),
     household: () => import('./routes/Household.svelte'),
+    familyhistory: () => import('./routes/FamilyHistory.svelte'),
     rebirth: () => import('./routes/Rebirth.svelte'),
     inheritance: () => import('./routes/Inheritance.svelte'),
     expeditions: () => import('./routes/Expeditions.svelte'),

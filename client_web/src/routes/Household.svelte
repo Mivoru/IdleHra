@@ -23,6 +23,10 @@
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import TraitBadge from '../lib/ui/TraitBadge.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
+  import { requestScreen } from '../lib/stores/navigation';
+
+  /** F4: how many household changes this tab lists; the History tab has them all. */
+  const RECENT_HISTORY = 3;
 
   const client = useQueryClient();
   // Read fresh on every visit: a rebirth elsewhere changes who leads.
@@ -202,8 +206,9 @@
         {#if view.History.length === 0}
           <p class="dim small" data-testid="household-history-empty">Nothing yet. Naming a Head or an heir, and every rebirth, is written here.</p>
         {:else}
+          <!-- F4: the latest few only; the whole story is the History tab. -->
           <ol data-testid="household-history">
-            {#each view.History as row, i (i)}
+            {#each view.History.slice(0, RECENT_HISTORY) as row, i (i)}
               <li>
                 {#if row.Life}<span class="life">Life {row.Life}</span>{/if}
                 <span>{historyLine(row)}</span>
@@ -211,6 +216,9 @@
             {/each}
           </ol>
         {/if}
+        <button type="button" class="link" data-testid="household-history-all" onclick={() => requestScreen('familyhistory')}>
+          The whole family history
+        </button>
       </section>
     {/if}
   </section>
@@ -365,6 +373,12 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     font-size: 0.9rem;
+  }
+
+  .link {
+    justify-self: start;
+    min-height: 44px;
+    margin-top: 0.4rem;
   }
 
   .life {

@@ -67,6 +67,8 @@ export const queryKeys = {
   familyMembers: (filter: string) => ['meta', 'family', 'members', filter] as const,
   /** F3: the Head and the heir. Changed by this screen's own POSTs and by a rebirth. */
   household: ['meta', 'family', 'household'] as const,
+  /** F4: one page of the chronicle timeline, by filter and cursor. */
+  familyChronicle: (kind: FamilyChronicleFilter, cursor: string) => ['meta', 'family', 'chronicle', kind, cursor] as const,
   /** Task 88: what a rebirth would keep and take, right now. */
   rebirthPreview: ['meta', 'rebirth'] as const,
   /** Task 85: each fielded character's automation rules. */
@@ -2013,6 +2015,54 @@ export interface HouseholdView {
   HeirProblem?: HouseholdRefusal;
   Members: HouseholdMember[];
   History: HouseholdHistoryRow[];
+}
+
+// ---- F4: the chronicle as one timeline (FamilyChronicleView on the server) ----
+
+export type FamilyChronicleFilter = 'all' | 'births' | 'departures' | 'household';
+
+export interface FamilyChronicleRow {
+  Id: number;
+  Kind: 'birth' | 'departure' | 'handover' | 'head' | 'heir';
+  /** The life it happened in; absent on rows written before the chronicle began. */
+  Life?: number;
+  At: number;
+  IsBackfill: boolean;
+  CharacterId?: string;
+  /** From the Birth row, so a member culled long ago keeps its name. */
+  Name?: string;
+  IsFemale?: boolean;
+  /** Handover: the level the life ended at. Head and heir: the HouseholdReason. */
+  Value?: number;
+  /** Birth only: ChronicleBirthOrigin (1 founder, 2 race grant, 3 bred with kin, 4 bred with a newcomer). */
+  Origin?: number;
+  RaceId?: number;
+  Generation?: number;
+  FatherName?: string;
+  MotherName?: string;
+  NewcomerRaceId?: number;
+  NewcomerIsFemale?: boolean;
+}
+
+export interface FamilyChronicleCounts {
+  Births: number;
+  Departures: number;
+  Handovers: number;
+  HouseholdChanges: number;
+  Recorded: number;
+  Backfilled: number;
+}
+
+export interface FamilyChroniclePage {
+  Life: number;
+  Rows: FamilyChronicleRow[];
+  NextCursor?: string;
+  Counts: FamilyChronicleCounts;
+}
+
+export function fetchFamilyChronicle(kind: FamilyChronicleFilter, cursor = '', limit = 50): Promise<FamilyChroniclePage> {
+  const q = `kind=${kind}&limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  return authedGet<FamilyChroniclePage>(`/api/v1/family/chronicle?${q}`);
 }
 
 export function fetchHousehold(): Promise<HouseholdView> {
