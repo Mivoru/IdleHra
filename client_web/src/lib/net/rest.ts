@@ -61,6 +61,10 @@ export const queryKeys = {
   affixFamilies: ['player', 'affix-families'] as const,
   traits: ['meta', 'traits'] as const,
   ancestorsHall: ['meta', 'ancestors'] as const,
+  /** F2: the family tree. Read-only, so nothing invalidates it but a birth or a cull. */
+  familySummary: ['meta', 'family', 'summary'] as const,
+  familyFocus: (id: string, up: number, down: number) => ['meta', 'family', 'focus', id, up, down] as const,
+  familyMembers: (filter: string) => ['meta', 'family', 'members', filter] as const,
   /** Task 88: what a rebirth would keep and take, right now. */
   rebirthPreview: ['meta', 'rebirth'] as const,
   /** Task 85: each fielded character's automation rules. */
@@ -1836,6 +1840,106 @@ export interface HallSnapshot {
 
 export function fetchAncestorsHall(): Promise<HallSnapshot> {
   return authedGet<HallSnapshot>('/api/v1/ancestors/hall');
+}
+
+// --- F2: the family tree (server: Engine/FamilyTree.cs) ---------------------
+// Modul: three kinds of node, and only a member is a person with a profile.
+// An 'unknown' ancestor has nothing but its key (the server invents no name,
+// sex or race), and a 'newcomer' is the Inn parent as the child's birth
+// remembered them - race, sex and aptitudes, never a name. Fields the server
+// leaves out are absent, not null.
+
+export type FamilyNodeKind = 'member' | 'unknown' | 'newcomer';
+export type FamilyStatus = 'roster' | 'retired' | 'remembered';
+
+export interface FamilyNode {
+  Key: string;
+  Kind: FamilyNodeKind;
+  CharacterId?: string;
+  Name?: string;
+  IsFemale?: boolean;
+  RaceId?: number;
+  Generation?: number;
+  Status?: FamilyStatus;
+  Origin?: number;
+  BornAtEpoch?: number;
+  AptitudeStrength?: number;
+  AptitudeSkill?: number;
+  AptitudeEndurance?: number;
+  AptitudeFortune?: number;
+  TraitMask?: number;
+  IsInbred?: boolean;
+  IsEpicMutation?: boolean;
+  MoreUp: boolean;
+  MoreDown: boolean;
+}
+
+export interface FamilyEdge {
+  Parent: string;
+  Child: string;
+  Role: 'father' | 'mother' | 'parent';
+}
+
+export interface FamilyFocusView {
+  Focus: string;
+  Up: number;
+  Down: number;
+  Truncated: boolean;
+  Nodes: FamilyNode[];
+  Edges: FamilyEdge[];
+}
+
+export interface FamilySummary {
+  Members: number;
+  DeepestGeneration: number;
+  UnknownAncestors: number;
+  Newcomers: number;
+  DefaultFocus?: string;
+  ByGeneration: { Generation: number; Count: number }[];
+  ByRace: { RaceId: number; Count: number }[];
+  Founders: FamilyNode[];
+}
+
+export interface FamilyMembersPage {
+  Items: FamilyNode[];
+  NextCursor?: string;
+  Total: number;
+}
+
+export interface FamilyMembersFilter {
+  generationFrom?: number;
+  generationTo?: number;
+  race?: number;
+  branch?: string;
+  status?: FamilyStatus;
+  q?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export function fetchFamilySummary(): Promise<FamilySummary> {
+  return authedGet<FamilySummary>('/api/v1/family/summary');
+}
+
+export function fetchFamilyFocus(id: string, up = 3, down = 2): Promise<FamilyFocusView> {
+  return authedGet<FamilyFocusView>(`/api/v1/family/focus?id=${encodeURIComponent(id)}&up=${up}&down=${down}`);
+}
+
+/** The query string of a members filter, in a fixed order, so it can be a query key too. */
+export function familyMembersQueryString(filter: FamilyMembersFilter): string {
+  const parts: string[] = [];
+  const keys: (keyof FamilyMembersFilter)[] = ['generationFrom', 'generationTo', 'race', 'branch', 'status', 'q', 'cursor', 'limit'];
+  for (const key of keys) {
+    const value = filter[key];
+    if (value === undefined || value === '' || (typeof value === 'number' && !Number.isFinite(value))) continue;
+    parts.push(`${key}=${encodeURIComponent(String(value))}`);
+  }
+  return parts.join('&');
+}
+
+export function fetchFamilyMembers(filter: FamilyMembersFilter): Promise<FamilyMembersPage> {
+  const qs = familyMembersQueryString(filter);
+  return authedGet<FamilyMembersPage>(`/api/v1/family/members${qs ? `?${qs}` : ''}`);
 }
 
 /**

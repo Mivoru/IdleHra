@@ -100,6 +100,7 @@ page.on('response', (r) => { if (r.status() === 404) missedUrls.push(r.url()); }
 const SUB_TABS = {
   Breeding: ['Bloodline', 'breeding'],
   Ancestors: ['Bloodline', 'ancestors'],
+  Family: ['Bloodline', 'family'],
   Inheritance: ['Bloodline', 'inheritance'],
   // Task 76 made Friends, Market, Guild and Leaderboards one family. Task 95
   // gave Community (which opens Friends), Market and Guild menu entries of
@@ -7365,6 +7366,45 @@ await go('Ancestors');
     );
   } else {
     record('step one opens the terms: what you lose, what you keep', false, 'no Rebirth button rendered');
+  }
+}
+
+
+// --- Family tree (F2, 2026-12-11) ------------------------------------------
+// Read-only, so nothing to restore. The fixture's members are founders (F1
+// seeds one Founder birth each) unless the breeding section ran first, so the
+// "move the middle" step goes through the Members list, which works for both.
+{
+  await go('Family');
+  const root = page.getByTestId('family');
+  await root.waitFor({ timeout: 10000 }).catch(() => {});
+  const summary = await apiGet('/api/v1/family/summary').catch(() => null);
+  record('the Family tab reads the family the chronicle recorded', summary !== null && summary.Members > 0 && (await root.count()) > 0,
+    summary ? `${summary.Members} members, deepest generation ${summary.DeepestGeneration}, default focus ${summary.DefaultFocus}` : 'no summary');
+
+  const current = () => page.locator('[data-testid="family-tree"] [data-testid="family-node"][aria-current="true"]').first();
+  await current().waitFor({ timeout: 8000 }).catch(() => {});
+  const focusKey = await current().getAttribute('data-key').catch(() => null);
+  record('the tree stands the newest member of the roster in the middle', summary?.DefaultFocus !== undefined && focusKey === `m:${summary?.DefaultFocus}`,
+    `middle ${focusKey}, server default ${summary?.DefaultFocus}`);
+  const keys = await page.locator('[data-testid="family-tree"] [data-testid="family-node"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
+  record('every member of the tree is drawn once', keys.length > 0 && new Set(keys).size === keys.length, `${keys.length} cards, ${new Set(keys).size} distinct`);
+
+  await page.getByTestId('family-view-members').click().catch(() => {});
+  const total = page.getByTestId('family-members-total');
+  await total.waitFor({ timeout: 8000 }).catch(() => {});
+  const totalText = (await total.innerText().catch(() => '')).trim();
+  record('the Members list counts the same family as the summary', summary !== null && totalText.startsWith(`${summary.Members} member`), `"${totalText}" vs ${summary?.Members}`);
+
+  const other = page.locator(`[data-testid="family-members"] [data-testid="family-node"][data-kind="member"]:not([data-key="${focusKey}"])`).first();
+  if ((await other.count()) > 0) {
+    const otherKey = await other.getAttribute('data-key');
+    await other.click();
+    await page.waitForFunction((k) => document.querySelector('[data-testid="family-tree"] [aria-current="true"]')?.getAttribute('data-key') === k, otherKey, { timeout: 8000 }).catch(() => {});
+    const nowKey = await current().getAttribute('data-key').catch(() => null);
+    record('picking a member in the list stands them in the middle of the tree', nowKey === otherKey, `${otherKey} -> ${nowKey}`);
+  } else {
+    record('picking a member in the list stands them in the middle of the tree', false, 'the list offers no other member');
   }
 }
 
