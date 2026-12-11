@@ -13,6 +13,9 @@ export interface GreatWorkStage {
   Name: string;
   Cost: number;
   Built: boolean;
+  /** F5: the Head this stage was raised under (family chronicle); null when built before F5. */
+  BuiltUnder?: string | null;
+  BuiltInLife?: number | null;
 }
 
 export interface GreatWork {

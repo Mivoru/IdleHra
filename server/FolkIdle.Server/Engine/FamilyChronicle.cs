@@ -13,6 +13,24 @@ namespace FolkIdle.Server.Engine
         Birth = 1,
         Retired = 2,
         Handover = 3,
+        /// <summary>F3: a Head of the household was named. Value: HouseholdReason.</summary>
+        HeadNamed = 4,
+        /// <summary>F3: an heir was named or cleared; CharacterId is the heir either way. Value: HouseholdReason.</summary>
+        HeirNamed = 5,
+        /// <summary>F5: a Great Works stage was built. CharacterId: the Head. Value: region * 10 + stage (GreatWorkValue).</summary>
+        GreatWorkStage = 6,
+        /// <summary>F5: a race was unlocked by its first boss kill. CharacterId: the Head. Value: the race id.</summary>
+        NewBlood = 7,
+    }
+
+    /// <summary>Why a HeadNamed or HeirNamed row was written. Stored in Value; never renumber.</summary>
+    public enum HouseholdReason
+    {
+        NamedByPlayer = 1,
+        Handover = 2,
+        ClearedNoLongerQualified = 3,
+        ClearedBecameHead = 4,
+        ClearedByPlayer = 5,
     }
 
     /// <summary>How a character came into the family. Stored as a short; never renumber.</summary>
@@ -46,6 +64,22 @@ namespace FolkIdle.Server.Engine
         public static string BirthKey(Guid characterId) => "birth:" + characterId.ToString("D");
         public static string RetiredKey(Guid characterId) => "retired:" + characterId.ToString("D");
         public static string HandoverKey(int rebirthCountAfter) => "handover:" + rebirthCountAfter;
+        /// <summary>F3: the n-th Head named in a life. n is read under the player row lock.</summary>
+        public static string HeadKey(int life, int n) => "head:" + life + ":" + n;
+        /// <summary>F3: the n-th heir change in a life.</summary>
+        public static string HeirKey(int life, int n) => "heir:" + life + ":" + n;
+        /// <summary>F5: once per stage per account, whatever a dev restore does to the monument.</summary>
+        public static string GreatWorkKey(int region, int stage) => "work:" + region + ":" + stage;
+        /// <summary>F5: once per race per account.</summary>
+        public static string NewBloodKey(int raceId) => "blood:" + raceId;
+
+        /// <summary>
+        /// F5: a GreatWorkStage row's Value. Regions and stages are 1-5 each, so
+        /// one int holds both without a schema change; FamilyChronicleView
+        /// splits it again before anything reaches the wire.
+        /// </summary>
+        public static int GreatWorkValue(int region, int stage) => region * 10 + stage;
+        public static (int Region, int Stage) SplitGreatWorkValue(int value) => (value / 10, value % 10);
 
         /// <summary>The life in progress: RebirthCount + 1.</summary>
         public static int LifeOf(int rebirthCount) => rebirthCount + 1;
@@ -138,17 +172,88 @@ namespace FolkIdle.Server.Engine
         /// rebirth count after it, which RebirthEngine's own idempotency check
         /// already makes single.
         /// </summary>
-        public static void RecordHandover(FolkIdleDbContext db, long playerId, int rebirthCountAfter, int levelReached, long occurredAtEpoch)
+        /// <remarks>
+        /// F3: CharacterId is the Head whose life ended (null only for rows
+        /// written before F3), so the history can say whose life it was.
+        /// </remarks>
+        public static void RecordHandover(FolkIdleDbContext db, long playerId, int rebirthCountAfter, int levelReached, long occurredAtEpoch, Guid? retiringHeadId = null)
         {
             db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
             {
                 PlayerId = playerId,
                 Kind = (short)ChronicleEventKind.Handover,
                 DedupKey = HandoverKey(rebirthCountAfter),
+                CharacterId = retiringHeadId,
                 Life = rebirthCountAfter,
                 OccurredAtEpoch = occurredAtEpoch,
                 RecordedAtUtc = GameClock.UtcNow,
                 Value = levelReached,
+            });
+        }
+
+        /// <summary>
+        /// F3: records a Head or heir change. The caller holds the player row
+        /// lock and passes n, the position of this change in the life, so the
+        /// key names the fact; a lost race fails on the unique key and rolls
+        /// the whole change back.
+        /// </summary>
+        public static void RecordHousehold(FolkIdleDbContext db, long playerId, ChronicleEventKind kind, Guid? characterId, HouseholdReason reason, int life, int n, long occurredAtEpoch)
+        {
+            if (kind != ChronicleEventKind.HeadNamed && kind != ChronicleEventKind.HeirNamed)
+                throw new ArgumentOutOfRangeException(nameof(kind));
+            db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
+            {
+                PlayerId = playerId,
+                Kind = (short)kind,
+                DedupKey = kind == ChronicleEventKind.HeadNamed ? HeadKey(life, n) : HeirKey(life, n),
+                CharacterId = characterId,
+                Life = life,
+                OccurredAtEpoch = occurredAtEpoch,
+                RecordedAtUtc = GameClock.UtcNow,
+                Value = (int)reason,
+            });
+        }
+
+        /// <summary>
+        /// F5: the Head of the life right now, for signing a deed: the named
+        /// Head, or the founder when none is named (the F3 fallback). Read in
+        /// the caller's transaction.
+        /// </summary>
+        public static async Task<(Guid Head, int Life)?> SignerAsync(FolkIdleDbContext db, long playerId, CancellationToken ct = default)
+        {
+            var p = await db.PlayerRecords.AsNoTracking()
+                .Where(x => x.Id == playerId)
+                .Select(x => new { x.HeadCharacterId, x.PlayerGuid, x.RebirthCount })
+                .FirstOrDefaultAsync(ct);
+            return p == null ? null : (p.HeadCharacterId ?? p.PlayerGuid, LifeOf(p.RebirthCount));
+        }
+
+        /// <summary>
+        /// F5: signs a built Great Works stage, in the deposit's own
+        /// transaction. Raw SQL with ON CONFLICT DO NOTHING: the deposit path
+        /// writes with raw SQL too, and a stage a dev tool restored and a
+        /// player rebuilt must not sign twice or abort the deposit.
+        /// </summary>
+        public static Task RecordGreatWorkStageAsync(FolkIdleDbContext db, long playerId, Guid head, int life, int region, int stage, long occurredAtEpoch)
+            => db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO family_chronicle_events (\"PlayerId\", \"Kind\", \"DedupKey\", \"CharacterId\", \"Life\", \"OccurredAtEpoch\", \"RecordedAtUtc\", \"IsBackfill\", \"Value\") " +
+                "VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, false, {7}) ON CONFLICT (\"PlayerId\", \"DedupKey\") DO NOTHING",
+                playerId, (short)ChronicleEventKind.GreatWorkStage, GreatWorkKey(region, stage), head, life, occurredAtEpoch,
+                GameClock.UtcNow, GreatWorkValue(region, stage));
+
+        /// <summary>F5: signs a race's arrival, beside its PlayerRaceUnlocks row and in the same SaveChanges.</summary>
+        public static void RecordNewBlood(FolkIdleDbContext db, long playerId, Guid head, int life, int raceId, long occurredAtEpoch)
+        {
+            db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
+            {
+                PlayerId = playerId,
+                Kind = (short)ChronicleEventKind.NewBlood,
+                DedupKey = NewBloodKey(raceId),
+                CharacterId = head,
+                Life = life,
+                OccurredAtEpoch = occurredAtEpoch,
+                RecordedAtUtc = GameClock.UtcNow,
+                Value = raceId,
             });
         }
 

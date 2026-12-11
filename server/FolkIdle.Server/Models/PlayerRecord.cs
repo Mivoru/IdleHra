@@ -573,6 +573,15 @@ namespace FolkIdle.Server.Models
         public long BestLifeSecondsTo50 { get; set; }
         public long BestLifeSecondsTo100 { get; set; }
 
+        // F3 (2026-12-11): the Head of the household and the heir
+        // (docs/design/F3_HEAD_AND_HEIR_DESIGN_2026_12.md). Null Head = the
+        // founder (PlayerGuid), which is every account's truth until someone
+        // else is named, so the columns need no backfill. No foreign key, like
+        // every character id the chronicle keeps. FamilyHousehold is the only
+        // writer of both, under this row's lock.
+        public Guid? HeadCharacterId { get; set; }
+        public Guid? HeirCharacterId { get; set; }
+
         /// <summary>Expeditions claimed, ever (ExpeditionEngine.ClaimAsync) - for the expedition titles.</summary>
         public int ExpeditionsClaimed { get; set; }
 

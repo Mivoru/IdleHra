@@ -451,6 +451,21 @@ namespace FolkIdle.Server.Engine
                         .ToListAsync(stoppingToken);
                     var alreadyUnlockedSet = new System.Collections.Generic.HashSet<(long, int)>(
                         alreadyUnlocked.Select(u => (u.PlayerId, u.RaceId)));
+                    // F5: who signs a new blood's arrival - the Head of each
+                    // player's life now, or the founder when none is named.
+                    var signers = await dbContext.PlayerRecords.AsNoTracking()
+                        .Where(p => unlockPlayerIds.Contains(p.Id))
+                        .Select(p => new { p.Id, Head = p.HeadCharacterId ?? p.PlayerGuid, p.RebirthCount })
+                        .ToDictionaryAsync(p => p.Id, stoppingToken);
+                    // A duplicate key would fail this whole codex batch, so a
+                    // blood already signed (an unlock row lost and replayed) is
+                    // skipped here rather than left to the unique index.
+                    short newBloodKind = (short)ChronicleEventKind.NewBlood;
+                    var signedBlood = (await dbContext.FamilyChronicleEvents.AsNoTracking()
+                            .Where(e => unlockPlayerIds.Contains(e.PlayerId) && e.Kind == newBloodKind)
+                            .Select(e => new { e.PlayerId, e.Value })
+                            .ToListAsync(stoppingToken))
+                        .Select(e => (e.PlayerId, e.Value ?? 0)).ToHashSet();
 
                     for (int i = 0; i < newlyUnlockedRaces.Count; i++)
                     {
@@ -473,6 +488,15 @@ namespace FolkIdle.Server.Engine
                             UnlockedAtEpoch = unlockEpoch,
                             UnlockedByMonsterId = unlockMonsterId
                         });
+
+                        // F5: the new blood, signed in the chronicle in the same
+                        // SaveChanges as the unlock. The race-grant births that
+                        // follow say who joined; this row says when and under whom.
+                        if (signers.TryGetValue(unlockPlayerId, out var signer) && signedBlood.Add((unlockPlayerId, unlockRaceId)))
+                        {
+                            FamilyChronicle.RecordNewBlood(dbContext, unlockPlayerId, signer.Head,
+                                FamilyChronicle.LifeOf(signer.RebirthCount), unlockRaceId, unlockEpoch);
+                        }
 
                         // Modul: breeding pairs. A male AND a female, so the
                         // unlocked race is a founding population rather than

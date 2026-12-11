@@ -97,4 +97,8 @@ describe('riskyFight (visual audit B1)', () => {
   it('has no opinion without an estimate', () => {
     expect(riskyFight(null, true)).toBe(false);
   });
+  it('reads the same tone the row chip shows', () => {
+    expect(riskyFight(safety({ ...base, SurvivesWithoutFood: true }).tone, false)).toBe(false);
+    expect(riskyFight(safety({ ...base, SurvivesWithoutFood: false, SurvivesWithFood: false }).tone, false)).toBe(true);
+  });
 });

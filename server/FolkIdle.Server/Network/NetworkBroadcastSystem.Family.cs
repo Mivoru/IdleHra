@@ -27,7 +27,26 @@ namespace FolkIdle.Server.Network
         private async Task<bool> TryHandleFamilyAsync(HttpListenerContext context, string requestPath)
         {
             if (!requestPath.StartsWith("/api/v1/family/", StringComparison.Ordinal)) return false;
+
+            // F3: the Head of the household and the heir. One read, two
+            // explicit POSTs; nothing about the household changes on a GET.
+            if (requestPath == "/api/v1/family/household" && context.Request.HttpMethod == "GET")
+            {
+                await HandleHouseholdReadAsync(context);
+                return true;
+            }
+            if ((requestPath == "/api/v1/family/head" || requestPath == "/api/v1/family/heir") && context.Request.HttpMethod == "POST")
+            {
+                await HandleHouseholdWriteAsync(context, isHead: requestPath.EndsWith("/head", StringComparison.Ordinal));
+                return true;
+            }
+
             if (context.Request.HttpMethod != "GET") return false;
+            if (requestPath == "/api/v1/family/chronicle")
+            {
+                await HandleChronicleReadAsync(context);
+                return true;
+            }
             switch (requestPath)
             {
                 case "/api/v1/family/summary": await HandleFamily(context, FamilyRoute.Summary); return true;
@@ -99,6 +118,125 @@ namespace FolkIdle.Server.Network
             {
                 context.Response.Close();
             }
+        }
+
+        /// <summary>
+        /// F4: GET /api/v1/family/chronicle?kind=all|births|departures|household&amp;cursor=&amp;limit=.
+        /// Only the caller's own chronicle; read only (FamilyChronicleView).
+        /// </summary>
+        private async Task HandleChronicleReadAsync(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+                var q = context.Request.QueryString;
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var page = await FamilyChronicleView.LoadAsync(db, playerId, q["kind"], q["cursor"], IntOr(q["limit"], FamilyChronicleView.DefaultPageSize));
+                if (page == null) { context.Response.StatusCode = 404; return; }
+                context.Response.StatusCode = 200;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, page, FamilyJson);
+            }
+            catch (Exception ex)
+            {
+                // Type only: the chronicle holds names.
+                Console.WriteLine($"Family chronicle error: {ex.GetType().Name}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private async Task HandleHouseholdReadAsync(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+                await WriteHouseholdAsync(context, playerId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Family household error: {ex.GetType().Name}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private async Task HandleHouseholdWriteAsync(HttpListenerContext context, bool isHead)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+                // { "characterId": "<uuid>" }; for the heir, null clears it.
+                Guid? characterId = null;
+                try
+                {
+                    using var body = JsonDocument.Parse(await ReadBodyAsync(context));
+                    if (body.RootElement.ValueKind != JsonValueKind.Object
+                        || !body.RootElement.TryGetProperty("characterId", out var idElement))
+                    {
+                        context.Response.StatusCode = 400;
+                        return;
+                    }
+                    if (idElement.ValueKind == JsonValueKind.String && Guid.TryParse(idElement.GetString(), out var parsed))
+                        characterId = parsed;
+                    else if (idElement.ValueKind != JsonValueKind.Null || isHead)
+                    {
+                        context.Response.StatusCode = 400;
+                        return;
+                    }
+                }
+                catch (JsonException)
+                {
+                    context.Response.StatusCode = 400;
+                    return;
+                }
+
+                var factory = _serviceProvider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<FolkIdleDbContext>>();
+                var result = isHead
+                    ? await FamilyHousehold.SetHeadAsync(factory, playerId, characterId!.Value)
+                    : await FamilyHousehold.SetHeirAsync(factory, playerId, characterId);
+
+                if (!result.Found) { context.Response.StatusCode = 404; return; }
+                if (result.Refusal != null)
+                {
+                    context.Response.StatusCode = 409;
+                    context.Response.ContentType = "application/json";
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Error = result.Refusal });
+                    return;
+                }
+                await WriteHouseholdAsync(context, playerId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Family household write error: {ex.GetType().Name}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        private async Task WriteHouseholdAsync(HttpListenerContext context, long playerId)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+            var view = await FamilyHousehold.LoadAsync(db, playerId);
+            if (view == null) { context.Response.StatusCode = 404; return; }
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "application/json";
+            await JsonSerializer.SerializeAsync(context.Response.OutputStream, view, FamilyJson);
         }
 
         private static int IntOr(string? text, int fallback) =>

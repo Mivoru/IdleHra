@@ -113,6 +113,8 @@ const SUB_TABS = {
   Breeding: ['Bloodline', 'breeding'],
   Ancestors: ['Bloodline', 'ancestors'],
   Family: ['Bloodline', 'family'],
+  Household: ['Bloodline', 'household'],
+  History: ['Bloodline', 'familyhistory'],
   Inheritance: ['Bloodline', 'inheritance'],
   // Task 76 made Friends, Market, Guild and Leaderboards one family. Task 95
   // gave Community (which opens Friends), Market and Guild menu entries of
@@ -640,6 +642,26 @@ await page.waitForTimeout(4000);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
   const frameMs = Date.now() - started;
   record('the page stays responsive during combat', frameMs < 400, `${frameMs}ms to the next frame`);
+
+  // Modul: THE HERO SCENE (2026-12-10). The scene shows the character who
+  // fights - its race, from the wire's slot race - and a blow from the combat
+  // feed changes the scene's STATE (data-beat counts played motions), not only
+  // a picture. A hero that renders and never moves is the inert-screen shape.
+  {
+    const hero = page.getByTestId('combat-hero').first();
+    const shown = await hero.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+    const race = Number(await hero.getAttribute('data-race').catch(() => NaN));
+    const art = await hero.locator('img').getAttribute('src').catch(() => '');
+    record('the fight scene shows the hero who fights', shown && race > 0 && Boolean(art), `race ${race}, ${art}`);
+    const beat0 = Number(await hero.getAttribute('data-beat').catch(() => 0));
+    let beat1 = beat0;
+    for (let i = 0; i < 40 && beat1 === beat0; i++) {
+      await page.waitForTimeout(250);
+      beat1 = Number(await hero.getAttribute('data-beat').catch(() => beat0));
+    }
+    record('a blow from the combat feed moves the hero', beat1 > beat0,
+      `beat ${beat0} -> ${beat1}, motion ${await hero.getAttribute('data-motion').catch(() => '?')}`);
+  }
 
   // Modul: THE FIGHT LOG HAS TO FILL, not merely render.
   //
@@ -4590,6 +4612,17 @@ await go('The Delve');
       before === 0 && (await marker.count()) === 1 && (await marker.getAttribute('data-stage')) === '2',
       `before ${before}, after ${await marker.count()} at stage ${await marker.getAttribute('data-stage').catch(() => null)}`,
     );
+    // F5: each built stage says who it was raised under. Stages a dev tool
+    // set were never deposited, so the chronicle holds no row for them and
+    // the sheet must say so rather than guess a name.
+    await go('Village');
+    await page.getByTestId('great-work-open-1').click().catch(() => {});
+    await gwSheet.waitFor({ timeout: 3000 }).catch(() => {});
+    const under = await gwSheet.getByTestId('work-built-under').allInnerTexts().catch(() => []);
+    record('the Great Works sheet says who each built stage was raised under (dev-set stages: before the chronicle)',
+      under.length === 2 && under.every((t) => /raised (under|before the chronicle)/.test(t)),
+      under.map((t) => t.trim()).join(' | ') || 'no lines');
+    await closeGwSheet();
     await apiPost('/api/v1/dev/great-works/restore', { Region: 1, Stage: origStage, Progress: origProgress, Material: 0, StockDelta: 0 });
     await page.waitForTimeout(500);
 
@@ -5616,15 +5649,28 @@ await go('Character');
         // the fixture unarmed once (2026-10-01), the guided "wear a weapon"
         // overlay came up over the whole shell, and every later step timed
         // out behind it - the run died rather than reporting this one line.
+        // Modul: WHY NOT, when not (2026-12-11). Failed once in a stack run
+        // and then passed twice on the same branch and once on the base, so
+        // the retry's click and what it met are kept for the detail: an
+        // intermittent failure with no reason recorded cannot be told apart
+        // from a defect.
+        let why = '';
         if (!restored) {
           if ((await page.locator('[data-testid="equip-picker"]').count()) === 0) {
             await gearSlot.click().catch(() => {});
             await page.waitForTimeout(400);
           }
-          await ((await same.count()) > 0 ? same : wear).first().click().catch(() => {});
+          const target = ((await same.count()) > 0 ? same : wear).first();
+          const pickerButtons = await page.locator('[data-testid="equip-picker"] button').count();
+          await target.click({ timeout: 8000 }).catch((e) => {
+            why = String(e?.message ?? e).split('\n').find((l) => /intercepts|not visible|not enabled|detached|Timeout/.test(l)) ?? String(e?.message ?? e).split('\n')[0];
+          });
           restored = await waitWorn('filled', '');
+          if (!restored) {
+            why = `${why || 'the retry click landed'}; picker ${pickerButtons} buttons, same piece ${await same.count()}, toasts: ${(await toasts()).join(' | ').slice(0, 80) || 'none'}`;
+          }
         }
-        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}`);
+        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}${why ? ` - ${why}` : ''}`);
       }
     }
   }
@@ -7635,6 +7681,79 @@ await go('Ancestors');
     record('picking a member in the list stands them in the middle of the tree', nowKey === otherKey, `${otherKey} -> ${nowKey}`);
   } else {
     record('picking a member in the list stands them in the middle of the tree', false, 'the list offers no other member');
+  }
+}
+
+// --- The Head of the household and the heir (F3, 2026-12-11) ----------------
+// Names an heir and a new Head THROUGH THE TAB, checks the server moved and
+// the history grew, then puts both back as they were (round trip: the
+// chronicle keeps the rows, which is the point of it, but the household ends
+// as it began). A refusal is checked by the API: a child or a locked race may
+// not exist on the fixture, but the Head as heir always does.
+{
+  await go('Household');
+  const root = page.getByTestId('household');
+  await root.waitFor({ timeout: 10000 }).catch(() => {});
+  const before = await apiGet('/api/v1/family/household').catch(() => null);
+  record('the Household tab names the Head', before !== null && (await page.getByTestId('household-head').getByTestId('household-name').count()) > 0,
+    before ? `head ${before.HeadId}${before.HeadIsFounderByDefault ? ' (founder by default)' : ''}, heir ${before.HeirId ?? 'none'}, ${before.Members.length} members` : 'no household');
+
+  const refused = before ? await apiPostStatus('/api/v1/family/heir', { characterId: before.HeadId }) : 0;
+  record('the Head cannot also be the heir', refused === 409, `HTTP ${refused}`);
+
+  const heirPick = before?.Members.find((m) => !m.HeirRefusal && !m.IsHead && !m.IsHeir);
+  const headPick = before?.Members.find((m) => !m.HeadRefusal && !m.IsHead && m.CharacterId !== heirPick?.CharacterId);
+  if (before && heirPick && headPick) {
+    const historyBefore = before.History.length;
+    await page.locator(`[data-testid="household-member"][data-id="${heirPick.CharacterId}"] [data-testid="household-make-heir"]`).click();
+    await page.getByTestId('household-notice').waitFor({ timeout: 8000 }).catch(() => {});
+    const afterHeir = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make heir names the heir on the server', afterHeir?.HeirId === heirPick.CharacterId, `${heirPick.Name}: heir now ${afterHeir?.HeirId}`);
+    const handoverText = (await page.getByTestId('household-handover').innerText().catch(() => '')).trim();
+    record('the tab says the heir takes over at the rebirth', handoverText.includes(`${heirPick.Name} becomes the Head`), `"${handoverText}"`);
+
+    await page.locator(`[data-testid="household-member"][data-id="${headPick.CharacterId}"] [data-testid="household-make-head"]`).click();
+    await page.waitForFunction((n) => document.querySelector('[data-testid="household-head"] [data-testid="household-name"]')?.textContent?.trim() === n, headPick.Name, { timeout: 8000 }).catch(() => {});
+    const afterHead = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make Head moves the Head and keeps the heir', afterHead?.HeadId === headPick.CharacterId && afterHead?.HeirId === heirPick.CharacterId,
+      `head ${afterHead?.HeadId}, heir ${afterHead?.HeirId}`);
+    const historyRows = await page.locator('[data-testid="household-history"] li').count();
+    // F4: the tab lists the latest three; the History tab has the rest.
+    record('the history records both changes', (afterHead?.History.length ?? 0) >= Math.min(historyBefore + 2, 100) && historyRows === Math.min(3, afterHead?.History.length ?? 0),
+      `${historyBefore} -> ${afterHead?.History.length} rows, ${historyRows} drawn`);
+
+    // F4: the same changes in the family History tab, reached from the
+    // Household tab's own link, filtered to heads and heirs.
+    await page.getByTestId('household-history-all').click();
+    await page.getByTestId('family-history').waitFor({ timeout: 10000 }).catch(() => {});
+    await page.getByTestId('family-history-filter-household').click().catch(() => {});
+    const heirLine = page.locator('[data-testid="family-history-rows"] li[data-kind="heir"]', { hasText: `${heirPick.Name} was named the heir.` });
+    await heirLine.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const kinds = await page.locator('[data-testid="family-history-rows"] li').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-kind')))]);
+    record('the History tab tells the heir change in words, and the household filter shows only heads, heirs and handovers',
+      (await heirLine.count()) > 0 && kinds.length > 0 && kinds.every((k) => k === 'head' || k === 'heir' || k === 'handover'),
+      `heir lines ${await heirLine.count()}, kinds ${kinds.join(',')}`);
+    const page1 = await apiGet('/api/v1/family/chronicle?kind=all&limit=200').catch(() => null);
+    const births = await page.getByTestId('family-history-filter-births').click().then(() =>
+      page.locator('[data-testid="family-history-rows"] li[data-kind="birth"]').first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+    record('the History tab lists the births the chronicle holds', births === ((page1?.Counts?.Births ?? 0) > 0),
+      `births in chronicle ${page1?.Counts?.Births}, drawn ${births}`);
+
+    await go('Ancestors');
+    const heirBadge = page.locator(`[data-character-id="${heirPick.CharacterId}"] [data-testid="hall-heir"]`);
+    await heirBadge.waitFor({ timeout: 8000 }).catch(() => {});
+    const carries = await page.locator(`[data-character-id="${heirPick.CharacterId}"]`).getAttribute('data-would-carry').catch(() => null);
+    record('the Hall marks the heir, and the heir carries', (await heirBadge.count()) > 0 && carries === 'true', `badge ${await heirBadge.count()}, would-carry ${carries}`);
+
+    // Restore: the Head first (so the old heir can be named again if it was
+    // the old Head's pick), then the heir.
+    await apiPost('/api/v1/family/head', { characterId: before.HeadId });
+    await apiPost('/api/v1/family/heir', { characterId: before.HeirId ?? null });
+    const restored = await apiGet('/api/v1/family/household').catch(() => null);
+    record('the household is put back as it was', restored?.HeadId === before.HeadId && (restored?.HeirId ?? null) === (before.HeirId ?? null),
+      `head ${restored?.HeadId}, heir ${restored?.HeirId ?? 'none'}`);
+  } else {
+    record('Make heir names the heir on the server', false, `needs two grown members besides the Head; household ${before ? before.Members.length : 'unread'}`);
   }
 }
 

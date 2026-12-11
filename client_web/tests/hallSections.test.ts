@@ -47,8 +47,9 @@ describe('Hall of Ancestors sections (task 104)', () => {
     const epic = member({ IsEpicMutation: true });
     const late = member({ GenerationIndex: 3 });
     const plain = member();
-    const shuffled = [plain, late, epic, strong, kept, main];
-    expect(splitHall(shuffled).carried).toEqual([main, kept, strong, epic, late, plain]);
+    const heir = member({ IsHeir: true });
+    const shuffled = [plain, late, epic, strong, kept, heir, main];
+    expect(splitHall(shuffled).carried).toEqual([main, heir, kept, strong, epic, late, plain]);
   });
 
   it('sorts the lost section by total, highest first', () => {
@@ -60,6 +61,8 @@ describe('Hall of Ancestors sections (task 104)', () => {
 
   it('counts the main character and every mark as a claim on a slot', () => {
     expect(claimedCount([member({ IsMainCharacter: true }), member({ IsKept: true }), member()])).toBe(2);
+    // F3: the Head and the heir claim a place ahead of the ranking too.
+    expect(claimedCount([member({ IsMainCharacter: true }), member({ IsHead: true }), member({ IsHeir: true }), member()])).toBe(3);
   });
 
   it('never lets a mark that will not carry read as safe', () => {
@@ -80,7 +83,7 @@ describe('Hall of Ancestors sections (task 104)', () => {
     expect(start).toBeGreaterThan(0);
     const body = rules.slice(start, rules.indexOf('\n        }', start));
     const fields = [...body.matchAll(/if \(a\.(\w+) != b\.\1\)/g)].map((m) => m[1]);
-    expect(fields).toEqual(['IsMainCharacter', 'IsKept', 'AptitudeTotal', 'IsEpicMutation', 'GenerationIndex']);
+    expect(fields).toEqual(['IsMainCharacter', 'IsHousehold', 'IsKept', 'AptitudeTotal', 'IsEpicMutation', 'GenerationIndex']);
     // And the client function exists to be compared against.
     expect(typeof compareCullRank).toBe('function');
   });

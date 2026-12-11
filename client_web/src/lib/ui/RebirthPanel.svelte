@@ -54,6 +54,7 @@
   import { formatDuration } from '../net/commands';
   import { requestScreen } from '../stores/navigation';
   import { APTITUDES, APTITUDE_NAME_LIST } from './aptitudes';
+  import { handoverLine } from './household';
 
   const client = useQueryClient();
   const preview = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
@@ -527,6 +528,13 @@
               <p class="dim tiny">There is no way out of a trial but through it: the life lasts until it reaches the rebirth level.</p>
             {/if}
           </fieldset>
+        {/if}
+        {#if p.HeadName}
+          <!-- F3: the handover, said before the player confirms (R7: an heir
+               who no longer qualifies is set aside, and this says so first). -->
+          <p class={p.HandoverHeirProblem ? 'warn' : 'dim'} data-testid="rebirth-handover">
+            {handoverLine(p.HeadName, p.HandoverHeir, p.HandoverHeirProblem)}
+          </p>
         {/if}
         {#if p.HallLetGo.length > 0}
           <!-- A count and the first names, not a wall: the dev fixture listed

@@ -65,6 +65,10 @@ export const queryKeys = {
   familySummary: ['meta', 'family', 'summary'] as const,
   familyFocus: (id: string, up: number, down: number) => ['meta', 'family', 'focus', id, up, down] as const,
   familyMembers: (filter: string) => ['meta', 'family', 'members', filter] as const,
+  /** F3: the Head and the heir. Changed by this screen's own POSTs and by a rebirth. */
+  household: ['meta', 'family', 'household'] as const,
+  /** F4: one page of the chronicle timeline, by filter and cursor. */
+  familyChronicle: (kind: FamilyChronicleFilter, cursor: string) => ['meta', 'family', 'chronicle', kind, cursor] as const,
   /** Task 88: what a rebirth would keep and take, right now. */
   rebirthPreview: ['meta', 'rebirth'] as const,
   /** Task 85: each fielded character's automation rules. */
@@ -1841,6 +1845,9 @@ export interface HallMember {
   WouldCarry: boolean;
 
   IsMainCharacter: boolean;
+  /** F3: the Head of the household / the heir. Both always carry. Absent on an older server. */
+  IsHead?: boolean;
+  IsHeir?: boolean;
   /** Away on an expedition: cannot be fielded or bred until back. Absent on an older server. */
   IsAway?: boolean;
   AptitudeStrength: number;
@@ -1974,6 +1981,147 @@ export function familyMembersQueryString(filter: FamilyMembersFilter): string {
 export function fetchFamilyMembers(filter: FamilyMembersFilter): Promise<FamilyMembersPage> {
   const qs = familyMembersQueryString(filter);
   return authedGet<FamilyMembersPage>(`/api/v1/family/members${qs ? `?${qs}` : ''}`);
+}
+
+// --- F3: the Head of the household and the heir (server: Engine/FamilyHousehold.cs) ---
+
+/** The server's refusal codes (FamilyHousehold). Worded in lib/ui/household.ts. */
+export type HouseholdRefusal = 'not-found' | 'child' | 'race-locked' | 'is-head' | 'already-head' | 'already-heir';
+
+/** How a member is related to the Head (Engine/FamilyKinship.cs): structure only. */
+export interface Kinship {
+  Related: boolean;
+  /** Steps from the Head up to the nearest shared ancestor. */
+  Up: number;
+  /** Steps from that ancestor down to this member. */
+  Down: number;
+  Half: boolean;
+  CoParents: boolean;
+}
+
+export interface HouseholdMember {
+  CharacterId: string;
+  Name: string;
+  IsFemale: boolean;
+  RaceId: number;
+  AgePhase: number;
+  AgeHours: number;
+  Generation: number;
+  /** 0-2 when fielded, -1 in the Hall. */
+  PlayableSlot: number;
+  IsFounder: boolean;
+  IsHead: boolean;
+  IsHeir: boolean;
+  IsAway: boolean;
+  IsKept: boolean;
+  AptitudeStrength: number;
+  AptitudeSkill: number;
+  AptitudeEndurance: number;
+  AptitudeFortune: number;
+  TraitMask: number;
+  IsEpicMutation: boolean;
+  IsInbred: boolean;
+  Origin: number;
+  BornInLife?: number;
+  LivesLed: number;
+  HeadRefusal?: HouseholdRefusal;
+  HeirRefusal?: HouseholdRefusal;
+  KinshipToHead?: Kinship;
+}
+
+export interface HouseholdHistoryRow {
+  Kind: 'head' | 'heir' | 'handover';
+  Life?: number;
+  At: number;
+  CharacterId?: string;
+  Name?: string;
+  /** HouseholdReason for head and heir (1 named, 2 handover, 3-5 heir cleared); the level reached for a handover. */
+  Value?: number;
+}
+
+export interface HouseholdView {
+  Life: number;
+  HeadId: string;
+  HeadIsFounderByDefault: boolean;
+  HeirId?: string;
+  HeirProblem?: HouseholdRefusal;
+  Members: HouseholdMember[];
+  History: HouseholdHistoryRow[];
+}
+
+// ---- F4: the chronicle as one timeline (FamilyChronicleView on the server) ----
+
+export type FamilyChronicleFilter = 'all' | 'births' | 'departures' | 'household' | 'deeds';
+
+export interface FamilyChronicleRow {
+  Id: number;
+  Kind: 'birth' | 'departure' | 'handover' | 'head' | 'heir' | 'greatwork' | 'newblood';
+  /** The life it happened in; absent on rows written before the chronicle began. */
+  Life?: number;
+  At: number;
+  IsBackfill: boolean;
+  CharacterId?: string;
+  /** From the Birth row, so a member culled long ago keeps its name. */
+  Name?: string;
+  IsFemale?: boolean;
+  /** Handover: the level the life ended at. Head and heir: the HouseholdReason. */
+  Value?: number;
+  /** Birth only: ChronicleBirthOrigin (1 founder, 2 race grant, 3 bred with kin, 4 bred with a newcomer). */
+  Origin?: number;
+  RaceId?: number;
+  Generation?: number;
+  FatherName?: string;
+  MotherName?: string;
+  NewcomerRaceId?: number;
+  NewcomerIsFemale?: boolean;
+  /** F5 deeds: Name and CharacterId are the Head who signed. */
+  WorkRegion?: number;
+  WorkName?: string;
+  WorkStage?: number;
+  WorkStageName?: string;
+  BloodRaceId?: number;
+  BloodBossName?: string;
+}
+
+export interface FamilyChronicleCounts {
+  Births: number;
+  Departures: number;
+  Handovers: number;
+  HouseholdChanges: number;
+  /** F5: Great Works stages and new bloods. */
+  Deeds: number;
+  Recorded: number;
+  Backfilled: number;
+}
+
+export interface FamilyChroniclePage {
+  Life: number;
+  Rows: FamilyChronicleRow[];
+  NextCursor?: string;
+  Counts: FamilyChronicleCounts;
+}
+
+export function fetchFamilyChronicle(kind: FamilyChronicleFilter, cursor = '', limit = 50): Promise<FamilyChroniclePage> {
+  const q = `kind=${kind}&limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  return authedGet<FamilyChroniclePage>(`/api/v1/family/chronicle?${q}`);
+}
+
+export function fetchHousehold(): Promise<HouseholdView> {
+  return authedGet<HouseholdView>('/api/v1/family/household');
+}
+
+/** Names the Head. Answers the new household; throws AuthError(409) when the rules refuse. */
+export async function setHouseholdHead(characterId: string): Promise<HouseholdView> {
+  const answer = await authedPost<HouseholdView>('/api/v1/family/head', { characterId });
+  if (!answer) throw new AuthError('POST /api/v1/family/head returned no household', 500);
+  return answer;
+}
+
+/** Names the heir, or clears it with null. */
+export async function setHouseholdHeir(characterId: string | null): Promise<HouseholdView> {
+  const answer = await authedPost<HouseholdView>('/api/v1/family/heir', { characterId });
+  if (!answer) throw new AuthError('POST /api/v1/family/heir returned no household', 500);
+  return answer;
 }
 
 /**
@@ -3534,6 +3682,12 @@ export interface RebirthPreview {
   VillageNewcomers: number;
   /** Names the Hall's cull would let go - deleted, permanently. */
   HallLetGo: string[];
+  /** F3: who leads this life. */
+  HeadName?: string;
+  /** F3: the heir who takes over at this rebirth, if one is named. */
+  HandoverHeir?: string;
+  /** F3: set when the heir no longer qualifies: the Head stays and the heir is cleared. */
+  HandoverHeirProblem?: HouseholdRefusal;
 
   // What stays.
   Seals: number;
