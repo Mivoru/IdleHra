@@ -2657,6 +2657,12 @@ namespace FolkIdle.Server.Migrations
                     b.Property<long>("GuildId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("HeadCharacterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("HeirCharacterId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("HerbalismMasteryLevel")
                         .HasColumnType("integer");
 

@@ -403,7 +403,7 @@ namespace FolkIdle.Server.Network
                 var player = await db.PlayerRecords
                     .AsNoTracking()
                     .Where(p => p.Id == playerId)
-                    .Select(p => new { p.PlayerGuid, p.AncestorSlotsPurchased, p.PremiumDiamonds })
+                    .Select(p => new { p.PlayerGuid, p.AncestorSlotsPurchased, p.PremiumDiamonds, p.HeadCharacterId, p.HeirCharacterId })
                     .FirstOrDefaultAsync();
 
                 if (player == null)
@@ -442,7 +442,9 @@ namespace FolkIdle.Server.Network
                         lineage?.IsKeptAtRollover ?? false,
                         lineage?.IsEpicMutation ?? false,
                         lineage is null ? 0 : lineage.AptitudeVector().Sum(),
-                        lineage?.GenerationIndex ?? 0));
+                        lineage?.GenerationIndex ?? 0,
+                        // F3: the Hall's "carried" marks must agree with the cull.
+                        characters[i].Id == player.HeadCharacterId || characters[i].Id == player.HeirCharacterId));
                 }
 
                 var carried = new System.Collections.Generic.HashSet<Guid>(
@@ -498,6 +500,9 @@ namespace FolkIdle.Server.Network
                             // Away on an expedition: cannot be fielded or bred until back.
                             IsAway = awayIds.Contains(c.Id),
                             IsMainCharacter = c.Id == player.PlayerGuid,
+                            // F3: the same answer FamilyHousehold.EffectiveHead gives.
+                            IsHead = c.Id == (player.HeadCharacterId is { } head && characters.Exists(x => x.Id == head) ? head : player.PlayerGuid),
+                            IsHeir = c.Id == player.HeirCharacterId,
                             AptitudeStrength = lineage?.AptitudeStrength ?? 0,
                             AptitudeSkill = lineage?.AptitudeSkill ?? 0,
                             AptitudeEndurance = lineage?.AptitudeEndurance ?? 0,

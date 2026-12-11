@@ -13,6 +13,20 @@ namespace FolkIdle.Server.Engine
         Birth = 1,
         Retired = 2,
         Handover = 3,
+        /// <summary>F3: a Head of the household was named. Value: HouseholdReason.</summary>
+        HeadNamed = 4,
+        /// <summary>F3: an heir was named (CharacterId) or cleared (null). Value: HouseholdReason.</summary>
+        HeirNamed = 5,
+    }
+
+    /// <summary>Why a HeadNamed or HeirNamed row was written. Stored in Value; never renumber.</summary>
+    public enum HouseholdReason
+    {
+        NamedByPlayer = 1,
+        Handover = 2,
+        ClearedNoLongerQualified = 3,
+        ClearedBecameHead = 4,
+        ClearedByPlayer = 5,
     }
 
     /// <summary>How a character came into the family. Stored as a short; never renumber.</summary>
@@ -46,6 +60,10 @@ namespace FolkIdle.Server.Engine
         public static string BirthKey(Guid characterId) => "birth:" + characterId.ToString("D");
         public static string RetiredKey(Guid characterId) => "retired:" + characterId.ToString("D");
         public static string HandoverKey(int rebirthCountAfter) => "handover:" + rebirthCountAfter;
+        /// <summary>F3: the n-th Head named in a life. n is read under the player row lock.</summary>
+        public static string HeadKey(int life, int n) => "head:" + life + ":" + n;
+        /// <summary>F3: the n-th heir change in a life.</summary>
+        public static string HeirKey(int life, int n) => "heir:" + life + ":" + n;
 
         /// <summary>The life in progress: RebirthCount + 1.</summary>
         public static int LifeOf(int rebirthCount) => rebirthCount + 1;
@@ -138,17 +156,45 @@ namespace FolkIdle.Server.Engine
         /// rebirth count after it, which RebirthEngine's own idempotency check
         /// already makes single.
         /// </summary>
-        public static void RecordHandover(FolkIdleDbContext db, long playerId, int rebirthCountAfter, int levelReached, long occurredAtEpoch)
+        /// <remarks>
+        /// F3: CharacterId is the Head whose life ended (null only for rows
+        /// written before F3), so the history can say whose life it was.
+        /// </remarks>
+        public static void RecordHandover(FolkIdleDbContext db, long playerId, int rebirthCountAfter, int levelReached, long occurredAtEpoch, Guid? retiringHeadId = null)
         {
             db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
             {
                 PlayerId = playerId,
                 Kind = (short)ChronicleEventKind.Handover,
                 DedupKey = HandoverKey(rebirthCountAfter),
+                CharacterId = retiringHeadId,
                 Life = rebirthCountAfter,
                 OccurredAtEpoch = occurredAtEpoch,
                 RecordedAtUtc = GameClock.UtcNow,
                 Value = levelReached,
+            });
+        }
+
+        /// <summary>
+        /// F3: records a Head or heir change. The caller holds the player row
+        /// lock and passes n, the position of this change in the life, so the
+        /// key names the fact; a lost race fails on the unique key and rolls
+        /// the whole change back.
+        /// </summary>
+        public static void RecordHousehold(FolkIdleDbContext db, long playerId, ChronicleEventKind kind, Guid? characterId, HouseholdReason reason, int life, int n, long occurredAtEpoch)
+        {
+            if (kind != ChronicleEventKind.HeadNamed && kind != ChronicleEventKind.HeirNamed)
+                throw new ArgumentOutOfRangeException(nameof(kind));
+            db.FamilyChronicleEvents.Add(new FamilyChronicleEvent
+            {
+                PlayerId = playerId,
+                Kind = (short)kind,
+                DedupKey = kind == ChronicleEventKind.HeadNamed ? HeadKey(life, n) : HeirKey(life, n),
+                CharacterId = characterId,
+                Life = life,
+                OccurredAtEpoch = occurredAtEpoch,
+                RecordedAtUtc = GameClock.UtcNow,
+                Value = (int)reason,
             });
         }
 

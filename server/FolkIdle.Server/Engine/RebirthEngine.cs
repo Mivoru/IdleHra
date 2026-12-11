@@ -165,6 +165,13 @@ namespace FolkIdle.Server.Engine
         public int VillageNewcomers { get; set; }
         public List<string> HallLetGo { get; set; } = new();
 
+        // F3: who leads now, who takes over, and - when the heir no longer
+        // qualifies - the refusal code that will keep the Head in place
+        // (FamilyHousehold refusal codes).
+        public string? HeadName { get; set; }
+        public string? HandoverHeir { get; set; }
+        public string? HandoverHeirProblem { get; set; }
+
         // What stays.
         public int Seals { get; set; }
         public int SkillPointsFromSeals { get; set; }
@@ -342,11 +349,21 @@ namespace FolkIdle.Server.Engine
 
                     await SeasonalRotationEngine.ResetPlayersAsync(db, playerId, cancellationToken, keep);
 
+                    // F3: the handover. The cull above protected the Head and
+                    // the heir as they stood (the player row still held both);
+                    // now a qualifying heir becomes the Head of the new life.
+                    // `player` is the snapshot read under the lock, before
+                    // RebirthCount moved, so the new life is its count + 2.
+                    long handoverAt = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+                    Guid retiringHead = await FamilyHousehold.ApplyHandoverAsync(db, playerId, player.PlayerGuid,
+                        player.HeadCharacterId, player.HeirCharacterId, FamilyChronicle.LifeOf(player.RebirthCount + 1),
+                        handoverAt, cancellationToken);
+
                     // F1: the end of this life, in the rebirth's transaction.
                     // Keyed on the count after it, which the expectedRebirthCount
                     // check above already makes single.
                     FamilyChronicle.RecordHandover(db, playerId, player.RebirthCount + 1, player.CurrentLevel,
-                        GameClock.UtcNowOffset.ToUnixTimeSeconds());
+                        handoverAt, retiringHead);
 
                     // The Vault lock: each kept piece waits for this life to
                     // reach its region again (EquipmentInstance.VaultLockRegion).
@@ -500,6 +517,7 @@ namespace FolkIdle.Server.Engine
 
             var characters = await db.CharacterRecords.AsNoTracking().Where(c => c.PlayerId == playerId).CountAsync(cancellationToken);
             var letGo = await HallOfAncestorsEngine.WouldReleaseAsync(db, playerId, cancellationToken);
+            var household = await FamilyHousehold.PreviewAsync(db, player, cancellationToken);
 
             int placed =
                 (player.BaseStrength - AttributeRegistry.StartingValue(AttributeRegistry.Might))
@@ -542,6 +560,9 @@ namespace FolkIdle.Server.Engine
                 AttributePoints = Math.Max(0, placed) + Math.Max(0, player.UnspentAttributePoints),
                 VillageNewcomers = await db.VillageNewcomers.AsNoTracking().CountAsync(v => v.PlayerId == playerId, cancellationToken),
                 HallLetGo = letGo,
+                HeadName = household.HeadName,
+                HandoverHeir = household.HeirName,
+                HandoverHeirProblem = household.HeirProblem,
 
                 Seals = DeedRegistry.SealCount(player.SealsEarnedMask),
                 SkillPointsFromSeals = DeedRegistry.SkillPointsFrom(player.SealsEarnedMask),
