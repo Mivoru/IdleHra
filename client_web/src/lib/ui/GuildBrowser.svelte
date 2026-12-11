@@ -99,6 +99,8 @@
 
 <section class="panel">
   <h2>Join a guild</h2>
+  <!-- P1-6: one line that says what to do here, before the explanation. -->
+  <p class="lead">Create or join a guild.</p>
   <p class="dim tiny">
     A guild is your trade licence and unlocks shared buffs. You can belong to one at a time.
   </p>
@@ -141,6 +143,7 @@
 </section>
 
 <style>
+  .lead { margin: 0 0 0.25rem; font-weight: 600; }
   h2 {
     margin: 0 0 0.6rem;
     font-size: 1.05rem;

@@ -427,7 +427,9 @@
       {:else}
         <!-- An empty book is an opening, not a dead end: the first seller sets the price. -->
         <p class="dim" data-testid="market-empty">
-          The market is empty - nobody has listed anything yet.
+          <!-- P1-6: the owner's wording. True on a quiet server, and it says
+               what the player can do about it in the same line. -->
+          No active listings right now.
           <button class="linkish" onclick={() => (seg = 'sell')}>Be the first to sell</button>
         </p>
       {/if}

@@ -7747,25 +7747,18 @@ if (want('new-player')) {
       first !== null && first.kind === 'step',
       first ? `${first.id} - ${first.text.slice(0, 60)}` : 'no coach panel rendered',
     );
-    // 1b. THE QUEST LINE is on Home from the first minute. Nothing is open to a
-    //     level-1 account, so it must say when it opens rather than offer a
-    //     step, and the server must refuse to pay a locked one.
+    // 1b. THE QUEST LINE waits until the first steps are done (P1-6, D5). It
+    //     used to sit on a level-1 Home as "0 of 17 done", every step locked,
+    //     under the guide. Nothing is open to a level-1 account, and the
+    //     server must still refuse to pay a locked step.
     {
-      // A DOM click only if Home is not already showing: the guided first
-      // minute covers the page with a layer a pointer click cannot get through.
-      if ((await fresh.getByTestId('quest-panel').count()) === 0) {
-        await fresh.evaluate(() => document.querySelector('header [data-nav="hub"]')?.click());
-      }
-      const panel = fresh.getByTestId('quest-panel');
-      await panel.waitFor({ timeout: 8000 }).catch(() => {});
-      // Expanded, whatever a previous fold left behind in this browser.
-      const fold = fresh.getByTestId('quest-fold');
-      if ((await fold.count()) > 0 && (await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
-      const text = (await panel.count()) > 0 ? ((await panel.innerText()).replace(/\s+/g, ' ').trim()) : '';
+      await fresh.evaluate(() => document.querySelector('header [data-nav="hub"]')?.click());
+      await fresh.waitForTimeout(1500);
+      const panels = await fresh.getByTestId('quest-panel').count();
       record(
-        'a new account sees the quest line on Home, waiting behind the first steps',
-        /Quest line/.test(text) && /0 of 17 done/.test(text) && (await fresh.getByTestId('quest-waiting').count()) > 0,
-        text.slice(0, 90) || 'no quest panel',
+        'a new account does not see the locked quest line while its first steps run',
+        panels === 0,
+        panels === 0 ? '' : 'the quest panel is on Home',
       );
       const token = await fresh.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
       const call = async (path, method = 'GET') => {

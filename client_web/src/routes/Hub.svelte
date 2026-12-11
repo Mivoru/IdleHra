@@ -15,7 +15,7 @@
   import MonumentGlyph from '../lib/ui/MonumentGlyph.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { fetchGreatWorks, greatWorksKeys } from '../lib/net/greatWorks';
-  import { screenLocks } from '../lib/stores/tutorial';
+  import { screenLocks, tutorialPrompt } from '../lib/stores/tutorial';
 
   interface Props {
     onNavigate: (screen: ScreenKey) => void;
@@ -72,7 +72,13 @@
 
   <!-- Modul: THE QUEST LINE (owner, 2026-10-07) sits between the answers and
        the map: it is the one list that makes a player TRY the features. -->
-  <QuestPanel />
+  <!-- P1-6, D5: not while the first steps are running. On a level-1 Home it
+       was a dimmed "0 of 17 done" card, every step locked, under the guide -
+       a list of things the player cannot do yet, shown first. It appears the
+       moment the tutorial is done or skipped. -->
+  {#if $tutorialPrompt === null}
+    <QuestPanel />
+  {/if}
 
   <div class="scene" style="background-image: url('{scene}')">
     {#each built as work (work.Region)}
