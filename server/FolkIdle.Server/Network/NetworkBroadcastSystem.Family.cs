@@ -42,6 +42,11 @@ namespace FolkIdle.Server.Network
             }
 
             if (context.Request.HttpMethod != "GET") return false;
+            if (requestPath == "/api/v1/family/chronicle")
+            {
+                await HandleChronicleReadAsync(context);
+                return true;
+            }
             switch (requestPath)
             {
                 case "/api/v1/family/summary": await HandleFamily(context, FamilyRoute.Summary); return true;
@@ -107,6 +112,37 @@ namespace FolkIdle.Server.Network
             {
                 // Type only: the family holds names, and a log line is not the place for them.
                 Console.WriteLine($"Family tree error ({route}): {ex.GetType().Name}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        /// <summary>
+        /// F4: GET /api/v1/family/chronicle?kind=all|births|departures|household&amp;cursor=&amp;limit=.
+        /// Only the caller's own chronicle; read only (FamilyChronicleView).
+        /// </summary>
+        private async Task HandleChronicleReadAsync(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+                var q = context.Request.QueryString;
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var page = await FamilyChronicleView.LoadAsync(db, playerId, q["kind"], q["cursor"], IntOr(q["limit"], FamilyChronicleView.DefaultPageSize));
+                if (page == null) { context.Response.StatusCode = 404; return; }
+                context.Response.StatusCode = 200;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, page, FamilyJson);
+            }
+            catch (Exception ex)
+            {
+                // Type only: the chronicle holds names.
+                Console.WriteLine($"Family chronicle error: {ex.GetType().Name}");
                 context.Response.StatusCode = 500;
             }
             finally
