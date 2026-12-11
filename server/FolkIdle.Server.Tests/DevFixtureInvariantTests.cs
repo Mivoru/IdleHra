@@ -182,6 +182,18 @@ namespace FolkIdle.Server.Tests
         // seeded with none had zero and the Hearth half was inert on every
         // fresh database - a screen that looks empty because of the fixture.
         [Fact]
+        public async Task Seeder_MarksTheFixtureAsATestAccount()
+        {
+            // P0-4: --seed-dev is one of the trusted paths that set IsTest.
+            // The fixture is level 40 and would otherwise top every board on a
+            // dev box and sit in the funnel cohort.
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            var player = await db.PlayerRecords.AsNoTracking().FirstAsync(p => p.Id == playerId);
+            Assert.True(player.IsTest);
+        }
+
+        [Fact]
         public async Task Seeder_HasCraftPointsForTheHearthHalf()
         {
             await using var db = NewContext();

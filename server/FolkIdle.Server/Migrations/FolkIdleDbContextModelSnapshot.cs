@@ -2666,6 +2666,9 @@ namespace FolkIdle.Server.Migrations
                     b.Property<bool>("IsQuarantined")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("LarderSlot1Count")
                         .HasColumnType("integer");
 

@@ -111,6 +111,9 @@ namespace FolkIdle.Server.Models
 
             player.PasswordHash = PasswordHasher.Hash(Password);
             player.CurrentLevel = PlayerLevel;
+            // P0-4: the fixture is a test account, by the trusted path that
+            // made it. It stays off the boards and out of the funnel.
+            player.IsTest = true;
 
             // Modul: AND IT HAS NOT BEEN AWAY (TASK_BOARD 120, 2026-10-29).
             //

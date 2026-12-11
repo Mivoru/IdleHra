@@ -250,6 +250,35 @@ if (args.Length > 1 && args[0] == "--lift-quarantine")
     return;
 }
 
+// Modul: THE OPERATOR'S TEST-ACCOUNT MARK (masterplan P0-4). One of the three
+// trusted paths that set PlayerRecord.IsTest - run on the server, with
+// database access, for an account the owner names explicitly by id or by
+// email. `--clear` takes the mark off. Nothing a client sends can reach this.
+// Usage: --mark-test <playerId|email> [--clear]
+if (args.Length > 1 && args[0] == "--mark-test")
+{
+    bool clear = args.Contains("--clear");
+    string target = args[1].Trim();
+    var markConnectionString = Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN") ?? ConnectionStringDefaults.LocalDevelopmentFallback;
+    var markOptions = new DbContextOptionsBuilder<FolkIdleDbContext>().UseNpgsql(markConnectionString).Options;
+    await using (var markContext = new FolkIdleDbContext(markOptions))
+    {
+        string lowered = target.ToLowerInvariant();
+        var marked = long.TryParse(target, out long markId)
+            ? await markContext.PlayerRecords.FirstOrDefaultAsync(p => p.Id == markId)
+            : await markContext.PlayerRecords.FirstOrDefaultAsync(p => p.Email == lowered);
+        if (marked == null)
+        {
+            Console.WriteLine($"No player '{target}'. Nothing changed.");
+            return;
+        }
+        marked.IsTest = !clear;
+        await markContext.SaveChangesAsync();
+        Console.WriteLine($"Player {marked.Id} ({marked.Username ?? marked.Email ?? "guest"}): IsTest = {marked.IsTest}.");
+    }
+    return;
+}
+
 // Modul: content-validation entrypoint for the CI pipeline - exercises the
 // exact same ContentRegistry/ActiveSkillEngine parse-and-validate path the
 // real server boot runs, then exits. A malformed GameData JSON exits

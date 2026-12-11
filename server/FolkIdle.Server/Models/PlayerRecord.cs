@@ -200,6 +200,17 @@ namespace FolkIdle.Server.Models
         public int EventCurrencyEarnedToday { get; set; }
         public bool Quarantine_Active { get; set; }
         public bool IsQuarantined { get; set; }
+
+        // Modul: A TEST ACCOUNT (masterplan P0-4). Smoke guests, the dev
+        // fixture and the owner's named test accounts were counted in every
+        // funnel number and could sit on a paying leaderboard. True only when
+        // a TRUSTED SERVER-SIDE path says so - `--seed-dev`, the configured
+        // identity allowlist (TestIdentities) at registration and login, or
+        // the operator's `--mark-test`. No packet, request body, header or
+        // query parameter maps onto it: nothing on the wire names it, and a
+        // test proves a registration carrying "IsTest" still gets false.
+        // Gameplay ignores it; the funnel query and the leaderboards skip it.
+        public bool IsTest { get; set; }
         public long LogicEpochCounter { get; set; }
 
         // Modul 16/21: persistent character attribute base values. Never

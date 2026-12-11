@@ -187,6 +187,7 @@ namespace FolkIdle.Server.Engine
                             LIMIT 1
                         ) m ON TRUE
                         WHERE NOT p.""IsQuarantined"" AND NOT p.""Quarantine_Active""
+                          AND NOT p.""IsTest""
                           AND p.""CurrentLevel"" >= @minLevel
                         ORDER BY p.""CurrentLevel"" DESC,
                                  COALESCE(m.""MonsterId"", 0) DESC,
@@ -417,7 +418,7 @@ namespace FolkIdle.Server.Engine
         {
             return db.PlayerRecords
                 .AsNoTracking()
-                .CountAsync(p => p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel, ct);
+                .CountAsync(p => p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel && !p.IsTest, ct);
         }
 
         /// <summary>
@@ -431,7 +432,7 @@ namespace FolkIdle.Server.Engine
             return await (
                     from m in db.GuildMembers.AsNoTracking()
                     join p in db.PlayerRecords.AsNoTracking() on m.PlayerId equals p.Id
-                    where p.CurrentLevel >= minLevel
+                    where p.CurrentLevel >= minLevel && !p.IsTest
                     group m by m.GuildId into g
                     where g.Count() >= minimumQualifyingMembers
                     select g.Key)

@@ -742,6 +742,33 @@ A quarantine is otherwise irreversible in-game, so
 `Program.cs --lift-quarantine <playerId>` exists as an operator path; it also
 releases the account's frozen market listings.
 
+### Test accounts (`PlayerRecord.IsTest`, masterplan P0-4)
+
+`IsTest` keeps test accounts out of the funnel query (`docs/ops/funnel.sql`)
+and off the leaderboards: the mastery cron, the qualifying-population counts,
+Deepest, Fastest lives and the weekly bloodline board. Gameplay ignores it.
+Two boards do NOT filter it yet: the world boss damage board (it is also the
+payout order, so filtering changes who is paid) and the weekly guild
+contribution board (it ranks guilds, not players). Both are open questions,
+not oversights.
+
+Only trusted server-side paths set it. No packet, request body, header or
+query parameter maps onto it (`TestAccountFlagTests` proves both halves):
+
+- `--seed-dev` marks the dev fixture.
+- `FOLKIDLE_TEST_IDENTITIES` is an allowlist in server configuration
+  (`Engine/TestIdentities.cs`), checked at registration and at every login.
+  Entries are `email:<address>`, `device:<guest device id>` and, for dev
+  boxes, `email-suffix:@folkidle.local`. An account with an email is judged
+  by its email only, because the device id is the client's own string. A
+  login that matches sets the flag; a login never clears it.
+- `--mark-test <playerId|email> [--clear]` is the operator's one-off command.
+
+Production has no allowlist configured yet. Setting
+`FOLKIDLE_TEST_IDENTITIES=device:e2e-smoke-guest-v1` (plus any account the
+owner names) is a configuration change for an approved deployment. The smoke
+guest is then marked at its next sign-in, so no backfill is needed for it.
+
 ## 15. Progression Model (measured, not assumed)
 
 > **STALE - checked 2026-12-09 (phase-2 audit, B3).**

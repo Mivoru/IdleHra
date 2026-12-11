@@ -550,6 +550,7 @@ namespace FolkIdle.Server.Engine
             var existing = await db.PlayerRecords.AsNoTracking().FirstOrDefaultAsync(p => p.DeviceId == deviceId);
             if (existing != null)
             {
+                await TestIdentities.MarkIfListedAsync(db, existing.Id, existing.Email, deviceId);
                 return (existing.Id, existing.PlayerGuid);
             }
 
@@ -583,7 +584,9 @@ namespace FolkIdle.Server.Engine
                         PlayerGuid = characterId,
                         DeviceId = deviceId,
                         LastLogoutTimestamp = 0L,
-                        PremiumDiamonds = 0
+                        PremiumDiamonds = 0,
+                        // P0-4: only the server's own allowlist decides this.
+                        IsTest = TestIdentities.Matches(null, deviceId)
                     };
                     db.PlayerRecords.Add(player);
                     await db.SaveChangesAsync();
@@ -767,6 +770,7 @@ namespace FolkIdle.Server.Engine
                 return (false, 0L, Guid.Empty);
             }
 
+            await TestIdentities.MarkIfListedAsync(db, existing.Id, existing.Email, deviceId);
             return (true, existing.Id, existing.PlayerGuid);
         }
 
@@ -848,7 +852,13 @@ namespace FolkIdle.Server.Engine
                         Username = trimmedUsername,
                         PasswordHash = passwordHash,
                         LastLogoutTimestamp = 0L,
-                        PremiumDiamonds = 0
+                        PremiumDiamonds = 0,
+                        // P0-4: only the server's own allowlist decides this,
+                        // and on the email route only the ADDRESS counts. The
+                        // device id here is the client's choice of what to
+                        // bind, so honouring it would let anyone register
+                        // with the smoke guest's id and hide from the boards.
+                        IsTest = TestIdentities.Matches(normalizedEmail, null)
                     };
                     db.PlayerRecords.Add(player);
                     await db.SaveChangesAsync();
@@ -947,6 +957,9 @@ namespace FolkIdle.Server.Engine
                 }
             }
 
+            // The address only - the device id is the client's to choose (see
+            // RegisterWithEmailAsync).
+            await TestIdentities.MarkIfListedAsync(db, player.Id, player.Email, null);
             return (EmailLoginOutcome.Success, player.Id, player.PlayerGuid);
         }
 
