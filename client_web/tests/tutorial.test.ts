@@ -89,6 +89,21 @@ describe('what a new player is told next', () => {
     expect(after.body).toContain('93 of 482 XP to level 2');
   });
 
+  // 2026-12-11: measured on a fresh guest, the starter fish ran out 18 s
+  // after level 2 and the guided overlay came back over the whole screen.
+  it('stays silent after level 2 when the larder runs empty', () => {
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 2, EquippedWeaponId: 41, Food1_Count: 0 }))).toBeNull();
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 30, EquippedWeaponId: 41 }))).toBeNull();
+  });
+
+  it('stays silent after level 2 with nothing in the weapon slot', () => {
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 5, EquippedWeaponId: 0, Food1_Count: 12 }))).toBeNull();
+  });
+
+  it('still asks for the larder below level 2', () => {
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 1, EquippedWeaponId: 41, Food1_Count: 0 }))!.step).toBe(TutorialStep.StockTheLarder);
+  });
+
   it('falls silent when all three are done', () => {
     expect(
       nextTutorialStep(snapshot({ CurrentLevel: 2, EquippedWeaponId: 41, Food1_Count: 30 })),
@@ -101,9 +116,17 @@ describe('what a new player is told next', () => {
   // watching at the moment each thing happened, and a missed moment was
   // missed for good.
   it('skips ahead for a player who arrives having already done the work', () => {
-    expect(nextTutorialStep(snapshot({ CurrentLevel: 40, EquippedWeaponId: 7 }))!.step).toBe(
-      TutorialStep.StockTheLarder,
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 1, EquippedWeaponId: 7, Food2_Count: 3 }))!.step).toBe(
+      TutorialStep.WinAFight,
     );
+  });
+
+  // 2026-12-11: this used to expect the larder step for a level-40 player
+  // with an empty larder - written on 2026-09-02, before the guided overlay
+  // (2026-09-28) turned the larder step into a full-screen fence. Level 2 is
+  // the tutorial's end now (tutorialSteps.ts, pastTheTutorial).
+  it('says nothing to a player past level 2, whatever the larder holds', () => {
+    expect(nextTutorialStep(snapshot({ CurrentLevel: 40, EquippedWeaponId: 7 }))).toBeNull();
   });
 
   // Modul: dismissal is NOT tested here. It lives in the store, behind

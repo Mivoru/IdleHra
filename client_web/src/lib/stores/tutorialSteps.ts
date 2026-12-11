@@ -66,11 +66,32 @@ export type TutorialStepValue = (typeof TutorialStep)[keyof typeof TutorialStep]
  * steps are GUIDED (guided.ts): the screen dims and only the one control the
  * step needs can be pressed.
  */
+/**
+ * Modul: LEVEL 2 ENDS THE TUTORIAL, and it has to say so (2026-12-11).
+ *
+ * The steps are a pure function of the snapshot, with no latch, so a step
+ * whose fact later stopped being true came BACK. The larder is the one that
+ * does: forty starter fish last about six Field Mice, which is about level 2,
+ * and the starter order then sends the character fishing with an empty
+ * larder. Measured on a fresh guest against RC12: level 2 at 194.5 s, the
+ * cue gone, and at 212.6 s the guided overlay was back over the whole screen
+ * - "Load your fish into the larder", nothing pressable but "Go to Auto-Eat"
+ * and Skip - for every new player who had not skipped the tutorial, and for
+ * every later empty larder after that. A fence that returns is exactly the
+ * "locks a player out of their own village" the guided minute promised not
+ * to be (guided.ts).
+ *
+ * Level 2 is the last step's own fact, so a player who has reached it has
+ * done the tutorial; the two earlier steps count as done from then on,
+ * whatever the larder or the weapon slot holds later.
+ */
+const pastTheTutorial = (s: StateUpdate) => s.CurrentLevel >= 2;
+
 const STEPS = [
   {
     step: TutorialStep.StockTheLarder,
     done: (s: StateUpdate) =>
-      Number(s.Food1_Count) + Number(s.Food2_Count) + Number(s.Food3_Count) > 0,
+      pastTheTutorial(s) || Number(s.Food1_Count) + Number(s.Food2_Count) + Number(s.Food3_Count) > 0,
     screen: 'larder' as const,
     title: 'Fill the larder',
     body:
@@ -79,7 +100,7 @@ const STEPS = [
   },
   {
     step: TutorialStep.EquipADrop,
-    done: (s: StateUpdate) => Number(s.EquippedWeaponId) > 0,
+    done: (s: StateUpdate) => pastTheTutorial(s) || Number(s.EquippedWeaponId) > 0,
     screen: 'character' as const,
     title: 'Wear your weapon',
     body:
@@ -89,7 +110,7 @@ const STEPS = [
   {
     step: TutorialStep.WinAFight,
     /** Level 2 is the first thing that cannot happen without a kill. */
-    done: (s: StateUpdate) => s.CurrentLevel >= 2,
+    done: pastTheTutorial,
     screen: 'combat' as const,
     title: 'Pick a fight',
     body:
