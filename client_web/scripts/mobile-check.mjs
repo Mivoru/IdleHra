@@ -148,6 +148,46 @@ for (const width of WIDTHS) {
   await page.close();
 }
 
+// Modul: THE DESKTOP HEADER IS ONE ROW, AT ITS WIDEST PURSE (2026-12-12).
+// Above 52rem the header is a single wrapping flex row: the name, the five
+// menus, the event banner, the purse, Chat and Sign out. At 1366 the dev
+// fixture's own purse ("5 M gold", "5 100 diamonds", the Event shop chip)
+// already filled it to within ~10px, and a wider purse wrapped Sign out onto
+// a second row of its own - a 102px header over every screen. On a 1280px
+// laptop that happened with ordinary amounts. Measured here with the widest
+// amounts formatNumber draws (six exact digits, "100 000"), written into the
+// live header as on a phone above.
+for (const width of [1280, 1366]) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  await signIn(page);
+  for (let i = await page.locator('.toast button').count(); i > 0; i--) {
+    await page.locator('.toast button').first().click().catch(() => {});
+  }
+  const header = await page.evaluate(() => {
+    const row = document.querySelector('header');
+    const before = Math.round(row.getBoundingClientRect().height);
+    for (const money of document.querySelectorAll('header .wallet .money')) {
+      const text = [...money.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
+      if (text) text.textContent = ' 100\u202F000';
+    }
+    const event = document.querySelector('header .event-chip .amount');
+    if (event) event.textContent = '100\u202F000';
+    const signout = document.querySelector('header .signout');
+    const brand = document.querySelector('header .brand');
+    return {
+      before,
+      after: Math.round(row.getBoundingClientRect().height),
+      rows: signout && brand ? Math.round(signout.getBoundingClientRect().top - brand.getBoundingClientRect().top) : 0,
+    };
+  });
+  // One row: Sign out sits on the brand's line (a second row starts ~48px lower).
+  if (header.rows > 20 || header.after > header.before + 4) {
+    console.log(`FAIL ${width}px header: with the widest purse ("100 000" gold, diamonds and event) it wraps to a second row - ${header.before}px -> ${header.after}px, Sign out ${header.rows}px below the name`);
+    failures++;
+  }
+  await page.close();
+}
+
 await browser.close();
-console.log(failures === 0 ? 'ok   nothing overflows at 320, 360 or 414px' : `${failures} overflowing screens`);
+console.log(failures === 0 ? 'ok   nothing overflows at 320, 360 or 414px; the desktop header stays one row at 1280 and 1366px' : `${failures} overflowing screens`);
 process.exit(failures === 0 ? 0 : 1);

@@ -1862,6 +1862,32 @@
     font-size: 0.85rem;
   }
 
+  /* Modul: A LAPTOP'S PURSE SPEAKS IN ICONS (2026-12-12). From 52rem the
+     header is one wrapping row: name, five menus, the event banner, the
+     purse, Chat and Sign out. At 1366px the dev fixture's own purse filled it
+     to within ~10px, and a wider one ("100 000" gold, diamonds and event
+     currency, all amounts formatNumber can draw) dropped Sign out onto a row
+     of its own - a 102px header over every screen, at 1280 too. Up to 90rem
+     the words "gold" / "diamonds" and the chip's "Event shop" are dropped
+     from sight, as a phone has always done: each amount keeps its icon, the
+     unit stays in the accessible name (visually hidden, not removed), and the
+     chip keeps its tree and its title. check:mobile writes the widest purse
+     into the header at 1280 and 1366 and fails on a second row. */
+  @media (min-width: 52.01rem) and (max-width: 90rem) {
+    .wallet :global(.money .unit) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .wallet :global(.event-chip:not(.sheet) .label) {
+      display: none;
+    }
+  }
+
   /* The chat entry is ChatButton's own element, so the scoped class needs
      :global to reach it. */
   header :global(.chat-head) {
