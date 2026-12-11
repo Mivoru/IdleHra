@@ -7684,6 +7684,16 @@ if (want('new-player')) {
   if (registered) {
     await fresh.waitForTimeout(2500);
 
+    // P0-3: the session opens on the fight, already running - not on the map.
+    {
+      const status = await fresh.getByTestId('combat-status').innerText({ timeout: 6000 }).catch(() => '');
+      record(
+        'a new account opens on Combat with its founder already fighting',
+        /Fighting Field Mouse/i.test(status),
+        status.replace(/\s+/g, ' ').slice(0, 80) || 'not on Combat',
+      );
+    }
+
     // Task 60: a new account sees the screens that are no use to it yet
     // greyed, with what opens them - and the Market says "Level 10".
     {
@@ -7773,23 +7783,28 @@ if (want('new-player')) {
       );
     }
 
-    // Modul: THE LARDER, and this is a regression test for a closed entrance.
+    // Modul: THE FIRST MINUTE IS A FIGHT (masterplan P0-3, 2026-12-11).
     //
-    // The first step used to be "press Fight on Field Mouse", which a new
-    // account cannot do: measured here, an empty larder means death at 29 s
-    // with the monster still on 264 of its 465 HP. Because the steps block
-    // each other in order, the food advice sat in step three behind a step
-    // nobody could finish. If this ever reads "combat" again, the entrance has
-    // been closed a second time - see tutorialSteps.ts.
+    // A new account starts with its forty fish already in the larder and its
+    // founder already fighting the Field Mouse, so the first instruction is no
+    // longer a chore: it is the weapon, because the founder is fighting
+    // bare-handed (measured: bare-handed, forty fish win three Field Mice and
+    // never reach level 2; with the claymore, six and level 2). The larder step
+    // was itself a regression test for a closed entrance - the food advice once
+    // sat behind a fight nobody could win. It still cannot close: the food is
+    // loaded before the player can do anything at all.
     record(
-      'the first thing a new player is told is to stock the larder',
-      first !== null && /larder|Auto-Eat|fish/i.test(first.text),
+      'the first thing a new player is told is to wear the weapon',
+      first !== null && /weapon|claymore|wear/i.test(first.text),
       first ? first.text.slice(0, 90) : '',
     );
+    record(
+      'a new account counts two steps, not three - the larder is already done',
+      first !== null && /Step 1 \/ 2/i.test(first.text),
+      first ? first.text.slice(0, 30) : '',
+    );
 
-    // 2. THE GUIDED FIRST MINUTE (owner, 2026-09-28). A new account starts
-    //    with forty fish and a claymore in the chest, and the first two steps
-    //    are a walk-through: the screen dims, one control is lit, nothing else
+    // 2. THE GUIDED WEAPON. The screen dims, one control is lit, nothing else
     //    can be pressed. Checked the way a player meets it - including that a
     //    press ANYWHERE ELSE really does nothing, because a fence that leaks
     //    teaches nothing and a fence with no way through traps someone.
@@ -7798,6 +7813,8 @@ if (want('new-player')) {
     await fresh.waitForFunction(() => document.querySelector('[data-guided]') !== null, null, { timeout: 8000 }).catch(() => {});
     const layer = await guided();
     record('a new account is walked through its first step, not just told', layer !== null, layer ?? 'no guided layer');
+    const why = await fresh.evaluate(() => document.querySelector('.bubble p')?.textContent?.trim() ?? '');
+    record('the guided step says the founder is fighting bare-handed', /bare-handed/i.test(why), why.slice(0, 90));
 
     // A press on the nav while the layer is up lands on the cover. Pressed by
     // coordinates, because Playwright (rightly) refuses to click a covered
@@ -7815,41 +7832,32 @@ if (want('new-player')) {
 
     await fresh.locator('[data-guided-go]').click({ timeout: 5000 }).catch(() => {});
     await fresh.waitForTimeout(1500);
-    const arrived = await fresh.evaluate(() => /Load up to three foods/i.test(document.body.innerText));
+    const arrived = (await fresh.locator('[data-guide="slot-0"]').count()) > 0;
     const afterNav = await cue();
-    record('the guided step takes you to the screen it is about', arrived, arrived ? 'the larder' : 'did not land on Auto-Eat');
+    record('the guided step takes you to the screen it is about', arrived, arrived ? 'Character' : 'no weapon slot on screen');
     record(
       'being shown a step does not complete it',
       afterNav !== null && afterNav.id === first?.id,
       afterNav ? `still ${afterNav.id}` : 'the panel vanished on navigation',
     );
 
-    // The starter fish, loaded with the one lit button.
-    await fresh.waitForFunction(() => document.querySelector('[data-guided="lit"]') !== null, null, { timeout: 8000 }).catch(() => {});
-    await fresh.locator('[data-guide="larder-load"]').click({ timeout: 5000 }).catch(() => {});
-    const loaded = await fresh
-      .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, first?.id, { timeout: 20000 })
-      .then(() => true)
-      .catch(() => false);
-    const second = await cue();
-    record('loading the starter fish completes the first step', loaded && second !== null, second ? `${first?.id} -> ${second.id}` : 'the step did not move');
-    record('the second step is wearing the weapon', second !== null && /weapon|wear/i.test(second.text), second ? second.text.slice(0, 70) : '');
-
-    // The claymore: the way to Character, the weapon slot, then Wear.
-    await fresh.locator('[data-guided-go]').click({ timeout: 5000 }).catch(() => {});
-    await fresh.waitForTimeout(1500);
+    // The claymore: the weapon slot, then Wear.
     await fresh.locator('[data-guide="slot-0"]').first().click({ timeout: 8000 }).catch(() => {});
     await fresh.waitForTimeout(800);
     await fresh.locator('[data-guide="wear-first"]').click({ timeout: 8000 }).catch(() => {});
     const worn = await fresh
-      .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, second?.id, { timeout: 20000 })
+      .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, first?.id, { timeout: 20000 })
       .then(() => true)
       .catch(() => false);
     const third = await cue();
-    record('wearing the starter weapon completes the second step', worn && third !== null, third ? `${second?.id} -> ${third.id}` : 'the step did not move');
-    record('the third step is the fight, now that it can be won', third !== null && /Fight|Combat/i.test(third.text), third ? third.text.slice(0, 70) : '');
+    record('wearing the starter weapon completes the first step', worn && third !== null, third ? `${first?.id} -> ${third.id}` : 'the step did not move');
+    record(
+      'the next step is the fight that is already running',
+      third !== null && /fight/i.test(third.text) && !/press Fight/i.test(third.text),
+      third ? third.text.slice(0, 70) : '',
+    );
     await fresh.waitForTimeout(600);
-    record('the guided layer lets go once both are done', (await guided()) === null);
+    record('the guided layer lets go once the weapon is worn', (await guided()) === null);
 
     // Modul: A LIVE EVENT INTRODUCES ITSELF FIRST (release sprint 2026-12-10).
     // DailyLoginWindow waits for the event's one-time introduction
@@ -8101,8 +8109,9 @@ if (want('new-player')) {
       reloaded ? reloaded.id : 'no cue after reload',
     );
 
-    // 4. THE WAY TO MORE FOOD. The guided steps used the starter fish; the
-    //    lesson after them is that food is caught, not given. The account
+    // 4. THE WAY TO MORE FOOD. The starter fish start in the larder (P0-3) and
+    //    the chest holds none; the lesson after them is that food is caught,
+    //    not given. The account
     //    fishes with the rod it was granted and the catch must reach the chest.
     //
     //    It does not fight: winning is minutes of real combat, and the claim
@@ -8133,8 +8142,8 @@ if (want('new-player')) {
       // Task 109 replaced the food <select> with "+ Add food", which opens a
       // row of the chest's foods under the slot; this still read the select,
       // found none and called a working catch "0 fish". A disabled "+ Add
-      // food" is the empty state - the guided step loaded every starter fish,
-      // so only a catch can enable it again.
+      // food" is the empty state - a new account's fish are all in the larder
+      // from the start (P0-3), so only a catch can enable it.
       const addFood = fresh.locator('button.add-food:not([disabled])').first();
       let caught = 0;
       if ((await addFood.count()) > 0) {

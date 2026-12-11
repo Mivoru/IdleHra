@@ -624,7 +624,10 @@ namespace FolkIdle.Server.Engine
                     await db.SaveChangesAsync();
                     await StarterEquipmentGrant.EquipOnAsync(db, characterId, starterTools);
                     await StarterEquipmentGrant.GiveStarterOrdersAsync(db, characterId);
-                    await StarterEquipmentGrant.SeedStarterFoodAsync(db, player.Id);
+                    // P0-3: the fish in the larder and the founder in the fight.
+                    var founder = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                        ?? await db.CharacterRecords.FirstAsync(c => c.Id == characterId);
+                    StarterEquipmentGrant.StartInTheFight(player, founder);
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 
@@ -881,7 +884,10 @@ namespace FolkIdle.Server.Engine
                     await db.SaveChangesAsync();
                     await StarterEquipmentGrant.EquipOnAsync(db, characterId, starterTools);
                     await StarterEquipmentGrant.GiveStarterOrdersAsync(db, characterId);
-                    await StarterEquipmentGrant.SeedStarterFoodAsync(db, player.Id);
+                    // P0-3: the fish in the larder and the founder in the fight.
+                    var founder = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                        ?? await db.CharacterRecords.FirstAsync(c => c.Id == characterId);
+                    StarterEquipmentGrant.StartInTheFight(player, founder);
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 

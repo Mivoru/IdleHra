@@ -3956,15 +3956,26 @@ namespace FolkIdle.Server.Tests
                 // SOMETHING could be crafted on day one, which read to players
                 // as a glitch because a pile of ore appearing in an empty
                 // account is one.
-                // Since 2026-09-28 also ten region-1 fish (the owner's starter
-                // food), so two rows: gold and the fish.
+                // The starter fish (2026-09-28) were a second row here until
+                // P0-3 moved them out of the chest and into larder slot 1, so
+                // the chest is back to gold alone.
                 int commodityCount = await verifyDb.CommodityRecords.AsNoTracking().CountAsync(c => c.PlayerId == playerId);
-                Assert.Equal(2, commodityCount);
-                long fish = await verifyDb.CommodityRecords.AsNoTracking()
-                    .Where(c => c.PlayerId == playerId && c.ItemId != "gold")
-                    .Select(c => c.Quantity)
+                Assert.Equal(1, commodityCount);
+                var larder = await verifyDb.PlayerRecords.AsNoTracking()
+                    .Where(p => p.Id == playerId)
+                    .Select(p => new { p.LarderSlot1ItemId, p.LarderSlot1Count, p.PlayerGuid })
                     .SingleAsync();
-                Assert.Equal(StarterEquipmentGrant.StarterFishCount, fish);
+                Assert.Equal(FoodRegistry.FirstRawFishOfTier(1), larder.LarderSlot1ItemId);
+                Assert.Equal(StarterEquipmentGrant.StarterFishCount, larder.LarderSlot1Count);
+
+                // P0-3: the founder is already fighting the first monster; the
+                // partner is not doing anything.
+                var activities = await verifyDb.CharacterRecords.AsNoTracking()
+                    .Where(c => c.PlayerId == playerId)
+                    .Select(c => new { c.Id, c.ActiveActivityId })
+                    .ToListAsync();
+                Assert.Equal(ContentRegistry.FirstCanonicalMonsterId, activities.Single(c => c.Id == larder.PlayerGuid).ActiveActivityId);
+                Assert.All(activities.Where(c => c.Id != larder.PlayerGuid), c => Assert.Equal(0L, c.ActiveActivityId));
 
                 // Proposal D2 (2026-12-10): the first character starts with
                 // the "fish when the larder runs dry" order, the second none.

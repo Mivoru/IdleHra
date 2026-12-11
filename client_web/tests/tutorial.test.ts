@@ -104,6 +104,26 @@ describe('what a new player is told next', () => {
     expect(nextTutorialStep(snapshot({ CurrentLevel: 1, EquippedWeaponId: 41, Food1_Count: 0 }))!.step).toBe(TutorialStep.StockTheLarder);
   });
 
+  // P0-3: a new account starts with the fish loaded and the founder fighting.
+  it('opens a new account on the weapon as step 1 of 2, then the fight already running', () => {
+    const first = nextTutorialStep(snapshot({ Food1_Count: 40, ActiveActivityId: 91 }))!;
+    expect(first.step).toBe(TutorialStep.EquipADrop);
+    expect([first.index, first.total]).toEqual([1, 2]);
+
+    const second = nextTutorialStep(snapshot({ Food1_Count: 38, EquippedWeaponId: 41, ActiveActivityId: 91 }))!;
+    expect(second.step).toBe(TutorialStep.WinAFight);
+    expect([second.index, second.total]).toEqual([2, 2]);
+    expect(second.title).toBe('Win your first fight');
+    expect(second.body).not.toMatch(/press Fight/);
+  });
+
+  it('counts the larder as a step again only while it is outstanding', () => {
+    const prompt = nextTutorialStep(snapshot({ EquippedWeaponId: 41 }))!;
+    expect(prompt.step).toBe(TutorialStep.StockTheLarder);
+    expect([prompt.index, prompt.total]).toEqual([1, 3]);
+    expect(prompt.body).not.toMatch(/in the chest/);
+  });
+
   it('falls silent when all three are done', () => {
     expect(
       nextTutorialStep(snapshot({ CurrentLevel: 2, EquippedWeaponId: 41, Food1_Count: 30 })),

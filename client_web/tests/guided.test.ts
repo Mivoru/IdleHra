@@ -14,9 +14,18 @@ function snapshot(overrides: Partial<StateUpdate> = {}): StateUpdate {
 }
 
 describe('the guided first minute', () => {
-  it('guides the larder first, then the weapon', () => {
-    expect(guidedStage(snapshot(), false)?.screen).toBe('larder');
+  // P0-3 (2026-12-11): the weapon is the only guided stage. A new account's
+  // larder is full from the start; an empty one is a coach cue, never a fence.
+  it('guides the weapon, and never fences the larder', () => {
     expect(guidedStage(snapshot({ Food1_Count: 10 }), false)?.screen).toBe('character');
+    expect(guidedStage(snapshot(), false)).toBeNull();
+  });
+
+  it('says why the weapon matters when the founder is already fighting', () => {
+    const fighting = guidedStage(snapshot({ Food1_Count: 40, ActiveActivityId: 91 }), false)!;
+    expect(fighting.captions.at(-1)).toMatch(/fighting bare-handed/);
+    const idle = guidedStage(snapshot({ Food1_Count: 40, ActiveActivityId: 3001 }), false)!;
+    expect(idle.captions.at(-1)).not.toMatch(/fighting/);
   });
 
   it('lets go once both are done - the fight is advice, not a fence', () => {

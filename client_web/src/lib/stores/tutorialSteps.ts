@@ -94,9 +94,11 @@ const STEPS = [
       pastTheTutorial(s) || Number(s.Food1_Count) + Number(s.Food2_Count) + Number(s.Food3_Count) > 0,
     screen: 'larder' as const,
     title: 'Fill the larder',
+    // P0-3: a new account's fish start IN the larder, so whoever sees this
+    // has eaten them (or is an account from before). Not "in the chest".
     body:
-      'Your first fish are in the chest. Load them into Auto-Eat - it heals you mid-fight, ' +
-      'and without food the very first monster will kill you. When they run out, fish for more.',
+      'Your larder is empty. Load fish into Auto-Eat - it heals you mid-fight, and without food ' +
+      'the first monsters will kill you. No fish left? Go fishing, then load the catch.',
   },
   {
     step: TutorialStep.EquipADrop,
@@ -134,7 +136,19 @@ const STEPS = [
  */
 function fightUnderWay(snapshot: StateUpdate): { title: string; body: string } | null {
   const xp = Number(snapshot.CurrentXp);
-  if (!(xp > 0) || snapshot.CurrentLevel >= 2) return null;
+  if (snapshot.CurrentLevel >= 2) return null;
+  if (!(xp > 0)) {
+    // P0-3: a new account's founder is fighting from the first second, so
+    // "press Fight" would ask for something already happening.
+    const activity = Number(snapshot.ActiveActivityId);
+    if (!(activity >= 1 && activity <= 999)) return null;
+    return {
+      title: 'Win your first fight',
+      body:
+        'Your founder is already fighting. Watch the first kill, or come back later - ' +
+        'the fight goes on without you. Level 2 finishes this step.',
+    };
+  }
   const need = xpToNextLevel(1);
   return {
     title: 'Keep fighting',
@@ -172,16 +186,20 @@ export type TutorialPrompt = {
 export function nextTutorialStep(snapshot: StateUpdate | null): TutorialPrompt | null {
   if (!snapshot) return null;
 
-  for (let i = 0; i < STEPS.length; i++) {
-    if (!STEPS[i].done(snapshot)) {
-      const copy = STEPS[i].step === TutorialStep.WinAFight ? fightUnderWay(snapshot) : null;
+  // Modul: A LARDER THAT IS ALREADY FULL IS NOT A STEP (P0-3). A new account
+  // starts with its fish loaded, so counting the larder step would open the
+  // tutorial on "Step 2 / 3". It is counted only while it is outstanding.
+  const steps = STEPS.filter((s) => s.step !== TutorialStep.StockTheLarder || !s.done(snapshot));
+  for (let i = 0; i < steps.length; i++) {
+    if (!steps[i].done(snapshot)) {
+      const copy = steps[i].step === TutorialStep.WinAFight ? fightUnderWay(snapshot) : null;
       return {
-        step: STEPS[i].step,
+        step: steps[i].step,
         index: i + 1,
-        total: STEPS.length,
-        screen: STEPS[i].screen,
-        title: copy?.title ?? STEPS[i].title,
-        body: copy?.body ?? STEPS[i].body,
+        total: steps.length,
+        screen: steps[i].screen,
+        title: copy?.title ?? steps[i].title,
+        body: copy?.body ?? steps[i].body,
       };
     }
   }

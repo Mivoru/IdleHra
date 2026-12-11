@@ -34,13 +34,19 @@ export interface GuideStage {
   captions: readonly string[];
 }
 
-const LARDER: GuideStage = {
-  screen: 'larder',
-  screenLabel: 'Go to Auto-Eat',
-  targets: ['larder-load'],
-  captions: ['Load your fish into the larder. You eat them automatically when you are hurt.'],
-};
-
+/*
+ * Modul: ONE GUIDED STAGE NOW, THE WEAPON (masterplan P0-3, 2026-12-11).
+ *
+ * A new account starts with its forty fish already in larder slot 1 and its
+ * founder already fighting the Field Mouse (StarterEquipmentGrant
+ * .StartInTheFight), so the larder walk-through has nothing left to teach on
+ * day one. It is also the stage that could not stay small: its control only
+ * exists while there is something to load, so a player below level 2 with an
+ * empty larder and no fish was covered on every screen by "Go to Auto-Eat",
+ * sent to a larder with nothing to press, and covered again on the way out.
+ * The larder step is still a coach cue for that player (tutorialSteps.ts) -
+ * it points, it does not fence.
+ */
 const WEAPON: GuideStage = {
   screen: 'character',
   screenLabel: 'Go to Character',
@@ -48,12 +54,26 @@ const WEAPON: GuideStage = {
   captions: ['Wear your claymore.', 'Tap the weapon slot - your claymore is in the chest.'],
 };
 
+/** The same stage while the founder is already fighting - bare-handed, which is the reason. */
+const WEAPON_IN_A_FIGHT: GuideStage = {
+  ...WEAPON,
+  captions: [
+    'Wear your claymore.',
+    'Your founder is fighting bare-handed. Your claymore is in the chest - tap the weapon slot.',
+  ],
+};
+
+/** A fight is running: activity ids 1-999 are monsters (ActivityIdBands on the server). */
+export function isFighting(snapshot: StateUpdate): boolean {
+  const activity = Number(snapshot.ActiveActivityId);
+  return activity >= 1 && activity <= 999;
+}
+
 export function guidedStage(snapshot: StateUpdate | null, dismissed: boolean): GuideStage | null {
   if (dismissed || !snapshot) return null;
   const step = nextTutorialStep(snapshot);
   if (!step) return null;
-  if (step.step === TutorialStep.StockTheLarder) return LARDER;
-  if (step.step === TutorialStep.EquipADrop) return WEAPON;
+  if (step.step === TutorialStep.EquipADrop) return isFighting(snapshot) ? WEAPON_IN_A_FIGHT : WEAPON;
   return null;
 }
 

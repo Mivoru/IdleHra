@@ -37,6 +37,7 @@
     deathSummary,
     dismissDeath,
   } from './lib/stores/game';
+  import { isFighting } from './lib/stores/guided';
   import { chatDockOpen, setChatOpen } from './lib/stores/chatDock';
   import { topOverlay } from './lib/stores/sheet';
   import {
@@ -875,6 +876,25 @@
   });
 
   const snap = $derived($playerState);
+
+  // Modul: THE FIRST SCREEN IS A FIGHT (masterplan P0-3, 2026-12-11). A new
+  // account's founder is fighting the Field Mouse from the first second
+  // (StarterEquipmentGrant.StartInTheFight), and the session opened on the
+  // map, one tap away from it. So once per session, a brand-new account - level
+  // 1, no XP yet, in a fight - that would open on the map opens on Combat. Any
+  // other screen the device remembered is left alone, and so is everyone else.
+  let firstSnapshotSeen = false;
+  $effect(() => {
+    if (!snap) {
+      firstSnapshotSeen = false;
+      return;
+    }
+    if (firstSnapshotSeen) return;
+    firstSnapshotSeen = true;
+    if (screen === 'hub' && snap.CurrentLevel === 1 && Number(snap.CurrentXp) === 0 && isFighting(snap)) {
+      goTo('combat');
+    }
+  });
 
   // The seasonal event's theme follows the wire. Only a snapshot can say "no
   // event", so a session that has not had one yet leaves boot.js's guess up.
