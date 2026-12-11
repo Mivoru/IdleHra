@@ -196,6 +196,28 @@ namespace FolkIdle.Server.Tests
             Assert.True(summed < 100, $"summed mastery {summed} would finish the gathering deed the deed checks expect open");
         }
 
+        // Modul: EVERY FIXTURE CHARACTER HAS EXACTLY ONE BIRTH (F1). The
+        // seeder writes characters directly, so it must record their births
+        // itself; and a re-seed must not record them twice.
+        [Fact]
+        public async Task Seeder_RecordsExactlyOneBirthPerCharacter_AcrossReseeds()
+        {
+            long playerId;
+            await using (var db = NewContext()) playerId = await DevFixtureSeeder.SeedAsync(db);
+            await using (var db = NewContext()) await DevFixtureSeeder.SeedAsync(db);
+
+            await using var check = NewContext();
+            var ids = await check.CharacterRecords.AsNoTracking()
+                .Where(c => c.PlayerId == playerId).Select(c => c.Id).ToListAsync();
+            Assert.NotEmpty(ids);
+            foreach (var id in ids)
+            {
+                int births = await check.FamilyChronicleEvents.AsNoTracking()
+                    .CountAsync(e => e.PlayerId == playerId && e.Kind == (short)ChronicleEventKind.Birth && e.CharacterId == id);
+                Assert.True(births == 1, $"character {id} has {births} birth rows");
+            }
+        }
+
         // Modul: THE FIXTURE MUST BE ABLE TO BREED.
         //
         // Three separate absences each made the Breeding screen dead on the one

@@ -322,6 +322,7 @@ namespace FolkIdle.Server.Models
 
             await EnsureCharactersAsync(db, playerId);
             await EnsureLineagesAsync(db, playerId);
+            await EnsureBirthsAsync(db, playerId);
             await EnsureVillagersAsync(db, playerId);
             await EnsureEquipmentAsync(db, playerId);
             await EnsureRegionOneBossDefeatedAsync(db, playerId);
@@ -779,6 +780,48 @@ namespace FolkIdle.Server.Models
         /// CharacterGrantEngine gives a real account, so the fixture cannot
         /// behave differently from one.
         /// </summary>
+        /// <summary>
+        /// One Birth row per fixture character, as a founder (F1).
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE FIXTURE IS BORN TOO (2026-12-11). Characters come into
+        /// the game through three engines, and each records its Birth in the
+        /// same transaction. This seeder is the fourth writer of characters
+        /// and recorded none, and the migration's backfill runs before the
+        /// seed, so on every fresh database the fixture's three characters
+        /// had no Birth row: the F1 exercise check "characters without a birth
+        /// row" read 3, all of them the fixture's. Production is not affected
+        /// (its characters predate the backfill or come through the engines),
+        /// but a fixture without a family cannot show F1 or F2 at all.
+        /// Idempotent: a character that already has a Birth row is skipped,
+        /// so a re-seed never writes a second one.
+        /// </remarks>
+        private static async Task EnsureBirthsAsync(FolkIdleDbContext db, long playerId)
+        {
+            var characters = await db.CharacterRecords
+                .Where(c => c.PlayerId == playerId)
+                .ToListAsync();
+            var ids = characters.Select(c => c.Id).ToList();
+            var born = await db.FamilyChronicleEvents
+                .Where(e => e.PlayerId == playerId && e.Kind == (short)ChronicleEventKind.Birth
+                         && e.CharacterId != null && ids.Contains(e.CharacterId.Value))
+                .Select(e => e.CharacterId!.Value)
+                .ToListAsync();
+            var lineages = await db.CharacterLineages
+                .Where(l => ids.Contains(l.CharacterId))
+                .ToDictionaryAsync(l => l.CharacterId);
+            int life = await FamilyChronicle.CurrentLifeAsync(db, playerId);
+            long now = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+
+            foreach (var character in characters)
+            {
+                if (born.Contains(character.Id) || !lineages.TryGetValue(character.Id, out var lineage)) continue;
+                FamilyChronicle.RecordBirth(db, character, lineage, ChronicleBirthOrigin.Founder, life, now);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
         private static async Task EnsureLineagesAsync(FolkIdleDbContext db, long playerId)
         {
             var characterIds = await db.CharacterRecords
