@@ -964,6 +964,7 @@ export function startSession(token: string): void {
         extractInterpolated(packet as unknown as Record<string, unknown>),
         packet.CurrentMonsterId,
         arrivedAtMs,
+        packet.CurrentLevel,
       );
 
 
