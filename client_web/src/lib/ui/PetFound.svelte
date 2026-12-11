@@ -23,6 +23,7 @@
   import { play } from './audio';
   import Burst from './Burst.svelte';
   import Modal from './Modal.svelte';
+  import { owedPet, pruneClosed } from './petWindow';
 
   const client = useQueryClient();
   const pets = createQuery(() => ({ queryKey: petKeys.all, queryFn: fetchPets }));
@@ -34,9 +35,13 @@
   let picking = $state(false);
   let slot = $state(0);
 
-  const pet = $derived<Pet | null>(
-    (pets.data?.Pets ?? []).find((p) => p.Owned && (p.Unseen || p.PendingDuplicates > 0) && !closed.has(p.Id)) ?? null,
-  );
+  // A close hides a pet only until the server stops owing its window - see
+  // petWindow.ts for the duplicate that never opened.
+  const pet = $derived<Pet | null>(owedPet(pets.data?.Pets ?? [], closed));
+  $effect(() => {
+    const pruned = pruneClosed(pets.data?.Pets ?? [], closed);
+    if (pruned !== closed) closed = new Set(pruned);
+  });
   const duplicate = $derived(pet !== null && !pet.Unseen);
   const secondOpen = $derived(pets.data?.SecondSlotOpen ?? false);
   const activeSlot = $derived(secondOpen ? slot : 0);
