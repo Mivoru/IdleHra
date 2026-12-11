@@ -8036,14 +8036,16 @@ if (want('new-player')) {
     );
 
     // The claymore: the weapon slot, then Wear.
+    // Modul: THE PICKER IS A SHEET ON A PHONE (night review, 2026-12-12).
+    // Below 40rem the picker is a DetailSheet, and the overlay read the
+    // sheet's own backdrop as "a modal is up" and let go: the second half of
+    // the step - "Wear your claymore." on the Wear button - was never shown
+    // on a phone, only on a desktop, where the picker is inline. This block
+    // runs at 1500px, so the step is taken at phone width and put back.
+    await fresh.setViewportSize({ width: 390, height: 844 });
+    await fresh.waitForTimeout(600);
     await fresh.locator('[data-guide="slot-0"]').first().click({ timeout: 8000 }).catch(() => {});
     await fresh.waitForTimeout(800);
-    // Modul: THE PICKER IS A SHEET (night review, 2026-12-12). The second
-    // half of the step - "Wear your claymore." on the Wear button - had never
-    // been shown since the picker moved into a DetailSheet: the overlay read
-    // the sheet's own backdrop as "a modal is up" and let go, and its z-index
-    // sat under the sheet anyway. The player was left with the sheet and no
-    // word on it. The lit ring has to sit on Wear, above the sheet.
     const wearLit = await fresh
       .waitForFunction(() => {
         const wear = document.querySelector('[data-guide="wear-first"]')?.getBoundingClientRect();
@@ -8059,9 +8061,10 @@ if (want('new-player')) {
       }, null, { timeout: 5000 })
       .then(() => true)
       .catch(() => false);
-    record('with the picker open, the guided step lights Wear, above the sheet', wearLit,
+    record('with the picker open on a phone, the guided step lights Wear, above the sheet', wearLit,
       wearLit ? '' : `layer ${await guided()}, ring ${await fresh.locator('.ring').count()}`);
     await fresh.locator('[data-guide="wear-first"]').click({ timeout: 8000 }).catch(() => {});
+    await fresh.setViewportSize({ width: 1500, height: 1000 });
     const worn = await fresh
       .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, first?.id, { timeout: 20000 })
       .then(() => true)
