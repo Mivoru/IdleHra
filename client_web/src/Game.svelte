@@ -1900,6 +1900,19 @@
     50% { outline-color: transparent; }
   }
 
+  /* Modul: THE SMALLEST PHONES GIVE UP THE MARK (2026-12-11). At 320px the
+     row is mark, purse, Chronicle, chat and menu, and the purse is the one
+     part whose width is data: "5.02 M" gold and "5 100" diamonds made it
+     121px and pushed the menu 9px off the edge on every screen. The fresh
+     dev fixture is poorer, so check:mobile only caught it after an exercise
+     section had paid it. The mark is the one thing in the row that does
+     nothing; dropping it leaves the purse about 40px to grow into. */
+  @media (max-width: 340px) {
+    .brand {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     nav button.coachmark,
     .more-sheet button.tile.coachmark,
