@@ -16,10 +16,14 @@
 // A character who wears nothing at all is skipped: against an empty doll
 // every piece is an upgrade. Tools (slots 8-10) count like any slot - the
 // eleven slots rule. A vault-locked piece cannot be worn yet, so it is not
-// marked.
+// marked; nor is a piece whose attribute minimum the household has not met
+// (dropRequirement - the loot row disables its Wear button for the same
+// piece). A tool ranks by its tool tier first (lootCompare.toolTierStep): its
+// ATK and DEF are always zero, so power alone ranked a Rare Birch axe over a
+// Common Voidbark one.
 import type { ContentRegistry } from '../net/content';
 import type { InventoryEquipment, WornPiece } from '../net/rest';
-import { compareDrop, isUpgrade } from './lootCompare';
+import { compareDrop, dropRequirement, isUpgrade } from './lootCompare';
 
 /** Instance id -> the 1-based character slots it is the best upgrade for. */
 export type NotableMap = Map<number, number[]>;
@@ -28,9 +32,15 @@ export function notableUpgrades(
   registry: ContentRegistry | null,
   equipment: readonly InventoryEquipment[],
   characterSlots: readonly number[],
+  attributes: Partial<Record<'STR' | 'DEX' | 'CON' | 'LCK', number>> = {},
 ): NotableMap {
   const out: NotableMap = new Map();
-  const loose = equipment.filter((e) => !e.IsEquipped && !(e.VaultLockRegion && e.VaultLockRegion > 0));
+  const loose = equipment.filter(
+    (e) =>
+      !e.IsEquipped &&
+      !(e.VaultLockRegion && e.VaultLockRegion > 0) &&
+      dropRequirement(registry, e.BaseItemId, attributes)?.met !== false,
+  );
 
   for (const slot of characterSlots) {
     const worn: WornPiece[] = equipment
@@ -38,15 +48,18 @@ export function notableUpgrades(
       .map((e) => ({ InstanceId: e.Id, BaseItemId: e.BaseItemId, QualityTier: e.QualityTier, SlotIndex: e.EquippedInSlotIndex }));
     if (worn.length === 0) continue;
 
-    const best = new Map<number, { id: number; power: number; tier: number }>();
+    const best = new Map<number, { id: number; tool: number; power: number; tier: number }>();
     for (const piece of loose) {
       const cmp = compareDrop(registry, piece.BaseItemId, piece.QualityTier, worn);
       if (!cmp || !isUpgrade(cmp)) continue;
+      const tool = cmp.toolTierStep ?? 0;
       const power = cmp.attackDelta + cmp.defenseDelta;
       const held = best.get(cmp.slotIndex);
-      if (!held || power > held.power || (power === held.power && piece.QualityTier > held.tier)) {
-        best.set(cmp.slotIndex, { id: piece.Id, power, tier: piece.QualityTier });
-      }
+      const better =
+        !held ||
+        tool > held.tool ||
+        (tool === held.tool && (power > held.power || (power === held.power && piece.QualityTier > held.tier)));
+      if (better) best.set(cmp.slotIndex, { id: piece.Id, tool, power, tier: piece.QualityTier });
     }
     for (const { id } of best.values()) out.set(id, [...(out.get(id) ?? []), slot]);
   }

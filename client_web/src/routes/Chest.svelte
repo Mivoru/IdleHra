@@ -113,7 +113,7 @@
   const equipment = $derived(((inventory.data?.Equipment ?? []) as InventoryEquipment[]));
   // P1-4 part A: the best upgrade per character and slot, from the equip
   // advice's own comparison (lib/ui/notable.ts). Display only.
-  const notable = $derived(notableUpgrades(contentRegistry.current, equipment, workersOf($playerState).map((w) => w.slot)));
+  const notable = $derived(notableUpgrades(contentRegistry.current, equipment, workersOf($playerState).map((w) => w.slot), $playerState ?? {}));
   function notableTitle(slots: number[]): string {
     return `The best upgrade in your chest for ${slots.map((n) => `slot ${n}`).join(' and ')} - it beats what that character wears.`;
   }

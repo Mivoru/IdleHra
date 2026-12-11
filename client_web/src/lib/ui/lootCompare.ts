@@ -3,6 +3,7 @@ import type { WornPiece } from '../net/rest';
 import { ATTRIBUTES, equipRequirement } from '../net/commands';
 import { powerMultiplier, rarityName } from './rarity';
 import { EQUIPMENT_SLOTS, resolveSlotIndex } from './slots';
+import { TOOL_TIERS } from './wikiData';
 
 /*
  * Modul: TASK 49 - "is this drop better than what I wear?", answered on the
@@ -27,6 +28,13 @@ export interface DropComparison {
   defenseDelta: number;
   /** Drop tier minus the worn piece's tier; the drop's own tier on an empty slot. */
   tierStep: number;
+  /**
+   * Tools only (slots 8-10), else null: the drop's TOOL tier (the wood,
+   * 1-10) minus the worn tool's. A tool has no ATK or DEF, so without this
+   * the comparison fell to rarity alone and called a Rare Birch axe an
+   * upgrade over a Common Voidbark one.
+   */
+  toolTierStep: number | null;
   worn: WornPiece | null;
 }
 
@@ -48,6 +56,17 @@ export function pieceTotals(registry: ContentRegistry | null, baseItemId: string
   };
 }
 
+/**
+ * ContentRegistry.GetToolTier: the leading wood token, longest first
+ * ("golden_birch_" before "birch_"). 0 for a starter tool ("normal_"), null for
+ * anything that is not a tool.
+ */
+export function toolTierOf(baseItemId: string): number | null {
+  if (!baseItemId.endsWith('_tool')) return null;
+  const tier = [...TOOL_TIERS].sort((a, b) => b.slug.length - a.slug.length).find((t) => baseItemId.startsWith(`${t.slug}_`));
+  return tier ? tier.tier : 0;
+}
+
 export function compareDrop(
   registry: ContentRegistry | null,
   baseItemId: string,
@@ -67,8 +86,15 @@ export function compareDrop(
     attackDelta: next.attack - now.attack,
     defenseDelta: next.defense - now.defense,
     tierStep: qualityTier - (current?.QualityTier ?? 0),
+    toolTierStep: toolStep(baseItemId, current),
     worn: current,
   };
+}
+
+function toolStep(baseItemId: string, current: WornPiece | null): number | null {
+  const next = toolTierOf(baseItemId);
+  if (next === null) return null;
+  return next - (current ? (toolTierOf(current.BaseItemId) ?? 0) : 0);
 }
 
 function signed(n: number): string {
@@ -80,6 +106,10 @@ export function comparisonLine(c: DropComparison): string {
   const parts: string[] = [];
   if (c.attackDelta !== 0) parts.push(`${signed(c.attackDelta)} ATK`);
   if (c.defenseDelta !== 0) parts.push(`${signed(c.defenseDelta)} DEF`);
+  if (c.worn && c.toolTierStep !== null && c.toolTierStep !== 0) {
+    const n = Math.abs(c.toolTierStep);
+    parts.push(`${n} tool tier${n === 1 ? '' : 's'} ${c.toolTierStep > 0 ? 'above' : 'below'} yours`);
+  }
   if (!c.worn) {
     parts.push(`${c.slotLabel.toLowerCase()} slot is empty`);
   } else if (c.tierStep === 0) {
@@ -117,6 +147,8 @@ export function compareCandidate(
 export function isUpgrade(c: DropComparison): boolean {
   const power = c.attackDelta + c.defenseDelta;
   if (!c.worn) return true;
+  // A tool's power is its wood; rarity decides only between two of one tier.
+  if (c.toolTierStep !== null) return c.toolTierStep > 0 || (c.toolTierStep === 0 && c.tierStep > 0);
   return power > 0 || (power === 0 && c.tierStep > 0);
 }
 
