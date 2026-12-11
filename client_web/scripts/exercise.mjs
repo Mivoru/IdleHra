@@ -2823,6 +2823,21 @@ await page.waitForTimeout(600);
 }
 if (want('chest')) {
 await go('Chest');
+
+// Modul: NOTABLE DROPS (masterplan P1-4 part A). Read only. The mark is the
+// best upgrade per character and slot (lib/ui/notable.ts), so a household of
+// three can carry at most 33 of them, and never on a piece someone wears. The
+// list is windowed, so this counts what is rendered - an upper bound holds.
+{
+  await page.waitForTimeout(1500);
+  const marks = await page.evaluate(() => {
+    const chips = [...document.querySelectorAll('[data-testid="chest-notable"]')];
+    const onWorn = chips.filter((c) => c.closest('.row')?.querySelector('.chip.worn')).length;
+    return { count: chips.length, onWorn };
+  });
+  record('the chest marks at most one upgrade per slot and character, never a worn piece',
+    marks.count <= 33 && marks.onWorn === 0, `${marks.count} marked, ${marks.onWorn} on worn rows`);
+}
 // --- loot chests (CHESTS_DUNGEONS_DIAMONDS.md section 1, 2026-10-30) ---------
 // Modul: ROUND-TRIPS BY CONSTRUCTION. The dev route grants the chest this
 // step opens, so the fixture ends with the shelf it started with; what came

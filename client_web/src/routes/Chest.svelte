@@ -57,6 +57,8 @@
   import { onDestroy } from 'svelte';
   import LootChestShelf from '../lib/ui/LootChestShelf.svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { notableUpgrades } from '../lib/ui/notable';
+  import { workersOf } from '../lib/ui/workers';
 
   // Modul: TWO NUMBERS FOR ONE CONTRACT, because the row has two shapes.
   //
@@ -109,6 +111,12 @@
   // earlier version read the bank instead, which meant a looted piece could
   // never be worn or upgraded.
   const equipment = $derived(((inventory.data?.Equipment ?? []) as InventoryEquipment[]));
+  // P1-4 part A: the best upgrade per character and slot, from the equip
+  // advice's own comparison (lib/ui/notable.ts). Display only.
+  const notable = $derived(notableUpgrades(contentRegistry.current, equipment, workersOf($playerState).map((w) => w.slot)));
+  function notableTitle(slots: number[]): string {
+    return `The best upgrade in your chest for ${slots.map((n) => `slot ${n}`).join(' and ')} - it beats what that character wears.`;
+  }
   // Modul: GOLD IS NOT A MATERIAL (task 99) - see isChestMaterial. The
   // server would answer Sell all and Bin on it by deleting the gold for 0.
   const materials = $derived(((inventory.data?.Stacks ?? []) as InventoryStack[]).filter(isChestMaterial));
@@ -723,6 +731,11 @@
     >
       {#snippet chips()}
         {#if item.IsEquipped}<span class="chip worn">Worn</span>{/if}
+        {#if notable.has(item.Id)}
+          <Hint text={notableTitle(notable.get(item.Id) ?? [])}
+            ><span class="chip notable" data-testid="chest-notable">Upgrade</span></Hint
+          >
+        {/if}
         {#if item.IsAffixLocked}
           <!-- Modul: a Hint, because what a lock protects against was
                only this badge's title - nothing on a phone. -->
@@ -1332,6 +1345,12 @@
 
   .chip.worn {
     color: var(--good);
+  }
+
+  /* P1-4 A: the action colour - this is a piece to act on. */
+  .chip.notable {
+    color: var(--action-primary);
+    font-weight: 700;
   }
 
   .more svg {
