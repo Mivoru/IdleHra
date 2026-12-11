@@ -35,6 +35,36 @@ for (const width of WIDTHS) {
     await page.locator('.toast button').first().click().catch(() => {});
   }
 
+  // Modul: THE PURSE AT ITS WIDEST (2026-12-11). The header's purse is the
+  // one part of the row whose width is data, and the fresh dev fixture is
+  // poor: 320px overflowed by 9px only after an exercise section had paid
+  // the fixture "5.02 M" gold. So every width is also measured with the
+  // widest amounts formatNumber can draw - three significant digits plus a
+  // unit for gold ("99.9 M"), five exact digits for diamonds below the
+  // compaction threshold ("99 999") - written into the live header right
+  // after sign-in, on the map with no sheet open (an open More sheet hides
+  // the chat bubble and would hide the overflow). Nothing is spent; the
+  // header may keep the widest amounts until the real ones change, which
+  // only makes the screens below stricter.
+  const purse = await page.evaluate((vw) => {
+    const amounts = [...document.querySelectorAll('header .wallet .money')];
+    for (const money of amounts) {
+      const text = [...money.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
+      if (!text) continue;
+      const diamond = money.getAttribute('data-kind') === 'diamond';
+      // The magnitude is part of the amount's text ("5 M"); the currency
+      // word is the .unit span beside it, hidden on a phone.
+      text.textContent = diamond ? ' 99\u202F999' : ' 99.9 M';
+    }
+    const menu = document.querySelector('header button.navtoggle');
+    const right = menu ? menu.getBoundingClientRect().right : 0;
+    return { amounts: amounts.length, over: Math.round(right - vw) };
+  }, width);
+  if (purse.amounts > 0 && purse.over > 2) {
+    console.log(`FAIL ${width}px header: with the widest purse ("99.9 M" gold, "99 999" diamonds) the menu button is ${purse.over}px past the edge`);
+    failures++;
+  }
+
   for (const screen of SCREENS) {
     // Modul: navButton reaches the destination the way a thumb does - the tab
     // bar, or the More sheet behind the header's ≡ (task 95). Opening ≡ here
