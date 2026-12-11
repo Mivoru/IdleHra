@@ -9,6 +9,7 @@
 // Testing the wiring is not the same as testing the rule, and only one of the
 // two is worth a test here.
 import type { StateUpdate } from '../net/protocol.generated';
+import { xpToNextLevel } from '../ui/levelCurve';
 
 // Modul: these numbers are IDENTITY, not order. The order is the order of
 // STEPS below, and it changed on 2026-09-02 without these moving: a step's
@@ -97,6 +98,31 @@ const STEPS = [
   },
 ] as const;
 
+/**
+ * The fight step's copy once the fight is under way.
+ *
+ * Modul: "PICK A FIGHT" STAYED UP FOR THREE MINUTES AFTER THE PLAYER DID.
+ * The step completes at level 2 - the first thing that cannot happen without
+ * a kill - and a new account needs about six kills to get there. Measured on
+ * a fresh guest (record:motion, 2026-12-11): Fight pressed at 25 s, level 2 at
+ * 192 s. For those three minutes the cue kept telling the player to do the
+ * thing they had already done. The rule stays (sprint 1, section 12.6,
+ * option b); only the words change, once the first kill has paid XP. CurrentXp
+ * is the XP WITHIN the level, so at level 1 it is exactly what the kills so
+ * far have earned.
+ */
+function fightUnderWay(snapshot: StateUpdate): { title: string; body: string } | null {
+  const xp = Number(snapshot.CurrentXp);
+  if (!(xp > 0) || snapshot.CurrentLevel >= 2) return null;
+  const need = xpToNextLevel(1);
+  return {
+    title: 'Keep fighting',
+    body:
+      `Your first kill is in. ${Math.min(xp, need)} of ${need} XP to level 2, which finishes this step. ` +
+      'Your character keeps fighting on its own, even after you close the page.',
+  };
+}
+
 export type TutorialPrompt = {
   step: TutorialStepValue;
   index: number;
@@ -127,13 +153,14 @@ export function nextTutorialStep(snapshot: StateUpdate | null): TutorialPrompt |
 
   for (let i = 0; i < STEPS.length; i++) {
     if (!STEPS[i].done(snapshot)) {
+      const copy = STEPS[i].step === TutorialStep.WinAFight ? fightUnderWay(snapshot) : null;
       return {
         step: STEPS[i].step,
         index: i + 1,
         total: STEPS.length,
         screen: STEPS[i].screen,
-        title: STEPS[i].title,
-        body: STEPS[i].body,
+        title: copy?.title ?? STEPS[i].title,
+        body: copy?.body ?? STEPS[i].body,
       };
     }
   }

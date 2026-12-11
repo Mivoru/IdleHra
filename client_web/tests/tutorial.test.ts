@@ -76,6 +76,19 @@ describe('what a new player is told next', () => {
     expect(prompt.screen).toBe('combat');
   });
 
+  // Sprint 1, 12.6 option b: the step still ends at level 2, but once the
+  // first kill has paid XP the cue stops asking for a fight that is running.
+  it('says keep fighting, with the XP to level 2, once the first kill is in', () => {
+    const before = nextTutorialStep(snapshot({ Food1_Count: 10, EquippedWeaponId: 41, CurrentLevel: 1, CurrentXp: 0 }))!;
+    expect(before.title).toBe('Pick a fight');
+
+    const after = nextTutorialStep(snapshot({ Food1_Count: 10, EquippedWeaponId: 41, CurrentLevel: 1, CurrentXp: 93 }))!;
+    expect(after.step).toBe(TutorialStep.WinAFight);
+    expect(after.screen).toBe('combat');
+    expect(after.title).toBe('Keep fighting');
+    expect(after.body).toContain('93 of 482 XP to level 2');
+  });
+
   it('falls silent when all three are done', () => {
     expect(
       nextTutorialStep(snapshot({ CurrentLevel: 2, EquippedWeaponId: 41, Food1_Count: 30 })),

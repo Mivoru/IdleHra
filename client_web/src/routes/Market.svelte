@@ -413,7 +413,9 @@
     {#if listings.isPending}
       <p class="dim">Loading the market...</p>
     {:else if listings.isError}
-      <p class="err">{listings.error?.message}</p>
+      <!-- The raw request alone was the whole message here; QueryError
+           says what failed, offers Retry and keeps the detail closed. -->
+      <QueryError query={listings} what="the listings" />
     {:else if rows.length === 0}
       <!-- Modul: TWO EMPTY STATES. "Nothing matches those filters" was said
            even with no filter set, blaming the player for an empty book. -->
@@ -1130,10 +1132,6 @@
     font-size: 0.8rem;
     margin: 0 0 0.7rem;
   }
-  .err {
-    color: var(--danger);
-  }
-
   .warn {
     padding: 0.5rem 0.65rem;
     background: rgba(224, 85, 63, 0.12);
