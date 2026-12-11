@@ -8038,6 +8038,29 @@ if (want('new-player')) {
     // The claymore: the weapon slot, then Wear.
     await fresh.locator('[data-guide="slot-0"]').first().click({ timeout: 8000 }).catch(() => {});
     await fresh.waitForTimeout(800);
+    // Modul: THE PICKER IS A SHEET (night review, 2026-12-12). The second
+    // half of the step - "Wear your claymore." on the Wear button - had never
+    // been shown since the picker moved into a DetailSheet: the overlay read
+    // the sheet's own backdrop as "a modal is up" and let go, and its z-index
+    // sat under the sheet anyway. The player was left with the sheet and no
+    // word on it. The lit ring has to sit on Wear, above the sheet.
+    const wearLit = await fresh
+      .waitForFunction(() => {
+        const wear = document.querySelector('[data-guide="wear-first"]')?.getBoundingClientRect();
+        const ring = document.querySelector('.ring')?.getBoundingClientRect();
+        const bubble = document.querySelector('[role="dialog"][aria-label="Tutorial"]');
+        if (!wear || !ring || !bubble) return false;
+        const cx = wear.left + wear.width / 2;
+        const cy = wear.top + wear.height / 2;
+        const top = document.elementFromPoint(cx, cy);
+        return ring.left <= wear.left && ring.right >= wear.right && ring.top <= wear.top && ring.bottom >= wear.bottom
+          && /Wear your claymore/.test(bubble.textContent ?? '')
+          && top !== null && top.closest('[data-guide="wear-first"]') !== null;
+      }, null, { timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    record('with the picker open, the guided step lights Wear, above the sheet', wearLit,
+      wearLit ? '' : `layer ${await guided()}, ring ${await fresh.locator('.ring').count()}`);
     await fresh.locator('[data-guide="wear-first"]').click({ timeout: 8000 }).catch(() => {});
     const worn = await fresh
       .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, first?.id, { timeout: 20000 })
