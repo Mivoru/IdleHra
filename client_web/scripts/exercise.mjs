@@ -1252,9 +1252,20 @@ await go('Market');
     'browse is the default',
   );
 
+  // P1-6 (e71de26f) reworded the empty book to "No active listings right
+  // now."; the old "market is empty" never matched again and this failed on
+  // every fresh database, where nobody has listed yet (p03night, 2026-12-11).
+  // The book is read once it has answered, not while it still says Loading.
+  await page.waitForFunction(
+    () => /Page \d+ of \d+|Nothing matches|No active listings/.test(document.body.innerText),
+    null,
+    { timeout: 8000 },
+  ).catch(() => {});
+  const book = await page.evaluate(() => document.body.innerText);
   record(
     'the market pages rather than dumping the book',
-    /Page \d+ of \d+/.test(before) || /Nothing matches|market is empty/i.test(before),
+    /Page \d+ of \d+/.test(book) || /Nothing matches|No active listings/i.test(book),
+    /Page \d+ of \d+/.test(book) ? (book.match(/Page \d+ of \d+/)?.[0] ?? '') : 'empty book line',
   );
 
   // Task 102: the filters are chips in a sheet behind "Filters (n)", so the
@@ -4089,15 +4100,31 @@ await go('The Delve');
       await page.getByRole('tab', { name: /^Deepest/i }).first().click();
       await page.waitForTimeout(1500);
       const board = (await apiGet('/api/v1/leaderboard/deepest'))?.Entries ?? [];
+      // Modul: THE FIXTURE IS A TEST ACCOUNT (P0-4, bfbbf828). --seed-dev sets
+      // IsTest and DeepestBoard.TopAsync leaves test accounts out, so the
+      // fixture's floor-8 record from above must NOT be on the board. This step
+      // used to look for the fixture's own row and failed on a working game
+      // once P0-4 landed (night run p03night, 2026-12-11). It now asserts both
+      // halves: the screen draws exactly what the server ranks, and the
+      // fixture - whose record moved two steps up - is not among it.
       // The fixture's username is DevFixtureSeeder.Username, 'dev'.
       const selfId = board.find((r) => r.Name === 'dev') ?? null;
-      const rowText = selfId
-        ? await page.locator('.deepest .board li', { hasText: selfId.Name }).first().textContent().catch(() => '')
-        : '';
+      await page.waitForFunction(
+        () => document.querySelectorAll('.deepest .board li').length > 0 || /Nobody has gone below the Delve/.test(document.body.innerText),
+        null,
+        { timeout: 8000 },
+      ).catch(() => {});
+      const deepRows = await page.locator('.deepest .board li').count();
+      const deepEmpty = /Nobody has gone below the Delve/.test(await page.locator('.deepest').first().innerText().catch(() => ''));
       record(
-        'the Deepest board shows the fixture and its record',
-        Boolean(selfId) && (rowText ?? '').includes(`floor ${out?.DeepestThisWeek}`),
-        selfId ? `#${selfId.Rank} ${selfId.Name}, floor ${selfId.Floor}; row "${(rowText ?? '').trim().replace(/\s+/g, ' ')}"` : `${board.length} rows, fixture not among them`,
+        'the Deepest board draws the server\'s ranking',
+        board.length === 0 ? deepEmpty : deepRows === board.length,
+        `${deepRows} rows, server ${board.length}`,
+      );
+      record(
+        'the dev fixture (a test account) takes no place on the Deepest board',
+        !selfId && (out?.DeepestThisWeek ?? 0) > 0,
+        selfId ? `fixture ranked #${selfId.Rank}, floor ${selfId.Floor}` : `fixture reached floor ${out?.DeepestThisWeek ?? 0} this week, ${board.length} ranked rows`,
       );
 
       // --- 2026-12-01: the podium. Each board's first three rows wear a
@@ -4155,12 +4182,14 @@ await go('The Delve');
         const worn = await apiGet('/api/v1/player/titles');
         record('wearing a title is saved on the server', worn?.Active?.Slug === 'deep_10', worn?.Active ? worn.Active.Name : 'no active title');
 
-        await go('Leaderboards');
-        await page.getByRole('tab', { name: /^Deepest/i }).first().click();
-        await page.waitForTimeout(1200);
-        const nameButton = selfId ? page.locator('.deepest .who-btn', { hasText: selfId.Name }).first() : null;
+        // The fixture is on no board (a test account, above), so its profile
+        // is opened from the guild roster - the fixture is always in the Dev
+        // Fixture Guild (DevFixtureSeeder, F9) and every roster name opens it.
+        await go('Guild');
+        const nameButton = page.locator('[data-testid="guild-member-name"]', { hasText: /^\s*dev\s*$/ }).first();
+        await nameButton.waitFor({ timeout: 10000 }).catch(() => {});
         let modalTitle = '';
-        if (nameButton && (await nameButton.count()) > 0) {
+        if ((await nameButton.count()) > 0) {
           await nameButton.click();
           await page.waitForTimeout(1500);
           // The badge became TitleChip (16fb804d); its class moved with it.
