@@ -2198,6 +2198,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // F2, the family tree - see NetworkBroadcastSystem.Family.cs.
+            if (await TryHandleFamilyAsync(context, requestPath))
+            {
+                return;
+            }
+
             // Modul: UI audit follow-up. No player-statistics engine
             // existed anywhere server-side. Rather than invent new
             // tracking, this aggregates fields that are already
