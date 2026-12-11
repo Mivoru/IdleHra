@@ -186,7 +186,7 @@ namespace FolkIdle.Server.Tests
             sb.AppendLine("### Survival: first-clear wall (2 seeds x 1 h, food 20k) and rank-2 grind with NO food (3 seeds x 1 h), no tree, required gear");
             sb.AppendLine("| region | split | wall kills/h | wall deaths | no-food xp/h | no-food deaths |");
             sb.AppendLine("|---|---|---:|---:|---:|---:|");
-            foreach (int region in new[] { 2, 3, 5 })
+            foreach (int region in new[] { 2, 3, 4, 5 })
             {
                 int boss = RaceUnlockRegistry.GetRegionBossMonsterId(region);
                 foreach (var s in Splits.Where(x => !x.Name.StartsWith("All ")))

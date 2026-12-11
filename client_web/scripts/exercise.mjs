@@ -5367,6 +5367,60 @@ await go('Character');
         record('a build preset slot can be cleared again', cleared);
       }
     }
+
+    // Modul: A TEMPLATE ROUND TRIP (masterplan P1-2, 2026-12-11). Save the
+    // current build into the first empty slot (the restore point), fill the
+    // next empty slot from the Farm template, Use it, and see the panel call
+    // it the current build - which it does only when the live attributes,
+    // from the server's state packet, equal the template's numbers, so the
+    // split really went through the respec and spend commands. Then Use the
+    // restore point and clear both slots. Both builds carry the current
+    // tree, so this spends no tree respec; the attribute respec is free.
+    {
+      const panel = page.getByTestId('build-presets');
+      const cards = panel.locator('article.build');
+      const empties = await cards.evaluateAll((els) => els.map((el, i) => (el.classList.contains('empty') ? i : -1)).filter((i) => i >= 0)).catch(() => []);
+      if (empties.length < 2) {
+        record('a build template saves, applies and restores (skipped: needs two empty build slots)', true, `${empties.length} empty`);
+      } else {
+        const home = cards.nth(empties[0]);
+        await home.locator('input.name').fill('Exercise restore').catch(() => {});
+        await home.locator('button', { hasText: /Save current/ }).first().click().catch(() => {});
+        await home.locator('text=This is your current build.').waitFor({ timeout: 10000 }).catch(() => {});
+
+        const farmButton = page.getByTestId('build-template-farm');
+        const offered = await farmButton.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+        record('an empty build slot offers the measured templates', offered && (await page.getByTestId('build-template-wall').count()) > 0);
+        const cost = await page.getByTestId('build-cost').innerText().catch(() => '');
+        record('the Builds panel says what using a build costs', /free/i.test(cost), cost.slice(0, 80));
+
+        if (offered) {
+          const farmSlot = cards.nth(empties[1]);
+          await farmButton.click();
+          await farmSlot.locator('button', { hasText: /^Use$/ }).waitFor({ timeout: 8000 }).catch(() => {});
+          const listedFarm = await apiGet('/api/v1/skilltree/presets').catch(() => null);
+          const savedFarm = (listedFarm?.Presets ?? []).some((x) => x.Slot === empties[1] + 1 && x.Name === 'Farm');
+          await farmSlot.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          const farmIsCurrent = await farmSlot.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+          const homeStill = await home.locator('text=This is your current build.').count();
+          record(
+            'using a template build changes the attributes through the respec',
+            savedFarm && farmIsCurrent && homeStill === 0,
+            `saved ${savedFarm}, Farm current ${farmIsCurrent}, restore point still current ${homeStill > 0}`,
+          );
+
+          await home.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          const restored = await home.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+          record('the original attributes come back by using the saved build', restored);
+          await farmSlot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
+          await page.waitForTimeout(800);
+        }
+        await home.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
+        await page.waitForTimeout(800);
+        const left = await cards.evaluateAll((els) => els.filter((el) => el.classList.contains('empty')).length).catch(() => 0);
+        record('the template round trip leaves the build slots as it found them', left >= empties.length, `${left} empty`);
+      }
+    }
   }
 
   // A gear slot is a button now; clicking one opens its picker.

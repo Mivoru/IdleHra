@@ -3318,9 +3318,28 @@ export interface BuildPreset {
 export const BUILD_ACTIVITY = { WorldBoss: 1, Dungeon: 2 } as const;
 export type BuildActivityName = 'worldboss' | 'dungeon';
 
+/**
+ * A suggested attribute split (masterplan P1-2): percent of the placed points.
+ * Server-side BuildTemplates.All, where each row's measurement is recorded.
+ */
+export interface BuildTemplate {
+  Key: string;
+  Name: string;
+  Why: string;
+  MightPct: number;
+  FinessePct: number;
+  VigourPct: number;
+  FortunePct: number;
+  /** The regions it was measured for, inclusive. */
+  FromRegion: number;
+  ToRegion: number;
+}
+
 export interface BuildPresetList {
   MaxSlots: number;
   Presets: BuildPreset[];
+  /** Absent on an older server. */
+  Templates?: BuildTemplate[];
 }
 
 export interface BuildPresetTreeResult {

@@ -19,7 +19,9 @@
     BUILD_ACTIVITY,
     type BuildActivityName,
     type BuildPreset,
+    type BuildTemplate,
   } from '../net/rest';
+  import { applyAttributeSplit, attributePool, templateValues } from './buildTemplates';
   import { ATTRIBUTES, respecAttributes, spendAttributePoint } from '../net/commands';
   import { formatNumber } from './format';
 
@@ -40,6 +42,7 @@
   let loaded = $state(false);
   let busy = $state(false);
   let names = $state<Record<number, string>>({});
+  let templates = $state<BuildTemplate[]>([]);
 
   const ACTIVITIES: { key: BuildActivityName; flag: number; label: string }[] = [
     { key: 'worldboss', flag: BUILD_ACTIVITY.WorldBoss, label: 'World boss' },
@@ -51,6 +54,7 @@
       const list = await fetchBuildPresets();
       maxSlots = list.MaxSlots;
       presets = list.Presets;
+      templates = list.Templates ?? [];
       for (const p of list.Presets) if (names[p.Slot] === undefined) names[p.Slot] = p.Name;
     } catch {
       // The panel keeps what it showed; the next action asks again.
@@ -126,32 +130,40 @@
   }
 
   /**
-   * The attributes: return every placed point (free), then place the preset's
-   * numbers. A preset that wants more points than the house has (fewer levels
-   * after a rebirth) is scaled down evenly; anything left stays unspent.
+   * The attributes, through the ordinary respec and spend commands only - see
+   * buildTemplates.ts, where a test holds that no other path is used.
    */
   function applyAttributes(p: BuildPreset): string | null {
-    if (sameAttributes(p)) return null;
-    const placed = ATTRIBUTES.reduce((sum, a) => sum + Math.max(0, (values[a.key] ?? 0) - a.start), 0);
-    const pool = unspent + placed;
-    const wanted = ATTRIBUTES.map((a) => Math.max(0, (p[a.key] ?? 0) - a.start));
-    const total = wanted.reduce((x, y) => x + y, 0);
-    const scale = total > pool && total > 0 ? pool / total : 1;
-    const amounts = wanted.map((w) => Math.floor(w * scale));
-
-    if (placed > 0) {
-      const r = respecAttributes();
-      if (!r.ok) return r.reason;
-    }
-    let left = pool;
-    for (let i = 0; i < ATTRIBUTES.length; i++) {
-      if (amounts[i] <= 0) continue;
-      const r = spendAttributePoint(ATTRIBUTES[i].id, amounts[i], left);
-      if (!r.ok) return r.reason;
-      left -= amounts[i];
-    }
-    return scale < 1 ? `Not enough attribute points for all of it; placed what fits.` : null;
+    return applyAttributeSplit(p, values, unspent, ATTRIBUTES, {
+      respec: respecAttributes,
+      spend: spendAttributePoint,
+    });
   }
+
+  /**
+   * P1-2: a template fills an EMPTY slot with its split of this character's
+   * points (and the current tree, as any save does). It applies nothing; "Use"
+   * on the saved build does that, through the ordinary commands.
+   */
+  async function saveTemplate(slot: number, t: BuildTemplate) {
+    if (busy) return;
+    busy = true;
+    try {
+      const split = templateValues(t, attributePool(values, unspent, ATTRIBUTES), ATTRIBUTES);
+      const saved = await saveBuildPreset(slot, t.Name, split);
+      if (saved) {
+        names[slot] = saved.Name;
+        onnotice(`Saved "${saved.Name}" (${t.MightPct}/${t.FinessePct}/${t.VigourPct}/${t.FortunePct}). Press Use to switch to it.`, 'info');
+      } else onnotice('The build could not be saved.', 'error');
+      await load();
+    } catch {
+      onnotice('The server did not answer. Nothing was saved.', 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
+  const firstEmpty = $derived(slots.find((slot) => !bySlot.get(slot)) ?? 0);
 
   async function apply(p: BuildPreset) {
     if (busy) return;
@@ -183,6 +195,10 @@
       Save your attributes and skill tree as a build and switch between builds for free. Bind a build to the world boss
       or the dungeon and that fight uses its skill tree, while your current tree keeps farming.
     </p>
+    <!-- P1-2: what applying costs, in one line. The attribute respec is free by
+         design ("the cost is the placing, not the paying"), and a saved tree
+         switches back for free since 2026-11-14. -->
+    <p class="dim tiny" data-testid="build-cost">Using a build is free: your attribute points come back and are placed again.</p>
   </header>
 
   {#if !loaded}
@@ -225,6 +241,20 @@
             </div>
           {:else}
             <button disabled={busy} onclick={() => save(slot)}>Save current build here</button>
+            {#if slot === firstEmpty && templates.length > 0}
+              <div class="row templates" role="group" aria-label="Start this slot from a template" data-testid="build-templates">
+                <span class="dim tiny">or start from</span>
+                {#each templates as t (t.Key)}
+                  <button
+                    class="chip"
+                    title={`${t.Why} Might ${t.MightPct}%, Finesse ${t.FinessePct}%, Vigour ${t.VigourPct}%, Fortune ${t.FortunePct}%.`}
+                    data-testid={`build-template-${t.Key}`}
+                    disabled={busy}
+                    onclick={() => saveTemplate(slot, t)}
+                  >{t.Name}</button>
+                {/each}
+              </div>
+            {/if}
           {/if}
         </article>
       {/each}
@@ -312,8 +342,14 @@
     color: var(--warn, #e0b050);
   }
 
-  .bind .chip {
+  .bind .chip,
+  .templates .chip {
     background: transparent;
+  }
+
+  .templates {
+    flex-basis: 100%;
+    align-items: center;
   }
 
   .bind .chip.on {

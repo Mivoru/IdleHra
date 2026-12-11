@@ -30,7 +30,8 @@
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { workersOf, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
-  import { fetchBreedingRoster } from '../lib/net/rest';
+  import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
+  import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground } from '../lib/ui/sprites';
   import { onMount } from 'svelte';
   import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
@@ -242,6 +243,16 @@
   let registry = $state<ContentRegistry | null>(null);
   let contentError = $state('');
   let selectedMonsterId = $state(0);
+  // P1-2: the advisor's template for a first-clear wall. Read only once a
+  // monster's detail is open (so declared after selectedMonsterId: the
+  // query's options run at once, and before it they threw a TDZ error); the templates are fixed server data.
+  const buildList = createQuery(() => ({
+    queryKey: ['build', 'presets', 'templates'],
+    queryFn: fetchBuildPresets,
+    staleTime: 10 * 60_000,
+    enabled: selectedMonsterId !== null && selectedMonsterId !== 0,
+  }));
+  const buildTemplates = $derived(buildList.data?.Templates ?? []);
   // Which region's rules are open (0 = none), and which bosses' Challenges +
   // Ascension line is unfolded. Screen state only: a fold is not a setting.
   let rulesOpen = $state(0);
@@ -953,6 +964,16 @@
                           {firstClearAttackMultiplier(bossRegion)}x damage until it falls once,
                           then it drops to its normal stats for good. {describeBossGearRequirement(bossRegion)}
                         </p>
+                        {#if wallTemplateFor(bossRegion, buildTemplates)}
+                          {@const wall = wallTemplateFor(bossRegion, buildTemplates)!}
+                          <!-- P1-2: the advisor names the measured template for
+                               this wall. Saving and using it are two taps on
+                               Character, through the ordinary respec. -->
+                          <p class="dim tiny" data-testid="first-clear-build">
+                            Suggested build: <strong>{wall.Name}</strong> (Might {wall.MightPct}%, Finesse {wall.FinessePct}%,
+                            Vigour {wall.VigourPct}%). {wall.Why} Character → Builds saves it, and Use applies it for free.
+                          </p>
+                        {/if}
                       {/if}
                       {#if dropPreviewFor !== monster.Id}
                         <p class="dim tiny">Loading drops...</p>
