@@ -38,9 +38,35 @@ namespace FolkIdle.Server.Engine
             /// <summary>The real absence, before the cap took its share.</summary>
             public long AwaySeconds { get; init; }
             public long CapSeconds { get; init; }
-            public List<AgedUp> AgedUp { get; } = new();
-            public int BestTier { get; private set; }
-            public string BestBaseItemId { get; private set; } = string.Empty;
+            // Modul: the offline simulation appends to this list on the login
+            // thread while the client's GET /api/v1/offline/return may already
+            // be reading it on an HTTP thread (the card asks 1.2 s after the
+            // shell opens). Enumerating a List<T> that another thread appends
+            // to throws, so every read and write of the list and of the best
+            // find goes through the entry's own lock.
+            private readonly List<AgedUp> _agedUp = new();
+            private int _bestTier;
+            private string _bestBaseItemId = string.Empty;
+
+            public int BestTier { get { lock (this) return _bestTier; } }
+            public string BestBaseItemId { get { lock (this) return _bestBaseItemId; } }
+
+            internal void NoteAgedUp(AgedUp aged)
+            {
+                lock (this) _agedUp.Add(aged);
+            }
+
+            /// <summary>A copy, taken under the lock, safe to enumerate anywhere.</summary>
+            public IReadOnlyList<AgedUp> AgedUpSnapshot()
+            {
+                lock (this) return _agedUp.ToArray();
+            }
+
+            /// <summary>The best find as one consistent pair.</summary>
+            public (int Tier, string BaseItemId) Best()
+            {
+                lock (this) return (_bestTier, _bestBaseItemId);
+            }
 
             public long LostSeconds => Math.Max(0L, AwaySeconds - CapSeconds);
 
@@ -48,9 +74,9 @@ namespace FolkIdle.Server.Engine
             {
                 lock (this)
                 {
-                    if (tier <= BestTier) return;
-                    BestTier = tier;
-                    BestBaseItemId = baseItemId;
+                    if (tier <= _bestTier) return;
+                    _bestTier = tier;
+                    _bestBaseItemId = baseItemId;
                 }
             }
         }
@@ -115,14 +141,16 @@ namespace FolkIdle.Server.Engine
             Entry? entry = Get(playerId);
             if (entry == null) return new View { Available = false };
 
+            var best = entry.Best();
+            var agedUp = entry.AgedUpSnapshot();
             var view = new View
             {
                 Available = true,
                 AwaySeconds = entry.AwaySeconds,
                 CapSeconds = entry.CapSeconds,
                 LostSeconds = entry.LostSeconds,
-                BestTier = entry.BestTier,
-                BestBaseItemId = entry.BestBaseItemId,
+                BestTier = best.Tier,
+                BestBaseItemId = best.BaseItemId,
             };
 
             var returned = await db.Expeditions.AsNoTracking()
@@ -131,14 +159,14 @@ namespace FolkIdle.Server.Engine
                 .Select(e => new { e.CharacterId, e.Region })
                 .ToListAsync();
 
-            var ids = entry.AgedUp.Select(a => a.CharacterId).Concat(returned.Select(r => r.CharacterId)).Distinct().ToList();
+            var ids = agedUp.Select(a => a.CharacterId).Concat(returned.Select(r => r.CharacterId)).Distinct().ToList();
             var names = ids.Count == 0
                 ? new Dictionary<Guid, string>()
                 : await db.CharacterRecords.AsNoTracking()
                     .Where(c => c.PlayerId == playerId && ids.Contains(c.Id))
                     .ToDictionaryAsync(c => c.Id, c => c.Name);
 
-            foreach (var aged in entry.AgedUp)
+            foreach (var aged in agedUp)
                 view.AgedUp.Add(new NamedEvent { Name = names.GetValueOrDefault(aged.CharacterId, string.Empty), Phase = aged.ToPhase });
             foreach (var trip in returned)
                 view.ExpeditionsReturned.Add(new NamedEvent { Name = names.GetValueOrDefault(trip.CharacterId, string.Empty), Region = trip.Region });

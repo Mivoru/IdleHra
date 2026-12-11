@@ -49,6 +49,35 @@ namespace FolkIdle.Server.Tests
             Assert.Equal("eq_high", entry.BestBaseItemId);
         }
 
+        // The offline simulation appends on the login thread while the card's
+        // GET may already be reading on an HTTP thread. Before the entry took
+        // a lock, enumerating the list during an append could throw
+        // "Collection was modified" and the card's request answered 500.
+        [Fact]
+        public async Task ReadingTheEntryWhileTheSimulationWritesItIsSafe()
+        {
+            var entry = ReturnReport.Begin(983_120_009L, 1_000L, 2_000L, 1_000L, 43_200L);
+            var writer = Task.Run(() =>
+            {
+                for (int i = 0; i < 20_000; i++)
+                {
+                    entry.NoteAgedUp(new ReturnReport.AgedUp(1, Guid.NewGuid(), 0, 1));
+                    ReturnReport.NoteOfflineDrop(983_120_009L, i % 9 + 1, $"eq_{i % 9 + 1}");
+                }
+            });
+            int reads = 0;
+            while (!writer.IsCompleted)
+            {
+                _ = entry.AgedUpSnapshot().Count(a => a.ToPhase == 1);
+                var best = entry.Best();
+                Assert.Equal($"eq_{best.Tier}", best.Tier == 0 ? "eq_0" : best.BaseItemId);
+                reads++;
+            }
+            await writer;
+            Assert.Equal(20_000, entry.AgedUpSnapshot().Count);
+            Assert.True(reads > 0);
+        }
+
         [Fact]
         public async Task FourteenHoursAwayReportsTwoHoursLostAChildGrownAndAnExpeditionBack()
         {

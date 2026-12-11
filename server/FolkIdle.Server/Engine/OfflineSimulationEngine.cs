@@ -185,7 +185,7 @@ namespace FolkIdle.Server.Engine
                 payload.Slot1_AgeTicks += offlineAgeTicks;
                 payload.Slot1_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot1_AgeTicks);
                 if (payload.Slot1_AgePhase != before)
-                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(1, payload.Slot1_CharacterId, before, payload.Slot1_AgePhase));
+                    returnReport.NoteAgedUp(new ReturnReport.AgedUp(1, payload.Slot1_CharacterId, before, payload.Slot1_AgePhase));
             }
             if (agingUnlockedSlots > 1 && payload.Slot2Activity.ActiveActivityId > 0 && payload.Slot2_CharacterId != Guid.Empty)
             {
@@ -193,7 +193,7 @@ namespace FolkIdle.Server.Engine
                 payload.Slot2_AgeTicks += offlineAgeTicks;
                 payload.Slot2_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot2_AgeTicks);
                 if (payload.Slot2_AgePhase != before)
-                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(2, payload.Slot2_CharacterId, before, payload.Slot2_AgePhase));
+                    returnReport.NoteAgedUp(new ReturnReport.AgedUp(2, payload.Slot2_CharacterId, before, payload.Slot2_AgePhase));
             }
             if (agingUnlockedSlots > 2 && payload.Slot3Activity.ActiveActivityId > 0 && payload.Slot3_CharacterId != Guid.Empty)
             {
@@ -201,7 +201,7 @@ namespace FolkIdle.Server.Engine
                 payload.Slot3_AgeTicks += offlineAgeTicks;
                 payload.Slot3_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot3_AgeTicks);
                 if (payload.Slot3_AgePhase != before)
-                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(3, payload.Slot3_CharacterId, before, payload.Slot3_AgePhase));
+                    returnReport.NoteAgedUp(new ReturnReport.AgedUp(3, payload.Slot3_CharacterId, before, payload.Slot3_AgePhase));
             }
 
             payload.OfflineMaterialsLostToFullWarehouse = await GrantVillagePassiveProductionAsync(db, payload.PlayerId, payload.LumberjackLevel, payload.MineLevel, payload.WarehouseLevel, payload.TownHallLevel, earningSeconds, ScholarRate.BonusPermille(in payload));
