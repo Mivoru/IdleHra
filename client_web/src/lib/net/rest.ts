@@ -2019,11 +2019,11 @@ export interface HouseholdView {
 
 // ---- F4: the chronicle as one timeline (FamilyChronicleView on the server) ----
 
-export type FamilyChronicleFilter = 'all' | 'births' | 'departures' | 'household';
+export type FamilyChronicleFilter = 'all' | 'births' | 'departures' | 'household' | 'deeds';
 
 export interface FamilyChronicleRow {
   Id: number;
-  Kind: 'birth' | 'departure' | 'handover' | 'head' | 'heir';
+  Kind: 'birth' | 'departure' | 'handover' | 'head' | 'heir' | 'greatwork' | 'newblood';
   /** The life it happened in; absent on rows written before the chronicle began. */
   Life?: number;
   At: number;
@@ -2042,6 +2042,13 @@ export interface FamilyChronicleRow {
   MotherName?: string;
   NewcomerRaceId?: number;
   NewcomerIsFemale?: boolean;
+  /** F5 deeds: Name and CharacterId are the Head who signed. */
+  WorkRegion?: number;
+  WorkName?: string;
+  WorkStage?: number;
+  WorkStageName?: string;
+  BloodRaceId?: number;
+  BloodBossName?: string;
 }
 
 export interface FamilyChronicleCounts {
@@ -2049,6 +2056,8 @@ export interface FamilyChronicleCounts {
   Departures: number;
   Handovers: number;
   HouseholdChanges: number;
+  /** F5: Great Works stages and new bloods. */
+  Deeds: number;
   Recorded: number;
   Backfilled: number;
 }

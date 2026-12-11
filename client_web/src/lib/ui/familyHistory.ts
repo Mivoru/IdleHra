@@ -42,6 +42,20 @@ export function chronicleLine(row: FamilyChronicleRow): string {
     }
     case 'departure':
       return `${who} left the Hall at the rebirth.`;
+    case 'greatwork': {
+      const ord = ['first', 'second', 'third', 'fourth', 'fifth'][(row.WorkStage ?? 0) - 1] ?? 'next';
+      const work = row.WorkName ?? 'A Great Work';
+      const stage = row.WorkStageName ? `, the ${row.WorkStageName},` : '';
+      return row.Name
+        ? `${work}'s ${ord} stage${stage} was raised in the life of ${row.Name}.`
+        : `${work}'s ${ord} stage${stage} was raised.`;
+    }
+    case 'newblood': {
+      const race = row.BloodRaceId ? raceName(row.BloodRaceId) : 'New';
+      const under = row.Name ? ` in the life of ${row.Name}` : '';
+      const after = row.BloodBossName ? `, after the first ${row.BloodBossName} fell` : '';
+      return `${race} blood came to the valley${under}${after}.`;
+    }
     case 'head':
     case 'heir':
     case 'handover':

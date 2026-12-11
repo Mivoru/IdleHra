@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using FolkIdle.Server.Domain.Progression;
 using FolkIdle.Server.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,6 +46,8 @@ namespace FolkIdle.Server.Engine
             public int Departures { get; set; }
             public int Handovers { get; set; }
             public int HouseholdChanges { get; set; }
+            /// <summary>F5: Great Works stages and new bloods.</summary>
+            public int Deeds { get; set; }
             public int Recorded { get; set; }
             public int Backfilled { get; set; }
         }
@@ -52,7 +55,7 @@ namespace FolkIdle.Server.Engine
         public sealed class Row
         {
             public long Id { get; set; }
-            /// <summary>"birth", "departure", "handover", "head" or "heir".</summary>
+            /// <summary>"birth", "departure", "handover", "head", "heir", "greatwork" or "newblood".</summary>
             public string Kind { get; set; } = string.Empty;
             public int? Life { get; set; }
             public long At { get; set; }
@@ -74,6 +77,16 @@ namespace FolkIdle.Server.Engine
             /// <summary>The parent from the Inn, who has no name: its race.</summary>
             public int? NewcomerRaceId { get; set; }
             public bool? NewcomerIsFemale { get; set; }
+
+            // ---- F5 deeds: CharacterId and Name are the Head who signed ----
+            /// <summary>Great Works: the monument's region (1-5), its name, the stage built (1-5) and its name.</summary>
+            public int? WorkRegion { get; set; }
+            public string? WorkName { get; set; }
+            public int? WorkStage { get; set; }
+            public string? WorkStageName { get; set; }
+            /// <summary>New blood: the race, and the boss whose first kill brought it.</summary>
+            public int? BloodRaceId { get; set; }
+            public string? BloodBossName { get; set; }
         }
 
         /// <summary>The filters the screen offers. Anything else reads as "all".</summary>
@@ -82,10 +95,12 @@ namespace FolkIdle.Server.Engine
             "births" => new[] { (short)ChronicleEventKind.Birth },
             "departures" => new[] { (short)ChronicleEventKind.Retired },
             "household" => new[] { (short)ChronicleEventKind.Handover, (short)ChronicleEventKind.HeadNamed, (short)ChronicleEventKind.HeirNamed },
+            "deeds" => new[] { (short)ChronicleEventKind.GreatWorkStage, (short)ChronicleEventKind.NewBlood },
             _ => new[]
             {
                 (short)ChronicleEventKind.Birth, (short)ChronicleEventKind.Retired, (short)ChronicleEventKind.Handover,
                 (short)ChronicleEventKind.HeadNamed, (short)ChronicleEventKind.HeirNamed,
+                (short)ChronicleEventKind.GreatWorkStage, (short)ChronicleEventKind.NewBlood,
             },
         };
 
@@ -96,6 +111,8 @@ namespace FolkIdle.Server.Engine
             ChronicleEventKind.Handover => "handover",
             ChronicleEventKind.HeadNamed => "head",
             ChronicleEventKind.HeirNamed => "heir",
+            ChronicleEventKind.GreatWorkStage => "greatwork",
+            ChronicleEventKind.NewBlood => "newblood",
             _ => "other",
         };
 
@@ -144,6 +161,16 @@ namespace FolkIdle.Server.Engine
                     .ToListAsync(ct))
                 .GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
 
+            // F5: the boss whose first kill brought each new blood, from the
+            // unlock row itself (it persists across rebirths).
+            short newBlood = (short)ChronicleEventKind.NewBlood;
+            var bloodRaces = rows.Where(r => r.Kind == newBlood && r.Value.HasValue).Select(r => r.Value!.Value).ToList();
+            var bloodBosses = bloodRaces.Count == 0
+                ? new Dictionary<int, int>()
+                : await db.PlayerRaceUnlocks.AsNoTracking()
+                    .Where(u => u.PlayerId == playerId && bloodRaces.Contains(u.RaceId))
+                    .ToDictionaryAsync(u => (int)u.RaceId, u => u.UnlockedByMonsterId, ct);
+
             var page = new Page { Life = FamilyChronicle.LifeOf(player.RebirthCount) };
             foreach (var e in rows)
             {
@@ -170,6 +197,24 @@ namespace FolkIdle.Server.Engine
                     row.NewcomerRaceId = e.NewcomerRaceId;
                     row.NewcomerIsFemale = e.NewcomerIsFemale;
                 }
+                else if (e.Kind == (short)ChronicleEventKind.GreatWorkStage && e.Value is { } packed)
+                {
+                    var (region, stage) = FamilyChronicle.SplitGreatWorkValue(packed);
+                    if (GreatWorksRegistry.IsValidRegion(region) && stage >= 1 && stage <= GreatWorksRegistry.StageCount)
+                    {
+                        row.WorkRegion = region;
+                        row.WorkName = GreatWorksRegistry.MonumentOf(region).Name;
+                        row.WorkStage = stage;
+                        row.WorkStageName = GreatWorksRegistry.StageNames[stage - 1];
+                    }
+                    row.Value = null;
+                }
+                else if (e.Kind == newBlood && e.Value is { } race)
+                {
+                    row.BloodRaceId = race;
+                    row.BloodBossName = bloodBosses.TryGetValue(race, out int boss) && boss > 0 ? ContentRegistry.GetMonsterName(boss) : null;
+                    row.Value = null;
+                }
                 page.Rows.Add(row);
             }
             if (more) page.NextCursor = CursorOf(rows[^1].Life ?? 0, rows[^1].Id);
@@ -186,6 +231,7 @@ namespace FolkIdle.Server.Engine
                 Departures = Of(ChronicleEventKind.Retired),
                 Handovers = Of(ChronicleEventKind.Handover),
                 HouseholdChanges = Of(ChronicleEventKind.HeadNamed, ChronicleEventKind.HeirNamed),
+                Deeds = Of(ChronicleEventKind.GreatWorkStage, ChronicleEventKind.NewBlood),
                 Recorded = byKind.Where(x => !x.IsBackfill).Sum(x => x.Count),
                 Backfilled = byKind.Where(x => x.IsBackfill).Sum(x => x.Count),
             };

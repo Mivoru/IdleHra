@@ -56,3 +56,16 @@ describe('F4 family history wording', () => {
     ]);
   });
 });
+
+describe('F5 deeds wording', () => {
+  it('signs a Great Works stage with the Head of its life', () => {
+    expect(chronicleLine(row({ Kind: 'greatwork', Name: 'Áed', WorkName: 'Willow Hearth', WorkStage: 2, WorkStageName: 'Pillars' })))
+      .toBe("Willow Hearth's second stage, the Pillars, was raised in the life of Áed.");
+  });
+
+  it('names the new blood, the Head and the boss that brought it', () => {
+    expect(chronicleLine(row({ Kind: 'newblood', Name: 'Úna', BloodRaceId: 3, BloodBossName: 'Bone Warden' })))
+      .toBe('Draugr blood came to the valley in the life of Úna, after the first Bone Warden fell.');
+    expect(chronicleLine(row({ Kind: 'newblood', BloodRaceId: 3 }))).toBe('Draugr blood came to the valley.');
+  });
+});

@@ -23,6 +23,7 @@
     { key: 'births', label: 'Births' },
     { key: 'departures', label: 'Departures' },
     { key: 'household', label: 'Heads and heirs' },
+    { key: 'deeds', label: 'Deeds' },
   ];
 
   let filter = $state<FamilyChronicleFilter>('all');
@@ -85,6 +86,7 @@
         <div><dt>Births</dt><dd>{page.Counts.Births}</dd></div>
         <div><dt>Left the Hall</dt><dd>{page.Counts.Departures}</dd></div>
         <div><dt>Heads and heirs named</dt><dd>{page.Counts.HouseholdChanges}</dd></div>
+        <div><dt>Deeds</dt><dd>{page.Counts.Deeds}</dd></div>
         {#if summary.data}
           <div><dt>Generations</dt><dd>{summary.data.DeepestGeneration + 1}</dd></div>
           <div><dt>Newcomers from the Inn</dt><dd>{summary.data.Newcomers}</dd></div>
@@ -248,7 +250,9 @@
   }
 
   li[data-kind='handover'],
-  li[data-kind='head'] {
+  li[data-kind='head'],
+  li[data-kind='greatwork'],
+  li[data-kind='newblood'] {
     border-left-color: var(--brass-lit);
   }
 
