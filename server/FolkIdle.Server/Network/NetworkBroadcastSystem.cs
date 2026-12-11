@@ -2398,6 +2398,13 @@ namespace FolkIdle.Server.Network
             // low-frequency/static metadata that does not need a
             // ~10-times-per-second broadcast. Mirrors every other
             // REST-snapshot handler's exact shape.
+            // Masterplan P1-3: the return card's extra lines - see ReturnReport.
+            if (requestPath == "/api/v1/offline/return" && context.Request.HttpMethod == "GET")
+            {
+                await HandleOfflineReturn(context);
+                return;
+            }
+
             if (requestPath == "/api/v1/player/metadata" && context.Request.HttpMethod == "GET")
             {
                 await HandlePlayerMetadata(context);

@@ -6,6 +6,8 @@
   import { HALT_REASONS } from './slots';
   import { requestScreen } from '../stores/navigation';
   import Modal from './Modal.svelte';
+  import { fetchOfflineReturn, type OfflineReturn } from '../net/rest';
+  import { returnLines } from './returnLines';
 
   function duration(seconds: number): string {
     if (seconds < 60) return `${seconds} seconds`;
@@ -55,6 +57,33 @@
     return { halt, larderBites, deployed, needsFood };
   });
 
+  // Masterplan P1-3: the best find, the household news and the hours past the
+  // limit, from GET /api/v1/offline/return. Asked twice: the away kills are
+  // rolled by the loot worker after the summary packet, so the best piece
+  // usually lands within a second or two of the card. A failed read leaves
+  // the card as it was before P1-3 - these lines are decoration, not a
+  // receipt.
+  let returned = $state<OfflineReturn | null>(null);
+  $effect(() => {
+    if (!summary) {
+      returned = null;
+      return;
+    }
+    let live = true;
+    const read = () =>
+      fetchOfflineReturn()
+        .then((r) => { if (live) returned = r; })
+        .catch(() => {});
+    const first = setTimeout(read, 1200);
+    const second = setTimeout(read, 5000);
+    return () => {
+      live = false;
+      clearTimeout(first);
+      clearTimeout(second);
+    };
+  });
+  const story = $derived(returnLines(returned));
+
   // Task 52: the card said "load food into Auto-Eat" and then only offered
   // Continue, so the fix was a hunt through the Menu. One press now.
   function stockLarder() {
@@ -74,6 +103,19 @@
     <div class="summary">
       <h2>Welcome back</h2>
       <p class="lead">You were away for {duration(summary.elapsedSeconds)}.</p>
+
+      {#if story.lost}
+        <p class="warn-line" data-testid="return-lost">{story.lost}</p>
+      {/if}
+
+      <!-- Outside the earned/idle split: an expedition comes home whether or
+           not anything was deployed. -->
+      {#if story.best || story.household.length > 0}
+        <ul class="story" data-testid="return-story">
+          {#if story.best}<li data-testid="return-best">{story.best}</li>{/if}
+          {#each story.household as line (line)}<li>{line}</li>{/each}
+        </ul>
+      {/if}
 
       {#if summary.earnedNothing}
         <!-- Not a rewards panel. The player earned nothing because no
@@ -131,11 +173,14 @@
                   <!-- The flex row lives INSIDE the cell: a td set to display:
                        flex stops being a table cell, and the whole table
                        shrank away from the card's right edge. Slots count
-                       from 1 here, as everywhere a player reads them. -->
+                       from 1 here, as everywhere a player reads them - and
+                       perCharacter's slot is ALREADY 1-based (stores/game.ts
+                       builds 1, 2, 3). A "+ 1" here (2026-12-01) labelled a
+                       three-character household Slot 2, 3 and 4. -->
                   <td class="who">
                     <span class="who-in">
                       <RaceIcon raceId={worker.raceId} />
-                      <span>Slot {worker.slot + 1}</span>
+                      <span>Slot {worker.slot}</span>
                       <span class="dim">{raceName(worker.raceId)}</span>
                     </span>
                   </td>
@@ -193,6 +238,18 @@
 {/if}
 
 <style>
+  /* Centred like the card's other lines; a bullet hung off on the left. */
+  .story {
+    margin: 0.2rem 0 0.4rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+  }
+
+  .story li + li {
+    margin-top: 0.15rem;
+  }
+
   .rate {
     margin: 0.2rem 0 0.4rem;
   }

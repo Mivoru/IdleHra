@@ -1728,6 +1728,38 @@ export function fetchMetadata(): Promise<PlayerMetadata> {
   return authedGet<PlayerMetadata>('/api/v1/player/metadata');
 }
 
+/** One line of household news on the return card (ReturnReport.NamedEvent). */
+export interface ReturnEvent {
+  Name: string;
+  /** AgedUp only: the phase reached, AGE_PHASES' index. */
+  Phase: number;
+  /** ExpeditionsReturned only: the region, 1-5. */
+  Region: number;
+}
+
+/**
+ * GET /api/v1/offline/return (masterplan P1-3): the return card's extra
+ * lines. Server-side, ReturnReport.View. Not on the state packet: the best
+ * drop is rolled by the loot worker after the summary is built, so the card
+ * asks for it a moment later.
+ */
+export interface OfflineReturn {
+  /** False when the server holds no away window (it restarted, or this is a first login). */
+  Available: boolean;
+  AwaySeconds: number;
+  CapSeconds: number;
+  LostSeconds: number;
+  /** 0 when the away kills dropped no piece. */
+  BestTier: number;
+  BestBaseItemId: string;
+  AgedUp: ReturnEvent[];
+  ExpeditionsReturned: ReturnEvent[];
+}
+
+export function fetchOfflineReturn(): Promise<OfflineReturn> {
+  return authedGet<OfflineReturn>('/api/v1/offline/return');
+}
+
 export interface BreedingCandidate {
   /** Away on an expedition - resting for breeding until it returns. Absent on an older server. */
   IsAway?: boolean;

@@ -146,6 +146,14 @@ namespace FolkIdle.Server.Engine
             // and it is a balance decision rather than a cleanup.
             long elapsedSeconds = Math.Min(effectiveMaxOfflineSeconds, rawDeltaSeconds);
 
+            // Modul: THE RETURN CARD'S FACTS (masterplan P1-3). The real absence
+            // and the cap are kept here, before the cap is applied, because this
+            // is the last place both exist: "N hours past the limit" is the one
+            // thing the card could not say before. Opened before the loot is
+            // enqueued below, so the loot worker always finds the window.
+            ReturnReport.Entry returnReport = ReturnReport.Begin(
+                payload.PlayerId, payload.LastLogoutTimestamp, currentUnixTimestamp, rawDeltaSeconds, effectiveMaxOfflineSeconds);
+
             // Modul: Scholar, the Insight crown, is a RATE on the rewards now
             // (ScholarRate, owner decision 2026-09-30), applied by each
             // projection exactly as the live tick applies it - never to time.
@@ -173,18 +181,27 @@ namespace FolkIdle.Server.Engine
             long offlineAgeTicks = elapsedSeconds * 10L;
             if (payload.ActiveActivityId > 0 && payload.Slot1_CharacterId != Guid.Empty)
             {
+                int before = payload.Slot1_AgePhase;
                 payload.Slot1_AgeTicks += offlineAgeTicks;
                 payload.Slot1_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot1_AgeTicks);
+                if (payload.Slot1_AgePhase != before)
+                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(1, payload.Slot1_CharacterId, before, payload.Slot1_AgePhase));
             }
             if (agingUnlockedSlots > 1 && payload.Slot2Activity.ActiveActivityId > 0 && payload.Slot2_CharacterId != Guid.Empty)
             {
+                int before = payload.Slot2_AgePhase;
                 payload.Slot2_AgeTicks += offlineAgeTicks;
                 payload.Slot2_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot2_AgeTicks);
+                if (payload.Slot2_AgePhase != before)
+                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(2, payload.Slot2_CharacterId, before, payload.Slot2_AgePhase));
             }
             if (agingUnlockedSlots > 2 && payload.Slot3Activity.ActiveActivityId > 0 && payload.Slot3_CharacterId != Guid.Empty)
             {
+                int before = payload.Slot3_AgePhase;
                 payload.Slot3_AgeTicks += offlineAgeTicks;
                 payload.Slot3_AgePhase = AgePhaseCurve.PhaseFor(payload.Slot3_AgeTicks);
+                if (payload.Slot3_AgePhase != before)
+                    returnReport.AgedUp.Add(new ReturnReport.AgedUp(3, payload.Slot3_CharacterId, before, payload.Slot3_AgePhase));
             }
 
             payload.OfflineMaterialsLostToFullWarehouse = await GrantVillagePassiveProductionAsync(db, payload.PlayerId, payload.LumberjackLevel, payload.MineLevel, payload.WarehouseLevel, payload.TownHallLevel, earningSeconds, ScholarRate.BonusPermille(in payload));
