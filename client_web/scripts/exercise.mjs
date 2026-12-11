@@ -5505,15 +5505,28 @@ await go('Character');
         // the fixture unarmed once (2026-10-01), the guided "wear a weapon"
         // overlay came up over the whole shell, and every later step timed
         // out behind it - the run died rather than reporting this one line.
+        // Modul: WHY NOT, when not (2026-12-11). Failed once in a stack run
+        // and then passed twice on the same branch and once on the base, so
+        // the retry's click and what it met are kept for the detail: an
+        // intermittent failure with no reason recorded cannot be told apart
+        // from a defect.
+        let why = '';
         if (!restored) {
           if ((await page.locator('[data-testid="equip-picker"]').count()) === 0) {
             await gearSlot.click().catch(() => {});
             await page.waitForTimeout(400);
           }
-          await ((await same.count()) > 0 ? same : wear).first().click().catch(() => {});
+          const target = ((await same.count()) > 0 ? same : wear).first();
+          const pickerButtons = await page.locator('[data-testid="equip-picker"] button').count();
+          await target.click({ timeout: 8000 }).catch((e) => {
+            why = String(e?.message ?? e).split('\n').find((l) => /intercepts|not visible|not enabled|detached|Timeout/.test(l)) ?? String(e?.message ?? e).split('\n')[0];
+          });
           restored = await waitWorn('filled', '');
+          if (!restored) {
+            why = `${why || 'the retry click landed'}; picker ${pickerButtons} buttons, same piece ${await same.count()}, toasts: ${(await toasts()).join(' | ').slice(0, 80) || 'none'}`;
+          }
         }
-        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}`);
+        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}${why ? ` - ${why}` : ''}`);
       }
     }
   }
