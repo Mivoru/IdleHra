@@ -20,6 +20,18 @@ function record(name, ok, detail) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` - ${detail}` : ''}`);
 }
 
+// Modul: A DECLARED DEPENDENCY, NOT A SILENT ONE (2026-12-11, owner review).
+// A few checks read state another section makes - a sealed chapter, a member
+// on the bench. Run alone on a fresh database that state does not exist, and
+// they used to FAIL, which read as a defect in a working game. Where a cheap,
+// reversible setup exists the check now makes its own state (fish, junk, a
+// fusion, a first hit); where it does not, it says which section it needs and
+// is not counted either way. The producing section asserts that state itself,
+// so a regression there is still caught there.
+function skip(name, needs) {
+  console.log(`skip ${name} - needs ${needs}`);
+}
+
 // Modul: EXERCISE_ONLY=<sections> (TASK_BOARD 120, 2026-10-29). A full run
 // is ~10 minutes; iterating on one feature needs one section. A section is
 // everything between two top-level go() calls, named after its screen in
@@ -1754,12 +1766,33 @@ await go('Auto-Eat');
   record('Auto-Eat is one screen with no Boosts tab left over', tabs.length === 0, tabs.join(',') || 'no tabs');
 }
 {
+  // Setup (2026-12-11): the fish normally come from the gathering section. On
+  // a fresh database run alone the chest holds none, so a few are granted
+  // (dev route) and taken back below - only when the chest truly holds no
+  // fish, so a panel that hides fish the player owns still fails.
+  const fishHeld = async () => {
+    const mats = await apiGet('/api/v1/player/materials').catch(() => null);
+    // content.ts RAW_FISH_BASE_IDS, the ten raw fish.
+    const raw = ['sunlit_perch', 'shimmering_trout', 'moss_bass', 'ancient_eel', 'lava_carp', 'hellfire_salmon', 'frost_cod', 'glacier_halibut', 'void_ray', 'spectral_lanternfish'];
+    return (mats?.Stacks ?? []).filter((m) => raw.includes(m.ItemId)).reduce((n, m) => n + m.Quantity, 0);
+  };
+  let grantedPerch = 0;
+  if ((await fishHeld()) === 0) {
+    const after = await apiPost('/api/v1/dev/materials/grant', { BaseId: 'sunlit_perch', Quantity: 5 });
+    grantedPerch = after?.Quantity ? 5 : 0;
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    await dismissOfflineSummary(3000);
+    await go('Auto-Eat');
+    await page.waitForTimeout(800);
+  }
   const text = await page.evaluate(() => document.body.innerText);
   record(
     'auto-eat can be stocked with the fish you caught',
     !/No food in the chest/i.test(text),
-    /Load all|\+ Add food/.test(text) ? 'food offered' : 'panel shown',
+    `${/Load all|\+ Add food/.test(text) ? 'food offered' : 'panel shown'}${grantedPerch ? ' (5 Sunlit Perch granted for this check)' : ''}`,
   );
+  if (grantedPerch) await apiPost('/api/v1/dev/materials/grant', { BaseId: 'sunlit_perch', Quantity: -grantedPerch });
 }
 // Modul: the larder round-trip (2026-10-31). The slot used to be read from
 // the saved row and written back as an absolute count, so food eaten since
@@ -5680,6 +5713,26 @@ await go('Chest');
   // CLAUDE.md records. What is asserted is that the control exists, is
   // reachable, and quotes a count that AGREES WITH THE API about what it would
   // take; the destructive half is covered by the server's own path.
+  // Setup (2026-12-11): the junk normally comes from the fixture's fights in
+  // the combat section. A fresh database run alone held none, so the bulk-bin
+  // confirmation had nothing to confirm. Nine Normal pieces from the dev stack
+  // route stand in, and are binned again after the panel was read.
+  let devJunkBase = null;
+  {
+    const settingsNow = await apiGet('/api/v1/chest/settings');
+    const invNow = await apiGet('/api/v1/player/inventory');
+    const ceiling = settingsNow?.MaxSweepableQualityTier ?? 1;
+    const junk = (invNow?.Equipment ?? []).filter((e) => e.QualityTier <= ceiling && !e.IsEquipped).length;
+    if (junk === 0) {
+      devJunkBase = (await apiPost('/api/v1/dev/forge/stack', {}))?.BaseItemId ?? null;
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Chest');
+      await page.waitForTimeout(800);
+      console.log(`setup chest: no junk at any sweepable tier; dev stack ${devJunkBase ?? 'refused'}`);
+    }
+  }
   const sweep = page.locator('section.sweep');
   record('the chest offers a bulk clear-out', (await sweep.count()) > 0);
 
@@ -5772,6 +5825,11 @@ await go('Chest');
     const bin = page.getByRole('button', { name: 'Bin them all' });
     let confirmTier = tier;
     if (shown === 0) {
+      // Modul: read at the player's OWN tier. The select still stood at the
+      // widest tier from the check above, where there was junk, so the button
+      // was rightly enabled and this failed on a working screen (2026-12-11).
+      await sweep.locator('select').selectOption(String(tier));
+      await page.waitForTimeout(400);
       record('Bin them all is disabled with nothing to bin', await bin.isDisabled().catch(() => false), `tier ${tier}`);
       if (widened > 0) confirmTier = settings.MaxSweepableQualityTier;
     }
@@ -5795,6 +5853,12 @@ await go('Chest');
     }
     await sweep.locator('select').selectOption(String(tier));
   }
+  if (devJunkBase) {
+    const inv = await apiGet('/api/v1/player/inventory');
+    for (const piece of (inv?.Equipment ?? []).filter((e) => e.BaseItemId === devJunkBase && !e.IsEquipped)) {
+      await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
+    }
+  }
 }
 
 // --- the gold ledger (task 79) ------------------------------------------------
@@ -5802,7 +5866,42 @@ await go('Chest');
 // The stack fusion above spends gold (and the Delve/Deep steps do too). The
 // ledger must have recorded it by category, and Progress must draw the split.
 {
-  const ledger = await apiGet('/api/v1/player/gold-ledger');
+  let ledger = await apiGet('/api/v1/player/gold-ledger');
+  // Setup (2026-12-11): the Fusion spend normally comes from the forge
+  // section. When that section is not part of this run and the database has
+  // none, one dev-stack fusion is made here (nine Normal pieces -> Uncommon,
+  // the same flow the forge section asserts) and its pieces are binned again.
+  // When the forge section DID run in this process, nothing is set up: a
+  // missing Fusion line is then a real failure.
+  const hasFusion = (l) => (l?.Categories ?? []).some((c) => c.Category === 'Fusion');
+  if (!hasFusion(ledger) && !want('forge')) {
+    const stack = await apiPost('/api/v1/dev/forge/stack', {});
+    const base = stack?.BaseItemId;
+    const held = async () =>
+      ((await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? []).filter((i) => i.BaseItemId === base);
+    if (base) {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Forge');
+      await page.waitForTimeout(1200);
+      await page.getByTestId('forge-tab-fusion').click().catch(() => {});
+      await page.waitForTimeout(400);
+      const search = page.getByPlaceholder('Find an item...');
+      if ((await search.count()) > 0) await search.fill('Doom Gorget');
+      const chip = page.locator('[data-testid="fusion-row"]', { hasText: 'Doom Gorget' }).getByTestId('fusion-row-stack').first();
+      if ((await chip.count()) > 0) {
+        await chip.click();
+        await page.getByTestId('fuse-stack-to').selectOption({ label: 'Uncommon' }).catch(() => {});
+        await page.getByTestId('fuse-stack-go').click({ timeout: 10000 }).catch(() => {});
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline && (await held()).length !== 1) await page.waitForTimeout(500);
+      }
+      for (const piece of await held()) await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
+      ledger = await apiGet('/api/v1/player/gold-ledger');
+      console.log(`setup ledger: forge not in this run; one dev-stack fusion made, Fusion now ${hasFusion(ledger)}`);
+    }
+  }
   const categories = (ledger?.Categories ?? []).map((c) => c.Category);
   record(
     'the gold ledger records spending by category',
@@ -6604,11 +6703,29 @@ await go('Progress');
   // Tasks 56/57: Progress is four tabs; the records live under Statistics.
   await page.locator('[data-progress-tab="stats"]').first().click();
   await page.waitForTimeout(1500);
-  const hitLine = await page
+  const readHit = () => page
     .locator('[data-records] div', { hasText: 'Highest hit' })
     .first()
     .innerText()
     .catch(() => '');
+  let hitLine = await readHit();
+  // Setup (2026-12-11): "the fixture has fought by now" holds in a full run
+  // only. Run alone on a fresh database it has never landed a blow, so it
+  // fights region 1's first monster until the line moves (live stream), then
+  // the check reads it as before.
+  if (!/Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine)) {
+    await go('Combat');
+    const fight = page.getByRole('button', { name: 'Fight', exact: true }).first();
+    await fight.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    await fight.click().catch(() => {});
+    await go('Progress');
+    await page.locator('[data-progress-tab="stats"]').first().click().catch(() => {});
+    for (let i = 0; i < 30 && !/Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine); i++) {
+      await page.waitForTimeout(1000);
+      hitLine = await readHit();
+    }
+    console.log(`setup progress: no blow landed yet on this database; fought until "${hitLine.replace(/\s+/g, ' ')}"`);
+  }
   record('the Progress screen shows a real highest hit', /Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine), hitLine.replace(/\s+/g, ' '));
 
   // Task 56: the rates table and the style come from the server's samples.
@@ -6686,12 +6803,20 @@ await go('Progress');
     meters.slice(0, 3).join(', '),
   );
 
-  // The fixture has done chapter I many times over, so its Seal must be real.
-  record(
-    'a finished chapter is sealed',
-    /sealed/i.test(text),
-    (text.match(/(\d+) Seals?/) ?? ['no seals'])[0],
-  );
+  // The fixture has done chapter I many times over in a full run, so its Seal
+  // must be real. Run alone on a fresh database no chapter is finished yet:
+  // the server's own count says so, and the check declares what it needs
+  // instead of failing (skip()). A Seal the server counts but the page does
+  // not show still fails.
+  if ((snapshot?.SealCount ?? 0) > 0) {
+    record(
+      'a finished chapter is sealed',
+      /sealed/i.test(text),
+      (text.match(/(\d+) Seals?/) ?? ['no seals'])[0],
+    );
+  } else {
+    skip('a finished chapter is sealed', 'a finished chapter: the deeds the other sections complete (server SealCount 0)');
+  }
 }
 
 // --- the home screen: what everybody is doing, and the closest goal ----------
@@ -7126,7 +7251,14 @@ await go('Ancestors');
   {
     const members = await hallNow();
     const benchedMembers = members.filter((m) => m.PlayableSlot < 0);
-    record('benched members can be fielded', benchedMembers.length > 0, `${benchedMembers.length} on the bench`);
+    // Modul: the bench is filled by the breeding section's child ("marrying
+    // the village produces a child" asserts that one). Run without it, a
+    // fresh database has nobody on the bench: declared, not failed.
+    if (benchedMembers.length > 0) {
+      record('benched members can be fielded', true, `${benchedMembers.length} on the bench`);
+    } else {
+      skip('benched members can be fielded', 'a member on the bench: the breeding section makes one (0 on the bench)');
+    }
 
     const candidate = benchedMembers.find((m) => m.WouldCarry) ?? benchedMembers[0];
     if (candidate) {
