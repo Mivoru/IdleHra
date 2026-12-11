@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HuntingEstimate } from '../src/lib/net/rest';
-import { bestPick, estimateLine, killTimeText, quietFight, safety } from '../src/lib/ui/huntingEstimate';
+import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../src/lib/ui/huntingEstimate';
 
 const base: HuntingEstimate = {
   MonsterId: 91,
@@ -78,5 +78,23 @@ describe('quietFight', () => {
     expect(quietFight(false, false, true, 'safe')).toBe(false);
     expect(quietFight(false, false, false, 'danger')).toBe(false);
     expect(quietFight(false, false, true, null)).toBe(false);
+  });
+});
+
+describe('riskyFight (visual audit B1)', () => {
+  it('keeps a safe fight in the action colour, larder or not', () => {
+    expect(riskyFight('safe', false)).toBe(false);
+    expect(riskyFight('safe', true)).toBe(false);
+  });
+  it('reds a fight the character would lose', () => {
+    expect(riskyFight('danger', false)).toBe(true);
+    expect(riskyFight('danger', true)).toBe(true);
+  });
+  it('reds a fight that needs food only while the larder is empty', () => {
+    expect(riskyFight('food', false)).toBe(false);
+    expect(riskyFight('food', true)).toBe(true);
+  });
+  it('has no opinion without an estimate', () => {
+    expect(riskyFight(null, true)).toBe(false);
   });
 });

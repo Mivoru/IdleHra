@@ -51,6 +51,22 @@ export function quietFight(
   return larderEmpty && tone !== null && tone !== 'safe';
 }
 
+/**
+ * Whether a monster row's Fight button is drawn in the danger colour.
+ *
+ * Modul: RED MEANS RISK, NOT COMBAT (visual audit B1, 2026-12-11). Every
+ * Fight was drawn in Combat's ember, so the button beside a green "safe" chip
+ * was the danger colour too, and the colour said nothing. Fight is the action
+ * colour now; red is kept for a fight this character would lose - "you would
+ * die", "cannot hurt it" - and for one that needs food while the larder is
+ * empty. Proposal B (quietFight) answered the empty-larder case with a quiet
+ * button; this is the same reading, generalised to the colour.
+ */
+export function riskyFight(tone: SafetyTone | string | null, larderEmpty: boolean): boolean {
+  if (tone === 'danger') return true;
+  return tone === 'food' && larderEmpty;
+}
+
 /** The whole line, for a title attribute and for tests. */
 export function estimateLine(e: HuntingEstimate): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';

@@ -112,16 +112,19 @@
     Modul: OPEN ONCE, THEN FOLDED - ON A DESKTOP TOO (task 138, 2026-11-30).
     A desktop used to start every cue expanded, and the 2026-11-29 audit
     caught it sitting over Home's "Your road" and the quest's Claim button
-    on every visit. A cue now opens by itself only the first time this device
-    shows it (folkidle.coachShown.<id>); after that it is the one-line pill
-    until the player opens it. Tutorial STEPS keep the old rule - they are the
-    fence the first minutes are built on, not a hint.
-  */
-  const SHOWN_PREFIX = 'folkidle.coachShown.';
-  let shownBefore = $state(false);
+    on every visit. Task 138 opened a cue by itself only the first time a
+    device showed it.
 
+    Modul: A HINT IS A PILL ON A DESKTOP TOO (visual audit N1, 2026-12-11).
+    "Only the first time" was still a time: the 2026-12 sweep caught "You have
+    points waiting" open over the Bloodline row of "Your road" at 1366, because
+    a fresh browser is always the first time. A phone has always shown hints
+    as the one-line pill until tapped, and the title line is the hint; a
+    desktop does the same now. Tutorial STEPS keep the old rule - they are the
+    first minutes' instructions, not a hint.
+  */
   const collapsed = $derived(
-    userToggled ?? (viewportWidth < 560 || (cue?.kind !== 'step' && shownBefore)),
+    userToggled ?? (viewportWidth < 560 || cue?.kind !== 'step'),
   );
 
   $effect(() => {
@@ -141,12 +144,6 @@
       lastCueId = cue.id;
       lastScreen = $currentScreen;
       userToggled = null;
-      try {
-        shownBefore = localStorage.getItem(SHOWN_PREFIX + cue.id) === '1';
-        localStorage.setItem(SHOWN_PREFIX + cue.id, '1');
-      } catch {
-        shownBefore = false;
-      }
     }
   });
 
