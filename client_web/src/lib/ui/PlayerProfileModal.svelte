@@ -41,6 +41,7 @@
     type ProfilePet,
   } from '../net/rest';
   import { spriteUrl } from './spriteUrl';
+  import QueryError from './QueryError.svelte';
 
   const titleId = $props.id();
 
@@ -155,7 +156,7 @@
           {#if profile.isPending}
             <Skeleton />
           {:else if profile.isError}
-            <p class="err">Could not load this profile. {profile.error?.message}</p>
+            <QueryError query={profile} what="this profile" />
           {:else if profile.data}
             {@const p = profile.data}
             <div class="facts">
@@ -256,7 +257,7 @@
           {#if guild.isPending}
             <Skeleton />
           {:else if guild.isError}
-            <p class="err">Could not load this guild. {guild.error?.message}</p>
+            <QueryError query={guild} what="this guild" />
           {:else if guild.data}
             {@const g = guild.data}
             <div class="facts">

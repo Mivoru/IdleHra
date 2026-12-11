@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playerMessage } from '../lib/ui/playerError';
   import RankBadge from '../lib/ui/RankBadge.svelte';
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   // One title chip everywhere: TitleChip darkens the server's hex on the light
@@ -123,7 +124,7 @@
         pushLocalNotice(worldBossResultSentence(state.Result) || 'The duel could not be started.', 'error');
       }
     } catch (err) {
-      pushLocalNotice(err instanceof Error ? err.message : 'The duel could not be started.', 'error');
+      pushLocalNotice(playerMessage(err, 'The duel could not be started.'), 'error');
     } finally {
       openingDuel = false;
     }
@@ -157,7 +158,7 @@
         pushLocalNotice(worldBossResultSentence(answer.Result) || 'The strike could not be started.', 'error');
       }
     } catch (err) {
-      pushLocalNotice(err instanceof Error ? err.message : 'The strike could not be started.', 'error');
+      pushLocalNotice(playerMessage(err, 'The strike could not be started.'), 'error');
     } finally {
       openingStrike = false;
     }
@@ -187,7 +188,7 @@
         pushLocalNotice(worldBossResultSentence(answer.Result) || 'Practice is not available right now.', 'error');
       }
     } catch (err) {
-      pushLocalNotice(err instanceof Error ? err.message : 'Practice could not be opened.', 'error');
+      pushLocalNotice(playerMessage(err, 'Practice could not be opened.'), 'error');
     } finally {
       openingPractice = false;
     }
@@ -340,7 +341,7 @@
         if (answer.BrokePlate >= 0) tap('heavy');
       } else pushLocalNotice(answer ? worldBossResultSentence(answer.Result, answer.Damage) || 'The strike was not recorded.' : 'The strike could not be sent.', answer ? worldBossResultTone(answer.Result) : 'error');
     } catch (err) {
-      pushLocalNotice(err instanceof Error ? err.message : 'The strike could not be sent.', 'error');
+      pushLocalNotice(playerMessage(err, 'The strike could not be sent.'), 'error');
     } finally {
       striking = false;
     }

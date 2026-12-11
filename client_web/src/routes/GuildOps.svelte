@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { playerMessage } from '../lib/ui/playerError';
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { RANK_NAMES, RANK_WARDEN } from '../lib/ui/guildRanks';
@@ -137,7 +138,7 @@
         invalidateOwnedItems(client);
       }, 700);
     } catch (e: any) {
-      pushLocalNotice(e.message || 'Failed to contribute gold.', 'info');
+      pushLocalNotice(playerMessage(e, 'Failed to contribute gold.'), 'info');
     }
   }
 
@@ -167,7 +168,7 @@
         await kickGuildMember(id);
         pushLocalNotice('Member kicked.', 'info');
     } catch (err: any) {
-        pushLocalNotice(err.message || 'Failed to kick.', 'error');
+        pushLocalNotice(playerMessage(err, 'Failed to kick.'), 'error');
     } finally {
         busy = false;
         refresh();
@@ -181,7 +182,7 @@
         await promoteGuildMember(id);
         pushLocalNotice('Member promoted.', 'info');
     } catch (err: any) {
-        pushLocalNotice(err.message || 'Failed to promote.', 'error');
+        pushLocalNotice(playerMessage(err, 'Failed to promote.'), 'error');
     } finally {
         busy = false;
         refresh();
@@ -195,7 +196,7 @@
         await transferGuildLeadership(id);
         pushLocalNotice('You handed the guild on. You are an Elder now.', 'info');
     } catch (err: any) {
-        pushLocalNotice(err.message || 'Failed to hand over the guild.', 'error');
+        pushLocalNotice(playerMessage(err, 'Failed to hand over the guild.'), 'error');
     } finally {
         busy = false;
         refresh();
@@ -209,7 +210,7 @@
         await demoteGuildMember(id);
         pushLocalNotice('Member demoted.', 'info');
     } catch (err: any) {
-        pushLocalNotice(err.message || 'Failed to demote.', 'error');
+        pushLocalNotice(playerMessage(err, 'Failed to demote.'), 'error');
     } finally {
         busy = false;
         refresh();
@@ -257,7 +258,7 @@
         pushLocalNotice('You left the guild.', 'info');
       }
     } catch (err: any) {
-      pushLocalNotice(err?.message || 'Could not leave the guild.', 'error');
+      pushLocalNotice(playerMessage(err, 'Could not leave the guild.'), 'error');
     } finally {
       busy = false;
       invalidateGuildMembership(client);
@@ -468,7 +469,7 @@
         pushLocalNotice('Material donated for Weekly Contribution Points!', 'info');
         refreshDepotFull();
     } catch (e: any) {
-        pushLocalNotice(e.message || 'Failed to donate.', 'info');
+        pushLocalNotice(playerMessage(e, 'Failed to donate.'), 'info');
     }
   }
 
@@ -551,7 +552,7 @@
         pushLocalNotice(`Buff activated! (Tier ${tier}, ${path})`, 'info');
         refreshDepotFull();
     } catch (e: any) {
-        pushLocalNotice(e.message || 'Failed to activate buff.', 'info');
+        pushLocalNotice(playerMessage(e, 'Failed to activate buff.'), 'info');
     }
   }
 </script>

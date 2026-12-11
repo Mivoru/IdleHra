@@ -19,6 +19,7 @@
   import Bar from '../lib/ui/Bar.svelte';
   import { affordableUnits as unitsFor, recipeGroup, toolEffect, firstStepLine } from '../lib/ui/craftingCards';
   import { potionInfo } from '../lib/ui/potions';
+  import QueryError from '../lib/ui/QueryError.svelte';
 
   const client = useQueryClient();
   const recipes = createQuery(() => ({ queryKey: queryKeys.recipes, queryFn: fetchRecipes }));
@@ -268,7 +269,7 @@
     {#if recipes.isPending}
       <p class="dim">Loading recipes...</p>
     {:else if recipes.isError}
-      <p class="err">{recipes.error?.message}</p>
+      <QueryError query={recipes} what="the recipes" />
     {:else}
       {#if readyCount === 0}
         <!-- Modul: THE NEXT STEP, FIRST. A new player saw "0 of 30 craftable
