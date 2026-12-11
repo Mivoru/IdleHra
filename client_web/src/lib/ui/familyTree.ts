@@ -137,3 +137,29 @@ export function originLabel(origin: number | undefined): string {
     default: return 'Origin not recorded';
   }
 }
+
+/**
+ * The household role a family member holds (F3), for the tree's marks.
+ *
+ * Modul: ONE FAMILY, ONE HEAD (family design review, 2026-12-12). The Head
+ * and the heir were named on the Household tab and badged in the Hall, but
+ * the tree - the screen where a player looks for "who is who" - drew them as
+ * any other member. Ids compare case-insensitively: the household and the
+ * family graph are two endpoints, each formatting a Guid itself.
+ */
+export function householdRole(
+  characterId: string | undefined,
+  headId: string | undefined,
+  heirId: string | undefined,
+): 'head' | 'heir' | null {
+  if (!characterId) return null;
+  const id = characterId.toLowerCase();
+  if (headId && id === headId.toLowerCase()) return 'head';
+  if (heirId && id === heirId.toLowerCase()) return 'heir';
+  return null;
+}
+
+/** "1 member", "3 members": the counters above the tree said "1 generations". */
+export function countLabel(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

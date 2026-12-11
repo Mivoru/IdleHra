@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutFocus, nodeTitle, parentLine, rowLabel } from '../src/lib/ui/familyTree';
+import { countLabel, householdRole, layoutFocus, nodeTitle, parentLine, rowLabel } from '../src/lib/ui/familyTree';
 import { familyMembersQueryString, type FamilyEdge, type FamilyFocusView, type FamilyNode } from '../src/lib/net/rest';
 
 function member(key: string, name: string): FamilyNode {
@@ -61,5 +61,30 @@ describe('the family tree layout', () => {
     expect(familyMembersQueryString({ q: 'ai', generationFrom: 2, status: 'retired', race: undefined, limit: 50 }))
       .toBe('generationFrom=2&status=retired&q=ai&limit=50');
     expect(familyMembersQueryString({ q: '' })).toBe('');
+  });
+});
+
+describe('householdRole (F3 marks in the tree)', () => {
+  const head = '6f1c2a3b-0000-4000-8000-000000000001';
+  const heir = '6f1c2a3b-0000-4000-8000-000000000002';
+  it('marks the Head and the heir, and nobody else', () => {
+    expect(householdRole(head, head, heir)).toBe('head');
+    expect(householdRole(heir, head, heir)).toBe('heir');
+    expect(householdRole('6f1c2a3b-0000-4000-8000-000000000003', head, heir)).toBeNull();
+  });
+  it('compares ids without regard to case', () => {
+    expect(householdRole(head.toUpperCase(), head, undefined)).toBe('head');
+  });
+  it('marks nothing while the household is unknown or for a node without a character', () => {
+    expect(householdRole(head, undefined, undefined)).toBeNull();
+    expect(householdRole(undefined, head, heir)).toBeNull();
+  });
+});
+
+describe('countLabel', () => {
+  it('says one generation, not one generations', () => {
+    expect(countLabel(1, 'generation', 'generations')).toBe('1 generation');
+    expect(countLabel(3, 'generation', 'generations')).toBe('3 generations');
+    expect(countLabel(0, 'member', 'members')).toBe('0 members');
   });
 });

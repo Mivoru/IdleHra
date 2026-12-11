@@ -7452,6 +7452,24 @@ await go('Ancestors');
   } else {
     record('picking a member in the list stands them in the middle of the tree', false, 'the list offers no other member');
   }
+
+  // F3 in the tree (family review, 2026-12-12): the household's Head carries
+  // its mark in the tree, and "The Head" stands it in the middle.
+  const hh = await apiGet('/api/v1/family/household').catch(() => null);
+  const showHead = page.getByTestId('family-show-head');
+  await showHead.waitFor({ timeout: 8000 }).catch(() => {});
+  if (hh?.HeadId && (await showHead.count()) > 0) {
+    await showHead.click();
+    const headKey = `m:${hh.HeadId}`;
+    await page.waitForFunction((k) => document.querySelector('[data-testid="family-tree"] [aria-current="true"]')?.getAttribute('data-key')?.toLowerCase() === k.toLowerCase(), headKey, { timeout: 8000 }).catch(() => {});
+    const midKey = (await current().getAttribute('data-key').catch(() => '')) ?? '';
+    const marked = await page.locator('[data-testid="family-tree"] [data-testid="family-node"][aria-current="true"] [data-testid="family-role-head"]').count();
+    const heads = await page.locator('[data-testid="family-tree"] [data-testid="family-role-head"]').count();
+    record('the tree marks the Head, and "The Head" stands it in the middle', midKey.toLowerCase() === headKey.toLowerCase() && marked === 1 && heads === 1,
+      `middle ${midKey}, head ${headKey}, head marks ${heads}`);
+  } else {
+    record('the tree marks the Head, and "The Head" stands it in the middle', false, hh ? 'no "The Head" button' : 'no household');
+  }
 }
 
 // --- The Head of the household and the heir (F3, 2026-12-11) ----------------
