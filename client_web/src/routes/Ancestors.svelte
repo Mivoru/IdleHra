@@ -176,6 +176,9 @@
   /** What the badge means, in a sentence, for the sheet. */
   function fateLine(m: HallMember): string {
     if (m.IsMainCharacter) return 'Your first character always carries.';
+    // F3: the Head and the heir are guaranteed a place, like the founder.
+    if (m.IsHead) return 'The Head of the household always carries.';
+    if (m.IsHeir) return 'The heir always carries, and becomes the Head at the rebirth.';
     if (m.IsKept && !m.WouldCarry) {
       return `Marked to keep, but more are marked than there are slots (${claimed} for ${data?.Cap ?? 0}). The stronger marks carry; this one is lost at rebirth unless you buy a slot or unmark somebody.`;
     }
@@ -200,6 +203,8 @@
           <span class="badge {badge.kind}">{badge.text}</span>
           <!-- Children grow up on their own within an hour of birth since
                2026-11-13 (ChildGrowth); "Field to raise" no longer applies. -->
+          {#if m.IsHead}<span class="badge role" data-testid="hall-head">Head</span>{/if}
+          {#if m.IsHeir}<span class="badge role" data-testid="hall-heir">Heir</span>{/if}
           {#if m.AgePhase === 0}<span class="badge raise" data-testid="hall-raise">Growing up</span>{/if}
           {#if m.IsAway}<span class="badge raise">On expedition</span>{/if}
         </span>
@@ -751,6 +756,12 @@
   }
 
   /* A child on the bench: the next thing to do, not a warning. */
+  /* F3: the Head and the heir, in the brass of the Household tab's Head card. */
+  .badge.role {
+    border-color: var(--brass-lit);
+    color: var(--brass-lit);
+  }
+
   .badge.raise {
     border-color: var(--good);
     color: var(--good);

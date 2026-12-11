@@ -15,7 +15,7 @@ namespace FolkIdle.Server.Engine
         Handover = 3,
         /// <summary>F3: a Head of the household was named. Value: HouseholdReason.</summary>
         HeadNamed = 4,
-        /// <summary>F3: an heir was named (CharacterId) or cleared (null). Value: HouseholdReason.</summary>
+        /// <summary>F3: an heir was named or cleared; CharacterId is the heir either way. Value: HouseholdReason.</summary>
         HeirNamed = 5,
     }
 

@@ -860,6 +860,7 @@ export const SCREEN_COVERAGE: readonly ScreenCoverage[] = [
   { screen: 'Breeding', label: 'Bloodline: Breeding', status: 'documented', tab: 'breeding', note: 'Aptitudes, genes, the two pairings and what a child inherits.' },
   { screen: 'Ancestors', label: 'Hall of Ancestors', status: 'documented', tab: 'longgame', note: 'The roster, the cap, fielding, and who survives the cull.' },
   { screen: 'Family', label: 'Family', status: 'no-page-needed', note: 'A read-only view of the births the chronicle recorded. Every card says who it is and how they came; there is no rule here to play around.' },
+  { screen: 'Household', label: 'Household', status: 'no-page-needed', note: 'The Head and the heir. The tab states its own rules: who can take each role, why not, what the next rebirth does, and that neither role gives a bonus.' },
   { screen: 'Rebirth', label: 'Rebirth', status: 'documented', tab: 'longgame', note: 'What each rebirth pays, the road to ten, the Vault and its prices.' },
   { screen: 'Inheritance', label: 'Inheritance', status: 'documented', tab: 'longgame', note: 'The six permanent bonuses diamonds buy, and their cost curve.' },
   { screen: 'Expeditions', label: 'Expeditions', status: 'documented', tab: 'longgame', note: 'Benched grown ancestors go away 4, 8 or 12 hours (2 slots, 3 from Breeding Grounds 8) and bring back a loot chest of your highest region: 4 h Bronze; 8 h Bronze, Silver at 25% plus up to 30% for aptitudes; 12 h Silver, Gold at 15% plus the same. Away means not fielded and not bred.' },

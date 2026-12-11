@@ -8,8 +8,8 @@
 //
 // What IS mirrored is the ORDER inside the carried section, because "cull-rank
 // order" is what tells a player who is next to fall off the end. It follows
-// HallOfAncestorsRules.Compare: main character, then marked, then aptitude
-// total, then epic, then later generation. The server's last tie-break is
+// HallOfAncestorsRules.Compare: main character, then the Head and the heir
+// (F3), then marked, then aptitude total, then epic, then later generation. The server's last tie-break is
 // Guid.CompareTo, which does not order the same way as a string compare of
 // the Guid's text; the string compare here only makes the DISPLAY stable, and
 // cannot move anybody between sections.
@@ -18,6 +18,9 @@ export interface HallRankable {
   CharacterId: string;
   IsMainCharacter: boolean;
   IsKept: boolean;
+  /** F3: the Head of the household and the heir rank right after the main character. */
+  IsHead?: boolean;
+  IsHeir?: boolean;
   IsEpicMutation: boolean;
   GenerationIndex: number;
   WouldCarry: boolean;
@@ -31,8 +34,14 @@ export function aptitudeTotal(m: HallRankable): number {
   return m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
 }
 
+/** The server's Member.IsHousehold. */
+export function isHousehold(m: HallRankable): boolean {
+  return !!m.IsHead || !!m.IsHeir;
+}
+
 export function compareCullRank(a: HallRankable, b: HallRankable): number {
   if (a.IsMainCharacter !== b.IsMainCharacter) return a.IsMainCharacter ? -1 : 1;
+  if (isHousehold(a) !== isHousehold(b)) return isHousehold(a) ? -1 : 1;
   if (a.IsKept !== b.IsKept) return a.IsKept ? -1 : 1;
   const totals = aptitudeTotal(b) - aptitudeTotal(a);
   if (totals !== 0) return totals;
@@ -62,7 +71,7 @@ export function splitHall<T extends HallRankable>(members: readonly T[]): { carr
  * same ranking settles it (HallOfAncestorsRules, "MORE MARKED THAN SLOTS").
  */
 export function claimedCount(members: readonly HallRankable[]): number {
-  return members.filter((m) => m.IsKept || m.IsMainCharacter).length;
+  return members.filter((m) => m.IsKept || m.IsMainCharacter || isHousehold(m)).length;
 }
 
 export type HallBadge =

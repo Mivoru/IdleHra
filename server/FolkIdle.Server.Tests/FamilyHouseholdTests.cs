@@ -198,7 +198,7 @@ namespace FolkIdle.Server.Tests
             var rows = await HouseholdRowsAsync(playerId);
             Assert.Equal(3, rows.Count);
             Assert.Equal((int)HouseholdReason.ClearedBecameHead, rows.Last().Value);
-            Assert.Null(rows.Last().CharacterId);
+            Assert.Equal(ids[2], rows.Last().CharacterId); // the history can name who stepped up
         }
 
         [Fact]
@@ -215,6 +215,7 @@ namespace FolkIdle.Server.Tests
             var rows = await HouseholdRowsAsync(playerId);
             Assert.Equal(2, rows.Count);
             Assert.Equal((int)HouseholdReason.ClearedByPlayer, rows[1].Value);
+            Assert.Equal(ids[1], rows[1].CharacterId);
             Assert.Null((await PlayerAsync(playerId)).HeirCharacterId);
         }
 
@@ -316,7 +317,7 @@ namespace FolkIdle.Server.Tests
             Assert.Null(player.HeirCharacterId);
             var cleared = Assert.Single(await HouseholdRowsAsync(playerId), r => r.Life == 2);
             Assert.Equal((int)HouseholdReason.ClearedNoLongerQualified, cleared.Value);
-            Assert.Null(cleared.CharacterId);
+            Assert.Equal(ids[3], cleared.CharacterId);
         }
 
         [Fact]

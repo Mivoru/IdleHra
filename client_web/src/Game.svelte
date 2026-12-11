@@ -234,6 +234,8 @@
         { key: 'ancestors', label: 'Ancestors' },
         // F2: the family tree, read from the F1 chronicle.
         { key: 'family', label: 'Family' },
+        // F3: the Head of the household and the heir.
+        { key: 'household', label: 'Household' },
         { key: 'inheritance', label: 'Inheritance' },
       ],
     },
@@ -247,7 +249,7 @@
       ],
     },
   };
-  const TAB_ONLY_KEYS = ['ancestors', 'family', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
+  const TAB_ONLY_KEYS = ['ancestors', 'family', 'household', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
 
   // Modul: SCREENS REACHED THROUGH A HEADER CHIP, not a menu entry. The
   // seasonal event's screen exists only while an event runs, and a menu
@@ -369,6 +371,7 @@
     breeding: () => import('./routes/Breeding.svelte'),
     ancestors: () => import('./routes/Ancestors.svelte'),
     family: () => import('./routes/Family.svelte'),
+    household: () => import('./routes/Household.svelte'),
     rebirth: () => import('./routes/Rebirth.svelte'),
     inheritance: () => import('./routes/Inheritance.svelte'),
     expeditions: () => import('./routes/Expeditions.svelte'),

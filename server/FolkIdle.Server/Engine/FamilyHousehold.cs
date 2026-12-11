@@ -123,7 +123,7 @@ namespace FolkIdle.Server.Engine
                 if (player.HeirCharacterId == characterId)
                 {
                     player.HeirCharacterId = null;
-                    FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, null, HouseholdReason.ClearedBecameHead,
+                    FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, characterId, HouseholdReason.ClearedBecameHead,
                         life, await NextPositionAsync(db, playerId, ChronicleEventKind.HeirNamed, life, ct), now);
                 }
                 return null;
@@ -135,9 +135,9 @@ namespace FolkIdle.Server.Engine
             {
                 if (characterId is not { } heir)
                 {
-                    if (player.HeirCharacterId == null) return null; // nothing to clear: no row
+                    if (player.HeirCharacterId is not { } previous) return null; // nothing to clear: no row
                     player.HeirCharacterId = null;
-                    FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, null, HouseholdReason.ClearedByPlayer,
+                    FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, previous, HouseholdReason.ClearedByPlayer,
                         life, await NextPositionAsync(db, playerId, ChronicleEventKind.HeirNamed, life, ct), now);
                     return null;
                 }
@@ -211,7 +211,7 @@ namespace FolkIdle.Server.Engine
                     new object[] { h, playerId }, ct);
                 FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeadNamed, h, HouseholdReason.Handover,
                     newLife, await NextPositionAsync(db, playerId, ChronicleEventKind.HeadNamed, newLife, ct), now);
-                FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, null, HouseholdReason.ClearedBecameHead,
+                FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, h, HouseholdReason.ClearedBecameHead,
                     newLife, await NextPositionAsync(db, playerId, ChronicleEventKind.HeirNamed, newLife, ct), now);
             }
             else
@@ -219,7 +219,7 @@ namespace FolkIdle.Server.Engine
                 await db.Database.ExecuteSqlRawAsync(
                     "UPDATE \"PlayerRecords\" SET \"HeirCharacterId\" = NULL WHERE \"Id\" = {0}",
                     new object[] { playerId }, ct);
-                FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, null, HouseholdReason.ClearedNoLongerQualified,
+                FamilyChronicle.RecordHousehold(db, playerId, ChronicleEventKind.HeirNamed, h, HouseholdReason.ClearedNoLongerQualified,
                     newLife, await NextPositionAsync(db, playerId, ChronicleEventKind.HeirNamed, newLife, ct), now);
             }
             return retiring;

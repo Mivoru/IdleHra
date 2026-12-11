@@ -101,6 +101,7 @@ const SUB_TABS = {
   Breeding: ['Bloodline', 'breeding'],
   Ancestors: ['Bloodline', 'ancestors'],
   Family: ['Bloodline', 'family'],
+  Household: ['Bloodline', 'household'],
   Inheritance: ['Bloodline', 'inheritance'],
   // Task 76 made Friends, Market, Guild and Leaderboards one family. Task 95
   // gave Community (which opens Friends), Market and Guild menu entries of
@@ -7438,6 +7439,61 @@ await go('Ancestors');
     record('picking a member in the list stands them in the middle of the tree', nowKey === otherKey, `${otherKey} -> ${nowKey}`);
   } else {
     record('picking a member in the list stands them in the middle of the tree', false, 'the list offers no other member');
+  }
+}
+
+// --- The Head of the household and the heir (F3, 2026-12-11) ----------------
+// Names an heir and a new Head THROUGH THE TAB, checks the server moved and
+// the history grew, then puts both back as they were (round trip: the
+// chronicle keeps the rows, which is the point of it, but the household ends
+// as it began). A refusal is checked by the API: a child or a locked race may
+// not exist on the fixture, but the Head as heir always does.
+{
+  await go('Household');
+  const root = page.getByTestId('household');
+  await root.waitFor({ timeout: 10000 }).catch(() => {});
+  const before = await apiGet('/api/v1/family/household').catch(() => null);
+  record('the Household tab names the Head', before !== null && (await page.getByTestId('household-head').getByTestId('household-name').count()) > 0,
+    before ? `head ${before.HeadId}${before.HeadIsFounderByDefault ? ' (founder by default)' : ''}, heir ${before.HeirId ?? 'none'}, ${before.Members.length} members` : 'no household');
+
+  const refused = before ? await apiPostStatus('/api/v1/family/heir', { characterId: before.HeadId }) : 0;
+  record('the Head cannot also be the heir', refused === 409, `HTTP ${refused}`);
+
+  const heirPick = before?.Members.find((m) => !m.HeirRefusal && !m.IsHead && !m.IsHeir);
+  const headPick = before?.Members.find((m) => !m.HeadRefusal && !m.IsHead && m.CharacterId !== heirPick?.CharacterId);
+  if (before && heirPick && headPick) {
+    const historyBefore = before.History.length;
+    await page.locator(`[data-testid="household-member"][data-id="${heirPick.CharacterId}"] [data-testid="household-make-heir"]`).click();
+    await page.getByTestId('household-notice').waitFor({ timeout: 8000 }).catch(() => {});
+    const afterHeir = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make heir names the heir on the server', afterHeir?.HeirId === heirPick.CharacterId, `${heirPick.Name}: heir now ${afterHeir?.HeirId}`);
+    const handoverText = (await page.getByTestId('household-handover').innerText().catch(() => '')).trim();
+    record('the tab says the heir takes over at the rebirth', handoverText.includes(`${heirPick.Name} becomes the Head`), `"${handoverText}"`);
+
+    await page.locator(`[data-testid="household-member"][data-id="${headPick.CharacterId}"] [data-testid="household-make-head"]`).click();
+    await page.waitForFunction((n) => document.querySelector('[data-testid="household-head"] [data-testid="household-name"]')?.textContent?.trim() === n, headPick.Name, { timeout: 8000 }).catch(() => {});
+    const afterHead = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make Head moves the Head and keeps the heir', afterHead?.HeadId === headPick.CharacterId && afterHead?.HeirId === heirPick.CharacterId,
+      `head ${afterHead?.HeadId}, heir ${afterHead?.HeirId}`);
+    const historyRows = await page.locator('[data-testid="household-history"] li').count();
+    record('the history records both changes', (afterHead?.History.length ?? 0) >= Math.min(historyBefore + 2, 100) && historyRows === afterHead?.History.length,
+      `${historyBefore} -> ${afterHead?.History.length} rows, ${historyRows} drawn`);
+
+    await go('Ancestors');
+    const heirBadge = page.locator(`[data-character-id="${heirPick.CharacterId}"] [data-testid="hall-heir"]`);
+    await heirBadge.waitFor({ timeout: 8000 }).catch(() => {});
+    const carries = await page.locator(`[data-character-id="${heirPick.CharacterId}"]`).getAttribute('data-would-carry').catch(() => null);
+    record('the Hall marks the heir, and the heir carries', (await heirBadge.count()) > 0 && carries === 'true', `badge ${await heirBadge.count()}, would-carry ${carries}`);
+
+    // Restore: the Head first (so the old heir can be named again if it was
+    // the old Head's pick), then the heir.
+    await apiPost('/api/v1/family/head', { characterId: before.HeadId });
+    await apiPost('/api/v1/family/heir', { characterId: before.HeirId ?? null });
+    const restored = await apiGet('/api/v1/family/household').catch(() => null);
+    record('the household is put back as it was', restored?.HeadId === before.HeadId && (restored?.HeirId ?? null) === (before.HeirId ?? null),
+      `head ${restored?.HeadId}, heir ${restored?.HeirId ?? 'none'}`);
+  } else {
+    record('Make heir names the heir on the server', false, `needs two grown members besides the Head; household ${before ? before.Members.length : 'unread'}`);
   }
 }
 

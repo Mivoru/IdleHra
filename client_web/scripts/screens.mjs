@@ -68,6 +68,7 @@ export const SCREENS = [
   'Market · cosmetics',
   'Bloodline · Ancestors',
   'Bloodline · Family',
+  'Bloodline · Household',
   'Bloodline · Inheritance',
   // Before the More sheet: that one is measured OPEN and left open, so it
   // must stay the last destination.
@@ -113,6 +114,7 @@ function subTab(screen, key) {
 export const OVERLAYS = {
   'Bloodline · Ancestors': subTab('Bloodline', 'ancestors'),
   'Bloodline · Family': subTab('Bloodline', 'family'),
+  'Bloodline · Household': subTab('Bloodline', 'household'),
   'Bloodline · Inheritance': subTab('Bloodline', 'inheritance'),
   'Leaderboards': subTab('Community', 'leaderboards'),
   // Task 95: the phone's More sheet, measured OPEN - its tiles, the tab bar

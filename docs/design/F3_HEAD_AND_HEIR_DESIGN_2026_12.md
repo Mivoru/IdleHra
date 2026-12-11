@@ -52,7 +52,7 @@ Chronicle (F1 table, no schema change), two new kinds:
 | Kind | `CharacterId` | `Value` | Key |
 |---|---|---|---|
 | `HeadNamed = 4` | the new Head | 1 named by the player, 2 by the handover | `head:{life}:{n}` |
-| `HeirNamed = 5` | the heir, or null when cleared | 1 named, 3 cleared: no longer qualified, 4 cleared: became Head, 5 cleared by the player | `heir:{life}:{n}` |
+| `HeirNamed = 5` | the heir, named or cleared (so the history can say who) | 1 named, 3 cleared: no longer qualified, 4 cleared: became Head, 5 cleared by the player | `heir:{life}:{n}` |
 
 `n` counts that kind's rows in the life, read under the player row lock, so
 it is the fact's position, not an attempt's; a lost race fails on the
