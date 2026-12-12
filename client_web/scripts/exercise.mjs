@@ -2904,6 +2904,82 @@ await go('Chest');
   record('the chest marks at most one upgrade per slot and character, never a worn piece',
     marks.count <= 33 && marks.onWorn === 0, `${marks.count} marked, ${marks.onWorn} on worn rows`);
 }
+
+// Modul: THE UPGRADE CHIP IS A LABEL, NOT A CONTROL (2026-12-12). It was a
+// Hint trigger: a 56x16 px button on a phone, under the touch floor, and a
+// bigger hit area overflowed the virtual list's clipped row slot. It is plain
+// text now, with its explanation in the item's detail. The fully dressed
+// fixture shows no chip, so the step makes one: it takes the main character's
+// first worn piece off (a loose piece now beats an empty slot), checks the
+// chip at phone width, then wears the same piece again - round trip.
+{
+  const wornBefore = (await apiGet('/api/v1/player/worn').catch(() => null))?.Pieces ?? [];
+  const piece = wornBefore.find((p) => p.SlotIndex === 0) ?? wornBefore[0];
+  if (!piece) {
+    record('the Upgrade chip is plain text that fits its row', false, 'the main character wears nothing to take off');
+  } else {
+    const viewport = page.viewportSize();
+    await page.evaluate((slot) => globalThis.__folkidleUnequip?.(slot), piece.SlotIndex);
+    let off = false;
+    for (let i = 0; i < 20 && !off; i++) {
+      await page.waitForTimeout(500);
+      off = !((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).some((p) => p.InstanceId === piece.InstanceId);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The list is windowed: scroll it until a marked row is rendered.
+    let chip = null;
+    for (let i = 0; i < 40 && !chip; i++) {
+      await page.waitForTimeout(400);
+      chip = await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="chest-notable"]');
+        if (!c) {
+          const list = document.querySelector('ul.viewport') ?? document.scrollingElement;
+          list?.scrollBy(0, 600);
+          window.scrollBy(0, 600);
+          return null;
+        }
+        c.scrollIntoView({ block: 'center' });
+        const row = c.closest('.row')?.getBoundingClientRect();
+        const box = c.getBoundingClientRect();
+        return {
+          interactive: !!c.closest('button, a, [tabindex], [role="button"], [onclick]'),
+          tabIndex: c.tabIndex,
+          inRow: !!row && box.top >= row.top - 0.5 && box.bottom <= row.bottom + 0.5 && box.right <= row.right + 0.5,
+          size: `${Math.round(box.width)}x${Math.round(box.height)}`,
+          rowId: c.closest('.row')?.getAttribute('data-equipment-id') ?? null,
+        };
+      });
+    }
+    record('the Upgrade chip is plain text that fits its row (390 px)',
+      !!chip && !chip.interactive && chip.tabIndex < 0 && chip.inRow,
+      chip ? `${chip.size}, interactive=${chip.interactive}, tabIndex=${chip.tabIndex}, inside its row=${chip.inRow}`
+        : `no chip after taking off instance ${piece.InstanceId} (off=${off})`);
+
+    // Its explanation moved to the detail: Inspect from the row's menu, at
+    // the width every other Inspect step in this script uses.
+    if (viewport) await page.setViewportSize(viewport);
+    if (chip?.rowId) {
+      const row = page.locator(`.row[data-equipment-id="${chip.rowId}"]`);
+      await row.getByRole('button', { name: 'More', exact: true }).click().catch(() => {});
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click().catch(() => {});
+      const why = page.locator(`[data-inspected-id="${chip.rowId}"] [data-testid="chest-notable-why"]`);
+      await why.waitFor({ timeout: 5000 }).catch(() => {});
+      const text = ((await why.textContent().catch(() => '')) ?? '').trim();
+      record('the item detail says which character and slot the Upgrade is for', /slot \d/.test(text), text || 'no explanation in the detail');
+      await page.getByRole('button', { name: 'Close', exact: true }).first().click().catch(() => {});
+    }
+
+    await page.evaluate((id) => globalThis.__folkidleEquip?.(id), piece.InstanceId);
+    let restored = false;
+    for (let i = 0; i < 20 && !restored; i++) {
+      await page.waitForTimeout(500);
+      restored = ((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).some(
+        (p) => p.InstanceId === piece.InstanceId && p.SlotIndex === piece.SlotIndex);
+    }
+    record('the fixture wears its own piece again after the Upgrade chip check', restored, `instance ${piece.InstanceId}, slot ${piece.SlotIndex}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
 // --- loot chests (CHESTS_DUNGEONS_DIAMONDS.md section 1, 2026-10-30) ---------
 // Modul: ROUND-TRIPS BY CONSTRUCTION. The dev route grants the chest this
 // step opens, so the fixture ends with the shelf it started with; what came
