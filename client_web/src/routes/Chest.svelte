@@ -732,9 +732,15 @@
       {#snippet chips()}
         {#if item.IsEquipped}<span class="chip worn">Worn</span>{/if}
         {#if notable.has(item.Id)}
-          <Hint text={notableTitle(notable.get(item.Id) ?? [])}
-            ><span class="chip notable" data-testid="chest-notable">Upgrade</span></Hint
-          >
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-12). As a Hint trigger
+               this was a 56x16 px button on a phone - under the 44 px touch
+               floor - and growing its hit area overflowed the virtual list's
+               fixed row slot, which clips, so the real target was ~31 px
+               whatever the check measured. The chip is a label; which
+               character and slot it is for is said in the item's detail
+               (Inspect), where there is room. No button, no tabindex, no
+               role: nothing here to press. -->
+          <span class="chip notable" data-testid="chest-notable">Upgrade</span>
         {/if}
         {#if item.IsAffixLocked}
           <!-- Modul: a Hint, because what a lock protects against was
@@ -795,6 +801,10 @@
       </div>
       <button class="tiny-btn close" aria-label="Close" title="Close" onclick={() => (inspectedId = null)}>×</button>
     </div>
+
+    {#if notable.has(item.Id)}
+      <p class="tiny notable-why" data-testid="chest-notable-why">{notableTitle(notable.get(item.Id) ?? [])}</p>
+    {/if}
 
     <Affixes affixes={item.Affixes} baseItemId={item.BaseItemId} qualityTier={item.QualityTier} />
 
@@ -1351,6 +1361,13 @@
   .chip.notable {
     color: var(--action-primary);
     font-weight: 700;
+  }
+
+  /* The chip's explanation, in the detail where there is room for it. */
+  .notable-why {
+    margin: 0;
+    color: var(--action-primary);
+    font-weight: 600;
   }
 
   .more svg {
