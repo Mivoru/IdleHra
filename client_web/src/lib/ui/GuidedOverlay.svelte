@@ -28,6 +28,8 @@
   let rect = $state<{ top: number; left: number; width: number; height: number } | null>(null);
   let caption = $state('');
   let modalUp = $state(false);
+  /** The lit control sits inside a picker sheet: the layers go above it. */
+  let inSheet = $state(false);
   let missingSince = $state(0);
   let now = $state(Date.now());
   let lastScrolledTo = '';
@@ -38,7 +40,16 @@
 
   function measure(): void {
     now = Date.now();
-    modalUp = document.querySelector('.backdrop') !== null;
+    // Modul: A SHEET THAT HOLDS THE STEP IS NOT A MODAL IN ITS WAY (night
+    // review, 2026-12-12). Below 40rem the weapon picker is a DetailSheet, and
+    // its backdrop read as "a modal is up": the overlay let go the moment the
+    // player opened the picker, and "Wear your claymore." was never shown on a
+    // phone - only on a desktop, where the picker is inline. A backdrop still
+    // turns the overlay off, except the one behind the sheet that holds the
+    // lit control; any second one (a death card over the sheet) still does.
+    const backdrops = document.querySelectorAll('.backdrop').length;
+    modalUp = backdrops > 0;
+    inSheet = false;
     if (!stage || !onScreen) {
       rect = null;
       missingSince = 0;
@@ -54,6 +65,8 @@
         el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
         return; // measure again on the next pass, once the scroll has landed
       }
+      inSheet = el.closest('[aria-modal="true"]') !== null;
+      modalUp = backdrops > (inSheet ? 1 : 0);
       rect = { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 };
       caption = stage.captions[i];
       missingSince = 0;
@@ -108,13 +121,14 @@
   </div>
 {:else if mode === 'lit' && rect}
   <!-- Four panels around the control; the control itself stays uncovered. -->
-  <div class="cover" data-guided="lit" role="presentation" style="top:0;left:0;right:0;height:{Math.max(0, rect.top)}px" onclick={swallow}></div>
-  <div class="cover" role="presentation" style="top:{rect.top + rect.height}px;left:0;right:0;bottom:0" onclick={swallow}></div>
-  <div class="cover" role="presentation" style="top:{rect.top}px;left:0;width:{Math.max(0, rect.left)}px;height:{rect.height}px" onclick={swallow}></div>
-  <div class="cover" role="presentation" style="top:{rect.top}px;left:{rect.left + rect.width}px;right:0;height:{rect.height}px" onclick={swallow}></div>
-  <div class="ring" style="top:{rect.top}px;left:{rect.left}px;width:{rect.width}px;height:{rect.height}px"></div>
+  <div class="cover" class:above-sheet={inSheet} data-guided="lit" role="presentation" style="top:0;left:0;right:0;height:{Math.max(0, rect.top)}px" onclick={swallow}></div>
+  <div class="cover" class:above-sheet={inSheet} role="presentation" style="top:{rect.top + rect.height}px;left:0;right:0;bottom:0" onclick={swallow}></div>
+  <div class="cover" class:above-sheet={inSheet} role="presentation" style="top:{rect.top}px;left:0;width:{Math.max(0, rect.left)}px;height:{rect.height}px" onclick={swallow}></div>
+  <div class="cover" class:above-sheet={inSheet} role="presentation" style="top:{rect.top}px;left:{rect.left + rect.width}px;right:0;height:{rect.height}px" onclick={swallow}></div>
+  <div class="ring" class:above-sheet={inSheet} style="top:{rect.top}px;left:{rect.left}px;width:{rect.width}px;height:{rect.height}px"></div>
   <div
     class="bubble"
+    class:above-sheet={inSheet}
     role="dialog"
     aria-label="Tutorial"
     style={bubbleBelow
@@ -149,6 +163,20 @@
     border-radius: 10px;
     box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px var(--accent);
     animation: guidepulse 1.4s ease-in-out infinite;
+  }
+
+  /* Over a picker sheet (LAYER_Z.pickerSheet is 1401 in net/backButton.ts):
+     the four panels cover the sheet too, leaving only the lit control. */
+  .cover.above-sheet {
+    z-index: 1402;
+  }
+
+  .ring.above-sheet {
+    z-index: 1403;
+  }
+
+  .bubble.above-sheet {
+    z-index: 1404;
   }
 
   @keyframes guidepulse {
