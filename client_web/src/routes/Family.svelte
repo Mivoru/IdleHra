@@ -15,6 +15,7 @@
     fetchFamilyFocus,
     fetchFamilyMembers,
     fetchFamilySummary,
+    fetchHousehold,
     fetchTraits,
     familyMembersQueryString,
     queryKeys,
@@ -23,7 +24,7 @@
     type FamilyNode,
     type FamilyStatus,
   } from '../lib/net/rest';
-  import { layoutFocus, nodeTitle, originLabel, parentLine, STATUS_LABEL } from '../lib/ui/familyTree';
+  import { countLabel, householdRole, layoutFocus, nodeTitle, originLabel, parentLine, STATUS_LABEL } from '../lib/ui/familyTree';
   import { raceName } from '../lib/ui/races';
   import { traitsOf } from '../lib/ui/traits';
   import { APTITUDE_LABELS } from '../lib/ui/aptitudes';
@@ -46,6 +47,11 @@
   const summary = createQuery(() => ({ queryKey: queryKeys.familySummary, queryFn: fetchFamilySummary, staleTime: 0 }));
   const traitCatalogue = createQuery(() => ({ queryKey: queryKeys.traits, queryFn: fetchTraits, staleTime: Infinity }));
 
+  // F3 in the tree: the household names the Head and the heir; the tree
+  // marks them and offers to stand either in the middle. The default middle
+  // stays the newest member of the roster (owner decision 3, F2).
+  const household = createQuery(() => ({ queryKey: queryKeys.household, queryFn: fetchHousehold, staleTime: 0 }));
+  const roleOf = (node: FamilyNode) => householdRole(node.CharacterId, household.data?.HeadId, household.data?.HeirId);
   const focusId = $derived(chosen ?? summary.data?.DefaultFocus ?? null);
   const focus = createQuery(() => ({
     queryKey: queryKeys.familyFocus(focusId ?? '', UP, DOWN),
@@ -145,6 +151,8 @@
         {nodeTitle(node)}
         {#if layout?.collapsed.has(node.Key)}<span class="mark both" title="Reached through both parents">both sides</span>{/if}
         {#if node.IsInbred}<span class="mark inbred" title="Born to two of the family who were close kin">kin-born</span>{/if}
+        {#if roleOf(node) === 'head'}<span class="mark head" data-testid="family-role-head" title="The Head of the household">Head</span>{/if}
+        {#if roleOf(node) === 'heir'}<span class="mark heir" data-testid="family-role-heir" title="The heir: the Head at your next rebirth">Heir</span>{/if}
       </span>
       <span class="sub">
         {#if node.Kind === 'member'}
@@ -173,8 +181,14 @@
       </div>
       {#if summary.data}
         <div class="counters" data-testid="family-summary">
-          <span class="tally">{summary.data.Members} members</span>
-          <span class="tally">{summary.data.DeepestGeneration + 1} generations</span>
+          <span class="tally">{countLabel(summary.data.Members, 'member', 'members')}</span>
+          <span class="tally">{countLabel(summary.data.DeepestGeneration + 1, 'generation', 'generations')}</span>
+          {#if household.data?.HeadId}
+            <button type="button" class="jump" data-testid="family-show-head" onclick={() => { chosen = household.data!.HeadId; unfolded = new Set(); view = 'tree'; }}>The Head</button>
+          {/if}
+          {#if household.data?.HeirId}
+            <button type="button" class="jump" data-testid="family-show-heir" onclick={() => { chosen = household.data!.HeirId!; unfolded = new Set(); view = 'tree'; }}>The heir</button>
+          {/if}
         </div>
       {/if}
     </header>
@@ -200,7 +214,7 @@
           <div class="who">
             {#if focusNode.RaceId}<RaceIcon raceId={focusNode.RaceId} size="md" />{/if}
             <div>
-              <strong>{nodeTitle(focusNode)}</strong>
+              <strong>{nodeTitle(focusNode)}{#if roleOf(focusNode) === 'head'}<span class="mark head">Head</span>{:else if roleOf(focusNode) === 'heir'}<span class="mark heir">Heir</span>{/if}</strong>
               <span class="dim small">
                 {focusNode.RaceId ? raceName(focusNode.RaceId) : ''}{focusNode.IsFemale === undefined ? '' : focusNode.IsFemale ? ' · female' : ' · male'}
                 · Gen {focusNode.Generation ?? 0} · {STATUS_LABEL[focusNode.Status ?? 'remembered']}
@@ -385,6 +399,13 @@
     font-size: 0.85rem;
   }
 
+  /* The Head / the heir: real buttons, at the 44px touch floor. */
+  .jump {
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.85rem;
+  }
+
   .seg {
     display: flex;
     gap: 0.3rem;
@@ -528,6 +549,16 @@
 
   .mark.inbred {
     color: var(--warn);
+  }
+
+  .mark.head {
+    color: var(--gold, #e8b84a);
+    font-weight: 700;
+  }
+
+  .mark.heir {
+    color: var(--accent);
+    font-weight: 700;
   }
 
   .more {
