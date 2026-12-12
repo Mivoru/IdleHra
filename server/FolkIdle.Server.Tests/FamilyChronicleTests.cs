@@ -357,6 +357,52 @@ namespace FolkIdle.Server.Tests
             Assert.True(birth.IsBackfill);
         }
 
+        // Modul: THE BACK-FILL IS SAFE TO RUN AGAIN (RC13 rollback plan,
+        // 2026-12-13). After a rollback to a build without the chronicle,
+        // characters born in that window have no birth row, and the release
+        // doc says to re-run BackfillSql by hand. That is only safe if a second
+        // run adds exactly the missing rows and leaves every existing row -
+        // recorded or back-filled - as it was.
+        [Fact]
+        public async Task TheBackfill_RunAgain_AddsOnlyTheMissingBirths_AndChangesNoRow()
+        {
+            const long playerId = 972_100_021L;
+            var first = Guid.NewGuid();
+            var second = Guid.NewGuid();
+            var bornInTheWindow = Guid.NewGuid();
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = first, AuthenticatorToken = Guid.NewGuid() });
+                db.CharacterRecords.Add(new CharacterRecord { Id = first, PlayerId = playerId, Name = "First", BornAtEpoch = 1_765_000_000L });
+                db.CharacterRecords.Add(new CharacterRecord { Id = second, PlayerId = playerId, Name = "Second", BornAtEpoch = 1_765_000_100L });
+                await db.SaveChangesAsync();
+                await db.Database.ExecuteSqlRawAsync(FamilyChronicle.BackfillSql);
+            }
+            var before = await ChronicleAsync(playerId);
+            Assert.Equal(2, before.Count);
+
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.CharacterRecords.Add(new CharacterRecord { Id = bornInTheWindow, PlayerId = playerId, Name = "Window", BornAtEpoch = 1_765_000_200L });
+                await db.SaveChangesAsync();
+                await db.Database.ExecuteSqlRawAsync(FamilyChronicle.BackfillSql);
+                await db.Database.ExecuteSqlRawAsync(FamilyChronicle.BackfillSql);
+            }
+
+            var after = await ChronicleAsync(playerId);
+            Assert.Equal(3, after.Count);
+            foreach (var row in before)
+            {
+                var same = Assert.Single(after, e => e.Id == row.Id);
+                Assert.Equal(row.CharacterId, same.CharacterId);
+                Assert.Equal(row.RecordedAtUtc, same.RecordedAtUtc);
+                Assert.Equal(row.OccurredAtEpoch, same.OccurredAtEpoch);
+            }
+            var added = Assert.Single(after, e => e.CharacterId == bornInTheWindow);
+            Assert.True(added.IsBackfill);
+            Assert.Equal(1_765_000_200L, added.OccurredAtEpoch);
+        }
+
         // Tests 12 and 13: the chronicle goes with the account, and a copy
         // that reappears after the erasure (a restored backup, a late write)
         // is removed by the journal sweep, which uses the same plan.
