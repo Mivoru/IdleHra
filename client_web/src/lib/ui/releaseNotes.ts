@@ -35,6 +35,54 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.149.0',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Your family',
+        items: [
+          'Bloodline has three new tabs. Family draws your family tree, parents and children, across every life.',
+          'Household lets you name the Head of your household and an heir from your living adults. The tree marks both.',
+          'History tells your family\'s story as one timeline: births, departures, new Heads and heirs, the Great Works stages you built and the new bloods that joined the family.',
+        ],
+      },
+      {
+        title: 'A faster start',
+        items: [
+          'A new account starts in its first fight, with forty fish in the larder, instead of on an empty screen.',
+          'The tutorial says "Keep fighting" once the first kill pays, and ends at level 2. On a phone it now points at Wear inside the item picker.',
+          'A guest can keep their game by adding an email in Settings, without starting over.',
+        ],
+      },
+      {
+        title: 'Coming back',
+        items: [
+          'The Welcome back card now also says what happened while you were away: the best find, who came of age, which expedition came home, and time past the away limit that earned nothing.',
+          'The chest marks the best upgrade for each character and slot with an Upgrade label. Inspect the item to see who it is for.',
+          'Attribute presets offer three measured builds to start from. Applying one follows the usual respec rules.',
+        ],
+      },
+      {
+        title: 'Combat',
+        items: [
+          'Your character now stands in the fight scene, lunges at each swing and flinches when hit.',
+          'Fight is drawn in the action colour, and in red when the fight is risky.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'The XP bar no longer slides backwards for a moment at a level-up.',
+          'Axes, pickaxes and rods are compared by their tool tier, so a better tool is no longer ranked below a rarer but weaker one.',
+          'The header fits a 320 px phone and stays on one row on a laptop with a full purse.',
+          'Empty chat, market and guild lists now say why they are empty.',
+          'Error messages no longer show technical request details.',
+          'Deleting your account now removes all of its game data.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.148.0',
     date: '2026-12-10',
     sections: [
