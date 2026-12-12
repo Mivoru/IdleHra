@@ -1846,7 +1846,7 @@ await go('Auto-Eat');
     record('a larder slot gives food back to the chest and takes it again', mid < before && after > mid && after <= before,
       `${before} -> ${mid} -> ${after}`);
   } else {
-    record('a larder slot gives food back to the chest and takes it again (skipped: no stocked slot)', true);
+    skip('a larder slot gives food back to the chest and takes it again', 'no stocked slot');
   }
 }
 
@@ -1941,7 +1941,7 @@ if (want('potions')) {
     const off = !(await auto.isChecked().catch(() => true));
     record('auto-drink switches on and off', on && off, `on ${on}, off ${off}`);
   } else {
-    record('auto-drink switches on and off (skipped: the shelf is empty after drinking)', true);
+    skip('auto-drink switches on and off', 'the shelf is empty after drinking');
   }
 
   // Round trip: anything left on the shelf goes back, and the granted herbs
@@ -2006,7 +2006,7 @@ if (want('dungeon')) {
     // The road row is gated on bosses really beaten; the dev unlock above only
     // opens the Dungeon screen, so on the fixture the row may be absent.
     if (dungeonRow) record('Your road names the nearest next Dungeon stage', /stage \d+/.test(dungeonRow.Hint), dungeonRow.Hint);
-    else record('Your road dungeon hint (skipped: the fixture has not beaten the region 2 boss)', true);
+    else skip('Your road dungeon hint', 'the fixture has not beaten the region 2 boss');
   }
   record('each gate shows its own loaded ticket picture', ticketArt.length === 3
     && new Set(ticketArt).size === 3 && ticketArt.every((t) => t.endsWith(':ok')), ticketArt.join(' ') || 'none');
@@ -2117,7 +2117,7 @@ if (want('dungeon')) {
       record('a sweep pays a beaten stage for a ticket', /Victory/.test(sweptText) && /gold/.test(sweptText) && goldLeft === 2, `${goldLeft} left | ${sweptText.slice(0, 100)}`);
       await page.getByRole('button', { name: 'Back to the gates' }).click().catch(() => {});
     } else {
-      record('a sweep pays a beaten stage for a ticket (skipped: the Gold run was lost)', true);
+      skip('a sweep pays a beaten stage for a ticket', 'the Gold run was lost');
     }
 
     // The Equipment gate pays a piece and a chest; bin and open them after.
@@ -2138,7 +2138,7 @@ if (want('dungeon')) {
     if (/Victory/.test(eqText)) {
       record('a won Equipment stage pays a piece and a loot chest', /loot chest/.test(eqText) && /(Rare|Epic|Legendary|Mythic|Relic|Ultra)/i.test(eqText), eqText.slice(0, 160));
     } else {
-      record('a won Equipment stage pays a piece and a loot chest (skipped: the fixture lost stage 1)', true);
+      skip('a won Equipment stage pays a piece and a loot chest', 'the fixture lost stage 1');
     }
     const chests = await apiGet('/api/v1/chests').catch(() => null);
     const bronze = chests?.Chests?.find((c) => c.Tier === 1);
@@ -2149,7 +2149,7 @@ if (want('dungeon')) {
       await apiPost('/api/v1/dev/dungeon/tickets', { Kind: kind, Tickets: before[key] ?? 4 });
     }
   } else {
-    record('a run plays back and ends in a verdict (skipped: dungeon locked for this account)', true);
+    skip('a run plays back and ends in a verdict', 'dungeon locked for this account');
   }
   await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 }).catch(() => {});
 }
@@ -4993,10 +4993,7 @@ await go('The Delve');
       `${waiting.Id} -> ${restored?.Steps.find((st) => st.Id === waiting.Id)?.State}`,
     );
   } else {
-    record(
-      `the quest claim pays once (skipped: ${alreadyClaimed ? alreadyClaimed.Id + ' is already claimed on this fixture' : 'no finished step on this fixture'})`,
-      true,
-    );
+    skip('the quest claim pays once', alreadyClaimed ? `${alreadyClaimed.Id} is already claimed on this fixture` : 'no finished step on this fixture');
   }
 
   // The panel itself, on Home. The fixture has finished the first minute, so it
@@ -5025,7 +5022,7 @@ await go('The Delve');
       if ((await got.count()) > 0) await got.click();
       await go('Home');
     } else {
-      record('"Show me" (skipped: no open quest step on this fixture)', true);
+      skip('"Show me"', 'no open quest step on this fixture');
     }
   }
 }
@@ -5567,7 +5564,7 @@ await go('Character');
       const cards = panel.locator('article.build');
       const empties = await cards.evaluateAll((els) => els.map((el, i) => (el.classList.contains('empty') ? i : -1)).filter((i) => i >= 0)).catch(() => []);
       if (empties.length < 2) {
-        record('a build template saves, applies and restores (skipped: needs two empty build slots)', true, `${empties.length} empty`);
+        skip('a build template saves, applies and restores', `two empty build slots (${empties.length} empty)`);
       } else {
         const home = cards.nth(empties[0]);
         await home.locator('input.name').fill('Exercise restore').catch(() => {});
@@ -7084,7 +7081,7 @@ if (want('ancestors')) {
       returned === 200 && claimButtons > 0 && !(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId) && free?.IsAway === false,
       `dev return ${returned}, claim buttons ${claimButtons}, still away ${(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId)}, hall IsAway ${free?.IsAway}`);
   } else {
-    record('expedition round trip (skipped: no free ancestor or slot)', true);
+    skip('expedition round trip', 'no free ancestor or slot');
   }
 
   // Bulk (2026-11-13): send the strongest to every free slot, bring them back,
@@ -7107,7 +7104,7 @@ if (want('ancestors')) {
     record('send-all fills every slot and claim-all brings everyone back', sentAll && after !== null && after.Active.length === 0,
       `sent all ${sentAll} (${full?.Active.length}/${full?.Slots}), away after claim-all ${after?.Active.length}`);
   } else {
-    record('expedition bulk round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('expedition bulk round trip', 'fewer than two free slots or ancestors');
   }
 
   // Claim-and-resend (2026-11-13): one tap brings everyone back and sends the
@@ -7141,7 +7138,7 @@ if (want('ancestors')) {
     const clean = await apiGet('/api/v1/expeditions').catch(() => null);
     record('the claim-and-resend round trip leaves nobody away', clean !== null && clean.Active.length === 0, `away ${clean?.Active.length}`);
   } else {
-    record('claim-and-resend round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('claim-and-resend round trip', 'fewer than two free slots or ancestors');
   }
 }
 await go('Ancestors');
@@ -8014,7 +8011,7 @@ if (want('nav')) {
         level === cheapest.Level + 1 && bought.Souls === after.Souls - spentBefore - cheapest.Cost,
         `${cheapest.Key} ${cheapest.Level} -> ${level}, souls ${after.Souls} -> ${bought?.Souls}`);
     } else {
-      record('a Workshop upgrade (skipped: nothing affordable)', true);
+      skip('a Workshop upgrade', 'nothing affordable');
     }
     await apiPostStatus('/api/v1/nav/dev/hurry', {}).catch(() => 0);
   }
@@ -8795,7 +8792,7 @@ if (want('guest-claim')) {
 {
   const logPath = process.env.FOLKIDLE_E2E_SERVER_LOG ?? '';
   if (!logPath) {
-    record('guest claim (skipped: FOLKIDLE_E2E_SERVER_LOG is not set)', true);
+    skip('guest claim', 'FOLKIDLE_E2E_SERVER_LOG is not set');
   } else {
     const { readFileSync } = await import('node:fs');
     const aidOf = (jwt) => {
