@@ -403,6 +403,72 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(1_765_000_200L, added.OccurredAtEpoch);
         }
 
+        // Modul: THE BACK-FILL NEVER REWRITES A RECORDED BIRTH (RC13 rollback
+        // review, 2026-12-13). A birth RC13 recorded live carries what the
+        // back-fill cannot know - its origin, the life it happened in, the
+        // name at birth - and the back-fill reads today's character row. Both
+        // use FamilyChronicle.BirthKey, so ON CONFLICT DO NOTHING must leave
+        // the recorded row exactly as it was, even after a rename, and leave
+        // the other kinds of row alone.
+        [Fact]
+        public async Task TheBackfill_LeavesARecordedBirthAndRetirement_AsTheyWere()
+        {
+            const long playerId = 972_100_022L;
+            var founder = Guid.NewGuid();
+            var child = Guid.NewGuid();
+            var retired = Guid.NewGuid();
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = founder, AuthenticatorToken = Guid.NewGuid(), RebirthCount = 1 });
+                db.CharacterRecords.Add(new CharacterRecord { Id = founder, PlayerId = playerId, Name = "Founder", BornAtEpoch = 1_765_000_000L });
+                var born = new CharacterRecord { Id = child, PlayerId = playerId, Name = "Born", BornAtEpoch = 1_765_000_300L };
+                var lineage = new CharacterLineageRegistry
+                {
+                    CharacterId = child, GeneticVector = 4242L, GenerationIndex = 2,
+                    ParentPaternalId = founder, AptitudeStrength = 7, AptitudeSkill = 6, AptitudeEndurance = 5, AptitudeFortune = 4,
+                };
+                db.CharacterRecords.Add(born);
+                db.CharacterLineages.Add(lineage);
+                FamilyChronicle.RecordBirth(db, born, lineage, ChronicleBirthOrigin.BredWithKin, life: 2, occurredAtEpoch: 1_765_000_300L);
+                FamilyChronicle.RecordRetired(db, playerId, retired, life: 1, occurredAtEpoch: 1_765_000_250L);
+                await db.SaveChangesAsync();
+            }
+            var before = await ChronicleAsync(playerId);
+            Assert.Equal(2, before.Count);
+
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                // Renamed and re-rolled since its birth: what the back-fill
+                // would copy is no longer what was true at birth.
+                await db.Database.ExecuteSqlRawAsync("UPDATE characters SET \"Name\" = 'Renamed' WHERE \"Id\" = {0}", child);
+                await db.Database.ExecuteSqlRawAsync("UPDATE character_lineage_registry SET \"GeneticVector\" = 1 WHERE \"CharacterId\" = {0}", child);
+                await db.Database.ExecuteSqlRawAsync(FamilyChronicle.BackfillSql);
+                await db.Database.ExecuteSqlRawAsync(FamilyChronicle.BackfillSql);
+            }
+
+            var after = await ChronicleAsync(playerId);
+            Assert.Equal(3, after.Count); // the founder's missing birth, and nothing else
+            foreach (var row in before)
+            {
+                var same = Assert.Single(after, e => e.Id == row.Id);
+                Assert.Equal(row.Kind, same.Kind);
+                Assert.Equal(row.DedupKey, same.DedupKey);
+                Assert.Equal(row.IsBackfill, same.IsBackfill);
+                Assert.Equal(row.Origin, same.Origin);
+                Assert.Equal(row.Life, same.Life);
+                Assert.Equal(row.Name, same.Name);
+                Assert.Equal(row.GeneticVector, same.GeneticVector);
+                Assert.Equal(row.RecordedAtUtc, same.RecordedAtUtc);
+                Assert.Equal(row.OccurredAtEpoch, same.OccurredAtEpoch);
+            }
+            var recorded = Assert.Single(after, e => e.CharacterId == child && e.Kind == (short)ChronicleEventKind.Birth);
+            Assert.False(recorded.IsBackfill);
+            Assert.Equal("Born", recorded.Name);
+            Assert.Equal(4242L, recorded.GeneticVector);
+            Assert.Equal((short)ChronicleBirthOrigin.BredWithKin, recorded.Origin);
+            Assert.True(Assert.Single(after, e => e.CharacterId == founder).IsBackfill);
+        }
+
         // Tests 12 and 13: the chronicle goes with the account, and a copy
         // that reappears after the erasure (a restored backup, a late write)
         // is removed by the journal sweep, which uses the same plan.
