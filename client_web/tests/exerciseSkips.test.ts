@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Modul: A SKIP IS NEVER AN OK (2026-12-13, owner review of the RC13 night).
-// exercise.mjs printed "ok" for 23 checks that did not run: record(name, true)
+// exercise.mjs printed "ok" for 27 checks that did not run: record(name, true)
 // with the reason in the name or the detail. One was the guest-claim section,
 // which reported 20 ok while it never claimed. skip() is the only way to say
 // "did not run" now. This test reads the script and fails on any record()
