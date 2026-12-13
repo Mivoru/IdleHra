@@ -281,3 +281,36 @@ carries. `FOLKIDLE_TEST_IDENTITIES` stays unset.
 8. **.NET 10 migration (F20)**: the spike passes everything run on RC13 tonight. Recommendation: a separate release right after RC13 (.NET 8 is out of support since 2026-11-10), not folded into RC13.
 9. Still open from earlier nights, unchanged: monster traits C1-C6, family
    screen proposals N1-N6, Docker cache prune, Alegreya visual sign-off.
+
+## 9. Daytime follow-up (2026-12-13, after the owner's review)
+
+The owner reviewed this report and asked for four fixes before integration:
+- the F6 journal check before the migrations;
+- a rollback review that separates "RC12 starts" from "RC12 is safe to
+  play";
+- skips that never count as ok;
+- DPS, Set and Locked as plain labels.
+
+All four are merged into `rc/prerelease-2026-12-13`; the code is now
+`84892ed7`. What changed and what has run on it, each with its class, is
+in `RC13_RELEASE_2026_12_13.md` section 0. Summary:
+
+- **TARGETED PASS** on the new code:
+  - vitest 1081/0;
+  - svelte-check at the baseline;
+  - 60 server tests in the touched areas;
+  - the production image, where both F6 negatives leave **0 tables**;
+  - the rebirth guard and half-erased account recovery on Postgres 17;
+  - DPS/Set/Locked at 320/360/390/1366 px with touch, clipping and overlap.
+- **NOT RUN** on the new code: the full suite, all sections, the ordered
+  run, every geometry and perf check, and the migrations. These are long
+  runs, so by the owner's rule they wait for the night. The queue is
+  `IdleHra-sprint1-evidence/rc13b-night.sh`. Start it after about 01:15
+  CET so that no geometry check runs across midnight UTC.
+- Night results in sections 3-8 stay valid for `edc28528`. They are not
+  evidence for `84892ed7`.
+
+Proposals written today, with nothing implemented:
+- `NAV_WEEKLY_LONE_RUNNER_PROPOSAL_2026_12.md`;
+- `NET10_RELEASE_PLAN_2026_12.md`. The spike gained `f3a0f897`: three
+  tools named the `net8.0` build folder by hand.
