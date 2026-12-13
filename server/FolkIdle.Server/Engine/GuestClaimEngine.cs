@@ -32,7 +32,17 @@ namespace FolkIdle.Server.Engine
 
     /// <summary>What a start prepared. Nothing is saved until the caller has sent the mail.</summary>
     public sealed record GuestClaimStart(
-        GuestClaimStartOutcome Outcome, string? Token, string EmailNormalized, long RetryAfterSeconds);
+        GuestClaimStartOutcome Outcome, string? Token, string EmailNormalized, long RetryAfterSeconds,
+        GuestClaimPending? Pending = null);
+
+    /// <summary>
+    /// The claim row a start will write once its mail has left
+    /// (GuestClaimEngine.CommitStartAsync). Present for LinkMailed and
+    /// AddressTakenMailed only.
+    /// </summary>
+    public sealed record GuestClaimPending(
+        Guid AccountId, long PlayerId, string EmailNormalized, string Username,
+        string TokenHash, string PasswordHash, long CreatedEpoch, long ExpiresAtEpoch);
 
     public sealed record GuestClaimConfirm(
         GuestClaimConfirmOutcome Outcome, Guid AccountId, long PlayerId, string NewNonce, string Email);
@@ -83,11 +93,20 @@ namespace FolkIdle.Server.Engine
                && string.IsNullOrEmpty(player.ExternalProviderId);
 
         /// <summary>
-        /// Validates a start and stages the pending claim on <paramref name="db"/>
-        /// WITHOUT saving it. The caller sends the mail, then saves; when the
-        /// mail cannot be sent nothing is saved, so the send cap is not spent
-        /// and no link exists that nobody received.
+        /// Validates a start and prepares the pending claim WITHOUT writing
+        /// anything. The caller reserves the send caps (GuestClaimMailCap),
+        /// sends the mail, then writes the claim with CommitStartAsync; when
+        /// the mail cannot be sent nothing is written and the reservation is
+        /// given back, so no link exists that nobody received.
         /// </summary>
+        /// <remarks>
+        /// Modul: B2 (2026-12-14). This used to STAGE the row on the context
+        /// and count the mail into it, for the caller to save after sending:
+        /// a read-modify-write that concurrent starts passed together. The
+        /// account count read here is now only the durable floor that
+        /// survives a Redis restart; the cap that concurrent starts cannot
+        /// pass is the atomic reservation in GuestClaimMailCap.
+        /// </remarks>
         public static async Task<GuestClaimStart> PrepareStartAsync(
             FolkIdleDbContext db, long playerId, string email, string username, string password, long nowEpoch)
         {
@@ -122,31 +141,14 @@ namespace FolkIdle.Server.Engine
                 return new GuestClaimStart(GuestClaimStartOutcome.UsernameInUse, null, normalizedEmail, 0L);
             }
 
-            var row = await db.GuestAccountClaims.FirstOrDefaultAsync(c => c.AccountId == player.PlayerGuid);
-            if (row == null)
-            {
-                row = new GuestAccountClaim { AccountId = player.PlayerGuid, WindowStartedEpoch = nowEpoch };
-                db.GuestAccountClaims.Add(row);
-            }
-            else if (nowEpoch - row.WindowStartedEpoch >= CapWindowSeconds)
-            {
-                row.WindowStartedEpoch = nowEpoch;
-                row.MailsSentInWindow = 0;
-            }
-
-            if (row.MailsSentInWindow >= MailsPerAccountPerHour)
+            var row = await db.GuestAccountClaims.AsNoTracking().FirstOrDefaultAsync(c => c.AccountId == player.PlayerGuid);
+            if (row != null
+                && nowEpoch - row.WindowStartedEpoch < CapWindowSeconds
+                && row.MailsSentInWindow >= MailsPerAccountPerHour)
             {
                 long retryAfter = Math.Max(1L, row.WindowStartedEpoch + CapWindowSeconds - nowEpoch);
-                db.ChangeTracker.Clear();
                 return new GuestClaimStart(GuestClaimStartOutcome.AccountCapReached, null, normalizedEmail, retryAfter);
             }
-
-            row.PlayerId = player.Id;
-            row.EmailNormalized = normalizedEmail;
-            row.Username = trimmedUsername;
-            row.CreatedEpoch = nowEpoch;
-            row.ExpiresAtEpoch = nowEpoch + TokenLifetimeSeconds;
-            row.MailsSentInWindow += 1;
 
             // Modul: A TAKEN ADDRESS LOOKS FREE FROM OUTSIDE (design 4.5). The
             // response is the same 202 either way; the difference goes to the
@@ -155,16 +157,51 @@ namespace FolkIdle.Server.Engine
             bool addressTaken = await db.PlayerRecords.AnyAsync(p => p.Email == normalizedEmail);
             if (addressTaken)
             {
-                row.TokenHash = string.Empty;
-                row.PasswordHash = string.Empty;
-                return new GuestClaimStart(GuestClaimStartOutcome.AddressTakenMailed, null, normalizedEmail, 0L);
+                var noLink = new GuestClaimPending(player.PlayerGuid, player.Id, normalizedEmail, trimmedUsername,
+                    string.Empty, string.Empty, nowEpoch, nowEpoch + TokenLifetimeSeconds);
+                return new GuestClaimStart(GuestClaimStartOutcome.AddressTakenMailed, null, normalizedEmail, 0L, noLink);
             }
 
             string token = PasswordResetEngine.GenerateToken();
-            row.TokenHash = PasswordResetEngine.HashToken(token);
-            row.PasswordHash = PasswordHasher.Hash(password);
-            return new GuestClaimStart(GuestClaimStartOutcome.LinkMailed, token, normalizedEmail, 0L);
+            var pending = new GuestClaimPending(player.PlayerGuid, player.Id, normalizedEmail, trimmedUsername,
+                PasswordResetEngine.HashToken(token), PasswordHasher.Hash(password), nowEpoch, nowEpoch + TokenLifetimeSeconds);
+            return new GuestClaimStart(GuestClaimStartOutcome.LinkMailed, token, normalizedEmail, 0L, pending);
         }
+
+        /// <summary>
+        /// Writes the pending claim of a start whose mail has left, and counts
+        /// that mail into the account's window - in one statement.
+        /// </summary>
+        /// <remarks>
+        /// Modul: AN UPSERT, NOT A TRACKED ROW (B2). Two first starts of one
+        /// account used to both INSERT, and the loser answered 500 after its
+        /// mail had gone. ON CONFLICT makes the second an update, and the
+        /// count is incremented by the database from the row as it is at that
+        /// moment, so concurrent commits cannot lose each other's mail. The
+        /// SET expressions all read the row's OLD values, so the window test
+        /// is the same for both CASEs. The last commit holds the live link,
+        /// which is "only the newest link works" under concurrency.
+        /// </remarks>
+        public static Task<int> CommitStartAsync(FolkIdleDbContext db, GuestClaimPending pending, long nowEpoch)
+            => db.Database.ExecuteSqlInterpolatedAsync($@"
+INSERT INTO guest_account_claims
+  (""AccountId"", ""PlayerId"", ""EmailNormalized"", ""Username"", ""PasswordHash"", ""TokenHash"",
+   ""CreatedEpoch"", ""ExpiresAtEpoch"", ""MailsSentInWindow"", ""WindowStartedEpoch"")
+VALUES
+  ({pending.AccountId}, {pending.PlayerId}, {pending.EmailNormalized}, {pending.Username}, {pending.PasswordHash}, {pending.TokenHash},
+   {pending.CreatedEpoch}, {pending.ExpiresAtEpoch}, 1, {nowEpoch})
+ON CONFLICT (""AccountId"") DO UPDATE SET
+  ""PlayerId"" = EXCLUDED.""PlayerId"",
+  ""EmailNormalized"" = EXCLUDED.""EmailNormalized"",
+  ""Username"" = EXCLUDED.""Username"",
+  ""PasswordHash"" = EXCLUDED.""PasswordHash"",
+  ""TokenHash"" = EXCLUDED.""TokenHash"",
+  ""CreatedEpoch"" = EXCLUDED.""CreatedEpoch"",
+  ""ExpiresAtEpoch"" = EXCLUDED.""ExpiresAtEpoch"",
+  ""MailsSentInWindow"" = CASE WHEN {nowEpoch} - guest_account_claims.""WindowStartedEpoch"" >= {CapWindowSeconds}
+                             THEN 1 ELSE guest_account_claims.""MailsSentInWindow"" + 1 END,
+  ""WindowStartedEpoch"" = CASE WHEN {nowEpoch} - guest_account_claims.""WindowStartedEpoch"" >= {CapWindowSeconds}
+                              THEN {nowEpoch} ELSE guest_account_claims.""WindowStartedEpoch"" END");
 
         /// <summary>
         /// What the /claim page shows before Confirm: the masked address and
