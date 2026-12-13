@@ -61,12 +61,10 @@ namespace FolkIdle.Server.Engine
         public int RetentionDays { get; }
 
         /// <summary>
-        /// The journal named by FOLKIDLE_ERASURE_JOURNAL. Without it the file
-        /// sits beside the server, which is fine for development and WRONG in
-        /// a container: it would vanish with the next image. Said loudly.
-        /// </summary>
-        /// <summary>
         /// The journal named by <see cref="PathVariable"/>, checked to be writable.
+        /// Outside production, an unset variable puts the file beside the
+        /// server, which is fine for development and wrong in a container: it
+        /// would vanish with the next image. Said loudly.
         /// </summary>
         /// <remarks>
         /// Modul: owner review 2026-12-10 - the journal must be on lasting
@@ -79,9 +77,16 @@ namespace FolkIdle.Server.Engine
         /// read until a restore had already brought an account back.
         /// Compose sets the variable and mounts the directory.
         /// </remarks>
-        public static ErasureJournal FromEnvironment(bool isProduction = false)
+        public static ErasureJournal FromEnvironment(bool isProduction = false) =>
+            FromSettings(Environment.GetEnvironmentVariable(PathVariable), Environment.GetEnvironmentVariable(RetentionVariable), isProduction);
+
+        /// <summary>
+        /// <see cref="FromEnvironment"/> with the two settings passed in, so
+        /// a test can check the rule without changing the process's
+        /// environment under other tests running in parallel.
+        /// </summary>
+        public static ErasureJournal FromSettings(string? path, string? retentionDays, bool isProduction)
         {
-            string? path = Environment.GetEnvironmentVariable(PathVariable);
             if (string.IsNullOrWhiteSpace(path))
             {
                 if (isProduction)
@@ -94,7 +99,7 @@ namespace FolkIdle.Server.Engine
             }
 
             int days = DefaultRetentionDays;
-            if (int.TryParse(Environment.GetEnvironmentVariable(RetentionVariable), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) && parsed > 0)
+            if (int.TryParse(retentionDays, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) && parsed > 0)
             {
                 days = parsed;
             }
