@@ -28,8 +28,19 @@ function record(name, ok, detail) {
 // fusion, a first hit); where it does not, it says which section it needs and
 // is not counted either way. The producing section asserts that state itself,
 // so a regression there is still caught there.
-function skip(name, needs) {
-  console.log(`skip ${name} - needs ${needs}`);
+//
+// Modul: A SKIP IS NEVER AN OK (2026-12-13, owner review of the RC13 night).
+// Fourteen checks that could not run used to call record(name, true) and
+// print "ok": a guest-claim section that never claimed passed that way. A
+// skip is now its own outcome. It is listed again at the end with its reason
+// and is counted in neither passed nor failed. `gap` marks a check this
+// fixture can never run: a hole in the coverage, listed as NOT COVERED with
+// the test that should cover it instead. tests/exerciseSkips.test.ts fails
+// when a record() call passes a literal `true` it has not been allowed to.
+const skips = [];
+function skip(name, reason, gap) {
+  skips.push({ name, reason, gap });
+  console.log(`${gap ? 'GAP ' : 'skip'} ${name} - ${reason}`);
 }
 
 // Modul: EXERCISE_ONLY=<sections> (TASK_BOARD 120, 2026-10-29). A full run
@@ -990,8 +1001,8 @@ await go('Combat');
   };
 
   if (count < 2) {
-    record('only one character may fight at a time', true, 'one person fielded - skipped');
-    record('Fight sends the character picked, not slot 1', true, 'one person fielded - skipped');
+    skip('only one character may fight at a time', 'one person fielded');
+    skip('Fight sends the character picked, not slot 1', 'one person fielded');
   } else {
     let fighter = -1;
     for (let i = 0; i < count; i++) if (/Fighting/.test(await jobOf(i))) fighter = i;
@@ -1017,7 +1028,7 @@ await go('Combat');
       if ((await stop.count()) > 0) await stop.first().click();
       await waitFor(async () => !/Fighting/.test(await jobOf(fighter)));
     } else {
-      record('only one character may fight at a time', true, 'nobody was fighting - refusal not exercised');
+      skip('only one character may fight at a time', 'nobody was fighting, so the refusal was not exercised');
     }
 
     await people.nth(other).click();
@@ -1323,11 +1334,10 @@ await go('Market');
 
   if (hasList) {
     const disabled = await listButton.first().isDisabled();
-    record(
-      'market list button reflects the guild trade licence',
-      true,
-      disabled ? 'disabled (no guild licence or no item picked)' : 'enabled',
-    );
+    // Modul: this used to record `true` whatever the button showed. Which
+    // state is right needs the licence and the picked item, which this
+    // step does not set up, so it says what it saw and asserts nothing.
+    skip('market list button reflects the guild trade licence', `not asserted: the button is ${disabled ? 'disabled' : 'enabled'}`);
 
     // Task 102: the sell flow names the item before listing. Picking a piece
     // swaps the picker for a card, and the button says what it lists.
@@ -1846,7 +1856,7 @@ await go('Auto-Eat');
     record('a larder slot gives food back to the chest and takes it again', mid < before && after > mid && after <= before,
       `${before} -> ${mid} -> ${after}`);
   } else {
-    record('a larder slot gives food back to the chest and takes it again (skipped: no stocked slot)', true);
+    skip('a larder slot gives food back to the chest and takes it again', 'no stocked slot');
   }
 }
 
@@ -1941,7 +1951,7 @@ if (want('potions')) {
     const off = !(await auto.isChecked().catch(() => true));
     record('auto-drink switches on and off', on && off, `on ${on}, off ${off}`);
   } else {
-    record('auto-drink switches on and off (skipped: the shelf is empty after drinking)', true);
+    skip('auto-drink switches on and off', 'the shelf is empty after drinking');
   }
 
   // Round trip: anything left on the shelf goes back, and the granted herbs
@@ -2006,7 +2016,7 @@ if (want('dungeon')) {
     // The road row is gated on bosses really beaten; the dev unlock above only
     // opens the Dungeon screen, so on the fixture the row may be absent.
     if (dungeonRow) record('Your road names the nearest next Dungeon stage', /stage \d+/.test(dungeonRow.Hint), dungeonRow.Hint);
-    else record('Your road dungeon hint (skipped: the fixture has not beaten the region 2 boss)', true);
+    else skip('Your road dungeon hint', 'the fixture has not beaten the region 2 boss');
   }
   record('each gate shows its own loaded ticket picture', ticketArt.length === 3
     && new Set(ticketArt).size === 3 && ticketArt.every((t) => t.endsWith(':ok')), ticketArt.join(' ') || 'none');
@@ -2117,7 +2127,7 @@ if (want('dungeon')) {
       record('a sweep pays a beaten stage for a ticket', /Victory/.test(sweptText) && /gold/.test(sweptText) && goldLeft === 2, `${goldLeft} left | ${sweptText.slice(0, 100)}`);
       await page.getByRole('button', { name: 'Back to the gates' }).click().catch(() => {});
     } else {
-      record('a sweep pays a beaten stage for a ticket (skipped: the Gold run was lost)', true);
+      skip('a sweep pays a beaten stage for a ticket', 'the Gold run was lost');
     }
 
     // The Equipment gate pays a piece and a chest; bin and open them after.
@@ -2138,7 +2148,7 @@ if (want('dungeon')) {
     if (/Victory/.test(eqText)) {
       record('a won Equipment stage pays a piece and a loot chest', /loot chest/.test(eqText) && /(Rare|Epic|Legendary|Mythic|Relic|Ultra)/i.test(eqText), eqText.slice(0, 160));
     } else {
-      record('a won Equipment stage pays a piece and a loot chest (skipped: the fixture lost stage 1)', true);
+      skip('a won Equipment stage pays a piece and a loot chest', 'the fixture lost stage 1');
     }
     const chests = await apiGet('/api/v1/chests').catch(() => null);
     const bronze = chests?.Chests?.find((c) => c.Tier === 1);
@@ -2149,7 +2159,7 @@ if (want('dungeon')) {
       await apiPost('/api/v1/dev/dungeon/tickets', { Kind: kind, Tickets: before[key] ?? 4 });
     }
   } else {
-    record('a run plays back and ends in a verdict (skipped: dungeon locked for this account)', true);
+    skip('a run plays back and ends in a verdict', 'dungeon locked for this account');
   }
   await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 }).catch(() => {});
 }
@@ -2360,7 +2370,7 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
         `${before} -> ${after}${artisan ? ' (Master Artisan week)' : ''}`,
       );
     } else {
-      record('a x10 craft produces ten items in one press', true, 'no recipe affordable at x10 - skipped');
+      skip('a x10 craft produces ten items in one press', 'no recipe affordable at x10');
     }
   }
 
@@ -2412,7 +2422,7 @@ await go('Guild');
   if (warUnlock === null) {
     record('the guild war lock reports its progress', false, '/api/v1/guild/war-unlock did not answer');
   } else if (warUnlock.Unlocked) {
-    record('the guild war lock reports its progress', true, 'already unlocked on this server');
+    skip('the guild war lock reports its progress', 'already unlocked on this server');
   } else {
     // Task 107: the locked war card is collapsed to one line; a player opens it.
     await page.locator('[data-testid="guild-war-toggle"]').first().click().catch(() => {});
@@ -4729,7 +4739,7 @@ await go('The Delve');
     const hallBack = await apiGet('/api/v1/ancestors/hall');
     record('the Hall is back to its own ceiling', hallBack?.Cap === hallBefore?.Cap, `cap ${hallBack?.Cap} (was ${hallBefore?.Cap})`);
   } else {
-    record('Great Works round trip skipped (monument 1 already started on this account)', true, `stage ${origStage}`);
+    skip('Great Works round trip', `monument 1 already started on this account (stage ${origStage})`);
   }
 }
 
@@ -4965,7 +4975,7 @@ await go('The Delve');
     const refused = await apiPost(`/api/v1/quests/${locked.Id}/claim`, {});
     record('a locked quest step cannot be claimed', refused?.Result === 'Locked', `${locked.Id} -> ${refused?.Result}`);
   } else {
-    record('a locked quest step cannot be claimed (nothing locked on this fixture)', true);
+    skip('a locked quest step cannot be claimed', 'nothing locked on this fixture');
   }
 
   const waiting = steps.find((st) => st.State === 'done');
@@ -4993,10 +5003,7 @@ await go('The Delve');
       `${waiting.Id} -> ${restored?.Steps.find((st) => st.Id === waiting.Id)?.State}`,
     );
   } else {
-    record(
-      `the quest claim pays once (skipped: ${alreadyClaimed ? alreadyClaimed.Id + ' is already claimed on this fixture' : 'no finished step on this fixture'})`,
-      true,
-    );
+    skip('the quest claim pays once', alreadyClaimed ? `${alreadyClaimed.Id} is already claimed on this fixture` : 'no finished step on this fixture');
   }
 
   // The panel itself, on Home. The fixture has finished the first minute, so it
@@ -5025,7 +5032,7 @@ await go('The Delve');
       if ((await got.count()) > 0) await got.click();
       await go('Home');
     } else {
-      record('"Show me" (skipped: no open quest step on this fixture)', true);
+      skip('"Show me"', 'no open quest step on this fixture');
     }
   }
 }
@@ -5251,7 +5258,7 @@ await go('Character');
       await closePetWindows();
       await waitFor(async () => !((await apiGet('/api/v1/pets').catch(() => null))?.Pets ?? []).some((p) => p.Id === target.Id && p.Unseen));
     } else {
-      record('a found monster pet becomes yours', true, `${target.Id} already owned from an earlier run`);
+      skip('a found monster pet becomes yours', `${target.Id} already owned from an earlier run`);
     }
     const before = await mailWith50();
     await apiPost('/api/v1/dev/pet-drop', { PetId: target.Id });
@@ -5351,7 +5358,7 @@ await go('Character');
     await page.keyboard.press('Escape').catch(() => {});
     await chips.first().click().catch(() => {});
   } else {
-    record("a slot lists what the character's companions wear, with Move here", true, 'only one person on the fixture');
+    skip("a slot lists what the character's companions wear, with Move here", 'only one person on the fixture');
   }
 }
 
@@ -5567,7 +5574,7 @@ await go('Character');
       const cards = panel.locator('article.build');
       const empties = await cards.evaluateAll((els) => els.map((el, i) => (el.classList.contains('empty') ? i : -1)).filter((i) => i >= 0)).catch(() => []);
       if (empties.length < 2) {
-        record('a build template saves, applies and restores (skipped: needs two empty build slots)', true, `${empties.length} empty`);
+        skip('a build template saves, applies and restores', `two empty build slots (${empties.length} empty)`);
       } else {
         const home = cards.nth(empties[0]);
         await home.locator('input.name').fill('Exercise restore').catch(() => {});
@@ -6373,11 +6380,7 @@ await go('Village');
     record('sending somebody on frees the slot', left < held, `${held} -> ${left}`);
     await dismissToasts();
   } else if (dismissable === 1) {
-    record(
-      'sending somebody on frees the slot',
-      true,
-      'held back - the last unmarried villager is the breeding step\'s partner',
-    );
+    skip('sending somebody on frees the slot', 'held back: the last unmarried villager is the breeding step\'s partner');
   }
 }
 
@@ -6966,7 +6969,7 @@ await go('Progress');
       (text.match(/(\d+) Seals?/) ?? ['no seals'])[0],
     );
   } else {
-    skip('a finished chapter is sealed', 'a finished chapter: the deeds the other sections complete (server SealCount 0)');
+    skip('a finished chapter is sealed', 'needs a finished chapter: the deeds the other sections complete (server SealCount 0)');
   }
 }
 
@@ -7084,7 +7087,7 @@ if (want('ancestors')) {
       returned === 200 && claimButtons > 0 && !(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId) && free?.IsAway === false,
       `dev return ${returned}, claim buttons ${claimButtons}, still away ${(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId)}, hall IsAway ${free?.IsAway}`);
   } else {
-    record('expedition round trip (skipped: no free ancestor or slot)', true);
+    skip('expedition round trip', 'no free ancestor or slot', 'the engine side is covered by the server test ExpeditionTests.AnAncestorGoesAway_IsLocked_AndBringsBackOneChest; the screen path is not');
   }
 
   // Bulk (2026-11-13): send the strongest to every free slot, bring them back,
@@ -7107,7 +7110,7 @@ if (want('ancestors')) {
     record('send-all fills every slot and claim-all brings everyone back', sentAll && after !== null && after.Active.length === 0,
       `sent all ${sentAll} (${full?.Active.length}/${full?.Slots}), away after claim-all ${after?.Active.length}`);
   } else {
-    record('expedition bulk round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('expedition bulk round trip', 'fewer than two free slots or ancestors', 'covered NOWHERE else: the screen loops start and claim on the client; proposed: a unit test of that loop and a fixture with two free slots and ancestors');
   }
 
   // Claim-and-resend (2026-11-13): one tap brings everyone back and sends the
@@ -7141,7 +7144,7 @@ if (want('ancestors')) {
     const clean = await apiGet('/api/v1/expeditions').catch(() => null);
     record('the claim-and-resend round trip leaves nobody away', clean !== null && clean.Active.length === 0, `away ${clean?.Active.length}`);
   } else {
-    record('claim-and-resend round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('claim-and-resend round trip', 'fewer than two free slots or ancestors', 'covered NOWHERE else: the screen loops start and claim on the client; proposed: a unit test of that loop and a fixture with two free slots and ancestors');
   }
 }
 await go('Ancestors');
@@ -7310,13 +7313,9 @@ await go('Ancestors');
   // here with no badge rendered would be exactly the "output side was never
   // wired" shape this project keeps shipping.
   if (bredChildName === null) {
-    record('a bred child with a trait shows it on the Hall', true, 'no child identified this run - skipped');
+    skip('a bred child with a trait shows it on the Hall', 'no child identified this run');
   } else if (bredChildHadTrait === false) {
-    record(
-      'a bred child with a trait shows it on the Hall',
-      true,
-      `${bredChildName} inherited no trait this roll (RNG) - odds were still asserted on the preview above`,
-    );
+    skip('a bred child with a trait shows it on the Hall', `${bredChildName} inherited no trait this roll (RNG); the odds were asserted on the preview above`);
   } else {
     // By id, not name: the fixture had NINE characters called Muirenn and
     // `.first()` matched an older one with no trait - a false FAIL on a
@@ -7408,7 +7407,7 @@ await go('Ancestors');
     if (benchedMembers.length > 0) {
       record('benched members can be fielded', true, `${benchedMembers.length} on the bench`);
     } else {
-      skip('benched members can be fielded', 'a member on the bench: the breeding section makes one (0 on the bench)');
+      skip('benched members can be fielded', 'needs a member on the bench: the breeding section makes one (0 on the bench)');
     }
 
     const candidate = benchedMembers.find((m) => m.WouldCarry) ?? benchedMembers[0];
@@ -8014,7 +8013,7 @@ if (want('nav')) {
         level === cheapest.Level + 1 && bought.Souls === after.Souls - spentBefore - cheapest.Cost,
         `${cheapest.Key} ${cheapest.Level} -> ${level}, souls ${after.Souls} -> ${bought?.Souls}`);
     } else {
-      record('a Workshop upgrade (skipped: nothing affordable)', true);
+      skip('a Workshop upgrade', 'nothing affordable');
     }
     await apiPostStatus('/api/v1/nav/dev/hurry', {}).catch(() => 0);
   }
@@ -8795,7 +8794,7 @@ if (want('guest-claim')) {
 {
   const logPath = process.env.FOLKIDLE_E2E_SERVER_LOG ?? '';
   if (!logPath) {
-    record('guest claim (skipped: FOLKIDLE_E2E_SERVER_LOG is not set)', true);
+    skip('guest claim', 'FOLKIDLE_E2E_SERVER_LOG is not set');
   } else {
     const { readFileSync } = await import('node:fs');
     const aidOf = (jwt) => {
@@ -8959,5 +8958,15 @@ await page.screenshot({ path: '/tmp/exercise-last.png', fullPage: true });
 await browser.close();
 
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+const notRun = skips.filter((k) => !k.gap);
+const gaps = skips.filter((k) => k.gap);
+if (notRun.length > 0) {
+  console.log(`\nSkipped, not counted (${notRun.length}):`);
+  for (const k of notRun) console.log(`  skip ${k.name} - ${k.reason}`);
+}
+if (gaps.length > 0) {
+  console.log(`\nNOT COVERED on this fixture (${gaps.length}):`);
+  for (const k of gaps) console.log(`  GAP  ${k.name} - ${k.reason}; ${k.gap}`);
+}
+console.log(`\n${results.length - failed.length}/${results.length} checks passed, ${failed.length} failed, ${skips.length} skipped (not counted)`);
 if (failed.length > 0) process.exit(1);
