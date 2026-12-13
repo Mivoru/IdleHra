@@ -25,7 +25,7 @@
 --     LOWER BOUND. Weeks before that are not reconstructed.
 --   * The current week is still running: it is printed with final = f and is
 --     left out of the totals.
---   * Titles (section 3) record only each account's FIRST weekly win.
+--   * Titles (section 4) record only each account's FIRST weekly win.
 --
 -- Run on the box (production access: only with the owner's go-ahead):
 --   docker compose exec -T postgres psql -U folkidle_nav_ro -d folkidle \
