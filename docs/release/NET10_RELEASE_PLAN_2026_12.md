@@ -24,11 +24,11 @@ and every Microsoft package at **10.0.16**.
 | Item | Current | In the spike | Action |
 |---|---|---|---|
 | Runtime | 10.0.16 (2026-12-08) | the image's `aspnet:10.0` resolved to 10.0.16 | none; record the image digest at deploy |
-| SDK | bands 10.0.405 and 10.0.116 | `global.json` 10.0.301, `rollForward: latestFeature` | install 10.0.405 locally; pin `global.json` to `10.0.405` (or leave `latestFeature` from 10.0.400). CI `setup-dotnet` `10.0.x` already takes the newest |
+| SDK | bands 10.0.405 and 10.0.116 | `global.json` 10.0.405, `rollForward: latestPatch` since `dab44ea8` | done. CI `setup-dotnet` `10.0.x` already takes the newest |
 | EF Core / System.Text.Json / Extensions | 10.0.16 | 10.0.16 | none |
 | `Microsoft.Extensions.Configuration.Json` | 10.0.16 | 10.0.16 since `340377d4` (was 10.0.9) | done |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.x | 10.0.4 | check for a newer 10.0.x on the day; take it only with a test run |
-| Local SDK and runtime on this PC | SDK 10.0.405, runtime 10.0.16 | **SDK 10.0.301, runtime 10.0.9** installed | install both (needs the owner's go-ahead, it changes the machine), or local tests run on an older patch than production |
+| Local SDK and runtime on this PC | SDK 10.0.405, runtime 10.0.16 | installed 2026-12-13 beside .NET 8 (owner's go-ahead) | done; see "Local install" below |
 | Container images | `sdk:10.0`, `aspnet:10.0` | `server/Dockerfile` and, since `340377d4`, `server/FolkIdle.Server/Dockerfile` (`10.0-alpine`) | record the resolved digests at deploy |
 
 ## Already verified on RC13 (2026-12-13, `e3569ee6`)
@@ -43,6 +43,35 @@ and every Microsoft package at **10.0.16**.
   - guest login returns 200;
   - a restart is a no-op migration;
   - the negative control (no journal path) refuses to start.
+
+## Local install (2026-12-13, owner's go-ahead)
+
+SDK 10.0.405 was installed with winget (`Microsoft.DotNet.SDK.10`,
+installer hash verified). It brings runtime 10.0.16 (NETCore, ASP.NET
+Core, WindowsDesktop). Nothing was uninstalled.
+
+- `dotnet --list-sdks`: 8.0.309, 8.0.403, 9.0.201, 10.0.301, 10.0.405.
+- `dotnet --list-runtimes`: 8.0.7/10/13/14 and 10.0.9 are still there;
+  10.0.16 is new.
+- **RC13 is unchanged.** `C:\Users\promi\global.json` pins SDK 8.0.403
+  for every folder under the user profile that has no `global.json` of its
+  own. `dotnet --version` in `IdleHra-t8` and `IdleHra-rcfix` still prints
+  8.0.403. RC13's target framework was not touched.
+- The spike's `global.json` pins 10.0.405 (`dab44ea8`), so `dotnet --version`
+  there prints 10.0.405.
+
+What ran on the target versions, and what did not:
+
+| Check | SDK | Runtime | Result |
+|---|---|---|---|
+| Spike build, tests project | 10.0.405 | - | 0 errors |
+| Targeted tests (erasure journal, migration discovery, config) | 10.0.405 | 10.0.16, proved by the host trace (`COREHOST_TRACE`): `Microsoft.NETCore.App\10.0.16` | 10/10 |
+| Server `--dump-protocol` | 10.0.405 | 10.0.16, same proof | exit 0 |
+| Production image (`aspnet:10.0-alpine`) | image SDK | 10.0.16 | earlier today, see above |
+| Full suite (2644/0/4) and live sections (`e3569ee6`) | 10.0.301 | **10.0.9** | not yet repeated on 10.0.16 |
+
+The full suite, every exercise section and the migration runs still have
+to run on 10.0.405 / 10.0.16: item 3 below, at night.
 
 ## Fixed on the spike today
 
@@ -72,9 +101,9 @@ and every Microsoft package at **10.0.16**.
 
 1. Rebase the spike onto the final RC13 (with the F6 preflight). Resolve
    `Program.cs` and the csproj files; nothing else overlaps.
-2. Do the remaining version actions above. Install SDK 10.0.405 and
-   runtime 10.0.16 on this PC, with the owner's go-ahead, then pin
-   `global.json` to 10.0.405. Configuration.Json is done.
+2. Version actions: done (SDK and runtime installed, `global.json`
+   pinned, Configuration.Json at 10.0.16). Check Npgsql for a newer
+   10.0.x on the day.
 3. Run the full verification on the rebased SHA, overnight:
    - full suite and vitest;
    - `npm run build`;
