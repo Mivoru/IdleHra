@@ -114,9 +114,14 @@ namespace FolkIdle.Server.Network
                 }
                 if (reservation.Outcome != GuestClaimCapOutcome.Reserved)
                 {
-                    // One answer for both caps: which one is full is not
-                    // the caller's business (the address one is a stranger's).
-                    context.Response.Headers["Retry-After"] = reservation.RetryAfterSeconds.ToString();
+                    // One answer for both caps. The account's own window is
+                    // the caller's to know; the address cap may be about a
+                    // stranger's mailbox, so it keeps the old fixed hour and
+                    // does not reveal when that address was first mailed.
+                    long retryAfter = reservation.Outcome == GuestClaimCapOutcome.AccountCapReached
+                        ? reservation.RetryAfterSeconds
+                        : GuestClaimEngine.CapWindowSeconds;
+                    context.Response.Headers["Retry-After"] = retryAfter.ToString();
                     await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
                     return;
                 }
