@@ -3035,10 +3035,21 @@ await go('Chest');
       return isLocked();
     };
 
+    // Modul: the Locked badge is a label, not a control (2026-12-13, owner
+    // decision on the RC13 report). Checked while the piece is locked.
+    const lockedBadgeIsPlain = async () => row.locator('.lockbadge').evaluate((b) => {
+      const interactive = 'button, a, [tabindex], [role="button"]';
+      const r = b.getBoundingClientRect();
+      const rr = b.closest('.row')?.getBoundingClientRect();
+      return { plain: !b.closest(interactive), fits: !!rr && r.right <= rr.right + 1 && r.bottom <= rr.bottom + 1, size: `${Math.round(r.width)}x${Math.round(r.height)}` };
+    }).catch(() => null);
     const before = await isLocked();
+    let badge = before ? await lockedBadgeIsPlain() : null;
     await toggleLock();
     const after = await waitFor(!before);
     record('locking a piece changes its state on the server', after !== before, `${before} -> ${after}`);
+    if (after) badge = await lockedBadgeIsPlain();
+    record('the Locked badge is plain text inside its row', badge?.plain === true && badge?.fits === true, JSON.stringify(badge));
 
     // Modul: AND PUT IT BACK. A check that leaves the fixture locked would
     // change what every later run of this script is looking at - the same
@@ -5333,6 +5344,49 @@ await go('Character');
 }
 if (want('character')) {
 await go('Character');
+// Modul: LABELS, NOT CONTROLS (2026-12-13, owner decision on the RC13
+// report). "DPS" and the set name were Hint triggers under the touch floor;
+// they are plain text now, and what they mean is a line of text beside them.
+// Asserted at the phone width, where the Hints failed check:touch.
+{
+  await characterTab('gear');
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('combat-rating').waitFor({ timeout: 10000 }).catch(() => {});
+  const labels = await page.evaluate(() => {
+    const interactive = 'button, a, [tabindex], [role="button"]';
+    const rating = document.querySelector('[data-testid="combat-rating"]');
+    const dps = [...(rating?.querySelectorAll('dt') ?? [])].find((d) => d.textContent?.trim() === 'DPS');
+    const setNames = [...document.querySelectorAll('[data-testid="set-line"] .set-name')];
+    const why = document.querySelector('[data-testid="dps-why"]');
+    const panel = rating?.closest('section');
+    const box = panel?.getBoundingClientRect();
+    const inPanel = (el) => {
+      const r = el.getBoundingClientRect();
+      return box ? r.left >= box.left - 1 && r.right <= box.right + 1 : false;
+    };
+    return {
+      dps: dps ? { plain: !dps.closest(interactive) && !dps.querySelector(interactive) } : null,
+      why: why ? { text: why.textContent.trim().slice(0, 40), fits: inPanel(why) } : null,
+      sets: setNames.map((n) => ({ plain: !n.closest(interactive), fits: inPanel(n.closest('li') ?? n), why: !!n.closest('li')?.querySelector('[data-testid="set-why"]') })),
+    };
+  });
+  record(
+    'DPS is a plain label and its meaning is a line of text (390 px)',
+    labels.dps?.plain === true && (labels.why === null || (labels.why.fits && /^DPS: damage a second/.test(labels.why.text))),
+    JSON.stringify(labels.dps) + ' ' + JSON.stringify(labels.why),
+  );
+  if (labels.sets.length > 0) {
+    record(
+      'each worn set is a plain label with its effect written under it (390 px)',
+      labels.sets.every((x) => x.plain && x.fits && x.why),
+      JSON.stringify(labels.sets),
+    );
+  } else {
+    skip('each worn set is a plain label with its effect written under it', 'no set worn by the selected character');
+  }
+  if (desktop) await page.setViewportSize(desktop);
+}
 {
   await characterTab('gear');
   const chips = page.locator('[data-testid="person-switcher"] .person');
