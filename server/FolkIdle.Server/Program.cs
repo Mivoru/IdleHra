@@ -49,21 +49,13 @@ if (args.Length > 0 && args[0] == "--layout-check")
 // non-zero, failing the K8s Job and halting the rollout.
 if (args.Length > 0 && args[0] == "--migrate")
 {
-    var migrationConnectionString = Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN");
-    if (string.IsNullOrEmpty(migrationConnectionString))
-    {
-        throw new InvalidOperationException("FOLKIDLE_DB_CONN must be set to run --migrate.");
-    }
-
-    var migrationOptions = new DbContextOptionsBuilder<FolkIdleDbContext>()
-        .UseNpgsql(migrationConnectionString)
-        .Options;
-    await using (var migrationContext = new FolkIdleDbContext(migrationOptions))
-    {
-        await migrationContext.Database.MigrateAsync();
-        await FolkIdle.Server.Engine.CharacterNameBackfill.RunAsync(migrationContext);
-        await FolkIdle.Server.Engine.CharacterAgeBackfill.RunAsync(migrationContext);
-    }
+    // Modul: the erasure journal is checked BEFORE the migrations - see
+    // MigrationEntrypoint. A production start without it changes nothing.
+    await MigrationEntrypoint.RunAsync(
+        Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN"),
+        Environment.GetEnvironmentVariable(ErasureJournal.PathVariable),
+        Environment.GetEnvironmentVariable(ErasureJournal.RetentionVariable),
+        Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "Production");
     Console.WriteLine("Database migrations applied successfully.");
     return;
 }

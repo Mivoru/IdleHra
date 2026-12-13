@@ -6,9 +6,9 @@ namespace FolkIdle.Server.Engine
     /// What an account deletion does to every table that names a player.
     /// </summary>
     /// <remarks>
-    /// Modul: F6, release sprint 2026-12-10. PROPOSAL - THE OWNER DECIDED
-    /// R1-R7 ON 2026-12-10 (docs/release/F6_ACCOUNT_ERASURE_PROPOSAL_2026_12.md);
-    /// NOT MERGED UNTIL THEY APPROVE THE RESULT. The purge used to delete 13 tables by name.
+    /// Modul: F6, release sprint 2026-12-10. The owner decided R1-R7 on
+    /// 2026-12-10 (docs/release/F6_ACCOUNT_ERASURE_PROPOSAL_2026_12.md) and
+    /// kept F6 in RC13 on 2026-12-13. The purge used to delete 13 tables by name.
     /// The schema has no foreign key to PlayerRecords, so nothing cascaded,
     /// and 59 tables with a PlayerId column were never touched: in the
     /// 2026-12-09 backup, 66 deleted accounts still had characters, gear,
