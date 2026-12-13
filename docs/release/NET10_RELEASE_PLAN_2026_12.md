@@ -11,17 +11,25 @@ of it.
   the `aspnet:8.0` image (8.0.34 on 2026-12-13), and those fixes will never
   reach it.
 - .NET 10 is LTS, supported until 2028-11-14.
+- .NET 11 is the newer major version, but it is STS. For a long-lived
+  backend the owner prefers the LTS (review of 2026-12-13), so this plan
+  does not take .NET 11 just because it is newer.
 
-## Versions (checked 2026-12-13)
+## Versions (checked 2026-12-13; the owner confirmed them at Microsoft the same day)
+
+Target: SDK **10.0.405**, runtime **10.0.16** (both released 2026-12-08),
+and every Microsoft package at **10.0.16**.
+
 
 | Item | Current | In the spike | Action |
 |---|---|---|---|
 | Runtime | 10.0.16 (2026-12-08) | the image's `aspnet:10.0` resolved to 10.0.16 | none; record the image digest at deploy |
 | SDK | bands 10.0.405 and 10.0.116 | `global.json` 10.0.301, `rollForward: latestFeature` | install 10.0.405 locally; pin `global.json` to `10.0.405` (or leave `latestFeature` from 10.0.400). CI `setup-dotnet` `10.0.x` already takes the newest |
 | EF Core / System.Text.Json / Extensions | 10.0.16 | 10.0.16 | none |
-| `Microsoft.Extensions.Configuration.Json` | 10.0.16 | **10.0.9** | raise to 10.0.16, or drop the pin: the csproj comment says it existed for a net8.0 reason |
+| `Microsoft.Extensions.Configuration.Json` | 10.0.16 | 10.0.16 since `340377d4` (was 10.0.9) | done |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.x | 10.0.4 | check for a newer 10.0.x on the day; take it only with a test run |
-| Local runtime on this PC | 10.0.16 | **10.0.9** installed | update the runtime, or local tests run on an older patch than production |
+| Local SDK and runtime on this PC | SDK 10.0.405, runtime 10.0.16 | **SDK 10.0.301, runtime 10.0.9** installed | install both (needs the owner's go-ahead, it changes the machine), or local tests run on an older patch than production |
+| Container images | `sdk:10.0`, `aspnet:10.0` | `server/Dockerfile` and, since `340377d4`, `server/FolkIdle.Server/Dockerfile` (`10.0-alpine`) | record the resolved digests at deploy |
 
 ## Already verified on RC13 (2026-12-13, `e3569ee6`)
 
@@ -46,12 +54,27 @@ of it.
 - `measure.ps1` and `night-lockstep-validation.ps1` would run stale net8
   binaries: the "measure.ps1 runs stale bin/Release" trap again.
 
+`340377d4`, found by a second sweep for `8.0` across the repository:
+- **`server/FolkIdle.Server/Dockerfile` still built on `sdk:8.0-alpine`.**
+  CI's image job (`DOCKERFILE_PATH`) builds from this file, and so does
+  the root `docker-compose.yml`. With every project on `net10.0`, the
+  first push would have failed at the image step. Production builds from
+  `server/Dockerfile`, which the spike had already moved. Both are on
+  10.0 now. Verified: the image builds, has ASP.NET Core 10.0.16, and
+  `--dump-protocol` runs in it.
+- `Microsoft.Extensions.Configuration.Json` 10.0.9 became 10.0.16. The
+  build is clean, and the erasure journal and migration discovery tests
+  pass 10/10.
+- The remaining `8.0` hits are history in `docs/` and `IdleHraGDD/`, and
+  the unrelated `@capacitor/*` 8.x npm packages.
+
 ## Still to do before it is a release candidate
 
 1. Rebase the spike onto the final RC13 (with the F6 preflight). Resolve
    `Program.cs` and the csproj files; nothing else overlaps.
-2. Do the version actions above (SDK 10.0.405, Configuration.Json, local
-   runtime 10.0.16).
+2. Do the remaining version actions above. Install SDK 10.0.405 and
+   runtime 10.0.16 on this PC, with the owner's go-ahead, then pin
+   `global.json` to 10.0.405. Configuration.Json is done.
 3. Run the full verification on the rebased SHA, overnight:
    - full suite and vitest;
    - `npm run build`;
@@ -63,7 +86,10 @@ of it.
    net8 baseline. The tick loop and the offline simulation are the
    CPU-heavy parts, so compare their timing.
 5. Check that the GitHub Actions runner image has the SDK
-   (`setup-dotnet@v6` with `10.0.x`).
+   (`setup-dotnet@v6` with `10.0.x`). The test job and the image job
+   must both pass on the branch before any merge. The image job builds
+   `server/FolkIdle.Server/Dockerfile`; production builds
+   `server/Dockerfile`. Test both.
 6. `CLAUDE.md`, `server/CLAUDE.md` and the skills do not name net8.0
    (checked). The `guard_stale_build.py` hook matches `FolkIdle.Server.exe`
    by name, so it needs no change. Update the release documents that

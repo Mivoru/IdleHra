@@ -53,17 +53,33 @@ showed up.
 
 ## What to measure before deciding
 
-The owner's rule is to back balance numbers with data. Two read-only queries
-answer the open values.
+The owner's review (2026-12-13) supports B as the direction. B is not
+approved as the final balance: no reward rule changes until a read-only
+analysis answers four questions:
+1. How many weeks have exactly one active runner?
+2. Which of those runners are real players and which are test accounts?
+3. How often do real players reach Circle 1 depth 10?
+4. How many weeks would pay under B that do not pay today?
 
-```sql
--- Real runners per week (nav_progress keeps this week and the previous one).
-SELECT w AS week, count(*) AS runners
-FROM (SELECT "WeekId" AS w, "PlayerId" FROM nav_progress WHERE "WeekId" > 0
-      UNION ALL SELECT "PrevWeekId", "PlayerId" FROM nav_progress WHERE "PrevWeekId" > 0) x
-JOIN "PlayerRecords" p ON p."Id" = x."PlayerId" AND NOT p."IsTest"
-GROUP BY w ORDER BY w;
-```
+`nav-lone-runner-analysis.sql` (next to this file) answers them.
+- It runs in a READ ONLY transaction, so it cannot write.
+- It has been tested on the RC12 schema that production runs, with
+  synthetic data. Week dates come out as Mondays, and the floor and pay
+  columns are correct.
+- Production has no `IsTest` column yet (it arrives with
+  `fix/istest-rewards`). The output therefore lists each runner by id and
+  username, and the owner marks the test accounts.
+
+**Limits of the data.**
+- `nav_progress` keeps only the current week and the previous one
+  (`WeekId`, `PrevWeekId`), and only for players who have run since.
+- Older weeks survive only as each player's first "Deepest of the Week"
+  title (section 4 of the output).
+- One run therefore covers two weeks. Running it every two weeks builds
+  the history without a code change.
+
+Running it touches the production database (read-only). It waits for the
+owner's go-ahead, like any production access.
 
 Questions the bot week (run C type) can answer: what depth does a
 Tomda-sized player reach in a week, and does the depth-10 floor separate
