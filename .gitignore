@@ -82,3 +82,7 @@ client/Assets/Images/SpritesWeb/SkillIcons/*.png
 
 # Playtest bot output (server/FolkIdle.Bots)
 bot-runs/
+
+# The erasure journal outside production defaults to the working directory
+# (ErasureJournal.FromSettings). Never commit one: it lists erased player ids.
+erasure-journal.log
