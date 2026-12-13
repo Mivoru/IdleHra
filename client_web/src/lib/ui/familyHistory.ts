@@ -46,13 +46,16 @@ export function chronicleLine(row: FamilyChronicleRow): string {
       const ord = ['first', 'second', 'third', 'fourth', 'fifth'][(row.WorkStage ?? 0) - 1] ?? 'next';
       const work = row.WorkName ?? 'A Great Work';
       const stage = row.WorkStageName ? `, the ${row.WorkStageName},` : '';
+      // U2/U3: Name is the Head when the stage was built (the signer), not
+      // the builder - the account built it. "Life" is kept for the rebirth
+      // cycle, so the sentence says who was leading, not whose life it was.
       return row.Name
-        ? `${work}'s ${ord} stage${stage} was raised in the life of ${row.Name}.`
+        ? `${work}'s ${ord} stage${stage} was raised while ${row.Name} led the family.`
         : `${work}'s ${ord} stage${stage} was raised.`;
     }
     case 'newblood': {
       const race = row.BloodRaceId ? raceName(row.BloodRaceId) : 'New';
-      const under = row.Name ? ` in the life of ${row.Name}` : '';
+      const under = row.Name ? ` while ${row.Name} led the family` : '';
       const after = row.BloodBossName ? `, after the first ${row.BloodBossName} fell` : '';
       return `${race} blood came to the valley${under}${after}.`;
     }
@@ -93,7 +96,7 @@ export function groupByLife(rows: readonly FamilyChronicleRow[], currentLife: nu
     let group = groups[groups.length - 1];
     if (!group || group.life !== life) {
       const heading =
-        life === 0 ? 'Before the chronicle began' : life === currentLife ? `Life ${life} (this life)` : `Life ${life}`;
+        life === 0 ? 'Before the chronicle began' : life === currentLife ? `Life ${life} (current life)` : `Life ${life}`;
       group = { life, heading, rows: [] };
       groups.push(group);
     }

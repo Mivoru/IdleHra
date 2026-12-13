@@ -50,7 +50,7 @@ describe('F4 family history wording', () => {
       3,
     );
     expect(groups.map((g) => [g.heading, g.rows.length])).toEqual([
-      ['Life 3 (this life)', 1],
+      ['Life 3 (current life)', 1],
       ['Life 2', 2],
       ['Before the chronicle began', 1],
     ]);
@@ -58,14 +58,27 @@ describe('F4 family history wording', () => {
 });
 
 describe('F5 deeds wording', () => {
-  it('signs a Great Works stage with the Head of its life', () => {
+  // U2/U3: the name on a deed is who was LEADING (FamilyChronicle.SignerAsync),
+  // not who built it; and "life" means only the rebirth cycle.
+  it('signs a Great Works stage with whoever led the family, not as its builder', () => {
     expect(chronicleLine(row({ Kind: 'greatwork', Name: 'Áed', WorkName: 'Willow Hearth', WorkStage: 2, WorkStageName: 'Pillars' })))
-      .toBe("Willow Hearth's second stage, the Pillars, was raised in the life of Áed.");
+      .toBe("Willow Hearth's second stage, the Pillars, was raised while Áed led the family.");
   });
 
   it('names the new blood, the Head and the boss that brought it', () => {
     expect(chronicleLine(row({ Kind: 'newblood', Name: 'Úna', BloodRaceId: 3, BloodBossName: 'Bone Warden' })))
-      .toBe('Draugr blood came to the valley in the life of Úna, after the first Bone Warden fell.');
+      .toBe('Draugr blood came to the valley while Úna led the family, after the first Bone Warden fell.');
     expect(chronicleLine(row({ Kind: 'newblood', BloodRaceId: 3 }))).toBe('Draugr blood came to the valley.');
+  });
+});
+
+describe('U2: "life" is the rebirth cycle only', () => {
+  it('no chronicle sentence uses "the life of" a person', () => {
+    const kinds: FamilyChronicleRow['Kind'][] = ['birth', 'departure', 'greatwork', 'newblood', 'head', 'heir', 'handover'];
+    for (const kind of kinds) {
+      const line = chronicleLine(row({ Kind: kind, Name: 'Mira', WorkName: 'Willow Hearth', WorkStage: 1, BloodRaceId: 3, Value: 1, Life: 2, CharacterId: 'x' }));
+      expect(line).not.toMatch(/life of/i);
+      expect(line).not.toMatch(/Mira (built|raised|brought|did)/);
+    }
   });
 });

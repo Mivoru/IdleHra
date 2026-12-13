@@ -1,6 +1,6 @@
 <script lang="ts">
   // Modul: F3, THE HOUSEHOLD TAB (docs/design/F3_HEAD_AND_HEIR_DESIGN_2026_12.md).
-  // The Head leads this life and signs its handover; the heir takes over at
+  // The Head leads this life and signs its deeds; the heir takes over at
   // the next rebirth. Neither gives a bonus, and the server keeps both out of
   // the Hall cull. Every rule is the server's: each button here is enabled by
   // the refusal the server already computed for that member, and a change
@@ -15,7 +15,7 @@
     type HouseholdMember,
     type HouseholdView,
   } from '../lib/net/rest';
-  import { ageLabel, handoverLine, historyLine, kinshipLabel, refusalText } from '../lib/ui/household';
+  import { ageLabel, currentLifeLabel, handoverLine, historyLine, kinshipLabel, refusalText } from '../lib/ui/household';
   import { originLabel } from '../lib/ui/familyTree';
   import { raceName } from '../lib/ui/races';
   import { traitsOf } from '../lib/ui/traits';
@@ -124,8 +124,10 @@
     <header>
       <h2>Household</h2>
       <p class="dim small">
-        The Head leads this life and signs its handover. The heir becomes the Head at your next
-        rebirth. Neither role gives a bonus, and both are always kept in the Hall.
+        The Head leads the family through this life. The heir becomes the Head at your next
+        rebirth. Neither role gives a bonus, and both are always kept in the Hall. What the family achieves
+        while someone leads is signed with their name in the family history: it dates the deed, it does not
+        say they did it alone.
       </p>
     </header>
 
@@ -138,7 +140,9 @@
 
       <div class="roles">
         <article class="role head" data-testid="household-head">
-          <h3>Head of the household <span class="dim small">· life {view.Life}</span></h3>
+          <!-- U1: the server's Life is RebirthCount + 1 (FamilyChronicle.LifeOf). -->
+          <h3>Head of the household</h3>
+          <p class="dim small" data-testid="household-life">{currentLifeLabel(view.Life - 1)}</p>
           {#if head}
             {@render person(head, 'head')}
             {#if view.HeadIsFounderByDefault}
