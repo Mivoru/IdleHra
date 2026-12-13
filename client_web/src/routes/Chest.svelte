@@ -53,7 +53,6 @@
   import { isChestMaterial, splitWorn, itemMetaLine } from '../lib/ui/itemRow';
   import { contentRegistry } from '../lib/net/registry.svelte';
   import ContextMenu, { type MenuItem } from '../lib/ui/ContextMenu.svelte';
-  import Hint from '../lib/ui/Hint.svelte';
   import { onDestroy } from 'svelte';
   import LootChestShelf from '../lib/ui/LootChestShelf.svelte';
   import { SvelteMap } from 'svelte/reactivity';
@@ -743,11 +742,12 @@
           <span class="chip notable" data-testid="chest-notable">Upgrade</span>
         {/if}
         {#if item.IsAffixLocked}
-          <!-- Modul: a Hint, because what a lock protects against was
-               only this badge's title - nothing on a phone. -->
-          <Hint text="Locked - cannot be sold, binned, swept, rerolled or fused. Unlock it from the row's menu."
-            ><span class="lockbadge">Locked</span></Hint
-          >
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-13, owner decision on
+               the RC13 report) - the same reasoning as the Upgrade chip above:
+               a Hint trigger in a virtual-list row is a control too small for
+               a thumb, and the badge is a label. What a lock protects against
+               is said in the item's detail (Inspect). -->
+          <span class="lockbadge" data-testid="chest-locked">Locked</span>
         {/if}
       {/snippet}
       {#snippet actions()}
@@ -802,6 +802,9 @@
       <button class="tiny-btn close" aria-label="Close" title="Close" onclick={() => (inspectedId = null)}>×</button>
     </div>
 
+    {#if item.IsAffixLocked}
+      <p class="tiny dim" data-testid="chest-locked-why">Locked: it cannot be sold, binned, swept, rerolled or fused. Unlock it from the row's menu.</p>
+    {/if}
     {#if notable.has(item.Id)}
       <p class="tiny notable-why" data-testid="chest-notable-why">{notableTitle(notable.get(item.Id) ?? [])}</p>
     {/if}

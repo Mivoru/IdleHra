@@ -78,6 +78,7 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Empty chat, market and guild lists now say why they are empty.',
           'Error messages no longer show technical request details.',
           'Deleting your account now removes all of its game data.',
+          'The DPS, set and Locked labels are plain text, with what they mean written next to them or in the item detail.',
         ],
       },
     ],

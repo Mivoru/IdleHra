@@ -53,7 +53,6 @@
   import Bar from '../lib/ui/Bar.svelte';
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
-  import Hint from '../lib/ui/Hint.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import { pickerRows } from '../lib/ui/equipPicker';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
@@ -677,11 +676,7 @@
                wire while /inventory is loading. -->
           <dl class="stats" data-testid="combat-rating">
             <div>
-              <dt>
-                {#if dps}
-                  <Hint text={`Damage a second against ${dps.against}: its health divided by the server's projected time to kill it, misses, crits and its armour included.`}>DPS</Hint>
-                {:else}DPS{/if}
-              </dt>
+              <dt>DPS</dt>
               <dd>{dps ? formatNumber(Math.round(dps.value)) : '-'}</dd>
             </div>
             <div>
@@ -701,6 +696,16 @@
               >
             </div>
           </dl>
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-13, owner decision on the
+               RC13 report). "DPS" was a Hint trigger, a 22x18 px button inside
+               a stat tile on a phone - under the 44 px touch floor, and a
+               label is not a control. What the number means is said here,
+               under the tiles, where it has a full line. -->
+          {#if dps}
+            <p class="tiny dim stat-note" data-testid="dps-why">
+              DPS: damage a second against {dps.against} - its health over the server's projected time to kill it, with misses, crits and its armour counted.
+            </p>
+          {/if}
 
           <!-- Modul: a slot is a thing you tap. One 4-column grid of all eleven
                - it replaced a paper doll whose figure pushed the slots below
@@ -775,22 +780,24 @@
             {/if}
           {/if}
 
-          <!-- The set line: one row per worn set, the detail behind a tap. -->
+          <!-- The set line: one row per worn set. Modul: PLAIN TEXT, NOT A
+               HINT (2026-12-13, owner decision on the RC13 report). The name
+               was a Hint trigger (88x20 px on a phone, under the touch floor);
+               what the set does is now a second line of plain text. -->
           {#if activeSets.length > 0}
             <ul class="sets" data-testid="set-line">
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
                 <li>
-                  <Hint
-                    text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
-                  >
-                    <span class="set-name">Set: {set.Family} {set.Pieces}/5</span>
-                  </Hint>
+                  <span class="set-name">Set: {set.Family} {set.Pieces}/5</span>
                   {#if set.DamagePct > 0}<span class="good"> · +{set.DamagePct}% damage</span>{/if}
                   {#if set.ArmorPct > 0}<span class="good"> · +{set.ArmorPct}% armour</span>{/if}
                   {#if set.Burn}<span class="accent"> · Burn</span>{/if}
                   {#if set.Thorns}<span class="accent"> · Thorns</span>{/if}
                   {#if set.DamageCap}<span class="accent"> · Bulwark</span>{/if}
+                  <span class="tiny dim set-why" data-testid="set-why"
+                    >{set.Offensive ? 'Offence' : 'Defence'} set. {set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}{set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}{set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}{left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x{set.QualityScale.toFixed(2)}.</span
+                  >
                 </li>
               {/each}
             </ul>
@@ -1329,6 +1336,12 @@
   }
   .sets-none {
     margin: 0.7rem 0 0;
+  }
+  .set-why {
+    display: block;
+  }
+  .stat-note {
+    margin: 0.35rem 0 0;
   }
   .chests {
     margin-top: 0.6rem;
