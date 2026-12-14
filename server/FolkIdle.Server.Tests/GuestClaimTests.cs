@@ -48,7 +48,11 @@ namespace FolkIdle.Server.Tests
             await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
             long at = now ?? Now;
             var start = await GuestClaimEngine.PrepareStartAsync(db, playerId, email, username, Password, at);
-            if (start.Pending != null) await GuestClaimEngine.CommitStartAsync(db, start.Pending, at);
+            if (start.Pending != null)
+            {
+                Assert.True(await GuestClaimEngine.ReserveMailAsync(db, start.Pending, at), "the durable reservation refused a start the floor let through");
+                await GuestClaimEngine.CommitStartAsync(db, start.Pending, at);
+            }
             return start;
         }
 

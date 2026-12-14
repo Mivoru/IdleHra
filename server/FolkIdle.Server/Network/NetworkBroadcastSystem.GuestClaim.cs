@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
@@ -126,6 +127,37 @@ namespace FolkIdle.Server.Network
                     return;
                 }
 
+                // Modul: THE DURABLE COUNT, BEFORE THE MAIL (post-Yule sprint
+                // 2026-12-14, GuestClaimEngine.ReserveMailAsync). Redis alone
+                // forgot a mail whose commit failed if Redis then restarted in
+                // the same hour; the claim row now counts the mail before it
+                // leaves. A failure here sends nothing and gives the Redis
+                // reservation back, then answers 500 through the catch below.
+                bool durable;
+                try
+                {
+                    durable = await GuestClaimEngine.ReserveMailAsync(db, pending, nowEpoch);
+                }
+                catch
+                {
+                    try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
+                    catch (Exception releaseEx) { Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name); }
+                    throw;
+                }
+                if (!durable)
+                {
+                    // Redis had lost this account's count (a restart) but the
+                    // row had not: the row's window decides.
+                    try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
+                    catch (Exception releaseEx) { Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name); }
+                    var full = await db.GuestAccountClaims.AsNoTracking().FirstOrDefaultAsync(c => c.AccountId == pending.AccountId);
+                    long rowRetry = full == null ? GuestClaimEngine.CapWindowSeconds
+                        : Math.Max(1L, full.WindowStartedEpoch + GuestClaimEngine.CapWindowSeconds - nowEpoch);
+                    context.Response.Headers["Retry-After"] = rowRetry.ToString();
+                    await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
+                    return;
+                }
+
                 bool sent;
                 if (start.Outcome == GuestClaimStartOutcome.LinkMailed)
                 {
@@ -159,6 +191,13 @@ namespace FolkIdle.Server.Network
                     {
                         Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name);
                     }
+                    // The durable count too, on the same rule: best effort, and
+                    // a failure leaves one mail fewer, never one more.
+                    try { await GuestClaimEngine.ReleaseMailAsync(db, pending.AccountId); }
+                    catch (Exception releaseEx)
+                    {
+                        Console.WriteLine("Guest claim durable count not given back: " + releaseEx.GetType().Name);
+                    }
                     await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
                     return;
                 }
@@ -168,8 +207,9 @@ namespace FolkIdle.Server.Network
                 // reservation stays spent - the mail did leave - so the cap
                 // still holds; the mailed link is dead because its hash was
                 // never stored (preview answers 410), and the previous link,
-                // if any, stays live. Only the durable floor in Postgres misses
-                // that one mail; GuestClaimRateLimitTests pins all of this.
+                // if any, stays live. The claim row counted the mail before it
+                // left (ReserveMailAsync), so a Redis restart cannot reopen
+                // the window either; GuestClaimRateLimitTests pins all of this.
                 await GuestClaimEngine.CommitStartAsync(db, pending, nowEpoch);
 
                 // Modul: THE SWEEP IS HOUSEKEEPING. The mail has left and the

@@ -468,26 +468,74 @@ namespace FolkIdle.Server.Tests
 
         // --- the durable floor in Postgres ---------------------------------------------
 
-        // Twenty concurrent commits of one account's FIRST claim: no unique
-        // violation, and the database counts every one of them.
+        // Twenty concurrent durable reservations of one account's FIRST claim:
+        // no unique violation, exactly the cap passes, and the row counts
+        // exactly that many. (Was: twenty concurrent commits all counted - the
+        // count has moved from the commit to the reservation before the send.)
         [Fact]
-        public async Task TwentyConcurrentCommits_LoseNoCount_AndNeverCollide()
+        public async Task TwentyConcurrentReservations_PassExactlyTheCap()
         {
             var guest = await NewGuestAsync();
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var pending = new GuestClaimPending(guest.AccountId, guest.PlayerId, NewEmail(), NewName(),
                 string.Empty, string.Empty, now, now + GuestClaimEngine.TokenLifetimeSeconds);
 
-            await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(async () =>
+            var passed = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(async () =>
             {
                 await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-                await GuestClaimEngine.CommitStartAsync(db, pending, now);
+                return await GuestClaimEngine.ReserveMailAsync(db, pending, now);
             })));
 
+            Assert.Equal(GuestClaimEngine.MailsPerAccountPerHour, passed.Count(p => p));
             var row = await ReadClaimAsync(guest.AccountId);
             Assert.NotNull(row);
-            Assert.Equal(20, row!.MailsSentInWindow);
+            Assert.Equal(GuestClaimEngine.MailsPerAccountPerHour, row!.MailsSentInWindow);
             Assert.Equal(now, row.WindowStartedEpoch);
+            Assert.Equal(string.Empty, row.TokenHash);
+        }
+
+        // A reservation in a window that has passed starts a new window.
+        [Fact]
+        public async Task AReservationAfterTheWindow_StartsANewOne()
+        {
+            var guest = await NewGuestAsync();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var pending = new GuestClaimPending(guest.AccountId, guest.PlayerId, NewEmail(), NewName(),
+                string.Empty, string.Empty, now, now + GuestClaimEngine.TokenLifetimeSeconds);
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            for (int i = 0; i < 3; i++) Assert.True(await GuestClaimEngine.ReserveMailAsync(db, pending, now));
+            Assert.False(await GuestClaimEngine.ReserveMailAsync(db, pending, now + 10));
+            long later = now + GuestClaimEngine.CapWindowSeconds;
+            Assert.True(await GuestClaimEngine.ReserveMailAsync(db, pending, later));
+            var row = await ReadClaimAsync(guest.AccountId);
+            Assert.Equal(1, row!.MailsSentInWindow);
+            Assert.Equal(later, row.WindowStartedEpoch);
+        }
+
+        // A release takes a fresh, link-less row away entirely, and otherwise
+        // counts down by one, never below zero.
+        [Fact]
+        public async Task ARelease_RemovesAFreshRow_AndOtherwiseCountsDown()
+        {
+            var guest = await NewGuestAsync();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var pending = new GuestClaimPending(guest.AccountId, guest.PlayerId, NewEmail(), NewName(),
+                "hash", "pw", now, now + GuestClaimEngine.TokenLifetimeSeconds);
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.True(await GuestClaimEngine.ReserveMailAsync(db, pending, now));
+            await GuestClaimEngine.ReleaseMailAsync(db, guest.AccountId);
+            Assert.Null(await ReadClaimAsync(guest.AccountId));
+
+            Assert.True(await GuestClaimEngine.ReserveMailAsync(db, pending, now));
+            await GuestClaimEngine.CommitStartAsync(db, pending, now);
+            Assert.True(await GuestClaimEngine.ReserveMailAsync(db, pending, now));
+            await GuestClaimEngine.ReleaseMailAsync(db, guest.AccountId);
+            var row = await ReadClaimAsync(guest.AccountId);
+            Assert.Equal(1, row!.MailsSentInWindow);
+            Assert.Equal("hash", row.TokenHash);
+            await GuestClaimEngine.ReleaseMailAsync(db, guest.AccountId);
+            await GuestClaimEngine.ReleaseMailAsync(db, guest.AccountId);
+            Assert.Equal(0, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
         }
 
         // --- end to end, over HTTP ------------------------------------------------------
@@ -630,9 +678,11 @@ namespace FolkIdle.Server.Tests
 
         // A provider call that throws may have delivered the mail, so the
         // reservation stays spent: the account then has two mails left, and
-        // at most three can have left in the window whatever happened.
+        // at most three can have left in the window whatever happened. Both
+        // counts keep it - Redis and, since the post-Yule durable count, the
+        // claim row (count 1, no link: nothing anybody received can be used).
         [Fact]
-        public async Task ASenderThatThrows_KeepsTheReservation_AndWritesNothing()
+        public async Task ASenderThatThrows_KeepsTheReservation_AndWritesNoLink()
         {
             var guest = await NewGuestAsync();
             var throwing = new ThrowingSender();
@@ -642,7 +692,10 @@ namespace FolkIdle.Server.Tests
 
             Assert.Equal(HttpStatusCode.InternalServerError, status);
             Assert.Equal(1, throwing.Calls);
-            Assert.Null(await ReadClaimAsync(guest.AccountId));
+            var reserved = await ReadClaimAsync(guest.AccountId);
+            Assert.NotNull(reserved);
+            Assert.Equal(1, reserved!.MailsSentInWindow);
+            Assert.Equal(string.Empty, reserved.TokenHash);
             Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
             Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AddressKey(email)));
 
@@ -656,6 +709,7 @@ namespace FolkIdle.Server.Tests
 
             Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, after);
             Assert.Equal(2, sender.Sent.Count);
+            Assert.Equal(3, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
         }
 
         // The send fails and Redis is gone before the reservation can be
@@ -714,25 +768,27 @@ namespace FolkIdle.Server.Tests
             Assert.False(await Redis.KeyExistsAsync(GuestClaimMailCap.AddressKey(email)));
         }
 
-        // The mail has left and THEN the claim row cannot be written. The
-        // start answers 500; the reservation stays spent, so the cap still
-        // counts that mail; the link in it is dead. The durable floor in
-        // Postgres misses it (2, not 3) - which matters only if Redis also
-        // restarts inside the same window, and then by one mail per failed
-        // commit. Recorded, not hidden.
+        // The mail has left and THEN the claim's commit cannot be written. The
+        // start answers 500; both reservations stay spent, so the cap still
+        // counts that mail; the link in it is dead. The claim row counted the
+        // mail before it left, so the durable count is 3, not 2 (the first
+        // B2 pass recorded 2 here: the limit the next test reproduces).
         [Fact]
         public async Task ACommitThatFails_AfterTheMailLeft_KeepsTheCap_AndTheLinkIsDead()
         {
             var guest = await NewGuestAsync();
             var sender = new CountingSender();
-            var failing = new FailingSql(sql => IsClaimSql(sql, "INSERT"));
+            var failing = new FailingSql(sql => IsClaimSql(sql, "UPDATE"));
 
             var status = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, NewEmail(), 0), FailingDb(failing));
 
             Assert.Equal(HttpStatusCode.InternalServerError, status);
             Assert.Equal(1, failing.Failed);
             Assert.Single(sender.Sent);
-            Assert.Null(await ReadClaimAsync(guest.AccountId));
+            var reserved = await ReadClaimAsync(guest.AccountId);
+            Assert.NotNull(reserved);
+            Assert.Equal(1, reserved!.MailsSentInWindow);
+            Assert.Equal(string.Empty, reserved.TokenHash);
             Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
 
             string body = sender.Bodies.Single();
@@ -753,7 +809,46 @@ namespace FolkIdle.Server.Tests
 
             Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, after);
             Assert.Equal(3, sender.Sent.Count);
-            Assert.Equal(2, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
+            Assert.Equal(3, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
+        }
+
+        // The recorded limit of the first B2 pass, as a test (post-Yule sprint
+        // 2026-12-14): the mail leaves, the claim's commit fails, and then
+        // Redis restarts inside the same window (production Redis keeps
+        // nothing). The account must still get at most three mails in the
+        // hour. Each start uses a new address, so only the ACCOUNT cap can
+        // hold the line - which is what has to survive the restart. The
+        // commit is failed by its own statement (an UPDATE of the claim row
+        // or the old INSERT ... ON CONFLICT), whichever the engine uses.
+        [Fact]
+        public async Task ACommitThatFails_ThenARedisRestart_StillCapsTheAccountAtThree()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+            int commitsSeen = 0;
+            var failing = new FailingSql(sql =>
+                (IsClaimSql(sql, "UPDATE") || (IsClaimSql(sql, "INSERT") && sql.Contains("\"TokenHash\" = EXCLUDED", StringComparison.Ordinal)))
+                && Interlocked.Increment(ref commitsSeen) == 1);
+
+            var first = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, NewEmail(), 0), FailingDb(failing));
+            Assert.Equal(HttpStatusCode.InternalServerError, first);
+            Assert.Equal(1, failing.Failed);
+            Assert.Single(sender.Sent);
+
+            // The restart: every counter this account and its addresses had in Redis is gone.
+            await Redis.KeyDeleteAsync(GuestClaimMailCap.AccountKey(guest.AccountId));
+            foreach (var to in sender.Sent.ToArray()) await Redis.KeyDeleteAsync(GuestClaimMailCap.AddressKey(to));
+
+            var after = await WithServersAsync(1, sender, null, async http =>
+            {
+                var list = new List<HttpStatusCode>();
+                for (int i = 0; i < 3; i++) list.Add(await StartAsync(http, 0, guest.Jwt, NewEmail(), i + 1));
+                return list;
+            });
+
+            Assert.True(sender.Sent.Count <= GuestClaimEngine.MailsPerAccountPerHour,
+                $"{sender.Sent.Count} mails left for one account in one window (cap {GuestClaimEngine.MailsPerAccountPerHour}); answers after the restart: {string.Join(", ", after.Select(a => (int)a))}");
+            Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, after);
         }
 
         // The sweep of OTHER accounts' expired rows fails after the claim was
