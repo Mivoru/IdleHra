@@ -157,7 +157,13 @@ namespace FolkIdle.Server.Domain.Progression
                     var chest = ChestAt[level];
                     // A season with no paintings yet pays a chest where its
                     // avatar and pet would be, so its levels are never empty.
-                    if (!season.HasArt && chest.Kind == ChronicleRewardKind.Avatar)
+                    // Modul: AND WHERE ITS FRAME WOULD BE (2026-12-14). Only
+                    // the seasons with art register their frame (Cosmetics()
+                    // below) and the client draws only the frames it knows,
+                    // so an artless season's level 40 wrote a row the
+                    // wardrobe skips: a "Frame:" toast for nothing, and a
+                    // dead row under an id no later season would ever use.
+                    if (!season.HasArt && chest.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Frame)
                         chest = new(ChronicleRewardKind.WardrobeChest, CosmeticRegistry.Legendary);
                     else if (!season.HasArt && chest.Kind == ChronicleRewardKind.Pet)
                         chest = new(ChronicleRewardKind.LootChest, (int)LootChestTier.Ancient);

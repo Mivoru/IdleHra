@@ -63,8 +63,25 @@ namespace FolkIdle.Server.Tests
             var bare = ChronicleRegistry.Season(2);
             Assert.False(bare.HasArt);
             var all = Enumerable.Range(1, ChronicleRegistry.Levels).SelectMany(l => ChronicleRegistry.RewardsFor(l, bare)).ToList();
-            Assert.DoesNotContain(all, r => r.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Pet);
+            Assert.DoesNotContain(all, r => r.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Pet or ChronicleRewardKind.Frame);
             Assert.Equal("Morana's Chronicle", bare.Name);
+        }
+
+        /// <summary>
+        /// An artless season's frame is registered nowhere, so granting it wrote a
+        /// row the wardrobe skips. Level 40 pays a Legendary wardrobe chest and
+        /// keeps its +25 diamonds; the season still has the approved diamond total.
+        /// </summary>
+        [Fact]
+        public void ASeasonWithoutArt_PaysAWardrobeChestForItsFrame()
+        {
+            var bare = ChronicleRegistry.Season(2);
+            var forty = ChronicleRegistry.RewardsFor(40, bare);
+            Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.WardrobeChest && r.Amount == CosmeticRegistry.Legendary);
+            Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.Diamonds && r.Amount == ChronicleRegistry.BonusDiamonds);
+            Assert.DoesNotContain(CosmeticRegistry.All, c => c.Id == bare.FrameId);
+            var all = Enumerable.Range(1, ChronicleRegistry.Levels).SelectMany(l => ChronicleRegistry.RewardsFor(l, bare)).ToList();
+            Assert.Equal(300, all.Where(r => r.Kind == ChronicleRewardKind.Diamonds).Sum(r => r.Amount));
         }
 
         [Fact]
