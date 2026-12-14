@@ -2929,12 +2929,24 @@ await go('Chest');
     record('the Upgrade chip is plain text that fits its row', false, 'the main character wears nothing to take off');
   } else {
     const viewport = page.viewportSize();
+    // Modul: WAIT FOR THE CHEST'S OWN REFETCH BEFORE SCROLLING (RC13 night
+    // run, 2026-12-14). The server says the piece is off long before the
+    // chest re-reads its inventory, and this step used to start scrolling at
+    // once. When the refetch landed after the first scroll (measured: 429 ms
+    // against a 400 ms first wait), the new chip sat above the windowed list's
+    // rendered rows and the loop only ever scrolled down, so it failed on a
+    // working chest about one run in two. Listen before the unequip, so a
+    // fast answer is not missed, and wrap back to the top at the bottom.
+    const chestRefetch = page
+      .waitForResponse((r) => r.url().includes('/player/inventory') && r.request().method() === 'GET', { timeout: 15000 })
+      .then(() => true, () => false);
     await page.evaluate((slot) => globalThis.__folkidleUnequip?.(slot), piece.SlotIndex);
     let off = false;
     for (let i = 0; i < 20 && !off; i++) {
       await page.waitForTimeout(500);
       off = !((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).some((p) => p.InstanceId === piece.InstanceId);
     }
+    const refetched = await chestRefetch;
     await page.setViewportSize({ width: 390, height: 844 });
     // The list is windowed: scroll it until a marked row is rendered.
     let chip = null;
@@ -2944,8 +2956,15 @@ await go('Chest');
         const c = document.querySelector('[data-testid="chest-notable"]');
         if (!c) {
           const list = document.querySelector('ul.viewport') ?? document.scrollingElement;
-          list?.scrollBy(0, 600);
-          window.scrollBy(0, 600);
+          const doc = document.scrollingElement;
+          const atEnd = (el) => !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+          if (atEnd(list) && atEnd(doc)) {
+            list?.scrollTo(0, 0);
+            window.scrollTo(0, 0);
+          } else {
+            list?.scrollBy(0, 600);
+            window.scrollBy(0, 600);
+          }
           return null;
         }
         c.scrollIntoView({ block: 'center' });
@@ -2963,7 +2982,7 @@ await go('Chest');
     record('the Upgrade chip is plain text that fits its row (390 px)',
       !!chip && !chip.interactive && chip.tabIndex < 0 && chip.inRow,
       chip ? `${chip.size}, interactive=${chip.interactive}, tabIndex=${chip.tabIndex}, inside its row=${chip.inRow}`
-        : `no chip after taking off instance ${piece.InstanceId} (off=${off})`);
+        : `no chip after taking off instance ${piece.InstanceId} (off=${off}, chest refetched=${refetched})`);
 
     // Its explanation moved to the detail: Inspect from the row's menu, at
     // the width every other Inspect step in this script uses.
