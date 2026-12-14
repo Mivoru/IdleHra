@@ -180,7 +180,7 @@
       {#each view.Track as level (level.Level)}
         {@const m = main(level)}
         {@const keep = KEEPSAKE_LEVELS.has(level.Level) && isKeepsake(m)}
-        <li class="step {level.State.toLowerCase()}" class:keep data-level={level.Level} data-state={level.State}>
+        <li class="step {level.State.toLowerCase()}" class:keep class:slot={KEEPSAKE_LEVELS.has(level.Level)} data-level={level.Level} data-state={level.State}>
           <span class="node" aria-hidden="true">{level.Level}</span>
           <div class="card">
             <div class="art">{@render rewardArt(m, keep)}</div>
@@ -499,12 +499,16 @@
     }
   }
 
+  /* Modul: EVERY KEEPSAKE LEVEL, NOT ONLY ONE WITH ART (2026-12-14). An artless
+     season pays "Legendary wardrobe chest" + diamonds at 25 and 40, and at 320px
+     "wardrobe" ran under Claim just as "Avatar: Morana" had. The release gate
+     measured it in season 3. */
   @media (max-width: 420px) {
-    .step.keep .card {
+    .step.slot .card {
       flex-wrap: wrap;
     }
 
-    .step.keep .claim {
+    .step.slot .claim {
       flex: 1 1 100%;
     }
   }
