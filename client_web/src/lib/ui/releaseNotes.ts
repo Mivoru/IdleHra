@@ -121,6 +121,19 @@ export const RELEASE_NOTES: readonly Release[] = [
     ],
   },
   {
+    version: '1.147.1',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Chronicle',
+        items: [
+          "Season 2, Morana's Chronicle, brings its own keepsakes: the Morana portrait at level 25, the frame Morana's Straw Crown at level 40, and the Snow Owl at level 50, a companion that gives +12% combat XP.",
+          'On a phone the Chronicle now opens with the season name in view, and a reward\'s name is no longer hidden behind its Claim button.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.147.0',
     date: '2026-12-09',
     sections: [
