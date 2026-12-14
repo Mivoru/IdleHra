@@ -146,14 +146,44 @@ namespace FolkIdle.Server.Network
                     // that never left must not spend either cap. (A sender
                     // that THROWS keeps the reservation: the mail may have
                     // left, and the safe error is one mail fewer.)
+                    //
+                    // Modul: the give-back is best effort, whatever it throws
+                    // (B2 failure review 2026-12-14): a Redis gone between the
+                    // reservation and here leaves the slot spent - one mail
+                    // fewer, never one more - and the answer stays 503 rather
+                    // than turning into a 500. A closed multiplexer threw a
+                    // type the old RedisException/TimeoutException filter
+                    // missed.
                     try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
-                    catch (Exception ex) when (ex is RedisException or TimeoutException) { }
+                    catch (Exception releaseEx)
+                    {
+                        Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name);
+                    }
                     await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
                     return;
                 }
 
+                // Modul: A FAILED COMMIT AFTER THE MAIL LEFT (B2 failure review
+                // 2026-12-14) answers 500 through the catch below. The
+                // reservation stays spent - the mail did leave - so the cap
+                // still holds; the mailed link is dead because its hash was
+                // never stored (preview answers 410), and the previous link,
+                // if any, stays live. Only the durable floor in Postgres misses
+                // that one mail; GuestClaimRateLimitTests pins all of this.
                 await GuestClaimEngine.CommitStartAsync(db, pending, nowEpoch);
-                await GuestClaimEngine.SweepAsync(db, nowEpoch);
+
+                // Modul: THE SWEEP IS HOUSEKEEPING. The mail has left and the
+                // claim is written; a failing delete of OTHER accounts' expired
+                // rows used to turn that success into a 500, which invites a
+                // retry that spends another mail. The next start sweeps again.
+                try
+                {
+                    await GuestClaimEngine.SweepAsync(db, nowEpoch);
+                }
+                catch (Exception sweepEx)
+                {
+                    Console.WriteLine("Guest claim sweep skipped: " + sweepEx.GetType().Name);
+                }
                 await WriteGuestClaimAnswerAsync(context, 202, new { EmailDelivery = true });
             }
             catch (Exception ex)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -11,6 +12,7 @@ using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
 using FolkIdle.Server.Network;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using Xunit;
@@ -33,11 +35,16 @@ namespace FolkIdle.Server.Tests
     /// model ONE process, not two. Within one process that lock already
     /// serialised the old handler: measured 2026-12-14 on 84892ed7, 20
     /// concurrent starts gave 3 x 202, 17 x 429 and 3 mails, three runs out of
-    /// three. Separate processes share no lock; the ...AcrossProcesses test
-    /// removes it for its account and is the one that measures B2. Negative
-    /// control, same day, old engine and handler with the lock removed: 1 x
-    /// 202, 19 x 500, 20 mails sent, the claim row counting 1 - three runs out
-    /// of three.
+    /// three. The ...WithTheAccountLockRemoved test takes that lock away for
+    /// its account; GuestClaimMultiProcessTests runs two real server
+    /// PROCESSES, which share no memory at all, and is the measurement the
+    /// owner asked for. Negative control, same day, old engine and handler
+    /// with the lock removed: 1 x 202, 19 x 500, 20 mails sent, the claim row
+    /// counting 1 - three runs out of three.
+    ///
+    /// Modul: the failure tests at the end (owner condition 2026-12-14) pin
+    /// what each outage does to the three things that matter: how many mails
+    /// left, what the caps counted, and what the claim row holds.
     /// </remarks>
     [Collection("Postgres collection")]
     public class GuestClaimRateLimitTests
@@ -57,6 +64,7 @@ namespace FolkIdle.Server.Tests
         {
             private readonly bool _succeed;
             public readonly List<string> Sent = new();
+            public readonly List<string> Bodies = new();
 
             public CountingSender(bool succeed = true)
             {
@@ -69,32 +77,178 @@ namespace FolkIdle.Server.Tests
                 // finish before the next began and nothing would overlap.
                 await Task.Delay(50);
                 if (!_succeed) return false;
-                lock (Sent) Sent.Add(toAddress);
+                lock (Sent)
+                {
+                    Sent.Add(toAddress);
+                    Bodies.Add(body);
+                }
                 return true;
             }
         }
 
-        /// <summary>The fixture's services with a chosen sender and, optionally, a chosen Redis.</summary>
+        /// <summary>A provider call that dies mid-way: the mail may or may not have left.</summary>
+        private sealed class ThrowingSender : IEmailSender
+        {
+            public int Calls;
+
+            public async Task<bool> SendAsync(string toAddress, string subject, string body)
+            {
+                await Task.Delay(10);
+                Interlocked.Increment(ref Calls);
+                throw new HttpRequestException("simulated provider failure (test)");
+            }
+        }
+
+        /// <summary>A send that fails after Redis has gone away, so the release cannot run.</summary>
+        private sealed class RedisDropsThenFailSender : IEmailSender
+        {
+            private readonly IConnectionMultiplexer _redis;
+
+            public RedisDropsThenFailSender(IConnectionMultiplexer redis)
+            {
+                _redis = redis;
+            }
+
+            public async Task<bool> SendAsync(string toAddress, string subject, string body)
+            {
+                await _redis.CloseAsync();
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Fails every database command the predicate picks, the way a dropped
+        /// Postgres connection fails it: with an NpgsqlException.
+        /// </summary>
+        private sealed class FailingSql : DbCommandInterceptor
+        {
+            private readonly Func<string, bool> _fails;
+            public int Failed;
+
+            public FailingSql(Func<string, bool> fails)
+            {
+                _fails = fails;
+            }
+
+            private void Check(DbCommand command)
+            {
+                if (!_fails(command.CommandText)) return;
+                Interlocked.Increment(ref Failed);
+                throw new Npgsql.NpgsqlException("simulated database failure (test)");
+            }
+
+            public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+                InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+            {
+                Check(command);
+                return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+            }
+
+            public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+                InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                Check(command);
+                return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+            }
+
+            public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(DbCommand command, CommandEventData eventData,
+                InterceptionResult<object> result, CancellationToken cancellationToken = default)
+            {
+                Check(command);
+                return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
+            }
+        }
+
+        private static bool IsClaimSql(string sql, string verb)
+            => sql.TrimStart().StartsWith(verb, StringComparison.OrdinalIgnoreCase)
+               && sql.Contains("guest_account_claims", StringComparison.Ordinal);
+
+        /// <summary>
+        /// The fixture's services with a chosen sender and, optionally, a
+        /// chosen Redis and a database whose commands fail on purpose.
+        /// </summary>
         private sealed class Services : IServiceProvider
         {
             private readonly IServiceProvider _inner;
             private readonly IEmailSender _sender;
             private readonly IConnectionMultiplexer? _redis;
+            private readonly IServiceScopeFactory? _scopes;
 
-            public Services(IServiceProvider inner, IEmailSender sender, IConnectionMultiplexer? redis)
+            public Services(IServiceProvider inner, IEmailSender sender, IConnectionMultiplexer? redis,
+                DbContextOptions<FolkIdleDbContext>? dbOptions = null)
             {
                 _inner = inner;
                 _sender = sender;
                 _redis = redis;
+                if (dbOptions != null) _scopes = new ScopeFactory(this, inner.GetRequiredService<IServiceScopeFactory>(), dbOptions);
             }
 
             public object? GetService(Type serviceType)
             {
                 if (serviceType == typeof(IEmailSender)) return _sender;
                 if (serviceType == typeof(IConnectionMultiplexer) && _redis != null) return _redis;
+                if (serviceType == typeof(IServiceScopeFactory) && _scopes != null) return _scopes;
                 return _inner.GetService(serviceType);
             }
+
+            // Scopes whose FolkIdleDbContext carries the failing interceptor;
+            // everything else comes from the fixture's own scope.
+            private sealed class ScopeFactory : IServiceScopeFactory
+            {
+                private readonly Services _root;
+                private readonly IServiceScopeFactory _inner;
+                private readonly DbContextOptions<FolkIdleDbContext> _options;
+
+                public ScopeFactory(Services root, IServiceScopeFactory inner, DbContextOptions<FolkIdleDbContext> options)
+                {
+                    _root = root;
+                    _inner = inner;
+                    _options = options;
+                }
+
+                public IServiceScope CreateScope() => new Scope(_root, _inner.CreateScope(), _options);
+            }
+
+            private sealed class Scope : IServiceScope, IServiceProvider
+            {
+                private readonly Services _root;
+                private readonly IServiceScope _inner;
+                private readonly DbContextOptions<FolkIdleDbContext> _options;
+                private FolkIdleDbContext? _db;
+
+                public Scope(Services root, IServiceScope inner, DbContextOptions<FolkIdleDbContext> options)
+                {
+                    _root = root;
+                    _inner = inner;
+                    _options = options;
+                }
+
+                public IServiceProvider ServiceProvider => this;
+
+                public object? GetService(Type serviceType)
+                {
+                    if (serviceType == typeof(FolkIdleDbContext)) return _db ??= new FolkIdleDbContext(_options);
+                    if (serviceType == typeof(IEmailSender) || serviceType == typeof(IConnectionMultiplexer)
+                        || serviceType == typeof(IServiceScopeFactory))
+                    {
+                        return _root.GetService(serviceType);
+                    }
+                    return _inner.ServiceProvider.GetService(serviceType);
+                }
+
+                public void Dispose()
+                {
+                    _db?.Dispose();
+                    _inner.Dispose();
+                }
+            }
         }
+
+        private DbContextOptions<FolkIdleDbContext> FailingDb(FailingSql interceptor)
+            => new DbContextOptionsBuilder<FolkIdleDbContext>()
+                .UseNpgsql(_fixture.ConnectionString)
+                .AddInterceptors(interceptor)
+                .Options;
 
         private static string NewEmail() => $"claimcap_{Guid.NewGuid():N}@example.com";
 
@@ -123,7 +277,7 @@ namespace FolkIdle.Server.Tests
         /// and Redis - what two containers behind one proxy share.
         /// </summary>
         private async Task<T> WithServersAsync<T>(int count, IEmailSender sender, IConnectionMultiplexer? redis,
-            Func<HttpClient, Task<T>> body)
+            Func<HttpClient, Task<T>> body, DbContextOptions<FolkIdleDbContext>? dbOptions = null)
         {
             AuthThrottle.ResetForTests();
             GlobalEngineState.IsColdBootRecoveryComplete = true;
@@ -132,7 +286,7 @@ namespace FolkIdle.Server.Tests
             {
                 for (int i = 0; i < count; i++)
                 {
-                    var server = new NetworkBroadcastSystem(new Services(_fixture.ServiceProvider, sender, redis),
+                    var server = new NetworkBroadcastSystem(new Services(_fixture.ServiceProvider, sender, redis, dbOptions),
                         AuthenticationDefaults.LocalDevelopmentFallback, Prefixes[i]);
                     server.Start();
                     servers.Add(server);
@@ -358,12 +512,12 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(3L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
         }
 
-        // The same, as separate processes: each container has its own
-        // AccountStripes, so nothing in-process serialises the account. The
-        // test takes the lock away for this account's stripe only, for its own
-        // duration; the Redis reservation must hold the cap on its own.
+        // The same with the in-process lock taken away for this account's
+        // stripe, for the test's own duration: the Redis reservation must hold
+        // the cap on its own. A model of separate processes inside one; the
+        // real thing is GuestClaimMultiProcessTests.
         [Fact]
-        public async Task TwentyConcurrentStarts_AcrossProcesses_SendExactlyThreeMails()
+        public async Task TwentyConcurrentStarts_WithTheAccountLockRemoved_SendExactlyThreeMails()
         {
             var guest = await NewGuestAsync();
             var sender = new CountingSender();
@@ -456,6 +610,168 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
             Assert.Null(await ReadClaimAsync(guest.AccountId));
             Assert.Equal(0L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+        }
+
+        // --- failures (owner condition 2026-12-14) ---------------------------------------
+
+        // The address counter is given back too, not only the account's.
+        [Fact]
+        public async Task AFailedSend_GivesBackTheAddressCountToo()
+        {
+            var guest = await NewGuestAsync();
+            var failing = new CountingSender(succeed: false);
+            string email = NewEmail();
+
+            var status = await WithServersAsync(1, failing, null, http => StartAsync(http, 0, guest.Jwt, email, 0));
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+            Assert.Equal(0L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AddressKey(email)));
+        }
+
+        // A provider call that throws may have delivered the mail, so the
+        // reservation stays spent: the account then has two mails left, and
+        // at most three can have left in the window whatever happened.
+        [Fact]
+        public async Task ASenderThatThrows_KeepsTheReservation_AndWritesNothing()
+        {
+            var guest = await NewGuestAsync();
+            var throwing = new ThrowingSender();
+            string email = NewEmail();
+
+            var status = await WithServersAsync(1, throwing, null, http => StartAsync(http, 0, guest.Jwt, email, 0));
+
+            Assert.Equal(HttpStatusCode.InternalServerError, status);
+            Assert.Equal(1, throwing.Calls);
+            Assert.Null(await ReadClaimAsync(guest.AccountId));
+            Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+            Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AddressKey(email)));
+
+            var sender = new CountingSender();
+            var after = await WithServersAsync(1, sender, null, async http =>
+            {
+                var list = new List<HttpStatusCode>();
+                for (int i = 0; i < 3; i++) list.Add(await StartAsync(http, 0, guest.Jwt, NewEmail(), i + 1));
+                return list;
+            });
+
+            Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, after);
+            Assert.Equal(2, sender.Sent.Count);
+        }
+
+        // The send fails and Redis is gone before the reservation can be
+        // given back: the start still answers 503 and the slot stays spent -
+        // one mail fewer, never one more.
+        [Fact]
+        public async Task AFailedSend_WithRedisGoneBeforeTheRelease_KeepsTheSlotSpent()
+        {
+            var guest = await NewGuestAsync();
+            string config = _fixture.ServiceProvider.GetRequiredService<IConnectionMultiplexer>().Configuration;
+            using var own = await ConnectionMultiplexer.ConnectAsync(config + ",abortConnect=false,connectTimeout=300,syncTimeout=500,asyncTimeout=500");
+            string email = NewEmail();
+
+            var status = await WithServersAsync(1, new RedisDropsThenFailSender(own), own, http => StartAsync(http, 0, guest.Jwt, email, 0));
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+            Assert.Null(await ReadClaimAsync(guest.AccountId));
+            Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+        }
+
+        // Postgres fails while the start is being prepared (the claim row is
+        // read before anything is reserved): no mail, no reservation, no row.
+        [Fact]
+        public async Task PostgresFailing_BeforeTheReservation_SendsNothing_AndSpendsNothing()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+            var failing = new FailingSql(sql => IsClaimSql(sql, "SELECT"));
+            string email = NewEmail();
+
+            var status = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, email, 0), FailingDb(failing));
+
+            Assert.Equal(HttpStatusCode.InternalServerError, status);
+            Assert.True(failing.Failed > 0, "The simulated failure never fired: the start no longer reads the claim row the way this test expects.");
+            Assert.Empty(sender.Sent);
+            Assert.False(await Redis.KeyExistsAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+            Assert.False(await Redis.KeyExistsAsync(GuestClaimMailCap.AddressKey(email)));
+            Assert.Null(await ReadClaimAsync(guest.AccountId));
+        }
+
+        // Postgres entirely down: whatever fails first, nothing is mailed and
+        // nothing is reserved.
+        [Fact]
+        public async Task PostgresDown_SendsNothing_AndSpendsNothing()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+            var failing = new FailingSql(_ => true);
+            string email = NewEmail();
+
+            var status = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, email, 0), FailingDb(failing));
+
+            Assert.NotEqual(HttpStatusCode.Accepted, status);
+            Assert.Empty(sender.Sent);
+            Assert.False(await Redis.KeyExistsAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+            Assert.False(await Redis.KeyExistsAsync(GuestClaimMailCap.AddressKey(email)));
+        }
+
+        // The mail has left and THEN the claim row cannot be written. The
+        // start answers 500; the reservation stays spent, so the cap still
+        // counts that mail; the link in it is dead. The durable floor in
+        // Postgres misses it (2, not 3) - which matters only if Redis also
+        // restarts inside the same window, and then by one mail per failed
+        // commit. Recorded, not hidden.
+        [Fact]
+        public async Task ACommitThatFails_AfterTheMailLeft_KeepsTheCap_AndTheLinkIsDead()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+            var failing = new FailingSql(sql => IsClaimSql(sql, "INSERT"));
+
+            var status = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, NewEmail(), 0), FailingDb(failing));
+
+            Assert.Equal(HttpStatusCode.InternalServerError, status);
+            Assert.Equal(1, failing.Failed);
+            Assert.Single(sender.Sent);
+            Assert.Null(await ReadClaimAsync(guest.AccountId));
+            Assert.Equal(1L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+
+            string body = sender.Bodies.Single();
+            int at = body.IndexOf("#claim=", StringComparison.Ordinal);
+            Assert.True(at >= 0, "The link mail no longer carries #claim=<token>.");
+            string token = new string(body.Substring(at + "#claim=".Length).TakeWhile(c => !char.IsWhiteSpace(c)).ToArray());
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                Assert.Null(await GuestClaimEngine.PreviewAsync(db, token, DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            }
+
+            var after = await WithServersAsync(1, sender, null, async http =>
+            {
+                var list = new List<HttpStatusCode>();
+                for (int i = 0; i < 3; i++) list.Add(await StartAsync(http, 0, guest.Jwt, NewEmail(), i + 1));
+                return list;
+            });
+
+            Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, after);
+            Assert.Equal(3, sender.Sent.Count);
+            Assert.Equal(2, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
+        }
+
+        // The sweep of OTHER accounts' expired rows fails after the claim was
+        // written: the start still answers 202, because the mail left and the
+        // link works. A 500 here would invite a retry that spends a mail.
+        [Fact]
+        public async Task AFailingSweep_StillAnswers202()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+            var failing = new FailingSql(sql => IsClaimSql(sql, "DELETE"));
+
+            var status = await WithServersAsync(1, sender, null, http => StartAsync(http, 0, guest.Jwt, NewEmail(), 0), FailingDb(failing));
+
+            Assert.Equal(HttpStatusCode.Accepted, status);
+            Assert.Equal(1, failing.Failed);
+            Assert.Single(sender.Sent);
+            Assert.Equal(1, (await ReadClaimAsync(guest.AccountId))!.MailsSentInWindow);
         }
     }
 }
