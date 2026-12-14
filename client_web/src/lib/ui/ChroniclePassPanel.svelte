@@ -83,7 +83,15 @@
     if (!data || !road || scrolled) return;
     scrolled = true;
     const target = Math.max(1, Math.min(data.Levels, data.Level + 1));
-    void tick().then(() => road?.querySelector(`[data-level="${target}"]`)?.scrollIntoView({ block: 'center' }));
+    // Modul: SCROLL THE ROAD ONLY, NOT EVERY ANCESTOR (2026-12-14).
+    // scrollIntoView also scrolled the window's own body, so on a phone the
+    // season's name and the level badge opened half hidden under the tabs.
+    void tick().then(() => {
+      const step = road?.querySelector<HTMLElement>(`[data-level="${target}"]`);
+      const wrap = road?.parentElement;
+      if (!step || !wrap) return;
+      wrap.scrollTop = step.offsetTop - (wrap.clientHeight - step.offsetHeight) / 2;
+    });
   });
 
   function isKeepsake(r: ChronicleReward): boolean {
@@ -478,6 +486,27 @@
     flex-shrink: 0;
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* Modul: ON A NARROW PHONE THE KEEPSAKE'S CLAIM GOES UNDER IT (2026-12-14).
+     Beside a 4.6rem portrait, a 320px screen left the name about 60px, and
+     "Avatar: Morana" ran under the Claim button. */
+  /* A short phone (an SE is 568px tall) kept "Claim all" below the fold once the
+     header stopped scrolling away with the road. */
+  @media (max-height: 700px) {
+    .road-wrap {
+      max-height: 42vh;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .step.keep .card {
+      flex-wrap: wrap;
+    }
+
+    .step.keep .claim {
+      flex: 1 1 100%;
+    }
   }
 
   .tick {
