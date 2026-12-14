@@ -42,12 +42,17 @@ namespace FolkIdle.Server.Tests
             return (playerId, accountId, deviceId);
         }
 
-        /// <summary>Stages and saves a start, as the handler does after the mail went out.</summary>
+        /// <summary>Prepares a start and writes it, as the handler does after the mail went out.</summary>
         private async Task<GuestClaimStart> StartAsync(long playerId, string email, string username, long? now = null)
         {
             await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
-            var start = await GuestClaimEngine.PrepareStartAsync(db, playerId, email, username, Password, now ?? Now);
-            await db.SaveChangesAsync();
+            long at = now ?? Now;
+            var start = await GuestClaimEngine.PrepareStartAsync(db, playerId, email, username, Password, at);
+            if (start.Pending != null)
+            {
+                Assert.True(await GuestClaimEngine.ReserveMailAsync(db, start.Pending, at), "the durable reservation refused a start the floor let through");
+                await GuestClaimEngine.CommitStartAsync(db, start.Pending, at);
+            }
             return start;
         }
 

@@ -22,7 +22,42 @@ namespace FolkIdle.Server.Models
 
         private const int HumanRaceId = 1;
 
+        /// <summary>The advisory-lock key the seeder holds while it checks and writes.</summary>
+        public const long SeedLockKey = 0x466F6C6B5365656EL; // "FolkSeen", any fixed number
+
+        /// <remarks>
+        /// Modul: ONE SEEDER AT A TIME (post-Yule sprint 2026-12-14). Two
+        /// servers started together on an EMPTY database both saw "no players",
+        /// both added the seed rows, and the second died on
+        /// IX_CommodityRecords_PlayerId_ItemId (DbSeederRaceTests: 2 of 2 runs
+        /// before this change). The check and the write now run in one
+        /// transaction that first takes a transaction-scoped Postgres advisory
+        /// lock, so the second seeder waits, then sees the first one's rows and
+        /// adds nothing. The lock is released by the commit or the rollback;
+        /// nothing outlives the transaction. Production never seeds
+        /// (Program.cs: DOTNET_ENVIRONMENT=Production skips this), so this
+        /// guards dev, test and CI stacks. A non-Postgres provider (none today)
+        /// runs as before.
+        /// </remarks>
         public static async Task SeedAllAsync(FolkIdleDbContext db)
+        {
+            if (!db.Database.IsNpgsql())
+            {
+                await SeedUnlockedAsync(db);
+                return;
+            }
+            var strategy = db.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({SeedLockKey})");
+                await SeedUnlockedAsync(db);
+                await tx.CommitAsync();
+            });
+        }
+
+        private static async Task SeedUnlockedAsync(FolkIdleDbContext db)
         {
             if (!await db.WorldBossSnapshots.AnyAsync())
             {

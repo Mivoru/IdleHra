@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
@@ -19,9 +20,6 @@ namespace FolkIdle.Server.Network
         internal const string GuestClaimStartPath = "/api/v1/auth/claim-guest";
         internal const string GuestClaimPreviewPath = "/api/v1/auth/claim-guest/preview";
         internal const string GuestClaimConfirmPath = "/api/v1/auth/claim-guest/confirm";
-
-        internal static string GuestClaimAddressCapKey(string normalizedEmail)
-            => "guestclaim:addr:" + PasswordResetEngine.HashToken(normalizedEmail);
 
         /// <summary>
         /// POST claim-guest {email, username, password}, from the signed-in
@@ -88,10 +86,16 @@ namespace FolkIdle.Server.Network
                         return;
                 }
 
-                // Modul: PER-ADDRESS CAP, across accounts (design 4.8), in
-                // Redis with a one-hour life. It FAILS CLOSED: without Redis
-                // nothing is sent, because an open failure would let anybody
-                // mail a stranger without limit.
+                // Modul: BOTH SEND CAPS ARE ONE ATOMIC REDIS STEP (B2,
+                // GuestClaimMailCap): per account and per address across
+                // accounts (design 4.8), reserved before the mail is sent, so
+                // concurrent starts on any instance cannot pass together. It
+                // FAILS CLOSED: without Redis nothing is sent, because an open
+                // failure would let anybody mail a stranger without limit.
+                // RedisTimeoutException is a TimeoutException, not a
+                // RedisException, so both are caught; the old catch missed it
+                // and answered 500.
+                var pending = start.Pending!;
                 var redis = _serviceProvider.GetService<IConnectionMultiplexer>();
                 if (redis == null || !redis.IsConnected)
                 {
@@ -99,21 +103,57 @@ namespace FolkIdle.Server.Network
                     return;
                 }
                 var redisDb = redis.GetDatabase();
-                string capKey = GuestClaimAddressCapKey(start.EmailNormalized);
-                long sentToAddress;
+                GuestClaimCapReservation reservation;
                 try
                 {
-                    sentToAddress = await redisDb.StringIncrementAsync(capKey);
-                    if (sentToAddress == 1) await redisDb.KeyExpireAsync(capKey, TimeSpan.FromSeconds(GuestClaimEngine.CapWindowSeconds));
+                    reservation = await GuestClaimMailCap.TryReserveAsync(redisDb, pending.AccountId, start.EmailNormalized);
                 }
-                catch (RedisException)
+                catch (Exception ex) when (ex is RedisException or TimeoutException)
                 {
                     await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
                     return;
                 }
-                if (sentToAddress > GuestClaimEngine.MailsPerAddressPerHour)
+                if (reservation.Outcome != GuestClaimCapOutcome.Reserved)
                 {
-                    context.Response.Headers["Retry-After"] = GuestClaimEngine.CapWindowSeconds.ToString();
+                    // One answer for both caps. The account's own window is
+                    // the caller's to know; the address cap may be about a
+                    // stranger's mailbox, so it keeps the old fixed hour and
+                    // does not reveal when that address was first mailed.
+                    long retryAfter = reservation.Outcome == GuestClaimCapOutcome.AccountCapReached
+                        ? reservation.RetryAfterSeconds
+                        : GuestClaimEngine.CapWindowSeconds;
+                    context.Response.Headers["Retry-After"] = retryAfter.ToString();
+                    await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
+                    return;
+                }
+
+                // Modul: THE DURABLE COUNT, BEFORE THE MAIL (post-Yule sprint
+                // 2026-12-14, GuestClaimEngine.ReserveMailAsync). Redis alone
+                // forgot a mail whose commit failed if Redis then restarted in
+                // the same hour; the claim row now counts the mail before it
+                // leaves. A failure here sends nothing and gives the Redis
+                // reservation back, then answers 500 through the catch below.
+                bool durable;
+                try
+                {
+                    durable = await GuestClaimEngine.ReserveMailAsync(db, pending, nowEpoch);
+                }
+                catch
+                {
+                    try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
+                    catch (Exception releaseEx) { Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name); }
+                    throw;
+                }
+                if (!durable)
+                {
+                    // Redis had lost this account's count (a restart) but the
+                    // row had not: the row's window decides.
+                    try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
+                    catch (Exception releaseEx) { Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name); }
+                    var full = await db.GuestAccountClaims.AsNoTracking().FirstOrDefaultAsync(c => c.AccountId == pending.AccountId);
+                    long rowRetry = full == null ? GuestClaimEngine.CapWindowSeconds
+                        : Math.Max(1L, full.WindowStartedEpoch + GuestClaimEngine.CapWindowSeconds - nowEpoch);
+                    context.Response.Headers["Retry-After"] = rowRetry.ToString();
                     await WriteGuestClaimAnswerAsync(context, 429, new { Reason = "TooManyMails" });
                     return;
                 }
@@ -134,15 +174,56 @@ namespace FolkIdle.Server.Network
 
                 if (!sent)
                 {
-                    // Nothing saved, the address counter given back: a mail
-                    // that never left must not spend either cap.
-                    try { await redisDb.StringDecrementAsync(capKey); } catch (RedisException) { }
+                    // Nothing written, the reservation given back: a mail
+                    // that never left must not spend either cap. (A sender
+                    // that THROWS keeps the reservation: the mail may have
+                    // left, and the safe error is one mail fewer.)
+                    //
+                    // Modul: the give-back is best effort, whatever it throws
+                    // (B2 failure review 2026-12-14): a Redis gone between the
+                    // reservation and here leaves the slot spent - one mail
+                    // fewer, never one more - and the answer stays 503 rather
+                    // than turning into a 500. A closed multiplexer threw a
+                    // type the old RedisException/TimeoutException filter
+                    // missed.
+                    try { await GuestClaimMailCap.ReleaseAsync(redisDb, pending.AccountId, start.EmailNormalized); }
+                    catch (Exception releaseEx)
+                    {
+                        Console.WriteLine("Guest claim reservation not given back: " + releaseEx.GetType().Name);
+                    }
+                    // The durable count too, on the same rule: best effort, and
+                    // a failure leaves one mail fewer, never one more.
+                    try { await GuestClaimEngine.ReleaseMailAsync(db, pending.AccountId); }
+                    catch (Exception releaseEx)
+                    {
+                        Console.WriteLine("Guest claim durable count not given back: " + releaseEx.GetType().Name);
+                    }
                     await WriteGuestClaimAnswerAsync(context, 503, new { Reason = "MailUnavailable" });
                     return;
                 }
 
-                await db.SaveChangesAsync();
-                await GuestClaimEngine.SweepAsync(db, nowEpoch);
+                // Modul: A FAILED COMMIT AFTER THE MAIL LEFT (B2 failure review
+                // 2026-12-14) answers 500 through the catch below. The
+                // reservation stays spent - the mail did leave - so the cap
+                // still holds; the mailed link is dead because its hash was
+                // never stored (preview answers 410), and the previous link,
+                // if any, stays live. The claim row counted the mail before it
+                // left (ReserveMailAsync), so a Redis restart cannot reopen
+                // the window either; GuestClaimRateLimitTests pins all of this.
+                await GuestClaimEngine.CommitStartAsync(db, pending, nowEpoch);
+
+                // Modul: THE SWEEP IS HOUSEKEEPING. The mail has left and the
+                // claim is written; a failing delete of OTHER accounts' expired
+                // rows used to turn that success into a 500, which invites a
+                // retry that spends another mail. The next start sweeps again.
+                try
+                {
+                    await GuestClaimEngine.SweepAsync(db, nowEpoch);
+                }
+                catch (Exception sweepEx)
+                {
+                    Console.WriteLine("Guest claim sweep skipped: " + sweepEx.GetType().Name);
+                }
                 await WriteGuestClaimAnswerAsync(context, 202, new { EmailDelivery = true });
             }
             catch (Exception ex)

@@ -32,7 +32,17 @@ namespace FolkIdle.Server.Engine
 
     /// <summary>What a start prepared. Nothing is saved until the caller has sent the mail.</summary>
     public sealed record GuestClaimStart(
-        GuestClaimStartOutcome Outcome, string? Token, string EmailNormalized, long RetryAfterSeconds);
+        GuestClaimStartOutcome Outcome, string? Token, string EmailNormalized, long RetryAfterSeconds,
+        GuestClaimPending? Pending = null);
+
+    /// <summary>
+    /// The claim row a start will write once its mail has left
+    /// (GuestClaimEngine.CommitStartAsync). Present for LinkMailed and
+    /// AddressTakenMailed only.
+    /// </summary>
+    public sealed record GuestClaimPending(
+        Guid AccountId, long PlayerId, string EmailNormalized, string Username,
+        string TokenHash, string PasswordHash, long CreatedEpoch, long ExpiresAtEpoch);
 
     public sealed record GuestClaimConfirm(
         GuestClaimConfirmOutcome Outcome, Guid AccountId, long PlayerId, string NewNonce, string Email);
@@ -83,11 +93,20 @@ namespace FolkIdle.Server.Engine
                && string.IsNullOrEmpty(player.ExternalProviderId);
 
         /// <summary>
-        /// Validates a start and stages the pending claim on <paramref name="db"/>
-        /// WITHOUT saving it. The caller sends the mail, then saves; when the
-        /// mail cannot be sent nothing is saved, so the send cap is not spent
-        /// and no link exists that nobody received.
+        /// Validates a start and prepares the pending claim WITHOUT writing
+        /// anything. The caller reserves the send caps (GuestClaimMailCap),
+        /// sends the mail, then writes the claim with CommitStartAsync; when
+        /// the mail cannot be sent nothing is written and the reservation is
+        /// given back, so no link exists that nobody received.
         /// </summary>
+        /// <remarks>
+        /// Modul: B2 (2026-12-14). This used to STAGE the row on the context
+        /// and count the mail into it, for the caller to save after sending:
+        /// a read-modify-write that concurrent starts passed together. The
+        /// account count read here is now only the durable floor that
+        /// survives a Redis restart; the cap that concurrent starts cannot
+        /// pass is the atomic reservation in GuestClaimMailCap.
+        /// </remarks>
         public static async Task<GuestClaimStart> PrepareStartAsync(
             FolkIdleDbContext db, long playerId, string email, string username, string password, long nowEpoch)
         {
@@ -122,31 +141,14 @@ namespace FolkIdle.Server.Engine
                 return new GuestClaimStart(GuestClaimStartOutcome.UsernameInUse, null, normalizedEmail, 0L);
             }
 
-            var row = await db.GuestAccountClaims.FirstOrDefaultAsync(c => c.AccountId == player.PlayerGuid);
-            if (row == null)
-            {
-                row = new GuestAccountClaim { AccountId = player.PlayerGuid, WindowStartedEpoch = nowEpoch };
-                db.GuestAccountClaims.Add(row);
-            }
-            else if (nowEpoch - row.WindowStartedEpoch >= CapWindowSeconds)
-            {
-                row.WindowStartedEpoch = nowEpoch;
-                row.MailsSentInWindow = 0;
-            }
-
-            if (row.MailsSentInWindow >= MailsPerAccountPerHour)
+            var row = await db.GuestAccountClaims.AsNoTracking().FirstOrDefaultAsync(c => c.AccountId == player.PlayerGuid);
+            if (row != null
+                && nowEpoch - row.WindowStartedEpoch < CapWindowSeconds
+                && row.MailsSentInWindow >= MailsPerAccountPerHour)
             {
                 long retryAfter = Math.Max(1L, row.WindowStartedEpoch + CapWindowSeconds - nowEpoch);
-                db.ChangeTracker.Clear();
                 return new GuestClaimStart(GuestClaimStartOutcome.AccountCapReached, null, normalizedEmail, retryAfter);
             }
-
-            row.PlayerId = player.Id;
-            row.EmailNormalized = normalizedEmail;
-            row.Username = trimmedUsername;
-            row.CreatedEpoch = nowEpoch;
-            row.ExpiresAtEpoch = nowEpoch + TokenLifetimeSeconds;
-            row.MailsSentInWindow += 1;
 
             // Modul: A TAKEN ADDRESS LOOKS FREE FROM OUTSIDE (design 4.5). The
             // response is the same 202 either way; the difference goes to the
@@ -155,15 +157,108 @@ namespace FolkIdle.Server.Engine
             bool addressTaken = await db.PlayerRecords.AnyAsync(p => p.Email == normalizedEmail);
             if (addressTaken)
             {
-                row.TokenHash = string.Empty;
-                row.PasswordHash = string.Empty;
-                return new GuestClaimStart(GuestClaimStartOutcome.AddressTakenMailed, null, normalizedEmail, 0L);
+                var noLink = new GuestClaimPending(player.PlayerGuid, player.Id, normalizedEmail, trimmedUsername,
+                    string.Empty, string.Empty, nowEpoch, nowEpoch + TokenLifetimeSeconds);
+                return new GuestClaimStart(GuestClaimStartOutcome.AddressTakenMailed, null, normalizedEmail, 0L, noLink);
             }
 
             string token = PasswordResetEngine.GenerateToken();
-            row.TokenHash = PasswordResetEngine.HashToken(token);
-            row.PasswordHash = PasswordHasher.Hash(password);
-            return new GuestClaimStart(GuestClaimStartOutcome.LinkMailed, token, normalizedEmail, 0L);
+            var pending = new GuestClaimPending(player.PlayerGuid, player.Id, normalizedEmail, trimmedUsername,
+                PasswordResetEngine.HashToken(token), PasswordHasher.Hash(password), nowEpoch, nowEpoch + TokenLifetimeSeconds);
+            return new GuestClaimStart(GuestClaimStartOutcome.LinkMailed, token, normalizedEmail, 0L, pending);
+        }
+
+        /// <summary>
+        /// Counts one mail into the account's window in Postgres BEFORE it is
+        /// sent, or refuses when the window is full. True: reserved, send it
+        /// (and give it back with <see cref="ReleaseMailAsync"/> only when the
+        /// mail provably did not leave). False: the account's cap is full.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE DURABLE COUNT COMES BEFORE THE MAIL (post-Yule sprint,
+        /// 2026-12-14). The first B2 pass counted the mail into this row only
+        /// in the commit AFTER the send, so a commit that failed once the mail
+        /// had left was counted by Redis alone - and production Redis keeps
+        /// nothing across a restart. A failed commit plus a restart in the same
+        /// hour gave the account a fourth mail
+        /// (GuestClaimRateLimitTests.ACommitThatFails_ThenARedisRestart...,
+        /// measured 4 mails before this change). Now the row counts first, in
+        /// one conditional upsert, so whatever fails afterwards the count is
+        /// already on disk.
+        ///
+        /// Modul: ONE STATEMENT, ATOMIC UNDER CONCURRENCY. ON CONFLICT takes
+        /// the row lock and evaluates the WHERE on the row as it is after any
+        /// concurrent reservation committed, so twenty concurrent reservations
+        /// of one account pass exactly MailsPerAccountPerHour times
+        /// (TwentyConcurrentReservations_PassExactlyTheCap). An existing row
+        /// keeps its live link here: only the commit replaces the link, so a
+        /// start whose mail never leaves does not kill the previous link. A NEW
+        /// row is inserted with no link (empty hashes) until its commit.
+        ///
+        /// Modul: the Redis reservation (GuestClaimMailCap) still runs first:
+        /// it carries the per-ADDRESS cap, which has no durable row, and it is
+        /// the cheap refusal. This row is the authority for the per-account cap.
+        /// </remarks>
+        public static async Task<bool> ReserveMailAsync(FolkIdleDbContext db, GuestClaimPending pending, long nowEpoch)
+            => await db.Database.ExecuteSqlInterpolatedAsync($@"
+INSERT INTO guest_account_claims
+  (""AccountId"", ""PlayerId"", ""EmailNormalized"", ""Username"", ""PasswordHash"", ""TokenHash"",
+   ""CreatedEpoch"", ""ExpiresAtEpoch"", ""MailsSentInWindow"", ""WindowStartedEpoch"")
+VALUES
+  ({pending.AccountId}, {pending.PlayerId}, {pending.EmailNormalized}, {pending.Username}, {string.Empty}, {string.Empty},
+   {pending.CreatedEpoch}, {pending.ExpiresAtEpoch}, 1, {nowEpoch})
+ON CONFLICT (""AccountId"") DO UPDATE SET
+  ""MailsSentInWindow"" = CASE WHEN {nowEpoch} - guest_account_claims.""WindowStartedEpoch"" >= {CapWindowSeconds}
+                             THEN 1 ELSE guest_account_claims.""MailsSentInWindow"" + 1 END,
+  ""WindowStartedEpoch"" = CASE WHEN {nowEpoch} - guest_account_claims.""WindowStartedEpoch"" >= {CapWindowSeconds}
+                              THEN {nowEpoch} ELSE guest_account_claims.""WindowStartedEpoch"" END
+WHERE {nowEpoch} - guest_account_claims.""WindowStartedEpoch"" >= {CapWindowSeconds}
+   OR guest_account_claims.""MailsSentInWindow"" < {MailsPerAccountPerHour}") == 1;
+
+        /// <summary>
+        /// Gives back a <see cref="ReserveMailAsync"/> whose mail provably did
+        /// not leave. A row that this reservation created and that holds no
+        /// link is removed, so a failed first start leaves nothing behind;
+        /// otherwise the count goes down by one, never below zero.
+        /// </summary>
+        public static Task<int> ReleaseMailAsync(FolkIdleDbContext db, Guid accountId)
+            => db.Database.ExecuteSqlInterpolatedAsync($@"
+WITH gone AS (
+  DELETE FROM guest_account_claims
+  WHERE ""AccountId"" = {accountId} AND ""TokenHash"" = '' AND ""PasswordHash"" = '' AND ""MailsSentInWindow"" <= 1
+  RETURNING 1)
+UPDATE guest_account_claims SET ""MailsSentInWindow"" = ""MailsSentInWindow"" - 1
+WHERE ""AccountId"" = {accountId} AND ""MailsSentInWindow"" > 0 AND NOT EXISTS (SELECT 1 FROM gone)");
+
+        /// <summary>
+        /// Writes the pending claim of a start whose mail has left: the link,
+        /// the address, the username and the password hash. The mail was
+        /// already counted by <see cref="ReserveMailAsync"/>; this counts
+        /// nothing.
+        /// </summary>
+        /// <remarks>
+        /// Modul: AN UPDATE OF THE RESERVED ROW (post-Yule sprint). The row
+        /// exists because the reservation wrote it; if this statement fails
+        /// after the mail left, the count stands and the mailed link is dead
+        /// (its hash was never stored). The last commit holds the live link,
+        /// which is "only the newest link works" under concurrency. Zero rows
+        /// means the reservation's row vanished, which no path does: it throws,
+        /// so the start answers 500 rather than 202 with no link behind it.
+        /// </remarks>
+        public static async Task CommitStartAsync(FolkIdleDbContext db, GuestClaimPending pending, long nowEpoch)
+        {
+            int rows = await db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE guest_account_claims SET
+  ""PlayerId"" = {pending.PlayerId},
+  ""EmailNormalized"" = {pending.EmailNormalized},
+  ""Username"" = {pending.Username},
+  ""PasswordHash"" = {pending.PasswordHash},
+  ""TokenHash"" = {pending.TokenHash},
+  ""CreatedEpoch"" = {pending.CreatedEpoch},
+  ""ExpiresAtEpoch"" = {pending.ExpiresAtEpoch}
+WHERE ""AccountId"" = {pending.AccountId}");
+            if (rows != 1)
+                throw new InvalidOperationException("The guest claim's reserved row is missing at commit.");
         }
 
         /// <summary>
