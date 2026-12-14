@@ -123,11 +123,12 @@ export function currentLifeLabel(rebirthsCompleted: number): string {
  * U3: what a signed deed is. The chronicle writes a Great Works stage or a
  * new blood under the name of whoever led the family when it happened (the
  * server's FamilyChronicle.SignerAsync: the named Head, else the founder). It
- * is the ACCOUNT's achievement, not that person's act, and it gives them no
- * bonus - the deed only dates the event by who was leading.
+ * is the ACCOUNT's milestone, not that person's act, and it gives them no
+ * bonus - the name only dates the event by who was leading. Who actually did
+ * it is not recorded, so it is never shown (familyHistory.deedAttribution).
  */
 export const SIGNED_DEEDS_EXPLAINED =
-  "A signed deed is something the whole family achieved - a Great Works stage, a new blood - written in the history under the name of whoever led the family at the time. It records when it happened, not who did it, and gives no bonus.";
+  'A signed deed is a milestone credited to the whole family - a Great Works stage, a new blood. The history writes it with the name of whoever led the family at the time: that dates it, it does not say they did it. Who actually did it is not recorded. A signed deed gives no bonus.';
 
 /** What the next rebirth will do to the household, for the Household tab and the rebirth panel. */
 export function handoverLine(headName: string | undefined, heirName: string | undefined, heirProblem: HouseholdRefusal | undefined): string {

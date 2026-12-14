@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FamilyChronicleRow } from '../src/lib/net/rest';
-import { birthDetail, chronicleLine, groupByLife } from '../src/lib/ui/familyHistory';
+import { birthDetail, chronicleLine, deedAttribution, groupByLife } from '../src/lib/ui/familyHistory';
 import { historyLine } from '../src/lib/ui/household';
 
 const row = (over: Partial<FamilyChronicleRow>): FamilyChronicleRow => ({ Id: 1, Kind: 'birth', At: 0, IsBackfill: false, ...over });
@@ -58,17 +58,45 @@ describe('F4 family history wording', () => {
 });
 
 describe('F5 deeds wording', () => {
-  // U2/U3: the name on a deed is who was LEADING (FamilyChronicle.SignerAsync),
-  // not who built it; and "life" means only the rebirth cycle.
-  it('signs a Great Works stage with whoever led the family, not as its builder', () => {
+  // U3 (owner decision 2026-12-14): the sentence is the event; who is credited
+  // and who led the family are said apart, and nobody is named as the doer.
+  it('states a Great Works stage as an event, with no name in it', () => {
     expect(chronicleLine(row({ Kind: 'greatwork', Name: 'Áed', WorkName: 'Willow Hearth', WorkStage: 2, WorkStageName: 'Pillars' })))
-      .toBe("Willow Hearth's second stage, the Pillars, was raised while Áed led the family.");
+      .toBe("Willow Hearth's second stage, the Pillars, was completed.");
   });
 
-  it('names the new blood, the Head and the boss that brought it', () => {
+  it('names the new blood and the boss that brought it, not the Head', () => {
     expect(chronicleLine(row({ Kind: 'newblood', Name: 'Úna', BloodRaceId: 3, BloodBossName: 'Bone Warden' })))
-      .toBe('Draugr blood came to the valley while Úna led the family, after the first Bone Warden fell.');
+      .toBe('Draugr blood came to the valley, after the first Bone Warden fell.');
     expect(chronicleLine(row({ Kind: 'newblood', BloodRaceId: 3 }))).toBe('Draugr blood came to the valley.');
+  });
+});
+
+describe('U3 deed attribution', () => {
+  it('credits the whole family and dates the deed by who led it', () => {
+    expect(deedAttribution(row({ Kind: 'greatwork', Name: 'Mira', WorkName: 'Willow Hearth', WorkStage: 1 })))
+      .toBe('Credited to the whole family · recorded while Mira led the family');
+    expect(deedAttribution(row({ Kind: 'newblood', Name: 'Mira', BloodRaceId: 3 })))
+      .toBe('Credited to the whole family · recorded while Mira led the family');
+  });
+
+  it('never invents a leader the row does not carry', () => {
+    expect(deedAttribution(row({ Kind: 'greatwork', WorkName: 'Willow Hearth', WorkStage: 1 }))).toBe('Credited to the whole family');
+  });
+
+  it('is only for deeds', () => {
+    for (const kind of ['birth', 'departure', 'head', 'heir', 'handover'] as const) {
+      expect(deedAttribution(row({ Kind: kind, Name: 'Mira' }))).toBeNull();
+    }
+  });
+
+  it('never names the leader as the one who did it', () => {
+    for (const kind of ['greatwork', 'newblood'] as const) {
+      const r = row({ Kind: kind, Name: 'Mira', WorkName: 'Willow Hearth', WorkStage: 1, BloodRaceId: 3 });
+      const all = `${chronicleLine(r)} ${deedAttribution(r)}`;
+      expect(all).not.toMatch(/Mira (built|raised|brought|did|completed)/);
+      expect(all).not.toMatch(/by Mira/);
+    }
   });
 });
 

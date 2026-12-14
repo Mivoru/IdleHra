@@ -46,18 +46,15 @@ export function chronicleLine(row: FamilyChronicleRow): string {
       const ord = ['first', 'second', 'third', 'fourth', 'fifth'][(row.WorkStage ?? 0) - 1] ?? 'next';
       const work = row.WorkName ?? 'A Great Work';
       const stage = row.WorkStageName ? `, the ${row.WorkStageName},` : '';
-      // U2/U3: Name is the Head when the stage was built (the signer), not
-      // the builder - the account built it. "Life" is kept for the rebirth
-      // cycle, so the sentence says who was leading, not whose life it was.
-      return row.Name
-        ? `${work}'s ${ord} stage${stage} was raised while ${row.Name} led the family.`
-        : `${work}'s ${ord} stage${stage} was raised.`;
+      // U3: the sentence is the EVENT only. Who led the family and who is
+      // credited are said apart, by deedAttribution, so no name reads as the
+      // builder.
+      return `${work}'s ${ord} stage${stage} was completed.`;
     }
     case 'newblood': {
       const race = row.BloodRaceId ? raceName(row.BloodRaceId) : 'New';
-      const under = row.Name ? ` while ${row.Name} led the family` : '';
       const after = row.BloodBossName ? `, after the first ${row.BloodBossName} fell` : '';
-      return `${race} blood came to the valley${under}${after}.`;
+      return `${race} blood came to the valley${after}.`;
     }
     case 'head':
     case 'heir':
@@ -82,6 +79,30 @@ export interface LifeGroup {
   life: number;
   heading: string;
   rows: FamilyChronicleRow[];
+}
+
+/**
+ * U3 (owner decision 2026-12-14): a signed deed names three different things,
+ * and the history keeps them apart.
+ *
+ * - WHO IS CREDITED: the whole family. A Great Works stage is built from the
+ *   account's deposits; a new blood is unlocked for the account (one
+ *   PlayerRaceUnlock row), so both milestones are the account's.
+ * - WHO LED THE FAMILY when it happened: row.Name, the signer the server wrote
+ *   at the time (FamilyChronicle.SignerAsync: the named Head, else the
+ *   founder). It dates the deed; it never says that person did it.
+ * - WHO ACTUALLY DID IT: not recorded for either kind - the chronicle row has
+ *   no actor field, and a name is never guessed. If an actor is ever written
+ *   by the server, it gets its own clause here, beside these two.
+ *
+ * Nothing is rewritten: the rows stay exactly as the server stored them; only
+ * the wording around them changed.
+ */
+export function deedAttribution(row: FamilyChronicleRow): string | null {
+  if (row.Kind !== 'greatwork' && row.Kind !== 'newblood') return null;
+  return row.Name
+    ? `Credited to the whole family · recorded while ${row.Name} led the family`
+    : 'Credited to the whole family';
 }
 
 /**

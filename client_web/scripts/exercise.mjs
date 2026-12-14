@@ -4709,15 +4709,16 @@ await go('The Delve');
       before === 0 && (await marker.count()) === 1 && (await marker.getAttribute('data-stage')) === '2',
       `before ${before}, after ${await marker.count()} at stage ${await marker.getAttribute('data-stage').catch(() => null)}`,
     );
-    // F5: each built stage says who it was raised under. Stages a dev tool
-    // set were never deposited, so the chronicle holds no row for them and
-    // the sheet must say so rather than guess a name.
+    // F5: each built stage says who led the family when it was raised (U3
+    // wording: "recorded while X led the family"). Stages a dev tool set were
+    // never deposited, so the chronicle holds no row for them and the sheet
+    // must say so rather than guess a name.
     await go('Village');
     await page.getByTestId('great-work-open-1').click().catch(() => {});
     await gwSheet.waitFor({ timeout: 3000 }).catch(() => {});
     const under = await gwSheet.getByTestId('work-built-under').allInnerTexts().catch(() => []);
-    record('the Great Works sheet says who each built stage was raised under (dev-set stages: before the chronicle)',
-      under.length === 2 && under.every((t) => /raised (under|before the chronicle)/.test(t)),
+    record('the Great Works sheet says who led the family when each built stage was raised (dev-set stages: before the chronicle)',
+      under.length === 2 && under.every((t) => /recorded while .+ led the family|raised before the chronicle/.test(t)),
       under.map((t) => t.trim()).join(' | ') || 'no lines');
     await closeGwSheet();
     await apiPost('/api/v1/dev/great-works/restore', { Region: 1, Stage: origStage, Progress: origProgress, Material: 0, StockDelta: 0 });

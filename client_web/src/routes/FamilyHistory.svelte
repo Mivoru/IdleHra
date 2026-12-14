@@ -14,7 +14,7 @@
     type FamilyChronicleFilter,
     type FamilyChronicleRow,
   } from '../lib/net/rest';
-  import { birthDetail, chronicleLine, groupByLife } from '../lib/ui/familyHistory';
+  import { birthDetail, chronicleLine, deedAttribution, groupByLife } from '../lib/ui/familyHistory';
   import { SIGNED_DEEDS_EXPLAINED } from '../lib/ui/household';
   import { raceName } from '../lib/ui/races';
   import Skeleton from '../lib/ui/Skeleton.svelte';
@@ -136,8 +136,9 @@
             {#each group.rows as row (row.Id)}
               <li data-kind={row.Kind}>
                 <span class="line">{chronicleLine(row)}</span>
-                {#if birthDetail(row) || when(row)}
-                  <span class="dim tiny">{[birthDetail(row), when(row)].filter(Boolean).join(' · ')}</span>
+                {#if birthDetail(row) || deedAttribution(row) || when(row)}
+                  <!-- U3: who is credited and who led, apart from the event itself. -->
+                  <span class="dim tiny">{[birthDetail(row), deedAttribution(row), when(row)].filter(Boolean).join(' · ')}</span>
                 {/if}
               </li>
             {/each}

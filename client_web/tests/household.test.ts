@@ -88,9 +88,10 @@ describe('currentLifeLabel', () => {
 // U3: the explanation says the deed is the family's and dates it by the leader.
 describe('SIGNED_DEEDS_EXPLAINED', () => {
   it('says what a signed deed is and what it is not', () => {
-    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/whole family achieved/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/credited to the whole family/);
     expect(SIGNED_DEEDS_EXPLAINED).toMatch(/whoever led the family at the time/);
-    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/not who did it/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/does not say they did it/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/Who actually did it is not recorded/);
     expect(SIGNED_DEEDS_EXPLAINED).toMatch(/no bonus/);
   });
 });
