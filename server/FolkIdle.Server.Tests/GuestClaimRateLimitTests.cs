@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
@@ -26,9 +28,16 @@ namespace FolkIdle.Server.Tests
     /// Modul: ports 8122 and 8123, their own (GuestClaimHttpTests has 8120).
     /// Each test uses a fresh account and fresh addresses, so the fixture's
     /// shared Redis and database can hold them beside other tests' keys.
-    /// NEGATIVE CONTROL PENDING: run
-    /// TwentyConcurrentStarts_OnTwoInstances_SendExactlyThreeMails against
-    /// the old handler and record how many mails it let through.
+    /// Two NetworkBroadcastSystem instances in one test process share the
+    /// static per-account request lock (AccountStripes), so on their own they
+    /// model ONE process, not two. Within one process that lock already
+    /// serialised the old handler: measured 2026-12-14 on 84892ed7, 20
+    /// concurrent starts gave 3 x 202, 17 x 429 and 3 mails, three runs out of
+    /// three. Separate processes share no lock; the ...AcrossProcesses test
+    /// removes it for its account and is the one that measures B2. Negative
+    /// control, same day, old engine and handler with the lock removed: 1 x
+    /// 202, 19 x 500, 20 mails sent, the claim row counting 1 - three runs out
+    /// of three.
     /// </remarks>
     [Collection("Postgres collection")]
     public class GuestClaimRateLimitTests
@@ -347,6 +356,55 @@ namespace FolkIdle.Server.Tests
             var row = await ReadClaimAsync(guest.AccountId);
             Assert.Equal(3, row!.MailsSentInWindow);
             Assert.Equal(3L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+        }
+
+        // The same, as separate processes: each container has its own
+        // AccountStripes, so nothing in-process serialises the account. The
+        // test takes the lock away for this account's stripe only, for its own
+        // duration; the Redis reservation must hold the cap on its own.
+        [Fact]
+        public async Task TwentyConcurrentStarts_AcrossProcesses_SendExactlyThreeMails()
+        {
+            var guest = await NewGuestAsync();
+            var sender = new CountingSender();
+
+            HttpStatusCode[] statuses;
+            using (WithoutAccountLock(guest.AccountId))
+            {
+                statuses = await WithServersAsync(2, sender, null, http =>
+                    Task.WhenAll(Enumerable.Range(0, 20).Select(i => StartAsync(http, i % 2, guest.Jwt, NewEmail(), i))));
+            }
+
+            Assert.Equal(3, statuses.Count(s => s == HttpStatusCode.Accepted));
+            Assert.Equal(17, statuses.Count(s => s == (HttpStatusCode)429));
+            Assert.Equal(3, sender.Sent.Count);
+            var row = await ReadClaimAsync(guest.AccountId);
+            Assert.Equal(3, row!.MailsSentInWindow);
+            Assert.Equal(3L, (long)await Redis.StringGetAsync(GuestClaimMailCap.AccountKey(guest.AccountId)));
+        }
+
+        /// <summary>
+        /// Replaces the account's request-lock stripe with one that admits
+        /// everyone, and puts the original back on dispose. A request releases
+        /// the semaphore it took, not the array slot, so the swap is safe once
+        /// the requests are done.
+        /// </summary>
+        private static IDisposable WithoutAccountLock(Guid accountId)
+        {
+            var field = typeof(NetworkBroadcastSystem).GetField("AccountStripes", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("AccountStripes not found: the per-account lock moved; update this test.");
+            var stripes = (SemaphoreSlim[])field.GetValue(null)!;
+            int index = accountId.GetHashCode() & (stripes.Length - 1);
+            var original = stripes[index];
+            stripes[index] = new SemaphoreSlim(1000, 1000);
+            return new Restore(() => stripes[index] = original);
+        }
+
+        private sealed class Restore : IDisposable
+        {
+            private readonly Action _undo;
+            public Restore(Action undo) => _undo = undo;
+            public void Dispose() => _undo();
         }
 
         // Redis restarts (production Redis keeps nothing): the account's
