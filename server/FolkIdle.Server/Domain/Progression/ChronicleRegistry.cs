@@ -97,6 +97,13 @@ namespace FolkIdle.Server.Domain.Progression
                 "avatar_chronicle_veles", "Veles", "Chronicle/veles_avatar.webp",
                 "frame_chronicle_veles", "Veles' Horns",
                 "pet_chronicle_aurochs", "Golden Aurochs", PetStat.Gold, "Chronicle/veles_pet.webp"),
+            // Morana: winter and death, as the villages knew her - the straw
+            // effigy carried out and drowned at winter's end. Her pet is a
+            // snow owl, the bird that tells of a death, and it brings XP.
+            new(2, SeasonNames[1],
+                "avatar_chronicle_morana", "Morana", "Chronicle/morana_avatar.webp",
+                "frame_chronicle_morana", "Morana's Straw Crown",
+                "pet_chronicle_owl", "Snow Owl", PetStat.Xp, "Chronicle/morana_pet.webp"),
         };
 
         /// <summary>+12% to one stat (owner) - Black Serpent's single bonus, under the rare monster pets' 16%.</summary>

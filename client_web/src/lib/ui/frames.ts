@@ -86,4 +86,6 @@ export const FRAME_DRAWINGS: Readonly<Record<string, FrameDrawing>> = {
   // ChronicleRegistry's FrameId per season; tests/cosmetics.test.ts reads them.
   // Veles: bull horns of gold over a ring of marsh bronze.
   frame_chronicle_veles: { style: 'horns', color: '#7a5a2c', accent: '#e8c25a', glow: true },
+  // Morana: a woven straw crown bound with the red ribbon of her effigy.
+  frame_chronicle_morana: { style: 'rope', color: '#d9c38a', accent: '#b8292f', glow: true },
 };

@@ -60,11 +60,11 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void ASeasonWithoutArtPaysChestsInstead()
         {
-            var bare = ChronicleRegistry.Season(2);
+            var bare = ChronicleRegistry.Season(3);
             Assert.False(bare.HasArt);
             var all = Enumerable.Range(1, ChronicleRegistry.Levels).SelectMany(l => ChronicleRegistry.RewardsFor(l, bare)).ToList();
             Assert.DoesNotContain(all, r => r.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Pet or ChronicleRewardKind.Frame);
-            Assert.Equal("Morana's Chronicle", bare.Name);
+            Assert.Equal("The Wild Hunt", bare.Name);
         }
 
         /// <summary>
@@ -75,7 +75,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void ASeasonWithoutArt_PaysAWardrobeChestForItsFrame()
         {
-            var bare = ChronicleRegistry.Season(2);
+            var bare = ChronicleRegistry.Season(3);
             var forty = ChronicleRegistry.RewardsFor(40, bare);
             Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.WardrobeChest && r.Amount == CosmeticRegistry.Legendary);
             Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.Diamonds && r.Amount == ChronicleRegistry.BonusDiamonds);
@@ -117,6 +117,23 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(ChronicleRegistry.PetPct, PetRegistry.Find(Veles.PetId)!.Bonuses.Single().Pct);
             Assert.Contains(CosmeticRegistry.All, c => c.Id == Veles.AvatarId && c.Bound && c.Kind == CosmeticKind.Avatar);
             Assert.Contains(CosmeticRegistry.All, c => c.Id == Veles.FrameId && c.Bound && c.Kind == CosmeticKind.Frame);
+        }
+
+        /// <summary>Season 2 (opened 2026-12-15) has its own keepsakes, never season 1's or the fallback chests.</summary>
+        [Fact]
+        public void SeasonTwo_Morana_HasItsKeepsakes()
+        {
+            var morana = ChronicleRegistry.Season(2);
+            Assert.True(morana.HasArt);
+            Assert.Equal("Morana's Chronicle", morana.Name);
+            Assert.Equal(PetStat.Xp, PetRegistry.Find(morana.PetId)!.Bonuses.Single().Stat);
+            Assert.Equal(ChronicleRegistry.PetPct, PetRegistry.Find(morana.PetId)!.Bonuses.Single().Pct);
+            Assert.Contains(CosmeticRegistry.All, c => c.Id == morana.AvatarId && c.Bound && c.Kind == CosmeticKind.Avatar);
+            Assert.Contains(CosmeticRegistry.All, c => c.Id == morana.FrameId && c.Bound && c.Kind == CosmeticKind.Frame);
+            Assert.Contains(ChronicleRegistry.RewardsFor(25, morana), r => r.Kind == ChronicleRewardKind.Avatar);
+            Assert.Contains(ChronicleRegistry.RewardsFor(40, morana), r => r.Kind == ChronicleRewardKind.Frame);
+            Assert.Contains(ChronicleRegistry.RewardsFor(50, morana), r => r.Kind == ChronicleRewardKind.Pet);
+            Assert.NotEqual(Veles.PetId, morana.PetId);
         }
 
         /// <summary>The plan's promise: every mission on 25 of the 30 days reaches level 50.</summary>
