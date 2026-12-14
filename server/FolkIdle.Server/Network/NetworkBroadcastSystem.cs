@@ -155,6 +155,13 @@ namespace FolkIdle.Server.Network
 
     public class WebSocketSession
     {
+        /// <summary>
+        /// Set when a newer login of the same account took this session's place
+        /// in _connectedClients (see the handshake's takeover block). Its socket's
+        /// cleanup must then leave the account alone: the newer session owns it.
+        /// </summary>
+        public volatile bool Superseded;
+
         public WebSocket Socket { get; }
         public ClientInputThrottler Throttler { get; }
         public string RedisLockToken { get; }
@@ -1030,10 +1037,40 @@ namespace FolkIdle.Server.Network
 
             string newToken = payload.Substring(separatorIndex + 1);
 
+            // Modul: THIS POD'S OWN ANNOUNCEMENTS ARE NOT EVICTIONS (2026-12-15).
+            // A handshake here publishes its token and then displaces any local
+            // session itself, synchronously. Its message comes back through this
+            // subscription later - after a still newer local login, possibly - and
+            // finding that newer token current, it kicked the newest session.
+            // Only another pod's login evicts through this path.
+            if (_locallyIssuedLockTokens.ContainsKey(newToken))
+            {
+                PruneLocallyIssuedLockTokens();
+                return;
+            }
+
             if (_connectedClients.TryGetValue(playerId, out var session) && session.RedisLockToken != newToken)
             {
                 Console.WriteLine($"Session eviction: player {playerId} superseded by a new login, disconnecting stale connection.");
                 ForceDisconnect(playerId);
+            }
+        }
+
+        // Lock tokens this pod issued itself, with when (TickCount64 ms); see
+        // HandleSessionEvictionMessage. Pruned after LocalTokenMemoryMs, long past
+        // any Redis Pub/Sub delivery.
+        private readonly ConcurrentDictionary<string, long> _locallyIssuedLockTokens = new();
+        private const long LocalTokenMemoryMs = 10 * 60 * 1000;
+
+        // One gate per account for the handshake's take-the-session block.
+        private readonly ConcurrentDictionary<long, SemaphoreSlim> _handshakeGates = new();
+
+        private void PruneLocallyIssuedLockTokens()
+        {
+            long cutoff = Environment.TickCount64 - LocalTokenMemoryMs;
+            foreach (var pair in _locallyIssuedLockTokens)
+            {
+                if (pair.Value < cutoff) _locallyIssuedLockTokens.TryRemove(pair.Key, out _);
             }
         }
 
@@ -4086,6 +4123,7 @@ namespace FolkIdle.Server.Network
             CancellationTokenSource? lockRenewalCts = null;
             Task? lockRenewalTask = null;
             WebSocketSession? session = null;
+            SemaphoreSlim? handshakeGate = null;
             try
             {
                 using var cts = new CancellationTokenSource(5000);
@@ -4226,9 +4264,21 @@ namespace FolkIdle.Server.Network
                     // this account's single live session, so it always wins
                     // against whatever connection existed before it, closing
                     // the multi-boxing exploit this task's Part 2 exists to fix.
+                    // Modul: ONE HANDSHAKE PER ACCOUNT AT A TIME (2026-12-15). Two
+                    // logins of one account at once - two tabs restored together, a
+                    // double tap - interleaved below: both removed nothing, both
+                    // registered, the later write silently replaced the earlier one,
+                    // and each pod-wide eviction message then found the OTHER token
+                    // current and kicked it. Measured: 3 of 3 races ended with no
+                    // live session or with an open socket the server no longer fed.
+                    // Released in the finally below; Login is enqueued inside it.
+                    handshakeGate = _handshakeGates.GetOrAdd(playerId, _ => new SemaphoreSlim(1, 1));
+                    await handshakeGate.WaitAsync();
                     if (_redisSessionLock != null)
                     {
-                        redisLockToken = await _redisSessionLock.ForceAcquireAndEvictAsync(playerId);
+                        string ownToken = Guid.NewGuid().ToString("N");
+                        _locallyIssuedLockTokens[ownToken] = Environment.TickCount64;
+                        redisLockToken = await _redisSessionLock.ForceAcquireAndEvictAsync(playerId, ownToken);
 
                         lockRenewalCts = new CancellationTokenSource();
                         lockRenewalTask = RunRedisLockRenewalAsync(playerId, redisLockToken, lockRenewalCts.Token);
@@ -4246,8 +4296,23 @@ namespace FolkIdle.Server.Network
                     // for a simple reconnect), it is force-disconnected here
                     // immediately rather than waiting on the eviction message
                     // this same handshake just published to itself.
+                    //
+                    // Modul: A TAKEOVER ORPHANED THE NEW WINDOW (2026-12-15). The
+                    // displaced socket's own cleanup (the finally below) then ran
+                    // TryRemove(playerId) - removing the NEW session from this map -
+                    // and enqueued a Logout that unregistered the NEW login before
+                    // its state arrived. The new window stayed open and was never
+                    // fed again (measured 3 of 3). Now the takeover marks the old
+                    // session Superseded, and enqueues the old session's Logout
+                    // HERE, ahead of the new Login: the queue is FIFO, so the old
+                    // state is flushed before the new login reads the row (the
+                    // login's WaitForPendingFlushesAsync fence), and the old
+                    // socket's cleanup skips both steps.
+                    var fresh = new WebSocketSession(socket, redisLockToken ?? string.Empty, useJsonProtocol, compressFrames);
                     if (_connectedClients.TryRemove(playerId, out var staleSession))
                     {
+                        staleSession.Superseded = true;
+                        CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
                         if (staleSession.Socket.State == WebSocketState.Open)
                         {
                             _ = staleSession.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Superseded by a new login", CancellationToken.None)
@@ -4255,11 +4320,14 @@ namespace FolkIdle.Server.Network
                         }
                     }
 
-                    _connectedClients[playerId] = new WebSocketSession(socket, redisLockToken ?? string.Empty, useJsonProtocol, compressFrames);
+                    _connectedClients[playerId] = fresh;
+                    session = fresh;
                     CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Login, TargetId = playerId } });
+                    handshakeGate.Release();
+                    handshakeGate = null;
                 }
 
-                if (!_connectedClients.TryGetValue(playerId, out session)) return;
+                if (session == null) return;
 
                 while (socket.State == WebSocketState.Open)
                 {
@@ -4400,11 +4468,23 @@ namespace FolkIdle.Server.Network
                 // writer has nobody left to write to - stop it rather than
                 // leave it parked on its signal.
                 session?.Shutdown();
+                handshakeGate?.Release();
 
+                // A session a newer login displaced leaves the account alone: the
+                // displacer already removed it from the map and queued its Logout
+                // ahead of its own Login (see the takeover block above).
+                // Its lock renewal still stops (below): left running, it would find
+                // the newer token current and kick the newer session.
+                bool displaced = session != null && session.Superseded;
                 if (playerId != 0)
                 {
-                    _connectedClients.TryRemove(playerId, out _);
-                    CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
+                    if (!displaced)
+                    {
+                        // Only this session's own entry: never a newer one that took the key.
+                        if (session != null) _connectedClients.TryRemove(new KeyValuePair<long, WebSocketSession>(playerId, session));
+                        else _connectedClients.TryRemove(playerId, out _);
+                        CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
+                    }
                     if (lockRenewalCts != null)
                     {
                         lockRenewalCts.Cancel();
@@ -4444,7 +4524,16 @@ namespace FolkIdle.Server.Network
                 bool renewed = await _redisSessionLock.RenewAsync(playerId, token);
                 if (!renewed)
                 {
-                    ForceDisconnect(playerId);
+                    // Modul: kick only the session that held THIS token (2026-12-15).
+                    // ForceDisconnect is by player, and after a takeover on this pod
+                    // the player's entry is the NEWER session, whose token is the one
+                    // now in Redis - a displaced socket whose close had not finished
+                    // (a dead network never acknowledges it) reached this line and
+                    // kicked the window that had just taken over. Measured 3 of 3.
+                    if (_connectedClients.TryGetValue(playerId, out var current) && current.RedisLockToken == token)
+                    {
+                        ForceDisconnect(playerId);
+                    }
                     return;
                 }
             }

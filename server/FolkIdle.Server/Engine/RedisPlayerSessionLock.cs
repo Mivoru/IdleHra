@@ -42,9 +42,15 @@ namespace FolkIdle.Server.Engine
         // whatever connection existed before it (preventing multi-boxing),
         // rather than being blocked by a lock a dropped connection simply
         // never got to release.
-        public async Task<string> ForceAcquireAndEvictAsync(long playerId)
+        public Task<string> ForceAcquireAndEvictAsync(long playerId)
+            => ForceAcquireAndEvictAsync(playerId, Guid.NewGuid().ToString("N"));
+
+        // Modul: the caller may mint the token itself (2026-12-15) so it can
+        // remember it as its own BEFORE the eviction message goes out: the
+        // pod's own subscription can deliver that message before this call
+        // returns, and must recognise it (NetworkBroadcastSystem).
+        public async Task<string> ForceAcquireAndEvictAsync(long playerId, string token)
         {
-            string token = Guid.NewGuid().ToString("N");
 
             if (!_redis.IsConnected)
             {

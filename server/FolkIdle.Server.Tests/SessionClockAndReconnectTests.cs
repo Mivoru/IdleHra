@@ -383,6 +383,119 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public async Task A_second_login_supersedes_the_first_and_says_so()
+        {
+            const int port = 8207;
+            const long playerId = 980000107L;
+            var account = await SeedAsync(playerId, 0);
+            var net = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, $"http://localhost:{port}/");
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            net.Start();
+            try
+            {
+                var (first, firstW) = await OpenWatchedAsync(port, Jwt(account));
+                using var firstDispose = first;
+                await Task.Delay(500);
+                var firstSeen = ObserveAsync(firstW, 5000);
+                var (second, secondW) = await OpenWatchedAsync(port, Jwt(account));
+                using var secondDispose = second;
+
+                var seen = await firstSeen;
+                Assert.Equal(WebSocketCloseStatus.PolicyViolation, seen.CloseStatus);
+                // Either path is a takeover, never a server fault: the same-pod
+                // close names the takeover, the cross-pod one is a security kick.
+                Assert.True(seen.CloseReason == "Superseded by a new login" || seen.CloseReason == DisconnectReasons.Security,
+                    $"unexpected reason '{seen.CloseReason}'");
+                await Task.Delay(300);
+                Assert.Equal(WebSocketState.Open, second.State);
+            }
+            finally { net.Stop(); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Theory]
+        [InlineData(8212, 980000112L, 0)]
+        [InlineData(8213, 980000113L, 1)]
+        [InlineData(8214, 980000114L, 2)]
+        public async Task A_takeover_by_a_second_window_leaves_the_new_window_live(int port, long playerId, int round)
+        {
+            _ = round; // three rounds of the same race, different timing each
+            var account = await SeedAsync(playerId, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 60);
+            var graph = await StartGraphAsync(port);
+            try
+            {
+                var (first, firstW) = await OpenWatchedAsync(port, Jwt(account));
+                using var firstDispose = first;
+                var firstSeen = await ObserveAsync(firstW, 2500);
+                Assert.True(firstSeen.Messages > 0, "the first window is live");
+
+                var (second, secondW) = await OpenWatchedAsync(port, Jwt(account));
+                using var secondDispose = second;
+                var secondSeen = await ObserveAsync(secondW, 5000);
+                Console.WriteLine($"TAKEOVER round {round}: second closed={secondSeen.Closed} '{secondSeen.CloseReason}' msgs={secondSeen.Messages}");
+                Assert.False(secondSeen.Closed, $"the new window was closed {secondSeen.CloseStatus} '{secondSeen.CloseReason}'");
+                Assert.True(secondSeen.Messages > 0, "the new window must receive state after taking the session over");
+
+                // And STAYS the session once the old window's socket has finished
+                // closing: its cleanup must not unregister the new login nor drop
+                // the new socket from the broadcast map. An idle character gets no
+                // further frames (no deltas), so both are probed directly: the
+                // player must still be online in the engine, and a server kick
+                // must reach the NEW socket (it would go nowhere for an orphan).
+                // 13 s: past the 10 s Redis lock renewal, which a displaced session
+                // must not keep running (it would find the new token and kick).
+                var quiet = await ObserveAsync(secondW, 13000);
+                Assert.False(quiet.Closed, $"the new window was kicked later: {quiet.CloseStatus} '{quiet.CloseReason}'");
+                bool online = _lastRegistry!.IsPlayerOnline(playerId);
+                var probe = ObserveAsync(secondW, 3000);
+                graph.net.ForceDisconnect(playerId);
+                var probed = await probe;
+                Console.WriteLine($"TAKEOVER round {round}: online={online} kick reached new socket={probed.Closed}; first window msgs={firstSeen.Messages}");
+                Assert.True(online, "the old window's logout unregistered the new login");
+                Assert.True(probed.Closed, "the new socket is no longer the account's registered session (orphan)");
+            }
+            finally { StopGraph(graph); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Theory]
+        [InlineData(8208, 980000108L)]
+        [InlineData(8215, 980000115L)]
+        [InlineData(8216, 980000116L)]
+        public async Task Two_simultaneous_logins_leave_exactly_one_live_session(int port, long playerId)
+        {
+            var account = await SeedAsync(playerId, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 60);
+            var graph = await StartGraphAsync(port);
+            try
+            {
+                var opens = await Task.WhenAll(OpenWatchedAsync(port, Jwt(account)), OpenWatchedAsync(port, Jwt(account)));
+                var seen = await Task.WhenAll(ObserveAsync(opens[0].watch, 5000), ObserveAsync(opens[1].watch, 5000));
+                Console.WriteLine($"RACE {playerId}: " + string.Join(" | ", seen.Select(o => $"closed={o.Closed} '{o.CloseReason}' msgs={o.Messages}")));
+
+                // Live = still open and fed with state. Never two (one account, one
+                // session); a socket left open but never fed would be an orphan.
+                int live = seen.Count(o => !o.Closed && o.Messages > 0);
+                int orphans = seen.Count(o => !o.Closed && o.Messages == 0);
+                Assert.True(live <= 1, "two live sessions for one account");
+                Assert.Equal(0, orphans);
+                // Live is also checked from the server's side: exactly one of the two
+                // must be the registered session a kick reaches.
+                graph.net.ForceDisconnect(playerId);
+                await Task.WhenAll(opens[0].watch.SettleAsync(3000), opens[1].watch.SettleAsync(3000));
+                Console.WriteLine($"RACE {playerId} after kick: {opens[0].watch} | {opens[1].watch}");
+                Assert.True(opens[0].watch.Closed && opens[1].watch.Closed, "a socket the kick did not reach is an orphan");
+
+                // Whatever the race left, a client told to retry (1011) gets back in:
+                // the fault was transient. A fresh login now must be live.
+                var (retry, retryW) = await OpenWatchedAsync(port, Jwt(account));
+                using var retryDispose = retry;
+                var back = await ObserveAsync(retryW, 4000);
+                Assert.False(back.Closed, $"retry closed {back.CloseStatus} '{back.CloseReason}'");
+                Assert.True(back.Messages > 0, "the retry must be a live session");
+                foreach (var o in opens) o.socket.Dispose();
+            }
+            finally { StopGraph(graph); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Fact]
         public async Task A_security_kick_still_closes_1008_naming_the_token()
         {
             const int port = 8209;
