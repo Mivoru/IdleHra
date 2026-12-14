@@ -1334,11 +1334,13 @@ namespace FolkIdle.Server.Domain.Combat
                             var payload = await _checkpointManager.LoadPlayerState(tId);
 
                             long currentUnixTimestamp = GameClock.UtcNowOffset.ToUnixTimeSeconds();
-                            if (!ClientCommandValidator.ValidateLoginTime(ref payload, currentUnixTimestamp))
+                            // A stored logout in the server's future is a server clock
+                            // anomaly: clamped to now (no offline credit for it), logged,
+                            // and the login proceeds. See ReconcileLoginTime.
+                            long logoutSecondsAhead = ClientCommandValidator.ReconcileLoginTime(ref payload, currentUnixTimestamp);
+                            if (logoutSecondsAhead > 0)
                             {
-                                _playerRegistry.UnregisterPlayer(tId);
-                                _networkSystem.ForceDisconnect(routingPlayerId);
-                                return;
+                                Console.WriteLine($"[clock] player {tId}: stored logout time was {logoutSecondsAhead} s ahead of the server clock; clamped to now, no offline progress for that interval.");
                             }
 
                             await using (var offlineDb = await _contextFactory.CreateDbContextAsync())
