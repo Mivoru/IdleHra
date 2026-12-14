@@ -349,5 +349,166 @@ namespace FolkIdle.Server.Tests
                 await drop.ExecuteNonQueryAsync();
             }
         }
+        // A Redis restart without persistence, for this test's own logical
+        // database only (9): every key in it is deleted. A script rather than
+        // FLUSHDB, which the shared fixture connection may not be allowed.
+        private static Task EmptyRedisDatabaseAsync(IDatabase db)
+            => db.ScriptEvaluateAsync("for _, k in ipairs(redis.call('KEYS', '*')) do redis.call('DEL', k) end return 0");
+
+        // Modul: THE CRASH BETWEEN THE MAIL AND THE COMMIT, WITH REAL
+        // PROCESSES (owner review of 2026-12-14: "restart aplikace nemá vlastní
+        // reprodukční test"). The owner's sequence, step by step:
+        //   1. Postgres reserves the mail (ReserveMailAsync);
+        //   2. the mail leaves (the console sender's marker);
+        //   3. the process dies before its remaining step, the commit;
+        //   4. Redis restarts (its logical database is emptied);
+        //   5. a new process starts on the same database;
+        //   6. the guest repeats the request.
+        // Only three mails may ever leave in the hour.
+        //
+        // Step 3 is made exact, not raced: a trigger THIS TEST installs holds
+        // the commit's UPDATE (the statement that writes the link's hash) in
+        // pg_sleep, the test sees that statement waiting in pg_stat_activity,
+        // kills the server process, and terminates the waiting backend - the
+        // statement is aborted, as if it had never been sent. Nothing in the
+        // server knows about the trigger; it is dropped before the restart.
+        [Fact]
+        public async Task AProcessKilledAfterTheMailLeft_ThenRedisAndTheAppRestart_StillThreeMails()
+        {
+            string dll = ServerDll();
+            string database = "folkidle_claim_crash_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var builder = new NpgsqlConnectionStringBuilder(_fixture.ConnectionString) { Database = database };
+            string connection = builder.ConnectionString;
+            var multiplexer = _fixture.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            string redisConfig = multiplexer.Configuration + $",defaultDatabase={RedisDatabase}";
+            var redisDb = multiplexer.GetDatabase(RedisDatabase);
+            const string Address = "claimcrash@example.com";
+
+            await using (var admin = new NpgsqlConnection(_fixture.ConnectionString))
+            {
+                await admin.OpenAsync();
+                await using var create = new NpgsqlCommand($"CREATE DATABASE \"{database}\"", admin);
+                await create.ExecuteNonQueryAsync();
+            }
+
+            async Task ExecAsync(string sql)
+            {
+                await using var c = new NpgsqlConnection(connection);
+                await c.OpenAsync();
+                await using var cmd = new NpgsqlCommand(sql, c);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            async Task<(int Mails, string TokenHash)> RowAsync(Guid account)
+            {
+                await using var c = new NpgsqlConnection(connection);
+                await c.OpenAsync();
+                await using var cmd = new NpgsqlCommand(
+                    "SELECT \"MailsSentInWindow\", \"TokenHash\" FROM guest_account_claims WHERE \"AccountId\" = @a", c);
+                cmd.Parameters.AddWithValue("a", account);
+                await using var r = await cmd.ExecuteReaderAsync();
+                return await r.ReadAsync() ? (r.GetInt32(0), r.GetString(1)) : (-1, "<no row>");
+            }
+
+            ServerProcess? first = null, second = null;
+            Guid accountId = Guid.Empty;
+            try
+            {
+                using (var migrate = Launch(dll, connection, redisConfig, null, "--migrate"))
+                {
+                    int code = await migrate.WaitForExitAsync(TimeSpan.FromMinutes(4));
+                    Assert.True(code == 0, "--migrate failed:\n" + migrate.Tail(40));
+                }
+
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+                first = Launch(dll, connection, redisConfig, Ports[0], string.Empty);
+                Assert.True(await WaitUntilServingAsync(http, Ports[0], first, TimeSpan.FromMinutes(3)), "first server never served:\n" + first.Tail(40));
+                string jwt = await GuestLoginAsync(http, Ports[0]);
+                accountId = AccountIdOf(jwt);
+
+                // The hold: only the commit changes the link's hash.
+                await ExecAsync(@"
+CREATE FUNCTION test_hold_claim_commit() RETURNS trigger AS $$
+BEGIN
+  IF NEW.""TokenHash"" <> '' AND NEW.""TokenHash"" IS DISTINCT FROM OLD.""TokenHash"" THEN PERFORM pg_sleep(300); END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+CREATE TRIGGER test_hold_claim_commit BEFORE UPDATE ON guest_account_claims
+  FOR EACH ROW EXECUTE FUNCTION test_hold_claim_commit();");
+
+                // 1-2: the start reserves and mails, then hangs in its commit.
+                using var crashClient = new HttpClient { Timeout = TimeSpan.FromMinutes(6) };
+                var request = StartRequest(Ports[0], jwt, 1, Address);
+                var pendingAnswer = crashClient.SendAsync(request);
+                for (int i = 0; i < 100 && first.Mails < 1; i++) await Task.Delay(100);
+                Assert.Equal(1, first.Mails);
+
+                int heldPid = 0;
+                for (int i = 0; i < 100 && heldPid == 0; i++)
+                {
+                    await using var a = new NpgsqlConnection(_fixture.ConnectionString);
+                    await a.OpenAsync();
+                    await using var q = new NpgsqlCommand(
+                        "SELECT pid FROM pg_stat_activity WHERE datname = @d AND state = 'active' AND query LIKE '%UPDATE guest_account_claims SET%' LIMIT 1", a);
+                    q.Parameters.AddWithValue("d", database);
+                    heldPid = Convert.ToInt32(await q.ExecuteScalarAsync() ?? 0);
+                    if (heldPid == 0) await Task.Delay(100);
+                }
+                Assert.True(heldPid != 0, "the commit was never seen waiting");
+                var reserved = await RowAsync(accountId);
+                Assert.Equal((1, string.Empty), reserved);
+
+                // 3: the process dies; its statement dies with its connection.
+                first.Dispose();
+                await using (var a = new NpgsqlConnection(_fixture.ConnectionString))
+                {
+                    await a.OpenAsync();
+                    await using var kill = new NpgsqlCommand($"SELECT pg_terminate_backend({heldPid})", a);
+                    await kill.ExecuteScalarAsync();
+                }
+                try { using var lost = await pendingAnswer; _output.WriteLine($"the killed start answered {(int)lost.StatusCode}"); }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _output.WriteLine("the killed start got no answer: " + ex.GetType().Name); }
+                await ExecAsync("DROP TRIGGER test_hold_claim_commit ON guest_account_claims; DROP FUNCTION test_hold_claim_commit();");
+                var afterCrash = await RowAsync(accountId);
+                Assert.Equal((1, string.Empty), afterCrash); // counted, no link: the mailed link is dead
+
+                // 4: Redis restarts with no persistence - everything in it is gone.
+                long accountKeyBefore = (long)await redisDb.StringGetAsync(GuestClaimMailCap.AccountKey(accountId));
+                await EmptyRedisDatabaseAsync(redisDb);
+                Assert.False(await redisDb.KeyExistsAsync(GuestClaimMailCap.AccountKey(accountId)));
+
+                // 5: a new process, same database, same port.
+                second = Launch(dll, connection, redisConfig, Ports[0], string.Empty);
+                Assert.True(await WaitUntilServingAsync(http, Ports[0], second, TimeSpan.FromMinutes(3)), "second server never served:\n" + second.Tail(40));
+
+                // 6: the guest repeats the same request, then twice more.
+                var answers = new List<HttpStatusCode>();
+                for (int i = 0; i < 3; i++)
+                {
+                    using var again = StartRequest(Ports[0], jwt, 10 + i, Address);
+                    using var answer = await http.SendAsync(again);
+                    answers.Add(answer.StatusCode);
+                }
+                for (int wait = 0; wait < 20 && second.Mails < 2; wait++) await Task.Delay(100);
+                await Task.Delay(500);
+                var final = await RowAsync(accountId);
+                _output.WriteLine($"redis account count before the restart {accountKeyBefore}; answers after: {string.Join(", ", answers.Select(a => (int)a))}; mails {1} + {second.Mails}; row {final.Mails}, link stored {final.TokenHash.Length > 0}");
+
+                Assert.Equal(new[] { HttpStatusCode.Accepted, HttpStatusCode.Accepted, (HttpStatusCode)429 }, answers);
+                Assert.Equal(2, second.Mails);
+                Assert.Equal(3, final.Mails);
+                Assert.NotEqual(string.Empty, final.TokenHash);
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+                await EmptyRedisDatabaseAsync(redisDb);
+                await using var admin = new NpgsqlConnection(_fixture.ConnectionString);
+                await admin.OpenAsync();
+                await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", admin);
+                await drop.ExecuteNonQueryAsync();
+            }
+        }
+
     }
 }
