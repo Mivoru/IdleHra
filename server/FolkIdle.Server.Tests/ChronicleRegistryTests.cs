@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using FolkIdle.Server.Domain.Economy;
 using FolkIdle.Server.Domain.Progression;
+using FolkIdle.Server.Engine;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -134,6 +135,39 @@ namespace FolkIdle.Server.Tests
             Assert.Contains(ChronicleRegistry.RewardsFor(40, morana), r => r.Kind == ChronicleRewardKind.Frame);
             Assert.Contains(ChronicleRegistry.RewardsFor(50, morana), r => r.Kind == ChronicleRewardKind.Pet);
             Assert.NotEqual(Veles.PetId, morana.PetId);
+        }
+
+        /// <summary>
+        /// Modul: THE SNOW OWL'S +12% REACHES THE XP TOTAL, AND ONLY THAT
+        /// (2026-12-14). A worn pet is folded in by PetRegistry.AddTo, the one
+        /// path the tick reads (CachedAffixTotals.XpTenthsPct). The owner
+        /// approved +12% XP; this pins that the declared bonus is the paid one.
+        /// </summary>
+        [Fact]
+        public void TheSnowOwl_AddsTwelvePercentXp_AndNothingElse()
+        {
+            var owl = PetRegistry.Find(ChronicleRegistry.Season(2).PetId)!;
+            Assert.Equal("Snow Owl", owl.Name);
+            Assert.Equal(PetSource.Chronicle, owl.Source);
+            var totals = new EquippedAffixTotals();
+            PetRegistry.AddTo(owl, ref totals);
+            Assert.Equal(new EquippedAffixTotals { XpTenthsPct = 120 }, totals);
+        }
+
+        /// <summary>
+        /// Modul: SEASON 2 OPENS BY THE SERVER'S UTC CLOCK (2026-12-14):
+        /// 2026-12-15 00:00 UTC, 01:00 in Prague. One tick before is still
+        /// season 1, whatever the client's time zone says.
+        /// </summary>
+        [Fact]
+        public void SeasonTwo_OpensAtUtcMidnightOn15December2026()
+        {
+            var opens = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+            Assert.Equal(1, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(opens.AddTicks(-1))));
+            Assert.Equal(2, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(opens)));
+            Assert.Equal(2, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(new DateTime(2027, 1, 13, 23, 59, 59, DateTimeKind.Utc))));
+            Assert.Equal(3, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(new DateTime(2027, 1, 14, 0, 0, 0, DateTimeKind.Utc))));
+            Assert.Equal(ChronicleRegistry.StartDayOf(2), MissionEngine.DayKeyOf(opens));
         }
 
         /// <summary>The plan's promise: every mission on 25 of the 30 days reaches level 50.</summary>
