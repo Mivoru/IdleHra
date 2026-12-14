@@ -32,10 +32,12 @@ const DB = process.env.CHRONICLE_DB ?? '';
 const OUT = process.env.CHRONICLE_OUT ?? 'chronicle-verify';
 const LEVELS = [24, 25, 39, 40, 50];
 const WIDTHS = [
-  { name: 'desktop', width: 1500, height: 1000 },
+  { name: 'desktop', width: 1366, height: 768 },
   { name: '390', width: 390, height: 844 },
+  { name: '360', width: 360, height: 800 },
   { name: '320', width: 320, height: 640 },
 ];
+const PHONE_TOUCH_PX = 44;
 
 if (!/sec_|chron/.test(DB)) {
   console.error(`Refusing CHRONICLE_DB="${DB}": a throwaway local database only.`);
@@ -92,23 +94,25 @@ const startDay = first.StartDay ?? null;
 // Login can open windows over the game (daily popup, welcome back, a found
 // pet). Each is photographed once, for the record, then closed.
 let blockers = 0;
-async function closeOverlays() {
+async function closeOverlays(pg = page) {
   for (let i = 0; i < 8; i++) {
-    const scrim = page.locator('.modal-scrim:visible');
+    const scrim = pg.locator('.modal-scrim:visible');
     if (!(await scrim.count())) return;
-    const own = page.getByTestId('chronicle-close');
+    const own = pg.getByTestId('chronicle-close');
     if (await own.isVisible().catch(() => false)) {
       await own.click().catch(() => {});
-      await page.waitForTimeout(400);
+      await pg.waitForTimeout(400);
       continue;
     }
-    const title = (await scrim.first().locator('h1, h2, h3, [role="heading"]').first().innerText().catch(() => '')).trim();
-    await page.screenshot({ path: join(OUT, `blocker-${++blockers}.png`) });
+    // Windows stack: the last scrim is the one on top, and only it takes a click.
+    const top = scrim.last();
+    const title = (await top.locator('h1, h2, h3, [role="heading"]').first().innerText().catch(() => '')).trim();
+    await pg.screenshot({ path: join(OUT, `blocker-${++blockers}.png`) });
     console.log(`     closing a window over the game: "${title.slice(0, 60)}"`);
-    const named = scrim.first().locator('button[aria-label="Close"], button:has-text("Not now"), button:has-text("Later"), button:has-text("Continue"), button:has-text("OK"), button:has-text("Close")').first();
-    if (await named.count()) await named.click({ timeout: 3000 }).catch(() => {});
-    else await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
+    const named = top.locator('button[aria-label="Close"], button:has-text("Not now"), button:has-text("Later"), button:has-text("Continue"), button:has-text("OK"), button:has-text("Got it"), button:has-text("Close")').first();
+    if (await named.count()) await named.click({ timeout: 3000 }).catch(() => pg.keyboard.press('Escape'));
+    else await pg.keyboard.press('Escape');
+    await pg.waitForTimeout(500);
   }
 }
 
@@ -119,6 +123,74 @@ async function openPass() {
   await page.getByTestId('chronicle-tab-pass').click();
   await page.getByTestId('chronicle-track').waitFor({ timeout: 10000 });
   await page.waitForTimeout(800);
+}
+
+// Modul: WHAT A PLAYER CAN SEE, NOT WHAT THE DOM HOLDS (2026-12-14). Each
+// control is measured where it is painted: inside the viewport, and the
+// element at its centre (elementFromPoint) is the control itself, so a
+// button under the tab bar, a scrim or another control fails. Overlap is
+// measured between the keepsake's name and its Claim button, and overflow
+// as scrollWidth against the width actually shown.
+async function checkLayout(label, level, w) {
+  const phone = w.width <= 420;
+  const g = await page.evaluate(({ level, touch, phone }) => {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const seen = (el, what) => {
+      if (!el) return { what, ok: false, why: 'missing' };
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0)
+        return { what, ok: false, why: `not painted (${Math.round(r.width)}x${Math.round(r.height)})` };
+      const inView = r.left >= -0.5 && r.top >= -0.5 && r.right <= vw + 0.5 && r.bottom <= vh + 0.5;
+      const hit = inView ? document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) : null;
+      const onTop = !!hit && (hit === el || el.contains(hit));
+      const why = `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`
+        + (inView ? '' : ' OUTSIDE the viewport') + (inView && !onTop ? ` COVERED by ${hit?.tagName}.${String(hit?.className ?? '').split(' ')[0]}` : '');
+      return { what, ok: inView && onTop, why, r: { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height } };
+    };
+    const step = document.querySelector(`[data-testid="chronicle-track"] li[data-level="${level}"]`);
+    const name = step?.querySelector('.what .name');
+    const claim = step?.querySelector('[data-testid="chronicle-claim-level"]');
+    const out = [
+      seen(document.querySelector('[data-testid="chronicle-season"] h3'), 'season title'),
+      seen(document.querySelector('[data-testid="chronicle-tab-pass"]'), 'tab Chronicle'),
+      seen(document.querySelector('[data-testid="chronicle-tab-missions"]'), 'tab Daily missions'),
+      seen(name, 'reward name'),
+      seen(claim, 'Claim'),
+      seen(document.querySelector('[data-testid="chronicle-claim-all"]'), 'Claim all'),
+    ];
+    const n = out[3].r, c = out[4].r;
+    const overlap = n && c ? Math.max(0, Math.min(n.r, c.r) - Math.max(n.l, c.l)) * Math.max(0, Math.min(n.b, c.b) - Math.max(n.t, c.t)) : -1;
+    out.push({ what: 'reward name clear of Claim', ok: overlap === 0, why: `overlap ${Math.round(overlap)} px2` });
+    // The name's own text must not be cut: its box holds its content.
+    out.push({ what: 'reward name not clipped', ok: !!name && name.scrollWidth <= name.clientWidth + 1, why: `scroll ${name?.scrollWidth} / box ${name?.clientWidth}` });
+    if (phone) for (const i of [4, 5]) {
+      const r = out[i].r;
+      out.push({ what: `${out[i].what} >= ${touch}px tall`, ok: !!r && r.h >= touch - 0.5, why: `${r ? Math.round(r.h) : '-'} px` });
+    }
+    const doc = document.scrollingElement;
+    out.push({ what: 'no page-wide horizontal overflow', ok: doc.scrollWidth <= vw + 1, why: `scrollWidth ${doc.scrollWidth} / ${vw}` });
+    const win = document.querySelector('[data-testid="chronicle-season"]')?.closest('[role="dialog"], .modal, .sheet, .window') ?? document.querySelector('[data-testid="chronicle-season"]')?.parentElement;
+    out.push({ what: 'no horizontal overflow in the window', ok: !!win && win.scrollWidth <= win.clientWidth + 1, why: `scrollWidth ${win?.scrollWidth} / ${win?.clientWidth}` });
+    // The road scrolls, and its far end (the bonus chest) can be brought into view.
+    const wrap = document.querySelector('.road-wrap');
+    const before = wrap?.scrollTop ?? 0;
+    if (wrap) wrap.scrollTop = 0;
+    const top = wrap?.scrollTop ?? 0;
+    let scroll = { what: 'the road scrolls to its last step', ok: false, why: 'no road' };
+    if (wrap) {
+      wrap.scrollTop = wrap.scrollHeight;
+      const last = document.querySelector('[data-testid="chronicle-overflow"]');
+      const lr = last?.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+      const lastShown = !!lr && lr.top < wr.bottom && lr.bottom > wr.top && lr.top < vh;
+      scroll = { what: 'the road scrolls to its last step', ok: wrap.scrollHeight > wrap.clientHeight && wrap.scrollTop > top && lastShown,
+        why: `scrollHeight ${wrap.scrollHeight} / ${wrap.clientHeight}, scrollTop ${Math.round(top)} -> ${Math.round(wrap.scrollTop)}, last step shown ${lastShown}` };
+      wrap.scrollTop = before;
+    }
+    out.push(scroll);
+    return out.map(({ what, ok, why }) => ({ what, ok, why }));
+  }, { level, touch: PHONE_TOUCH_PX, phone });
+  for (const c of g) record(`${label} layout: ${c.what}`, c.ok, c.why);
 }
 
 // The season's days, from the server's own view; fall back to the registry rule.
@@ -156,6 +228,7 @@ for (const level of LEVELS) {
     const broken = imgs.filter((i) => i.w === 0);
     record(`L${level} ${w.name}: the step draws as Ready with its art loaded`, state === 'Ready' && broken.length === 0, `state ${state}, images ${imgs.map((i) => i.src?.split('/').pop()).join(',')}${broken.length ? `, BROKEN ${broken.map((b) => b.src).join(',')}` : ''}`);
     await page.screenshot({ path: join(OUT, `L${level}-${w.name}-ready.png`) });
+    await checkLayout(`L${level} ${w.name}`, level, w);
   }
 
   // Claim it through the UI, at desktop width.
@@ -183,6 +256,60 @@ const again = await fetch(`${API}/api/v1/chronicle/claim`, { method: 'POST', hea
 const maskAfter = sql(`select "ClaimedMask" from "PlayerChronicleSeasons" where "PlayerId" = ${pid} and "Season" = ${SEASON}`);
 const cosAfter = sql(`select count(*) from cosmetic_items where "PlayerId" = ${pid} and "DefinitionId" like '%chronicle%'`);
 record('claiming again changes nothing', maskBefore === maskAfter, `HTTP ${again.status}, mask ${maskBefore} -> ${maskAfter}, chronicle cosmetics ${cosAfter}`);
+
+// Modul: A NEW SIGN-IN STILL SHOWS WHAT WAS CLAIMED (2026-12-14). A fresh
+// browser context (no storage carried over) signs in again; the keepsake
+// levels must read Claimed, with their tick painted, at a phone width.
+// The first browser is closed first: one account plays in one place, and a
+// second sign-in while the first still holds the session waits on it.
+{
+  await context.close();
+  await new Promise((r) => setTimeout(r, 5000));
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', (e) => errors.push(e.message));
+  await p2.goto(BASE, { waitUntil: 'networkidle' });
+  await p2.evaluate(() => localStorage.setItem('folkidle.playedBefore', '1'));
+  await p2.reload({ waitUntil: 'networkidle' });
+  const promo2 = p2.getByRole('dialog', { name: 'FolkIdle for Android' });
+  if (await promo2.count()) await p2.getByRole('button', { name: 'Not now', exact: true }).click();
+  await p2.getByRole('button', { name: 'Sign in' }).click();
+  await p2.locator('input[type="email"]').fill('dev@folkidle.local');
+  await p2.locator('input[type="password"]').fill('FolkIdleDev123!');
+  await p2.getByRole('button', { name: 'Sign in', exact: true }).last().click();
+  await p2.waitForSelector('header', { timeout: 30000 });
+  // Wait for the socket: the Chronicle bubble draws only once connected.
+  await p2.locator('[data-testid="chronicle-bubble"], [data-testid="chronicle-head"]').first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => {});
+  // Sign-in windows (welcome back, the event, the daily reward) open one
+  // after another for a few seconds; close them until none is left.
+  for (let round = 0; round < 4; round++) {
+    await p2.waitForTimeout(2500);
+    await closeOverlays(p2);
+  }
+  let opened = true;
+  try {
+    // The Chronicle may already be open (it pops at sign-in once a day).
+    if (!(await p2.getByTestId('chronicle-tab-pass').isVisible().catch(() => false)))
+      await p2.locator('[data-testid="chronicle-bubble"]:visible, [data-testid="chronicle-head"]:visible').first().click({ timeout: 15000 });
+    await p2.getByTestId('chronicle-tab-pass').click({ timeout: 10000 });
+    await p2.getByTestId('chronicle-track').waitFor({ timeout: 10000 });
+    await p2.waitForTimeout(800);
+  } catch (e) {
+    opened = false;
+    await p2.screenshot({ path: join(OUT, 'relogin-could-not-open.png') });
+    record('after a new sign-in, the Chronicle opens', false, String(e).split('\n')[0]);
+  }
+  for (const level of opened ? [25, 40, 50] : []) {
+    const st = p2.locator(`[data-testid="chronicle-track"] li[data-level="${level}"]`);
+    await st.evaluate((el) => { const wrap = el.closest('.road-wrap'); if (wrap) wrap.scrollTop = el.offsetTop - (wrap.clientHeight - el.offsetHeight) / 2; });
+    await p2.waitForTimeout(300);
+    const state = await st.getAttribute('data-state');
+    const tick = await st.locator('.tick').isVisible().catch(() => false);
+    record(`after a new sign-in, L${level} reads Claimed with its tick shown`, state === 'Claimed' && tick, `state ${state}, tick ${tick}`);
+  }
+  await p2.screenshot({ path: join(OUT, 'relogin-390.png') });
+  await ctx2.close();
+}
 
 record('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 const missedArt = missed.filter((u) => /sprites|Chronicle|webp/.test(u));
