@@ -105,6 +105,31 @@ export function historyLine(row: HouseholdHistoryRow): string {
   }
 }
 
+/**
+ * U1 (RC13 pre-night review): "life 3" on the Household and "2 rebirths" on
+ * the Rebirth panel are ONE count, and nothing said so. A life is the stretch
+ * from one rebirth to the next, so the life in progress is the number of
+ * rebirths completed plus one - the server's FamilyChronicle.LifeOf. Every
+ * screen that names the cycle uses this one phrase, so the two numbers are
+ * always seen together.
+ */
+export function currentLifeLabel(rebirthsCompleted: number): string {
+  const n = Math.max(0, Math.floor(rebirthsCompleted));
+  const done = n === 0 ? 'no rebirths completed yet' : `${n} ${n === 1 ? 'rebirth' : 'rebirths'} completed`;
+  return `Current life ${n + 1} · ${done}`;
+}
+
+/**
+ * U3: what a signed deed is. The chronicle writes a Great Works stage or a
+ * new blood under the name of whoever led the family when it happened (the
+ * server's FamilyChronicle.SignerAsync: the named Head, else the founder). It
+ * is the ACCOUNT's milestone, not that person's act, and it gives them no
+ * bonus - the name only dates the event by who was leading. Who actually did
+ * it is not recorded, so it is never shown (familyHistory.deedAttribution).
+ */
+export const SIGNED_DEEDS_EXPLAINED =
+  'A signed deed is a milestone credited to the whole family - a Great Works stage, a new blood. The history writes it with the name of whoever led the family at the time: that dates it, it does not say they did it. Who actually did it is not recorded. A signed deed gives no bonus.';
+
 /** What the next rebirth will do to the household, for the Household tab and the rebirth panel. */
 export function handoverLine(headName: string | undefined, heirName: string | undefined, heirProblem: HouseholdRefusal | undefined): string {
   if (!heirName) {

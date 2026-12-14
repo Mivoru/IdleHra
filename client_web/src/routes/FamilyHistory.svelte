@@ -14,7 +14,8 @@
     type FamilyChronicleFilter,
     type FamilyChronicleRow,
   } from '../lib/net/rest';
-  import { birthDetail, chronicleLine, groupByLife } from '../lib/ui/familyHistory';
+  import { birthDetail, chronicleLine, deedAttribution, groupByLife } from '../lib/ui/familyHistory';
+  import { SIGNED_DEEDS_EXPLAINED } from '../lib/ui/household';
   import { raceName } from '../lib/ui/races';
   import Skeleton from '../lib/ui/Skeleton.svelte';
 
@@ -23,7 +24,7 @@
     { key: 'births', label: 'Births' },
     { key: 'departures', label: 'Departures' },
     { key: 'household', label: 'Heads and heirs' },
-    { key: 'deeds', label: 'Deeds' },
+    { key: 'deeds', label: 'Signed deeds' },
   ];
 
   let filter = $state<FamilyChronicleFilter>('all');
@@ -78,15 +79,18 @@
         Everything the family has lived through, newest life first. Members who left the Hall keep their
         names here.
       </p>
+      <p class="dim small" data-testid="family-history-deeds-explained">{SIGNED_DEEDS_EXPLAINED}</p>
     </header>
 
     {#if page}
       <dl class="numbers" data-testid="family-history-numbers">
-        <div><dt>Lives</dt><dd>{page.Life}</dd></div>
+        <!-- U1: page.Life is RebirthCount + 1 (FamilyChronicle.LifeOf). -->
+        <div><dt>Current life</dt><dd>{page.Life}</dd></div>
+        <div><dt>Rebirths completed</dt><dd>{page.Life - 1}</dd></div>
         <div><dt>Births</dt><dd>{page.Counts.Births}</dd></div>
         <div><dt>Left the Hall</dt><dd>{page.Counts.Departures}</dd></div>
         <div><dt>Heads and heirs named</dt><dd>{page.Counts.HouseholdChanges}</dd></div>
-        <div><dt>Deeds</dt><dd>{page.Counts.Deeds}</dd></div>
+        <div><dt>Signed deeds</dt><dd>{page.Counts.Deeds}</dd></div>
         {#if summary.data}
           <div><dt>Generations</dt><dd>{summary.data.DeepestGeneration + 1}</dd></div>
           <div><dt>Newcomers from the Inn</dt><dd>{summary.data.Newcomers}</dd></div>
@@ -132,8 +136,9 @@
             {#each group.rows as row (row.Id)}
               <li data-kind={row.Kind}>
                 <span class="line">{chronicleLine(row)}</span>
-                {#if birthDetail(row) || when(row)}
-                  <span class="dim tiny">{[birthDetail(row), when(row)].filter(Boolean).join(' · ')}</span>
+                {#if birthDetail(row) || deedAttribution(row) || when(row)}
+                  <!-- U3: who is credited and who led, apart from the event itself. -->
+                  <span class="dim tiny">{[birthDetail(row), deedAttribution(row), when(row)].filter(Boolean).join(' · ')}</span>
                 {/if}
               </li>
             {/each}

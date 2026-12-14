@@ -54,7 +54,7 @@
   import { formatDuration } from '../net/commands';
   import { requestScreen } from '../stores/navigation';
   import { APTITUDES, APTITUDE_NAME_LIST } from './aptitudes';
-  import { handoverLine } from './household';
+  import { currentLifeLabel, handoverLine } from './household';
 
   const client = useQueryClient();
   const preview = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
@@ -264,7 +264,8 @@
     <div class="hero" data-testid="rebirth-hero">
       <div class="count">
         <span class="shield" class:max={p.RebirthCount >= p.MaxRebirths}>{p.RebirthCount}</span>
-        <span><strong>{p.RebirthCount}</strong> {p.RebirthCount === 1 ? 'rebirth' : 'rebirths'} taken</span>
+        <!-- U1: the same phrase as the Household, so "life 3" and "2 rebirths" are seen as one count. -->
+        <span data-testid="rebirth-life">{currentLifeLabel(p.RebirthCount)}</span>
       </div>
       <div class="stats">
         <span class="stat"><strong>{p.BloodlineCeilingNow}</strong> bloodline ceiling{#if p.BloodlineCeilingAfter > p.BloodlineCeilingNow}&nbsp;({p.BloodlineCeilingAfter} after the next){:else} (the highest){/if}</span>

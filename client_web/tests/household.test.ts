@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageLabel, handoverLine, historyLine, kinshipLabel, refusalText } from '../src/lib/ui/household';
+import { ageLabel, currentLifeLabel, handoverLine, historyLine, kinshipLabel, refusalText, SIGNED_DEEDS_EXPLAINED } from '../src/lib/ui/household';
 import type { Kinship } from '../src/lib/net/rest';
 
 function k(up: number, down: number, extra: Partial<Kinship> = {}): Kinship {
@@ -63,5 +63,35 @@ describe('household wording', () => {
   it('prints an age as phase and hours', () => {
     expect(ageLabel(2, 52.4)).toBe('Veteran, 52 h');
     expect(ageLabel(1, 3.25)).toBe('Adult, 3.3 h');
+  });
+});
+
+// U1: one phrase names the cycle, and it always shows both numbers, because
+// the life in progress is the rebirths completed plus one (FamilyChronicle.LifeOf).
+describe('currentLifeLabel', () => {
+  it('pairs the current life with the rebirths completed', () => {
+    expect(currentLifeLabel(0)).toBe('Current life 1 · no rebirths completed yet');
+    expect(currentLifeLabel(1)).toBe('Current life 2 · 1 rebirth completed');
+    expect(currentLifeLabel(2)).toBe('Current life 3 · 2 rebirths completed');
+  });
+
+  it('never shows a life number that disagrees with the rebirth count', () => {
+    for (let n = 0; n <= 25; n++) {
+      const m = /^Current life (\d+) · (?:no rebirths completed yet|(\d+) rebirths? completed)$/.exec(currentLifeLabel(n));
+      expect(m).not.toBeNull();
+      expect(Number(m![1])).toBe(n + 1);
+      expect(Number(m![2] ?? 0)).toBe(n);
+    }
+  });
+});
+
+// U3: the explanation says the deed is the family's and dates it by the leader.
+describe('SIGNED_DEEDS_EXPLAINED', () => {
+  it('says what a signed deed is and what it is not', () => {
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/credited to the whole family/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/whoever led the family at the time/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/does not say they did it/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/Who actually did it is not recorded/);
+    expect(SIGNED_DEEDS_EXPLAINED).toMatch(/no bonus/);
   });
 });
