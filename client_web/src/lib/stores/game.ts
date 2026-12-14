@@ -939,7 +939,7 @@ export function startSession(token: string): void {
       // The interpolator is reset (not just paused) on a drop: resuming with a
       // stale "previous" snapshot would animate every bar from wherever it was
       // minutes ago, across the whole gap.
-      if (status.phase === 'reconnecting' || status.phase === 'failed') {
+      if (status.phase === 'reconnecting' || status.phase === 'failed' || status.phase === 'superseded') {
         stopPump();
         interpolator.reset();
         // Damage numbers describe a moment that is now over; replaying them

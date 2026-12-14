@@ -99,8 +99,39 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(Now, after.LastLogoutTimestamp);
         }
 
-    }
+        // R1, the pure half.
 
+        [Fact]
+        public void The_security_reason_names_the_token_and_the_server_fault_reason_does_not()
+        {
+            // connection.ts interpretClose reads exactly this word.
+            Assert.Contains("token", DisconnectReasons.Security, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("token", DisconnectReasons.ServerFault, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void A_player_may_take_five_server_fault_kicks_in_the_window_and_the_sixth_is_escalated()
+        {
+            var budget = new RetryableKickBudget();
+            for (int i = 0; i < RetryableKickBudget.MaxKicks; i++)
+            {
+                Assert.False(budget.RecordAndCheckEscalate(7, 1_000 + i * 1_000), $"kick {i + 1} must stay retryable");
+            }
+            Assert.True(budget.RecordAndCheckEscalate(7, 9_000));
+            Assert.True(budget.RecordAndCheckEscalate(7, 10_000), "and stays escalated inside the window");
+        }
+
+        [Fact]
+        public void The_budget_resets_once_the_window_has_passed_and_is_per_player()
+        {
+            var budget = new RetryableKickBudget();
+            for (int i = 0; i <= RetryableKickBudget.MaxKicks; i++) budget.RecordAndCheckEscalate(7, 1_000);
+            Assert.True(budget.RecordAndCheckEscalate(7, 2_000));
+
+            Assert.False(budget.RecordAndCheckEscalate(8, 2_000), "another player has their own budget");
+            Assert.False(budget.RecordAndCheckEscalate(7, 1_000 + RetryableKickBudget.WindowMs), "a new window starts clean");
+        }
+    }
 
     /// <summary>
     /// The same, end to end: a real NetworkBroadcastSystem (and, where a login
@@ -307,5 +338,141 @@ namespace FolkIdle.Server.Tests
             finally { StopGraph(graph); GlobalEngineState.IsColdBootRecoveryComplete = false; }
         }
 
+        [Fact]
+        public async Task An_invalid_jwt_is_still_refused_at_the_handshake()
+        {
+            const int port = 8205;
+            const long playerId = 980000105L;
+            var account = await SeedAsync(playerId, 0);
+            var net = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, $"http://localhost:{port}/");
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            net.Start();
+            try
+            {
+                string good = Jwt(account);
+                string[] parts = good.Split('.');
+                string tampered = parts[0] + "." + parts[1] + "." + (parts[2][0] == 'A' ? 'B' : 'A') + parts[2][1..];
+                var (socket, socketW) = await OpenWatchedAsync(port, tampered);
+                using var socketDispose = socket;
+                var seen = await ObserveAsync(socketW, 4000);
+                Assert.Equal(WebSocketCloseStatus.PolicyViolation, seen.CloseStatus);
+                Assert.Contains("token", seen.CloseReason ?? "", StringComparison.OrdinalIgnoreCase);
+            }
+            finally { net.Stop(); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Fact]
+        public async Task A_revoked_session_is_still_refused_at_the_handshake()
+        {
+            const int port = 8206;
+            const long playerId = 980000106L;
+            // The account's current nonce is not the one the token carries: revoked.
+            var account = await SeedAsync(playerId, 0, currentNonce: AuthenticationEngine.GenerateSessionNonce());
+            var net = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, $"http://localhost:{port}/");
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            net.Start();
+            try
+            {
+                var (socket, socketW) = await OpenWatchedAsync(port, Jwt(account));
+                using var socketDispose = socket;
+                var seen = await ObserveAsync(socketW, 4000);
+                Assert.Equal(WebSocketCloseStatus.PolicyViolation, seen.CloseStatus);
+                Assert.Equal("Session revoked - token no longer valid", seen.CloseReason);
+            }
+            finally { net.Stop(); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Fact]
+        public async Task A_security_kick_still_closes_1008_naming_the_token()
+        {
+            const int port = 8209;
+            const long playerId = 980000109L;
+            var account = await SeedAsync(playerId, 0);
+            var net = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, $"http://localhost:{port}/");
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            net.Start();
+            try
+            {
+                var (socket, socketW) = await OpenWatchedAsync(port, Jwt(account));
+                using var socketDispose = socket;
+                await Task.Delay(500);
+                var seenTask = ObserveAsync(socketW, 4000);
+                net.ForceDisconnect(playerId);
+                var seen = await seenTask;
+                Assert.Equal(WebSocketCloseStatus.PolicyViolation, seen.CloseStatus);
+                Assert.Equal(DisconnectReasons.Security, seen.CloseReason);
+            }
+            finally { net.Stop(); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Fact]
+        public async Task A_server_fault_closes_1011_without_the_token_and_escalates_after_the_budget()
+        {
+            const int port = 8210;
+            const long playerId = 980000110L;
+            var account = await SeedAsync(playerId, 0);
+            var net = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, $"http://localhost:{port}/");
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            net.Start();
+            try
+            {
+                var reasons = new List<(WebSocketCloseStatus? status, string? reason)>();
+                for (int i = 0; i <= RetryableKickBudget.MaxKicks; i++)
+                {
+                    // The client reconnects after each one (a transient fault cured by
+                    // a reconnect); the handshake is checked again every time.
+                    var (socket, socketW) = await OpenWatchedAsync(port, Jwt(account));
+                using var socketDispose = socket;
+                    await Task.Delay(400);
+                    var seenTask = ObserveAsync(socketW, 4000);
+                    net.ForceDisconnectRetryable(playerId, "test");
+                    var seen = await seenTask;
+                    reasons.Add((seen.CloseStatus, seen.CloseReason));
+                }
+
+                for (int i = 0; i < RetryableKickBudget.MaxKicks; i++)
+                {
+                    Assert.Equal(WebSocketCloseStatus.InternalServerError, reasons[i].status);
+                    Assert.Equal(DisconnectReasons.ServerFault, reasons[i].reason);
+                }
+                // The sixth in the window stops every client, old ones included.
+                Assert.Equal(WebSocketCloseStatus.PolicyViolation, reasons[^1].status);
+                Assert.Equal(DisconnectReasons.Security, reasons[^1].reason);
+            }
+            finally { net.Stop(); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
+
+        [Fact]
+        public async Task A_session_comes_back_after_the_server_restarts()
+        {
+            const int port = 8211;
+            const long playerId = 980000111L;
+            var account = await SeedAsync(playerId, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 60);
+            string jwt = Jwt(account);
+
+            var first = await StartGraphAsync(port);
+            var (socket0, socketW) = await OpenWatchedAsync(port, jwt);
+            using (socket0)
+            {
+                var seen = await ObserveAsync(socketW, 3000);
+                Assert.True(seen.Messages > 0);
+                StopGraph(first);
+                var after = await ObserveAsync(socketW, 3000);
+                Assert.True(after.Closed || socket0.State != WebSocketState.Open, "the old process's socket is gone");
+            }
+            await Task.Delay(500);
+
+            var second = await StartGraphAsync(port);
+            try
+            {
+                // The same token, against a new process: the restart revoked nothing.
+                var (socket1, watch1) = await OpenWatchedAsync(port, jwt);
+                using var socket1Dispose = socket1;
+                var seenAgain = await ObserveAsync(watch1, 4000);
+                Assert.False(seenAgain.Closed, $"closed {seenAgain.CloseStatus} '{seenAgain.CloseReason}'");
+                Assert.True(seenAgain.Messages > 0);
+            }
+            finally { StopGraph(second); GlobalEngineState.IsColdBootRecoveryComplete = false; }
+        }
     }
 }

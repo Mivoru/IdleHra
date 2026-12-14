@@ -4593,7 +4593,39 @@ namespace FolkIdle.Server.Network
                 // cross-pod "superseded by a new login", and the new session
                 // revocation path - wants the same outcome: stop, don't retry
                 // with this token. Keep the word "token" in this string.
-                session.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Violent termination - token no longer valid", CancellationToken.None)
+                session.CloseAsync(WebSocketCloseStatus.PolicyViolation, DisconnectReasons.Security, CancellationToken.None)
+                    .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+            }
+        }
+
+        private readonly RetryableKickBudget _retryableKickBudget = new();
+
+        /// <summary>
+        /// Ends a session because of a fault on the SERVER's side, in a way the
+        /// client may cure by reconnecting: 1011 with <see cref="DisconnectReasons.ServerFault"/>.
+        /// Escalates to <see cref="ForceDisconnect"/> once the player's
+        /// <see cref="RetryableKickBudget"/> is spent. Never use it for a
+        /// verdict about the player or the command - see DisconnectReasons.
+        /// </summary>
+        public void ForceDisconnectRetryable(long playerId, string context)
+        {
+            if (_retryableKickBudget.RecordAndCheckEscalate(playerId, Environment.TickCount64))
+            {
+                Console.WriteLine($"[kick] player {playerId}: server-fault kicks over budget ({RetryableKickBudget.MaxKicks} in {RetryableKickBudget.WindowMs / 1000} s), escalated ({context})");
+                ForceDisconnect(playerId);
+                return;
+            }
+
+            Interlocked.Increment(ref _forcedDisconnectsTotal);
+            Console.WriteLine($"[kick] player {playerId} disconnected, retryable server fault ({context}) by {DescribeKickOrigin(1)}");
+            if (_connectedClients.TryRemove(playerId, out var session))
+            {
+                if (_redisSessionLock != null && !string.IsNullOrEmpty(session.RedisLockToken))
+                {
+                    _ = _redisSessionLock.ReleaseAsync(playerId, session.RedisLockToken);
+                }
+
+                session.CloseAsync(WebSocketCloseStatus.InternalServerError, DisconnectReasons.ServerFault, CancellationToken.None)
                     .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
             }
         }

@@ -61,6 +61,7 @@ export function bootStage(input: {
     // full-screen picture. A rejected token goes back to the login form.
     case 'reconnecting':
     case 'failed':
+    case 'superseded':
     case 'signedout':
       return 'done';
   }

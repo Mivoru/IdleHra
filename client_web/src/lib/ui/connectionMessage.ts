@@ -100,6 +100,14 @@ export function describeConnection(
         tone: 'stuck',
       };
 
+    case 'superseded':
+      return {
+        title: 'Playing somewhere else',
+        body: `This account was opened in another window or on another device, and that one has the game now. ${KEEPS_PLAYING} Try again to play here instead.`,
+        showRetry: true,
+        tone: 'stuck',
+      };
+
     // Modul: 'signedout' has a screen of its own. App.svelte turns that phase
     // into the login form, which is the only thing that can fix an expired
     // token - a panel offering "retry" over the top of it would be offering an
@@ -167,6 +175,8 @@ export function connectionChip(phase: ConnectionPhase): string | null {
       return 'Reconnecting';
     case 'failed':
       return 'Offline';
+    case 'superseded':
+      return 'Elsewhere';
     case 'signedout':
       return 'Signing in';
   }

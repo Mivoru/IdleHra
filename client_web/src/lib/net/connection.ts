@@ -31,7 +31,13 @@ export type ConnectionPhase =
   | 'reconnecting'
   | 'failed'
   /** The server rejected the token. Reconnecting cannot fix it; signing in can. */
-  | 'signedout';
+  | 'signedout'
+  /**
+   * Another window or device signed in to this account and took the session.
+   * Reconnecting on its own would take it back, and that window would take it
+   * back again: the client waits for the player to choose (ConnectionNotice).
+   */
+  | 'superseded';
 
 /**
  * What a socket close MEANS, separated from what the connection does about it.
@@ -52,12 +58,41 @@ export type ConnectionPhase =
 export function interpretClose(
   code: number,
   reason: string,
-): { phase: ConnectionPhase; detail: string; reconnect: boolean } {
+): { phase: ConnectionPhase; detail: string; reconnect: boolean; serverFault?: boolean } {
   if (code === 1008 && /token/i.test(reason)) {
     return {
       phase: 'signedout',
       detail: 'Your session expired. Please sign in again.',
       reconnect: false,
+    };
+  }
+
+  // Modul: TWO WINDOWS TOOK THE SESSION FROM EACH OTHER FOREVER (2026-12-15).
+  // The server closes the older socket with "Superseded by a new login" when
+  // the same account signs in elsewhere. That 1008 did not name the token, so
+  // it fell to the retry below: the older window reconnected half a second
+  // later, which superseded the newer one, which reconnected, and so on - each
+  // round a full login with a database load, for as long as both stayed open.
+  // A takeover is a decision for the player, not for a timer.
+  if (code === 1008 && /superseded/i.test(reason)) {
+    return {
+      phase: 'superseded',
+      detail: 'This account is now playing in another window or device.',
+      reconnect: false,
+    };
+  }
+
+  // Modul: 1011 is the server saying the fault was ITS OWN (a dispatch or a
+  // tick that threw; server DisconnectReasons.ServerFault). A reconnect can cure
+  // it, and a reconnect is a full handshake again, so the token is re-checked.
+  // Capped by the connection (MAX_SERVER_FAULT_RETRIES) and by the server,
+  // which escalates to a token close after five in two minutes.
+  if (code === 1011 && !/token/i.test(reason)) {
+    return {
+      phase: 'reconnecting',
+      detail: `The server hit an error and is reconnecting${reason ? ` (${reason})` : ''}.`,
+      reconnect: true,
+      serverFault: true,
     };
   }
 
@@ -96,6 +131,13 @@ export interface ConnectionHandlers {
 
 const MAX_RECONNECT_DELAY_MS = 15_000;
 const BASE_RECONNECT_DELAY_MS = 500;
+/**
+ * Consecutive server-fault closes (1011) tolerated before the connection stops
+ * and reports 'failed' with its "Try again" button. Ordinary drops (1006, a
+ * phone in a tunnel) keep retrying with backoff as before: only a server that
+ * keeps answering "my fault" is given up on.
+ */
+export const MAX_SERVER_FAULT_RETRIES = 5;
 
 /**
  * How long a socket may hear nothing before a resume treats it as dead.
@@ -161,6 +203,8 @@ export class GameConnection {
 
   private closedByUs = false;
   private attempt = 0;
+  /** Server-fault closes since the socket was last live (see MAX_SERVER_FAULT_RETRIES). */
+  private serverFaults = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Armed while a socket is in CONNECTING - see CONNECT_TIMEOUT_MS. */
@@ -215,6 +259,7 @@ export class GameConnection {
     this.handlers = handlers;
     this.closedByUs = false;
     this.attempt = 0;
+    this.serverFaults = 0;
     this.open();
   }
 
@@ -317,6 +362,13 @@ export class GameConnection {
       }
 
       const outcome = interpretClose(event.code, event.reason ?? '');
+      if (outcome.serverFault) {
+        this.serverFaults += 1;
+        if (this.serverFaults > MAX_SERVER_FAULT_RETRIES) {
+          this.report('failed', `The server failed ${this.serverFaults} times in a row. ${outcome.detail}`);
+          return;
+        }
+      }
       if (!outcome.reconnect) {
         // Nothing to retry - Game.svelte watches for this phase and hands the
         // player the login form instead of a spinner counting attempts.
@@ -412,6 +464,7 @@ export class GameConnection {
 
     // The player is here. Whatever the retry schedule was, it is stale.
     this.attempt = 0;
+    this.serverFaults = 0;
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -501,6 +554,7 @@ export class GameConnection {
   }
 
   private onStateUpdate(packet: StateUpdate): void {
+    this.serverFaults = 0;
     if (this.attempt !== 0 || this.socket) {
       this.attempt = 0;
       this.report('live', '');
