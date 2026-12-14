@@ -2947,6 +2947,24 @@
       "prompt": "Image 1 is the art-style reference; image 2 is a finished building from the same sprite set. A small Slavic village carpenter seen from the side three-quarter view, facing left: a linen shirt with a red embroidered collar, a leather apron, bast shoes, a short beard and a felt cap, both hands raising a wooden mallet over his shoulder mid-swing; a cheerful working figure. Painted to sit beside the buildings of image 2 in an isometric village-builder game: the same hand-painted technique, outline weight, warm light from the upper left and level of detail; seen from the same high three-quarter isometric angle. Exactly one object, whole, centred, standing on the ground with a small soft contact shadow, a clear empty margin on every side. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no other objects. No text.",
       "noStyle": true,
       "key": "pure magenta (#FF00FF)"
+    },
+    {
+      "id": "chronicle_morana_avatar",
+      "model": "gemini-3-pro-image",
+      "references": [
+        "client/Assets/Images/SpritesWeb/Chronicle/veles_avatar.webp"
+      ],
+      "prompt": "A square character portrait avatar in EXACTLY the same art style as this reference image: the same inked comic linework, the same painted shading, the same head-and-shoulders bust framing, the same moody painted sky behind. The subject is a different character: Morana, the Slavic goddess of winter and death, as the village folk know her at the end of winter - a tall pale maiden with a calm, cold, knowing gaze and frost-grey eyes, a long black braid bound with faded red ribbons, a crown woven of dried straw, black thorn twigs and red rowan berries, a white linen shift with red-and-black embroidered folk patterns under a grey wool shawl dusted with snow, a small black sickle held near her shoulder. Behind her, a bare birch forest in falling snow at a violet winter dusk, a faint bonfire glow far away. Cold whites, ash greys, and deep red accents. She wears no armour and no metal crown."
+    },
+    {
+      "id": "chronicle_morana_pet",
+      "model": "gemini-3-pro-image",
+      "key": "pure magenta (#FF00FF)",
+      "references": [
+        "tools/assets/staging/ref_veles_pet_key.png"
+      ],
+      "prompt": "A game pet creature in EXACTLY the same art style as this reference image: the same inked comic linework, the same painted texture detail, the same three-quarter view, a single whole creature on a small patch of ground, nothing else. The creature is a different one: the Snow Owl of Morana, a young white winter owl perched on a small mound of snow and dry straw, plumage white with ash-grey bars, frost-blue glowing eyes, a faded red ribbon tied around one leg, a few red rowan berries and a black thorn twig in the snow beside it, faint pale frost mist curling around its talons. Whole creature fully inside the frame with margin on every side.",
+      "note": "2026-12-14: Chronicle season 2 (Morana). Painted on MAGENTA: a white owl on green would keep a green fringe less cleanly than on magenta, and nothing in it is magenta."
     }
   ]
 }

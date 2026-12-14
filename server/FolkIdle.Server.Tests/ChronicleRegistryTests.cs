@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using FolkIdle.Server.Domain.Economy;
 using FolkIdle.Server.Domain.Progression;
+using FolkIdle.Server.Engine;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -60,11 +61,28 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public void ASeasonWithoutArtPaysChestsInstead()
         {
-            var bare = ChronicleRegistry.Season(2);
+            var bare = ChronicleRegistry.Season(3);
             Assert.False(bare.HasArt);
             var all = Enumerable.Range(1, ChronicleRegistry.Levels).SelectMany(l => ChronicleRegistry.RewardsFor(l, bare)).ToList();
-            Assert.DoesNotContain(all, r => r.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Pet);
-            Assert.Equal("Morana's Chronicle", bare.Name);
+            Assert.DoesNotContain(all, r => r.Kind is ChronicleRewardKind.Avatar or ChronicleRewardKind.Pet or ChronicleRewardKind.Frame);
+            Assert.Equal("The Wild Hunt", bare.Name);
+        }
+
+        /// <summary>
+        /// An artless season's frame is registered nowhere, so granting it wrote a
+        /// row the wardrobe skips. Level 40 pays a Legendary wardrobe chest and
+        /// keeps its +25 diamonds; the season still has the approved diamond total.
+        /// </summary>
+        [Fact]
+        public void ASeasonWithoutArt_PaysAWardrobeChestForItsFrame()
+        {
+            var bare = ChronicleRegistry.Season(3);
+            var forty = ChronicleRegistry.RewardsFor(40, bare);
+            Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.WardrobeChest && r.Amount == CosmeticRegistry.Legendary);
+            Assert.Contains(forty, r => r.Kind == ChronicleRewardKind.Diamonds && r.Amount == ChronicleRegistry.BonusDiamonds);
+            Assert.DoesNotContain(CosmeticRegistry.All, c => c.Id == bare.FrameId);
+            var all = Enumerable.Range(1, ChronicleRegistry.Levels).SelectMany(l => ChronicleRegistry.RewardsFor(l, bare)).ToList();
+            Assert.Equal(300, all.Where(r => r.Kind == ChronicleRewardKind.Diamonds).Sum(r => r.Amount));
         }
 
         [Fact]
@@ -100,6 +118,56 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(ChronicleRegistry.PetPct, PetRegistry.Find(Veles.PetId)!.Bonuses.Single().Pct);
             Assert.Contains(CosmeticRegistry.All, c => c.Id == Veles.AvatarId && c.Bound && c.Kind == CosmeticKind.Avatar);
             Assert.Contains(CosmeticRegistry.All, c => c.Id == Veles.FrameId && c.Bound && c.Kind == CosmeticKind.Frame);
+        }
+
+        /// <summary>Season 2 (opened 2026-12-15) has its own keepsakes, never season 1's or the fallback chests.</summary>
+        [Fact]
+        public void SeasonTwo_Morana_HasItsKeepsakes()
+        {
+            var morana = ChronicleRegistry.Season(2);
+            Assert.True(morana.HasArt);
+            Assert.Equal("Morana's Chronicle", morana.Name);
+            Assert.Equal(PetStat.Xp, PetRegistry.Find(morana.PetId)!.Bonuses.Single().Stat);
+            Assert.Equal(ChronicleRegistry.PetPct, PetRegistry.Find(morana.PetId)!.Bonuses.Single().Pct);
+            Assert.Contains(CosmeticRegistry.All, c => c.Id == morana.AvatarId && c.Bound && c.Kind == CosmeticKind.Avatar);
+            Assert.Contains(CosmeticRegistry.All, c => c.Id == morana.FrameId && c.Bound && c.Kind == CosmeticKind.Frame);
+            Assert.Contains(ChronicleRegistry.RewardsFor(25, morana), r => r.Kind == ChronicleRewardKind.Avatar);
+            Assert.Contains(ChronicleRegistry.RewardsFor(40, morana), r => r.Kind == ChronicleRewardKind.Frame);
+            Assert.Contains(ChronicleRegistry.RewardsFor(50, morana), r => r.Kind == ChronicleRewardKind.Pet);
+            Assert.NotEqual(Veles.PetId, morana.PetId);
+        }
+
+        /// <summary>
+        /// Modul: THE SNOW OWL'S +12% REACHES THE XP TOTAL, AND ONLY THAT
+        /// (2026-12-14). A worn pet is folded in by PetRegistry.AddTo, the one
+        /// path the tick reads (CachedAffixTotals.XpTenthsPct). The owner
+        /// approved +12% XP; this pins that the declared bonus is the paid one.
+        /// </summary>
+        [Fact]
+        public void TheSnowOwl_AddsTwelvePercentXp_AndNothingElse()
+        {
+            var owl = PetRegistry.Find(ChronicleRegistry.Season(2).PetId)!;
+            Assert.Equal("Snow Owl", owl.Name);
+            Assert.Equal(PetSource.Chronicle, owl.Source);
+            var totals = new EquippedAffixTotals();
+            PetRegistry.AddTo(owl, ref totals);
+            Assert.Equal(new EquippedAffixTotals { XpTenthsPct = 120 }, totals);
+        }
+
+        /// <summary>
+        /// Modul: SEASON 2 OPENS BY THE SERVER'S UTC CLOCK (2026-12-14):
+        /// 2026-12-15 00:00 UTC, 01:00 in Prague. One tick before is still
+        /// season 1, whatever the client's time zone says.
+        /// </summary>
+        [Fact]
+        public void SeasonTwo_OpensAtUtcMidnightOn15December2026()
+        {
+            var opens = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+            Assert.Equal(1, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(opens.AddTicks(-1))));
+            Assert.Equal(2, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(opens)));
+            Assert.Equal(2, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(new DateTime(2027, 1, 13, 23, 59, 59, DateTimeKind.Utc))));
+            Assert.Equal(3, ChronicleRegistry.SeasonNumberFor(MissionEngine.DayKeyOf(new DateTime(2027, 1, 14, 0, 0, 0, DateTimeKind.Utc))));
+            Assert.Equal(ChronicleRegistry.StartDayOf(2), MissionEngine.DayKeyOf(opens));
         }
 
         /// <summary>The plan's promise: every mission on 25 of the 30 days reaches level 50.</summary>
