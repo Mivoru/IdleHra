@@ -47,6 +47,7 @@
   import { pushLocalNotice } from '../stores/game';
   import { formatNumber } from './format';
   import { rarityColor, rarityName } from './rarity';
+  import { unkeptRare, VAULT_WARN_TIER } from './rebirthVault';
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from './slots';
   import { contentRegistry } from '../net/registry.svelte';
   import RebirthRoadmap from './RebirthRoadmap.svelte';
@@ -172,6 +173,12 @@
     sortedGear.filter((e) => keep.includes(e.Id)).reduce((sum, e) => sum + priceOf(e.QualityTier), 0),
   );
   const keepAffordable = $derived(!p || keepTotal <= p.Gold);
+  // Legendary and better that the rebirth would take - named before the
+  // terms, with one tap to keep them all (rebirthVault.ts).
+  const atRisk = $derived(unkeptRare(sortedGear, keep, priceOf));
+  function keepAtRisk() {
+    keep = [...keep, ...atRisk.ids.filter((id) => !keep.includes(id))];
+  }
   function toggleKeep(id: number) {
     keep = keep.includes(id) ? keep.filter((k) => k !== id) : [...keep, id];
   }
@@ -443,6 +450,20 @@
           Keeping {keep.length} {keep.length === 1 ? 'piece' : 'pieces'}: {formatNumber(keepTotal)} of
           {formatNumber(p.Gold)} gold.
         </p>
+        {#if inventory.data !== undefined && atRisk.ids.length > 0 && !chosenTrial?.ForbidsVault}
+          <div class="at-risk" data-testid="rebirth-at-risk">
+            <p class="small">
+              <strong>{atRisk.ids.length} {atRisk.ids.length === 1 ? 'piece' : 'pieces'}</strong> at
+              <span style="color: {rarityColor(VAULT_WARN_TIER)}">{rarityName(VAULT_WARN_TIER)}</span> or better
+              {atRisk.ids.length === 1 ? 'is' : 'are'} not in the Vault, the best
+              <span style="color: {rarityColor(atRisk.bestTier)}">{rarityName(atRisk.bestTier)}</span>.
+              The rebirth takes {atRisk.ids.length === 1 ? 'it' : 'them'}.
+            </p>
+            <button class="tiny-btn" data-testid="rebirth-keep-at-risk" disabled={working} onclick={keepAtRisk}>
+              Keep {atRisk.ids.length === 1 ? 'it' : 'all of them'} &middot; {formatNumber(atRisk.price)} gold
+            </button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -785,6 +806,21 @@
     font-size: 0.68rem;
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
+  }
+
+  .at-risk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--brass);
+    border-radius: var(--radius);
+  }
+
+  .at-risk p {
+    margin: 0;
+    flex: 1 1 14rem;
   }
 
   .keep-list {
