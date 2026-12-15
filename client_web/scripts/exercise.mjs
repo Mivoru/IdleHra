@@ -7258,6 +7258,29 @@ await go('Ancestors');
       /Keeping 0 pieces: 0 of/.test(zeroText) && /Keeping 1 piece: [1-9]/.test(tickedText),
       `${zeroText} -> ${tickedText}`,
     );
+    // Variant A (2026-12-15): Legendary-and-better gear not in the Vault is
+    // named, and one tap keeps it all. The fixture is geared, so the line
+    // must be there; the tap must tick that many pieces, and the line must go.
+    // Round-trips: the shown boxes are unticked again before Cancel.
+    const atRisk = panel.locator('[data-testid="rebirth-at-risk"]');
+    const riskText = (await atRisk.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const named = Number(riskText.match(/^(\d+) piece/)?.[1] ?? 0);
+    let keptText = '';
+    let goneAfter = false;
+    if (named > 0) {
+      await panel.locator('[data-testid="rebirth-keep-at-risk"]').click();
+      await page.waitForTimeout(300);
+      keptText = await keepTotal.innerText().catch(() => '');
+      goneAfter = (await atRisk.count()) === 0;
+      for (const box of await panel.locator('.keep-row input[type="checkbox"]:checked').all()) await box.uncheck();
+      // A ticked piece past the shown page stays ticked - client state only:
+      // nothing is sent without the typed word, and Cancel follows.
+    }
+    record(
+      'the Vault names Legendary-and-better gear a rebirth would take, and keeps it in one tap',
+      named > 0 && new RegExp(`Keeping ${named} piece`).test(keptText) && goneAfter,
+      `${riskText.slice(0, 90) || 'no at-risk line'} -> ${keptText}`,
+    );
     // 2026-10-08: the confirm stays disabled until the word is typed, and the
     // warning says it cannot be undone. Typed, checked, then cleared - Cancel
     // below is what this check ends on, so nothing is reborn.
