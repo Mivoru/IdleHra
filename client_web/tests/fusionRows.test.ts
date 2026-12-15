@@ -130,23 +130,37 @@ describe('rarityProgress: how far the spares are from the next rarity (Variant A
       if (list.length === 0) continue;
       const p = rarityProgress(list, 0, 14)!;
       expect(p.fraction >= 1).toBe(fusesTo(counts, p.target));
+      // The target is the FIRST rarity out of reach: one below it is made
+      // (or is the best piece already held).
+      const best = Math.max(...list.map((c) => c.tier));
+      if (p.target < 14) expect(fusesTo(counts, p.target)).toBe(false);
+      if (p.target > best + 1) expect(fusesTo(counts, p.target - 1)).toBe(true);
     }
+  });
+
+  it('aims past what the stack already makes', () => {
+    // Three Commons make an Uncommon (the Fuse says so); the bar is about the Rare: 9 of 27.
+    expect(rarityProgress([{ tier: 2, count: 3 }], 0, 14)).toMatchObject({ target: 4, units: 9, needed: 27 });
+    // Nine Normals are 9 units too: they make an Uncommon, a third of a Rare.
+    expect(rarityProgress([{ tier: 1, count: 9 }], 0, 14)).toMatchObject({ target: 4, units: 9, needed: 27 });
   });
 
   it('aims one above the worn piece and counts the spares below it', () => {
     // Worn Legendary; spares 2 Legendary + 3 Epic = 2*729 + 3*243 of the 2,187 a Mythic costs.
-    const p = rarityProgress([{ tier: 7, count: 2 }, { tier: 6, count: 3 }], 7, 14)!;
+    const p = rarityProgress([{ tier: 7, count: 1 }, { tier: 6, count: 3 }], 7, 14)!;
     expect(p.target).toBe(8);
-    expect(p.units).toBe(2 * 729 + 3 * 243);
+    expect(p.units).toBe(729 + 3 * 243);
     expect(p.needed).toBe(2187);
-    expect(p.fraction).toBeCloseTo(2187 / 2187, 5);
+    expect(p.fraction).toBeCloseTo(1458 / 2187, 5);
   });
 
   it('aims above the best piece owned, says ready at the ceiling, and stops there', () => {
     // A spare Relic above a worn Mythic: the next step is an Ancient, and the Relic is a third of one.
     expect(rarityProgress([{ tier: 9, count: 1 }], 8, 14)).toMatchObject({ target: 10, units: 6561, needed: 19683, ready: 0 });
-    // The Forge's ceiling caps the target: a spare already there is ready.
+    // The Forge's ceiling caps the target: a spare already there is ready,
+    // and a stack that makes it is full.
     expect(rarityProgress([{ tier: 12, count: 1 }], 0, 12)).toMatchObject({ target: 12, ready: 1, fraction: 1 });
+    expect(rarityProgress([{ tier: 11, count: 3 }], 0, 12)).toMatchObject({ target: 12, ready: 0, fraction: 1 });
     expect(rarityProgress([{ tier: 3, count: 1 }], 14, 14)).toBeNull();
     expect(rarityProgress([], 5, 14)).toBeNull();
     expect(rarityProgress([{ tier: 14, count: 2 }], 0, 14)).toMatchObject({ target: 14, ready: 2 });

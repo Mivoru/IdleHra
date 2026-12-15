@@ -823,11 +823,13 @@
                   Three spare pieces at one rarity make the next one up (four Demonic, five Godly).
                 </span>
               {/if}
-              {#if row.progress && row.progress.ready === 0}
+              {#if row.progress && row.progress.fraction < 1}
                 <!-- Modul: the distance to the next rarity (Variant A,
                      2026-12-15): every spare counted at its worth in Normal
                      pieces, which is exactly what fusing them all would make.
-                     Read-only; it changes no fusion and no price. -->
+                     Hidden at 100%: the row's Fuse (or the Forge-level note)
+                     already says the next step is there. Read-only; it
+                     changes no fusion and no price. -->
                 <span class="towards tiny" data-testid="fusion-row-progress">
                   <span class="bar" aria-hidden="true"
                     ><span class="fill" style="width: {Math.round(row.progress.fraction * 100)}%; background: {rarityColor(row.progress.target)}"></span></span>

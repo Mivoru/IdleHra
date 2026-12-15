@@ -70,9 +70,14 @@ export interface RarityProgress {
  * three-of-a-kind said nothing about how far it was from the next step. The
  * chase to a high rarity is weeks of copies (Demonic about two months for the
  * fastest build), so "62% of the way to a Relic" is the one number the
- * player is waiting on. The target is one above the higher of the worn
- * piece and the best spare; it never passes `maxTier` (the Forge's ceiling),
- * and null means there is nothing to measure (no spares, or the top).
+ * player is waiting on.
+ *
+ * The target is the first rarity above both the worn piece and the best
+ * spare that the spares CANNOT yet make - a stack that already makes an
+ * Uncommon is told how far it is from a Rare, because the Fuse button
+ * already says the Uncommon is there. It never passes `maxTier` (the
+ * Forge's ceiling); at the ceiling `fraction` is 1. Null means there is
+ * nothing to measure (no spares, or a worn piece already at the top).
  * Read-only: nothing here changes what a fusion does or costs.
  */
 export function rarityProgress(
@@ -82,15 +87,25 @@ export function rarityProgress(
 ): RarityProgress | null {
   if (counts.length === 0) return null;
   const best = Math.max(wornTier, ...counts.map((c) => c.tier));
-  const target = Math.min(best + 1, maxTier);
+  let target = Math.min(best + 1, maxTier);
   if (target <= wornTier) return null;
-  const needed = unitsOf(target);
-  let units = 0;
-  let ready = 0;
-  for (const c of counts) {
-    if (c.tier >= target) ready += c.count;
-    else units += c.count * unitsOf(c.tier);
+  const worth = (t: number) => {
+    let units = 0;
+    let ready = 0;
+    for (const c of counts) {
+      if (c.tier >= t) ready += c.count;
+      else units += c.count * unitsOf(c.tier);
+    }
+    return { units, ready };
+  };
+  let { units, ready } = worth(target);
+  // Already reachable: aim one higher (units below the target only grow as
+  // it rises, so the first rarity out of reach is found by stepping up).
+  while (ready === 0 && units >= unitsOf(target) && target < maxTier) {
+    target++;
+    ({ units, ready } = worth(target));
   }
+  const needed = unitsOf(target);
   const fraction = ready > 0 ? 1 : Math.min(1, units / needed);
   return { target, units, needed, fraction, ready };
 }

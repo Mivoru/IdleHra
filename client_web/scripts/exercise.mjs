@@ -1192,6 +1192,30 @@ async function forgeTab(name) {
         pressed === 3 && quick.length === 3 && quick.every((i) => i.QualityTier === 2) && !sawReconnect,
         `${pressed} presses -> ${quick.map((i) => `T${i.QualityTier}`).join(', ') || 'nothing'}${sawReconnect ? ', reconnected' : ''}`,
       );
+      // Variant A (2026-12-15): the row's bar is the spares' worth against the
+      // first rarity they cannot make yet. Three Commons make an Uncommon
+      // (that is the Fuse), so the bar must read a third of a Rare - read
+      // from the row the server's own list produced, after a reload.
+      if (quick.length === 3) {
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.waitForTimeout(1200);
+        await dismissOfflineSummary(3000);
+        await go('Forge');
+        await page.waitForTimeout(1200);
+        await forgeTab('fusion');
+        const findAgain = page.getByPlaceholder('Find an item...');
+        if ((await findAgain.count()) > 0) await findAgain.fill('Doom Gorget');
+        const bar = page
+          .locator('[data-testid="fusion-row"]', { hasText: 'Doom Gorget' })
+          .getByTestId('fusion-row-progress')
+          .first();
+        const barText = ((await bar.textContent({ timeout: 8000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+        record(
+          'the fusion row shows how far the spares are from the next rarity',
+          /33% of the way to Rare\b/.test(barText),
+          barText || 'no progress line',
+        );
+      }
       for (const piece of await held()) {
         await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
       }
