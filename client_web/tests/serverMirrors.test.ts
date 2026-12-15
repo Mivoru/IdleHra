@@ -184,6 +184,24 @@ describe('the numbers the client mirrors still match the server', () => {
     );
   });
 
+  // Modul: the Forge's progress bar values a piece as the product of
+  // piecesFor below it, so a drift here would put the bar's 100% where no
+  // fusion lands. Pinned to the server's own switch.
+  it('fusion: pieces per fusion (3, 4 out of Demonic, 5 from Godly)', () => {
+    const splicing = read(serverRoot, 'Domain', 'Economy', 'ForgeSplicingEngine.cs');
+    const forge = read(clientRoot, 'lib', 'ui', 'fusionRows.ts');
+    const server = after(splicing, 'public static int PiecesFor(int fromTier)', 'server PiecesFor');
+    const body = server.slice(0, server.indexOf('};'));
+    expect(num(body, /RarityTier\.Demonic => (\d+)/, 'server Demonic pieces')).toBe(4);
+    expect(num(body, />= RarityTier\.Godly => (\d+)/, 'server Godly pieces')).toBe(5);
+    expect(num(body, /_ => (\d+)/, 'server default pieces')).toBe(3);
+    expect(num(forge, /fromTier === DEMONIC_TIER\) return (\d+)/, 'client Demonic pieces')).toBe(4);
+    expect(num(forge, /fromTier > DEMONIC_TIER\) return (\d+)/, 'client Godly pieces')).toBe(5);
+    expect(num(forge, /DEMONIC_TIER = (\d+)/, 'client Demonic tier')).toBe(
+      num(read(serverRoot, 'Engine', 'CombatLootEngine.cs'), /Demonic = (\d+)/, 'server Demonic tier'),
+    );
+  });
+
   it('fusion: the rarity ceiling', () => {
     const splicing = read(serverRoot, 'Domain', 'Economy', 'ForgeSplicingEngine.cs');
     const rarity = read(clientRoot, 'lib', 'ui', 'rarity.ts');

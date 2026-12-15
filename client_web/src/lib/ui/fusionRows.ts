@@ -37,6 +37,74 @@ export function piecesFor(fromTier: number): number {
   return 3;
 }
 
+/**
+ * What one piece of `tier` is worth in Normal pieces: 3^(t-1) up to Demonic,
+ * then x4 and x5 (piecesFor). Fusing greedily is carrying in this mixed radix,
+ * so a stack of spares reaches rarity T exactly when the sum of
+ * min(unitsOf(t), unitsOf(T)) reaches unitsOf(T)
+ * (docs/design/ENDGAME_FUSION_SIMULATION_2026-12-15.md).
+ */
+export function unitsOf(tier: number): number {
+  let units = 1;
+  for (let t = 1; t < tier; t++) units *= piecesFor(t);
+  return units;
+}
+
+export interface RarityProgress {
+  /** The rarity the spares are working toward. */
+  target: number;
+  /** What the spares below `target` are worth, in Normal pieces. */
+  units: number;
+  /** What one piece of `target` costs, in Normal pieces. */
+  needed: number;
+  /** units / needed, 0..1 (1 when the spares already make one). */
+  fraction: number;
+  /** Spare pieces already at or above `target`. */
+  ready: number;
+}
+
+/**
+ * Modul: HOW FAR THE SPARES ARE FROM THE NEXT RARITY (Variant A, 2026-12-15).
+ *
+ * The row only offered the one fusion it could do now; a worn line with no
+ * three-of-a-kind said nothing about how far it was from the next step. The
+ * chase to a high rarity is weeks of copies (Demonic about two months for the
+ * fastest build), so "62% of the way to a Relic" is the one number the
+ * player is waiting on. The target is one above the higher of the worn
+ * piece and the best spare; it never passes `maxTier` (the Forge's ceiling),
+ * and null means there is nothing to measure (no spares, or the top).
+ * Read-only: nothing here changes what a fusion does or costs.
+ */
+export function rarityProgress(
+  counts: readonly FusionTierCount[],
+  wornTier: number,
+  maxTier: number,
+): RarityProgress | null {
+  if (counts.length === 0) return null;
+  const best = Math.max(wornTier, ...counts.map((c) => c.tier));
+  const target = Math.min(best + 1, maxTier);
+  if (target <= wornTier) return null;
+  const needed = unitsOf(target);
+  let units = 0;
+  let ready = 0;
+  for (const c of counts) {
+    if (c.tier >= target) ready += c.count;
+    else units += c.count * unitsOf(c.tier);
+  }
+  const fraction = ready > 0 ? 1 : Math.min(1, units / needed);
+  return { target, units, needed, fraction, ready };
+}
+
+/**
+ * The progress as the row prints it. Floored, so a stack one piece short never
+ * reads "100%"; under one percent reads "<1%" rather than a discouraging 0.
+ */
+export function formatProgressPct(fraction: number): string {
+  if (fraction >= 1) return '100%';
+  if (fraction > 0 && fraction < 0.01) return '<1%';
+  return `${Math.floor(fraction * 100)}%`;
+}
+
 export interface FusionPiece {
   Id: number;
   BaseItemId: string;
@@ -70,6 +138,8 @@ export interface FusionRow {
   stack: { tier: number; sampleId: number } | null;
   /** Every fusable piece of this item. */
   total: number;
+  /** How far the spares are from the next rarity; null when there is nothing to measure. */
+  progress: RarityProgress | null;
 }
 
 function affixCount(piece: FusionPiece): number {
@@ -149,6 +219,7 @@ export function buildFusionRows(
       next,
       stack,
       total: group.pieces.length,
+      progress: rarityProgress(counts, group.wornTier, maxTier),
     });
   }
 
