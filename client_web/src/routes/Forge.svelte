@@ -1485,6 +1485,14 @@
     height: 100%;
   }
 
+  /* Modul: THE RARITY NAME IS ONE WORD (browser check, 2026-12-15). In this
+     flex row the name is its own item, and the global overflow-wrap let it
+     shrink to a letter's width: at 320 px "Rare" broke into "Ra" / "re".
+     The sentence before it wraps instead. */
+  .towards b {
+    white-space: nowrap;
+  }
+
   .fuseacts {
     display: flex;
     flex-direction: column;
