@@ -42,6 +42,10 @@ namespace FolkIdle.Server.Engine
         /// </summary>
         public static void CarryLiveOnlyFields(in TickStatePayload live, ref TickStatePayload reloaded)
         {
+            // Modul: F1. A reload is the same connection's payload rebuilt
+            // from the database; it stays that connection's.
+            reloaded.OwnerSessionId = live.OwnerSessionId;
+
             reloaded.CommandResultSlot0 = live.CommandResultSlot0;
             reloaded.CommandResultSlot1 = live.CommandResultSlot1;
             reloaded.CommandResultSlot2 = live.CommandResultSlot2;

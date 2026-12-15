@@ -60,7 +60,9 @@ namespace FolkIdle.Server.Tests
             int loginDispatch = -1;
             for (int i = call.Line; i >= Math.Max(0, call.Line - 80); i--)
             {
-                if (source[i].Contains("SafeDispatchAsync(\"Login\"")) { loginDispatch = i; break; }
+                // F1 (2026-12-15): the login dispatch names its connection now
+                // (SafeDispatchForSession); it still runs on the thread pool.
+                if (source[i].Contains("SafeDispatchAsync(\"Login\"") || source[i].Contains("SafeDispatchForSession(\"Login\"")) { loginDispatch = i; break; }
             }
             Assert.True(loginDispatch >= 0,
                 $"FlushStateAndAdvance at SimulationEngine.cs:{call.Line + 1} is not inside the Login dispatch - " +

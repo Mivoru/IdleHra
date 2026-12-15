@@ -63,9 +63,11 @@ namespace FolkIdle.Server.Domain.Shared
         private readonly ConcurrentDictionary<long, TickStatePayload> _dirtyStates = new();
         private readonly RedisSessionCache? _redisSessionCache;
 
-        private Action<long>? _forceDisconnectCallback;
+        // (playerId, ownerSessionId): the payload's own connection - see
+        // NetworkBroadcastSystem.ForceDisconnectOwner (F1).
+        private Action<long, long>? _forceDisconnectCallback;
 
-        public void RegisterDisconnectCallback(Action<long> callback)
+        public void RegisterDisconnectCallback(Action<long, long> callback)
         {
             _forceDisconnectCallback = callback;
         }
@@ -192,7 +194,7 @@ namespace FolkIdle.Server.Domain.Shared
                         BankGoldDeltaAsync,
                         playerId => _splitBrainRefused.TryRemove(playerId, out _),
                         () => _ackQueue,
-                        playerId => _forceDisconnectCallback?.Invoke(playerId));
+                        (playerId, ownerSessionId) => _forceDisconnectCallback?.Invoke(playerId, ownerSessionId));
                     return _writer;
                 }
             }
@@ -686,7 +688,9 @@ namespace FolkIdle.Server.Domain.Shared
                             LastSplitBrainCompensation = Task.Run(() =>
                                 CompensateSplitBrainAsync(capturedPlayerId, capturedDbEpoch, capturedSessionEpoch));
 
-                            _forceDisconnectCallback?.Invoke(state.PlayerId);
+                            // F1: the refused payload's connection, not the
+                            // player's current one (a newer login may own it).
+                            _forceDisconnectCallback?.Invoke(state.PlayerId, state.OwnerSessionId);
                             _dirtyStates.TryRemove(state.PlayerId, out _);
                             _splitBrainRefused[state.PlayerId] = 0;
                             return false;

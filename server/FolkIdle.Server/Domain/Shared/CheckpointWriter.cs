@@ -132,7 +132,7 @@ namespace FolkIdle.Server.Domain.Shared
         private readonly Func<long, long, Task<bool>> _bankGold;
         private readonly Func<long, bool> _consumeSplitBrainMark;
         private readonly Func<ConcurrentQueue<FlushAck>> _acks;
-        private readonly Action<long>? _onContinuationFailure;
+        private readonly Action<long, long>? _onContinuationFailure;
 
         private readonly Channel<FlushJob>[] _channels = new Channel<FlushJob>[PartitionCount];
         private readonly Task[] _readers = new Task[PartitionCount];
@@ -152,7 +152,7 @@ namespace FolkIdle.Server.Domain.Shared
             Func<long, long, Task<bool>> bankGold,
             Func<long, bool> consumeSplitBrainMark,
             Func<ConcurrentQueue<FlushAck>> acks,
-            Action<long>? onContinuationFailure)
+            Action<long, long>? onContinuationFailure)
         {
             _flush = flush;
             _bankGold = bankGold;
@@ -414,7 +414,7 @@ namespace FolkIdle.Server.Domain.Shared
                     // there: a player whose follow-up failed is disconnected
                     // rather than left suspended with nothing coming.
                     Console.WriteLine($"CheckpointWriter: continuation for player {job.PlayerId} ({job.Reason}) failed: {ex.Message}");
-                    _onContinuationFailure?.Invoke(job.PlayerId);
+                    _onContinuationFailure?.Invoke(job.PlayerId, job.Snapshot.OwnerSessionId);
                 }
             }
         }

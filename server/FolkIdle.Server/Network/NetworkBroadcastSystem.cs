@@ -234,6 +234,22 @@ namespace FolkIdle.Server.Network
         /// </summary>
         public long Generation { get; internal set; }
 
+        /// <summary>
+        /// This connection's identity on THIS server process: unique, never
+        /// reused, never 0. The payload a login loads carries it
+        /// (TickStatePayload.OwnerSessionId), so a decision about that
+        /// payload can reach the connection that owns it and no other.
+        /// </summary>
+        /// <remarks>
+        /// Modul: F1 (owner, 2026-12-15). Not the Redis generation: that one
+        /// is 0 for every login while Redis is unreachable, and an identity
+        /// that collides is no identity. A payload lives in this process's
+        /// simulation, so a process-local counter is exactly as wide as it
+        /// needs to be.
+        /// </remarks>
+        public long SessionId { get; } = Interlocked.Increment(ref s_lastSessionId);
+        private static long s_lastSessionId;
+
         // Modul: F18. Every session that was registered (and so had its
         // Login queued) queues exactly one Logout, whichever path retires it
         // first - a newer login, a kick, a flood abort or its own receive
@@ -709,7 +725,7 @@ namespace FolkIdle.Server.Network
             bool removed = _connectedClients.TryRemove(new KeyValuePair<long, WebSocketSession>(playerId, session));
             if (session.TryClaimLogout())
             {
-                CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
+                CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, SessionId = session.SessionId, Packet = new ClientCommandPacket { Command = CommandType.Logout, TargetId = playerId } });
             }
 
             return removed;
@@ -776,7 +792,7 @@ namespace FolkIdle.Server.Network
 
         public void RegisterCheckpointManager(StateCheckpointManager manager)
         {
-            manager.RegisterDisconnectCallback(ForceDisconnect);
+            manager.RegisterDisconnectCallback(ForceDisconnectOwner);
             _checkpointManager = manager;
         }
 
@@ -2685,6 +2701,11 @@ namespace FolkIdle.Server.Network
         {
             public long PlayerId;
             public ClientCommandPacket Packet;
+
+            // Modul: F1. The connection a Login or Logout belongs to
+            // (WebSocketSession.SessionId); 0 for every command no connection
+            // owns. Server-side only - never on the wire.
+            public long SessionId;
         }
 
         public ConcurrentQueue<PlayerCommand> CommandQueue { get; } = new();
@@ -4413,7 +4434,7 @@ namespace FolkIdle.Server.Network
                         if (!outranked)
                         {
                             _connectedClients[playerId] = newSession;
-                            CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.Login, TargetId = playerId } });
+                            CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, SessionId = newSession.SessionId, Packet = new ClientCommandPacket { Command = CommandType.Login, TargetId = playerId } });
                         }
                     }
 
@@ -4794,6 +4815,59 @@ namespace FolkIdle.Server.Network
             KickRetiredSession(playerId, session, DescribeKickOrigin(1), closeReason);
         }
 
+        /// <summary>
+        /// Whether <paramref name="sessionId"/> is the player's live connection
+        /// on this process right now.
+        /// </summary>
+        internal bool IsLiveSession(long playerId, long sessionId)
+            => sessionId != 0 && _connectedClients.TryGetValue(playerId, out var session) && session.SessionId == sessionId;
+
+        /// <summary>
+        /// Disconnects the connection that owns a payload, and only that one:
+        /// the security kick for a decision about a PAYLOAD (a refused
+        /// split-brain flush, a failed checkpoint continuation).
+        /// </summary>
+        /// <remarks>
+        /// Modul: F1 (owner, 2026-12-15). These callers used to reach
+        /// ForceDisconnect(playerId), which closes whatever connection the
+        /// player has NOW. Two simultaneous logins left a payload of the
+        /// superseded one behind; its late flush was refused - correctly - and
+        /// the refusal then closed the NEWER login with the security reason,
+        /// signing a valid player out (7 of 30 race repeats, 2026-12-15). The
+        /// owner names the payload's connection; a refused payload whose
+        /// connection has already ended disconnects nobody, and one whose
+        /// connection is live is disconnected exactly as strictly as before.
+        /// An owner of 0 is a payload no connection loaded (cold recovery, a
+        /// node migration, an injected test player): for that the old,
+        /// player-wide rule stays.
+        /// </remarks>
+        public void ForceDisconnectOwner(long playerId, long ownerSessionId)
+        {
+            if (ownerSessionId == 0)
+            {
+                ForceDisconnect(playerId);
+                return;
+            }
+
+            WebSocketSession? session = null;
+            lock (SessionGate(playerId))
+            {
+                if (_connectedClients.TryGetValue(playerId, out var current) && current.SessionId == ownerSessionId
+                    && RetireSessionLocked(playerId, current))
+                {
+                    session = current;
+                }
+            }
+
+            if (session == null)
+            {
+                Console.WriteLine($"[kick] player {playerId}: the payload's connection {ownerSessionId} has ended; the live connection is not touched ({DescribeKickOrigin(1)})");
+                return;
+            }
+
+            KickRetiredSession(playerId, session, DescribeKickOrigin(1));
+        }
+
         private void KickRetiredSession(long playerId, WebSocketSession? session, string origin, string? closeReason = null,
             WebSocketCloseStatus status = WebSocketCloseStatus.PolicyViolation)
         {
@@ -4836,19 +4910,31 @@ namespace FolkIdle.Server.Network
         /// once), and only the close differs: 1011 and a reason without the word
         /// "token", so the client reconnects instead of signing out.
         /// </remarks>
-        public void ForceDisconnectRetryable(long playerId, string context)
+        public void ForceDisconnectRetryable(long playerId, string context, long ownerSessionId = 0)
         {
+            // Modul: F1. A fault in work done FOR one connection (a login's
+            // load above all) is that connection's fault to retry. Two
+            // simultaneous logins collided in the database and the losing
+            // load's fault closed the WINNING login, which was already live.
+            if (ownerSessionId != 0 && !IsLiveSession(playerId, ownerSessionId))
+            {
+                Console.WriteLine($"[kick] player {playerId}: server fault ({context}) in connection {ownerSessionId}, which has ended; the live connection is not touched");
+                return;
+            }
+
             if (_retryableKickBudget.RecordAndCheckEscalate(playerId, Environment.TickCount64))
             {
                 Console.WriteLine($"[kick] player {playerId}: server-fault kicks over budget ({RetryableKickBudget.MaxKicks} in {RetryableKickBudget.WindowMs / 1000} s), escalated ({context})");
-                ForceDisconnect(playerId);
+                ForceDisconnectOwner(playerId, ownerSessionId);
                 return;
             }
 
             WebSocketSession? session;
             lock (SessionGate(playerId))
             {
-                if (!_connectedClients.TryGetValue(playerId, out session) || !RetireSessionLocked(playerId, session))
+                if (!_connectedClients.TryGetValue(playerId, out session)
+                    || (ownerSessionId != 0 && session.SessionId != ownerSessionId)
+                    || !RetireSessionLocked(playerId, session))
                 {
                     session = null;
                 }
