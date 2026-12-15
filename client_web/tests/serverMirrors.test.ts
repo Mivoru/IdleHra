@@ -16,6 +16,7 @@ import {
   CATCH_UP_GAP,
 } from '../src/lib/net/commands';
 import { MAX_MARKET_PRICE, MAX_FORGE_LEVEL } from '../src/lib/net/commands';
+import { SET_REFERENCE_TIER, SET_MAX_SCALE, SET_MIN_SCALE } from '../src/lib/ui/setScale';
 import { refineCost, REFINE_OPERATION } from '../src/lib/net/commands';
 import { KNOWN_AFFIX_IDS, RETIRED_AFFIX_IDS } from '../src/lib/ui/affixes';
 import { SKILL_PROC, SKILL_CALLOUTS } from '../src/lib/ui/skillProcs';
@@ -200,6 +201,13 @@ describe('the numbers the client mirrors still match the server', () => {
     expect(num(forge, /DEMONIC_TIER = (\d+)/, 'client Demonic tier')).toBe(
       num(read(serverRoot, 'Engine', 'CombatLootEngine.cs'), /Demonic = (\d+)/, 'server Demonic tier'),
     );
+  });
+
+  it('sets: the rarity scale (reference Rare, 0.4 to 2.0)', () => {
+    const sets = read(serverRoot, 'Domain', 'Combat', 'SetBonusEngine.cs');
+    expect(num(sets, /ReferenceQualityTier = (\d+)/, 'server set reference')).toBe(SET_REFERENCE_TIER);
+    expect(num(sets, /MaxQualityScale = ([\d.]+)f/, 'server set max')).toBe(SET_MAX_SCALE);
+    expect(num(sets, /MinQualityScale = ([\d.]+)f/, 'server set min')).toBe(SET_MIN_SCALE);
   });
 
   it('fusion: the rarity ceiling', () => {

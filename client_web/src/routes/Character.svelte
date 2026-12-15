@@ -14,6 +14,7 @@
   // place AND a weapon to fight with; before the weapon, gear is the thing to
   // do, and the tutorial's weapon step must find the slot without a tab press
   // (the guided layer fences every other control).
+  import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
@@ -780,6 +781,7 @@
             <ul class="sets" data-testid="set-line">
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
+                {@const scaleNote = setScaleNote(set.QualityScale, set.Pieces)}
                 <li>
                   <Hint
                     text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
@@ -791,6 +793,15 @@
                   {#if set.Burn}<span class="accent"> · Burn</span>{/if}
                   {#if set.Thorns}<span class="accent"> · Thorns</span>{/if}
                   {#if set.DamageCap}<span class="accent"> · Bulwark</span>{/if}
+                  <!-- Modul: rarity scale against its cap (setScale.ts): fusing the worn
+                       pieces raises the set as surely as finding the next one. -->
+                  {#if scaleNote.full}
+                    <span class="dim tiny" data-testid="set-scale"> · full rarity x{SET_MAX_SCALE.toFixed(1)}</span>
+                  {:else}
+                    <span class="dim tiny" data-testid="set-scale">
+                      · rarity x{set.QualityScale.toFixed(2)} of x{SET_MAX_SCALE.toFixed(1)}{#if scaleNote.stepsLeft}, {scaleNote.stepsLeft} rarity {scaleNote.stepsLeft === 1 ? 'step' : 'steps'} to full{/if}
+                    </span>
+                  {/if}
                 </li>
               {/each}
             </ul>
