@@ -4337,6 +4337,24 @@ namespace FolkIdle.Server.Network
                         return;
                     }
 
+                    // Modul: EVERY REFUSAL COMES BEFORE THE TAKEOVER (H4, owner
+                    // 2026-12-15). The asset check used to run after
+                    // ForceAcquireAndEvictAsync, so a handshake it refused had
+                    // already bumped the player's generation and published an
+                    // eviction: the account's live session was thrown out by a
+                    // login that never got in, and this handshake's cleanup then
+                    // released the lock that session had held. A refused login
+                    // must have no effect on anyone else's session. So the order
+                    // is: token, nonce, account, blacklist, asset integrity -
+                    // every check that can say no - and only then the takeover.
+                    // Nothing below may refuse a login except "outranked" by a
+                    // newer login, which is the takeover's own rule.
+                    if (!ClientCommandValidator.ValidateAssetIntegrity(authPacket.AssetHash, authPacket.PlatformSignature, playerId))
+                    {
+                        await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Asset Integrity Failure", CancellationToken.None);
+                        return;
+                    }
+
                     // Modul: force-acquire always succeeds and publishes an
                     // eviction notice (see RedisPlayerSessionLock.
                     // ForceAcquireAndEvictAsync) rather than the old
@@ -4350,12 +4368,6 @@ namespace FolkIdle.Server.Network
                     if (_redisSessionLock != null)
                     {
                         (redisLockToken, loginGeneration) = await _redisSessionLock.ForceAcquireAndEvictAsync(playerId);
-                    }
-
-                    if (!ClientCommandValidator.ValidateAssetIntegrity(authPacket.AssetHash, authPacket.PlatformSignature, playerId))
-                    {
-                        await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Asset Integrity Failure", CancellationToken.None);
-                        return;
                     }
 
                     // Modul: same-pod eviction complements the cross-pod Redis
