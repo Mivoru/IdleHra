@@ -298,6 +298,45 @@ async function closePetWindows() {
   }
 }
 
+// Modul: A SIGNPOST HAS TO FIT A PHONE (Variant A browser check, 2026-12-15).
+// The owner asked for each Variant A signpost to be checked at 320, 360 and
+// 390 px and on a desktop. This resizes the page in place, so the state a
+// step just built (a set half worn, a rebirth panel open) is measured as it
+// is, then puts the viewport back. Per width: the element is there, it lies
+// inside the viewport horizontally, and no box in it cuts its own text off
+// (scrollWidth past clientWidth). A screenshot per width goes to
+// FOLKIDLE_SIGNPOST_SHOTS when that is set, for a person to look at.
+const SIGNPOST_WIDTHS = [320, 360, 390, 1280];
+async function signpostFits(locator, label) {
+  const original = page.viewportSize() ?? { width: 1280, height: 800 };
+  const notes = [];
+  let ok = true;
+  for (const width of SIGNPOST_WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(400);
+    const el = locator.first();
+    await el.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    const box = await el.boundingBox().catch(() => null);
+    const cut = await el.evaluate((root) => {
+      const boxes = [root, ...root.querySelectorAll('*')];
+      return boxes.filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1
+        && getComputedStyle(b).overflowX !== 'visible').length;
+    }).catch(() => -1);
+    const inside = box !== null && box.x >= -1 && box.x + box.width <= width + 1;
+    const fine = box !== null && box.width > 0 && inside && cut === 0;
+    if (!fine) ok = false;
+    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}`);
+    const dir = process.env.FOLKIDLE_SIGNPOST_SHOTS;
+    if (dir && box) {
+      await page.screenshot({ path: `${dir}/${label.replace(/[^a-z0-9]+/gi, '-')}-${width}.png`,
+        clip: { x: 0, y: Math.max(0, box.y - 120), width, height: Math.min(800, box.height + 240) } }).catch(() => {});
+    }
+  }
+  await page.setViewportSize(original);
+  await page.waitForTimeout(300);
+  record(`${label} fits at 320, 360, 390 px and desktop`, ok, notes.join(', '));
+}
+
 async function dismissOfflineSummary(waitMs = 6000) {
   const deadline = Date.now() + waitMs;
   let dismissed = false;
@@ -1215,6 +1254,7 @@ async function forgeTab(name) {
           /33% of the way to Rare\b/.test(barText),
           barText || 'no progress line',
         );
+        await signpostFits(bar, 'the Forge progress bar');
       }
       for (const piece of await held()) {
         await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
@@ -5363,11 +5403,14 @@ await go('Character');
     const monsters = await fetch(`${API_BASE}/gamedata/monsters.json`).then((r) => r.json()).catch(() => []);
     const monsterNameOf = (id) => monsters.find((m) => m.Id === id)?.Name ?? `Monster #${id}`;
 
-    // (1) A piece NOT OWNED is named with the monsters that drop it - every one
-    // of them, and no other. Person 2 wears nothing on the fixture; dressing
-    // them in two region 1 linen pieces (no region gate) and undressing them
-    // again is a round trip on any fixture. /dev/sets/partial hands out the
-    // two pieces once and finds them again after (DevFixtureSeeder).
+    // (1) Every ownership state on ONE line, with no boss gate (2026-12-15).
+    // /dev/sets/partial hands out four region 1 linen pieces, once, and finds
+    // them again after (DevFixtureSeeder.DevPartialSetBaseIds - the order is
+    // the contract): person 2 wears [0] hood and [1] mitts (EQUIPPED: counted
+    // in "2/5", in no list), [2] the shroud stays loose (IN THE BAG), person 3
+    // wears [3] the trousers (WORN BY SOMEONE ELSE, named), and the sandals are
+    // never made (MISSING: named with exactly the monsters that drop them).
+    // Everything is taken off again after: a round trip on any fixture.
     const linen = (Array.isArray(sources) ? sources : []).find((s) => s.Family === 'linen') ?? null;
     const partial = await apiPost('/api/v1/dev/sets/partial', {}).catch(() => null);
     // The pieces were made over REST, behind the screen's back: the inventory
@@ -5379,30 +5422,84 @@ await go('Character');
       await go('Character');
       await characterTab('gear');
     }
-    const second = page.locator('[data-testid="person-switcher"] .person').nth(1);
+    const personAt = (i) => page.locator('[data-testid="person-switcher"] .person').nth(i);
+    const second = personAt(1);
+    const third = personAt(2);
     const secondSlot = Number(await second.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdSlot = Number(await third.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdName = ((await third.locator('.pname').first().innerText({ timeout: 3000 }).catch(() => '')) || '').trim();
     const invBefore = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
-    const wornBySecond = invBefore.filter((e) => e.EquippedByCharacterSlot === secondSlot - 1);
-    if (!linen || !partial?.Ids || !Number.isFinite(secondSlot) || wornBySecond.some((e) => [1, 3].includes(e.EquippedInSlotIndex))) {
-      record('a piece no one owns is named with exactly the monsters that drop it', false,
-        `setup: linen ${Boolean(linen)}, partial ${JSON.stringify(partial)}, person 2 slot ${secondSlot}, person 2 already wears ${wornBySecond.map((e) => e.EquippedInSlotIndex).join(',')}`);
+    const wornBy = (slot, inv) => inv.filter((e) => e.EquippedByCharacterSlot === slot - 1);
+    const picker = page.getByTestId('equip-picker');
+    const dress = async (slotIndex, pieceId) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+    };
+    // Spaced and confirmed one at a time: two commands inside the server's
+    // 100 ms rule drop the second (Character.svelte's moveHere says the same).
+    const waitWorn = async (slot, slotIndex, wanted) => {
+      for (let i = 0; i < 10; i++) {
+        const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        if (inv.some((e) => e.EquippedByCharacterSlot === slot - 1 && e.EquippedInSlotIndex === slotIndex) === wanted) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+    const undress = async (slot, slotIndex) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      await waitWorn(slot, slotIndex, false);
+    };
+    const setupOk = linen && partial?.Ids?.length === 4 && Number.isFinite(secondSlot) && Number.isFinite(thirdSlot)
+      && !wornBy(secondSlot, invBefore).some((e) => [1, 3].includes(e.EquippedInSlotIndex))
+      && !wornBy(thirdSlot, invBefore).some((e) => e.EquippedInSlotIndex === 4);
+    if (!setupOk) {
+      record('the set line tells equipped, in the bag, worn elsewhere and missing apart', false,
+        `setup: linen ${Boolean(linen)}, partial ${JSON.stringify(partial)}, person 2 slot ${secondSlot}, person 3 slot ${thirdSlot}, `
+        + `person 2 wears ${wornBy(secondSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}, person 3 wears ${wornBy(thirdSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}`);
     } else {
+      // Person 3 first: the trousers.
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await dress(4, partial.Ids[3]);
+      const thirdDressed = await waitWorn(thirdSlot, 4, true);
+      // Person 2: hood, then mitts.
       await second.click().catch(() => {});
       await page.waitForTimeout(400);
-      const picker = page.getByTestId('equip-picker');
-      const dress = async (slotIndex, pieceId) => {
-        await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
-        await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
-        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
-      };
       await dress(1, partial.Ids[0]);
+      await waitWorn(secondSlot, 1, true);
       await dress(3, partial.Ids[1]);
-      await page.waitForFunction(() => /Set: Linen/i.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+      await waitWorn(secondSlot, 3, true);
+      await page.waitForFunction(() => /Set: Linen 2\/5/i.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
       const text = await lineOf('Linen');
-      const owned = new Set((((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment) ?? []).map((e) => e.BaseItemId));
-      const expectToFind = linen.Pieces.filter((p) => !partial.BaseItemIds.includes(p.BaseItemId) && !owned.has(p.BaseItemId));
-      const expectInBag = linen.Pieces.filter((p) => !partial.BaseItemIds.includes(p.BaseItemId) && owned.has(p.BaseItemId));
+      const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const loose = new Set(inv.filter((e) => e.EquippedByCharacterSlot < 0).map((e) => e.BaseItemId));
+      const elsewhere = new Set(inv.filter((e) => e.EquippedByCharacterSlot >= 0 && e.EquippedByCharacterSlot !== secondSlot - 1).map((e) => e.BaseItemId));
+      const worn = new Set(wornBy(secondSlot, inv).map((e) => e.BaseItemId));
+      const notWorn = linen.Pieces.filter((p) => !worn.has(p.BaseItemId));
+      const expectInBag = notWorn.filter((p) => loose.has(p.BaseItemId));
+      const expectElsewhere = notWorn.filter((p) => !loose.has(p.BaseItemId) && elsewhere.has(p.BaseItemId));
+      const expectToFind = notWorn.filter((p) => !loose.has(p.BaseItemId) && !elsewhere.has(p.BaseItemId));
+      const bag = listAfter(text, 'in your bag').toLowerCase();
+      const other = listAfter(text, 'worn by someone else').toLowerCase();
       const toFind = listAfter(text, 'still to find');
+      const has = (list, baseId) => list.toLowerCase().includes(pretty(baseId));
+
+      record('an equipped set piece is counted, and named in no list',
+        /Set: Linen 2\/5/i.test(text ?? '')
+          && [partial.BaseItemIds[0], partial.BaseItemIds[1]].every((b) => !has(bag, b) && !has(other, b) && !has(toFind, b)),
+        text ? text.slice(0, 240) : 'no Linen set line');
+      record('a set piece in the bag is named as in the bag, and only there',
+        expectInBag.some((p) => p.BaseItemId === partial.BaseItemIds[2])
+          && expectInBag.every((p) => has(bag, p.BaseItemId) && !has(other, p.BaseItemId) && !has(toFind, p.BaseItemId)),
+        `in your bag: "${bag}" (expected ${expectInBag.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'})`);
+      record('a set piece another person wears is named with who wears it, and only there',
+        thirdDressed && expectElsewhere.some((p) => p.BaseItemId === partial.BaseItemIds[3])
+          && expectElsewhere.every((p) => has(other, p.BaseItemId) && !has(bag, p.BaseItemId) && !has(toFind, p.BaseItemId))
+          && thirdName !== '' && other.includes(thirdName.toLowerCase()),
+        `worn by someone else: "${other}" (expected ${expectElsewhere.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'} on ${thirdName || '?'})`);
       const wrong = [];
       for (const piece of expectToFind) {
         const entry = toFind.split('; ').find((x) => x.toLowerCase().includes(pretty(piece.BaseItemId)));
@@ -5413,24 +5510,32 @@ await go('Character');
       const extra = toFind ? toFind.split('; ').length - expectToFind.length : -expectToFind.length;
       record('a piece no one owns is named with exactly the monsters that drop it',
         text !== null && expectToFind.length > 0 && wrong.length === 0 && extra === 0,
-        `${text ? text.slice(0, 200) : 'no Linen set line'}${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length}, in bag ${expectInBag.length})`);
-      // Undress person 2 again: the round trip.
-      // Spaced and confirmed one at a time: two commands inside the server's
-      // 100 ms rule drop the second (Character.svelte's moveHere says the same).
-      for (const slotIndex of [1, 3]) {
-        await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
-        await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
-        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
-        for (let i = 0; i < 10; i++) {
-          const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
-          if (!inv.some((e) => e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === slotIndex)) break;
-          await page.waitForTimeout(500);
+        `still to find: "${toFind.slice(0, 160)}"${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length})`);
+
+      // The rarity scale and all four groups on one line, at every width.
+      {
+        const count = await rows.count();
+        let linenRow = null;
+        for (let i = 0; i < count && !linenRow; i++) {
+          if (/Set: Linen\b/i.test(await rows.nth(i).innerText().catch(() => ''))) linenRow = rows.nth(i);
         }
+        record('the set line shows the rarity scale against its cap', /rarity x\d\.\d\d of x\d\.\d/.test(text ?? ''),
+          (text ?? '').match(/rarity[^·]*/)?.[0] ?? 'no scale');
+        if (linenRow) await signpostFits(linenRow, 'the set line (equipped, bag, worn elsewhere, missing)');
+        else record('the set line (equipped, bag, worn elsewhere, missing) fits at 320, 360, 390 px and desktop', false, 'no Linen row');
       }
+      // The round trip: person 2 first (the line's owner), then person 3.
+      await undress(secondSlot, 1);
+      await undress(secondSlot, 3);
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await undress(thirdSlot, 4);
       const after = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
-      const stillWorn = after.filter((e) => e.EquippedByCharacterSlot === secondSlot - 1 && [1, 3].includes(e.EquippedInSlotIndex));
-      record('person 2 is undressed again after the set check', stillWorn.length === 0, stillWorn.map((e) => e.BaseItemId).join(', ') || 'helmet and gloves empty');
-      await page.locator('[data-testid="person-switcher"] .person').nth(0).click().catch(() => {});
+      const stillWorn = [...wornBy(secondSlot, after).filter((e) => [1, 3].includes(e.EquippedInSlotIndex)),
+        ...wornBy(thirdSlot, after).filter((e) => e.EquippedInSlotIndex === 4)];
+      record('persons 2 and 3 are undressed again after the set check', stillWorn.length === 0,
+        stillWorn.map((e) => e.BaseItemId).join(', ') || 'person 2 helmet and gloves, person 3 leggings empty');
+      await personAt(0).click().catch(() => {});
       await page.waitForTimeout(400);
     }
 
@@ -7407,6 +7512,7 @@ await go('Ancestors');
     let keptText = '';
     let goneAfter = false;
     if (named > 0) {
+      await signpostFits(atRisk, 'the Vault at-risk line and its keep-all button');
       await panel.locator('[data-testid="rebirth-keep-at-risk"]').click();
       await page.waitForTimeout(300);
       keptText = await keepTotal.innerText().catch(() => '');
