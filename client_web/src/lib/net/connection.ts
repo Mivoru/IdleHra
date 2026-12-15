@@ -79,6 +79,33 @@ export function interpretClose(
     };
   }
 
+  // Modul: A REFUSED ACCOUNT RETRIED FOREVER (2026-12-15). The handshake
+  // refuses a token whose account no longer exists ("Unknown account": an
+  // erased or deleted account) and a blacklisted account ("Account
+  // blacklisted") with a 1008 that does not name the token, so both fell to
+  // the generic 1008 retry below and reconnected every 15 s for as long as
+  // the tab stayed open - each round a full handshake the server refuses the
+  // same way. Neither is cured by a retry: the client stops and hands over
+  // the sign-in form, like a rejected token.
+  if (code === 1008 && /^(unknown account|account blacklisted)$/i.test(reason.trim())) {
+    return {
+      phase: 'signedout',
+      detail: 'The server refused this account. Please sign in again.',
+      reconnect: false,
+    };
+  }
+
+  // A client whose files the server does not accept ("Asset Integrity
+  // Failure") is refused on every retry too; only a reload can change that.
+  // It stops with the "Try again" card instead of retrying on a timer.
+  if (code === 1008 && /asset integrity/i.test(reason)) {
+    return {
+      phase: 'failed',
+      detail: 'The server did not accept this version of the game. Reload the page.',
+      reconnect: false,
+    };
+  }
+
   // Modul: 1011 is the server saying the fault was ITS OWN (a dispatch or a
   // tick that threw; server DisconnectReasons.ServerFault). A reconnect can cure
   // it, and a reconnect is a full handshake again, so the token is re-checked.

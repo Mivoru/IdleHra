@@ -71,4 +71,25 @@ describe('interpretClose', () => {
     expect(nonceRejected.phase).toBe('signedout');
     expect(nonceRejected.reconnect).toBe(false);
   });
+
+  // 2026-12-15: the handshake's other refusals do not name the token, and the
+  // generic 1008 branch retried them every 15 s forever.
+  it('stops on an account the server refuses, instead of retrying forever', () => {
+    for (const reason of ['Unknown account', 'Account blacklisted', ' account BLACKLISTED ']) {
+      const outcome = interpretClose(1008, reason);
+      expect(outcome.reconnect, reason).toBe(false);
+      expect(outcome.phase, reason).toBe('signedout');
+    }
+  });
+
+  it('stops on an asset integrity refusal and offers a manual retry, not a timer', () => {
+    const outcome = interpretClose(1008, 'Asset Integrity Failure');
+    expect(outcome.reconnect).toBe(false);
+    expect(outcome.phase).toBe('failed');
+  });
+
+  it('keeps retrying a 1008 that merely mentions an account in passing', () => {
+    // Only the handshake's exact refusals stop; other wire 1008s keep the retry.
+    expect(interpretClose(1008, 'Stale epoch for account 12').reconnect).toBe(true);
+  });
 });
