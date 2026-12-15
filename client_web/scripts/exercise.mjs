@@ -7272,7 +7272,11 @@ await go('Ancestors');
       await page.waitForTimeout(300);
       keptText = await keepTotal.innerText().catch(() => '');
       goneAfter = (await atRisk.count()) === 0;
-      for (const box of await panel.locator('.keep-row input[type="checkbox"]:checked').all()) await box.uncheck();
+      // Always the FIRST ticked box: `:checked` is re-evaluated after every
+      // uncheck, so the positions of `.all()` shift under the loop and its
+      // last entries point past the end (it timed out at nth(6), 2026-12-15).
+      const ticked = panel.locator('.keep-row input[type="checkbox"]:checked');
+      for (let guard = 0; guard < 50 && (await ticked.count()) > 0; guard++) await ticked.first().uncheck();
       // A ticked piece past the shown page stays ticked - client state only:
       // nothing is sent without the typed word, and Cancel follows.
     }
