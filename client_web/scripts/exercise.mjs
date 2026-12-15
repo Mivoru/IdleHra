@@ -5338,6 +5338,77 @@ await go('Character');
   const toolSlots = await page.locator('.gearslot.tool').count();
   record('the doll has the three tool slots', toolSlots === 3, `${toolSlots} tool slots`);
 
+  // Variant A set panel (2026-12-15): the set line names, for a set short of
+  // five, each missing piece and the monsters that drop it. The server's list
+  // is read too, so a screen that drew nothing would not pass for "no set".
+  {
+    const sources = await apiGet('/api/v1/sets/sources').catch(() => null);
+    record(
+      "the server lists where every armour set's pieces drop",
+      Array.isArray(sources) && sources.length === 10
+        && sources.every((s) => s.Pieces.length === 5 && s.Pieces.every((p) => p.MonsterIds.length > 0)),
+      Array.isArray(sources) ? sources.map((s) => `${s.Family}:${s.Pieces.length}`).join(' ') : 'no answer',
+    );
+    const rows = page.locator('[data-testid="set-line"] li');
+    const partialSet = async () => {
+      const count = await rows.count();
+      for (let i = 0; i < count; i++) {
+        const text = (await rows.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        const have = Number(text.match(/Set: \S+ (\d)\/5/)?.[1] ?? 5);
+        if (have < 5) return { text, have };
+      }
+      return null;
+    };
+    const namedFor = (partial) => {
+      const listed = partial.text.match(/still to find: (.*)$/)?.[1] ?? '';
+      return listed ? listed.split('; ').filter((x) => /\(.+\)/.test(x) && !/no monster drops it/.test(x)).length : 0;
+    };
+    let partial = await partialSet();
+    if (partial) {
+      record('a set short of five names where each missing piece drops', namedFor(partial) === 5 - partial.have, partial.text.slice(0, 180));
+    } else if ((await rows.count()) > 0) {
+      // Every worn set is complete (the fixture's): take the helmet off, read
+      // the line, and put the same piece back - a round trip. ONLY when the
+      // server will take it back: a region 2+ piece needs the previous
+      // region's boss beaten, and a fixture seeded before 68855874 has not
+      // beaten it - the piece would stay off and every later run would start
+      // a piece short.
+      const helmetSlot = page.locator('.gearslot[data-slot-index="1"]').first();
+      const picker = page.getByTestId('equip-picker');
+      const worn = ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [])
+        .find((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex === 1) ?? null;
+      const region = (Array.isArray(sources) ? sources : []).find((s) => s.Pieces.some((p) => p.BaseItemId === worn?.BaseItemId))?.Region ?? 0;
+      const bosses = (await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses ?? [];
+      const canPutBack = region === 1 || (region > 1 && Boolean(bosses.find((b) => b.Region === region - 1)?.BossDefeated));
+      let pieceId = null;
+      if (canPutBack) {
+        await helmetSlot.click().catch(() => {});
+        pieceId = await picker.getByTestId('take-off').getAttribute('data-piece-id', { timeout: 5000 }).catch(() => null);
+      }
+      const takeOff = picker.getByTestId('take-off');
+      if (!canPutBack) {
+        console.log(`skip a set short of five names where each missing piece drops - the worn helmet (${worn?.BaseItemId ?? 'none'}, region ${region}) could not be put back: region ${region - 1}'s boss is not beaten on this fixture`);
+      } else if (pieceId) {
+        await takeOff.click().catch(() => {});
+        await page.waitForFunction(() => /still to find/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+        partial = await partialSet();
+        record('a set short of five names where each missing piece drops',
+          partial !== null && namedFor(partial) === 5 - partial.have, partial ? partial.text.slice(0, 180) : 'no set short of five after taking the helmet off');
+        if ((await picker.count()) === 0) await helmetSlot.click().catch(() => {});
+        await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        const whole = await page.waitForFunction(() => !/still to find/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).then(() => true).catch(() => false);
+        record('wearing the piece again puts the set back to five', whole, `piece ${pieceId}`);
+        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      } else {
+        console.log('skip a set short of five names where each missing piece drops - no helmet worn to take off');
+      }
+    } else {
+      // Not a record: a skip must never count as a pass. SetSourceCatalogTests
+      // and setSources.test.ts cover the list and the pick; the line is not.
+      console.log('skip a set short of five names where each missing piece drops - no set worn');
+    }
+  }
+
   // Modul: a WORN TOOL HAS TO SHOW. Counting the slots proved only that three
   // buttons render, and for as long as tools have existed all three rendered
   // EMPTY however many were equipped: the inventory snapshot recorded the

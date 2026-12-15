@@ -15,6 +15,7 @@
   // do, and the tutorial's weapon step must find the slot without a tab press
   // (the guided layer fences every other control).
   import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
+  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
@@ -176,6 +177,18 @@
   // Modul: set bonuses are READ from the server (task 63). The numbers below
   // are the server's own SetBonusEngine evaluation of this character's gear.
   const activeSets = $derived(selectedCombatStats?.ActiveSets ?? []);
+
+  // Where the pieces this character lacks are found (setSources.ts). Static
+  // content, so it is asked once an hour at most.
+  const setSources = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000 }));
+  const selectedWornBaseIds = $derived.by(() => {
+    const ids = new Set<string>();
+    if (!selected) return ids;
+    for (const item of inventory.data?.Equipment ?? []) {
+      if (item.EquippedByCharacterSlot === selected.slot - 1) ids.add(item.BaseItemId);
+    }
+    return ids;
+  });
 
   const candidatesBySlot = $derived.by(() => {
     const bySlot = new Map<number, InventoryEquipment[]>();
@@ -782,6 +795,7 @@
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
                 {@const scaleNote = setScaleNote(set.QualityScale, set.Pieces)}
+                {@const missing = missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds)}
                 <li>
                   <Hint
                     text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
@@ -800,6 +814,11 @@
                   {:else}
                     <span class="dim tiny" data-testid="set-scale">
                       · rarity x{set.QualityScale.toFixed(2)} of x{SET_MAX_SCALE.toFixed(1)}{#if scaleNote.stepsLeft}, {scaleNote.stepsLeft} rarity {scaleNote.stepsLeft === 1 ? 'step' : 'steps'} to full{/if}
+                    </span>
+                  {/if}
+                  {#if missing.length > 0}
+                    <span class="dim tiny set-missing" data-testid="set-missing">
+                      · still to find: {describeMissing(missing, prettifyBaseId, (id) => monsterName(registry, id))}
                     </span>
                   {/if}
                 </li>
