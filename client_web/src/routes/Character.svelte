@@ -15,7 +15,7 @@
   // do, and the tutorial's weapon step must find the slot without a tab press
   // (the guided layer fences every other control).
   import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
-  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing } from '../lib/ui/setSources';
+  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, splitOwned } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
@@ -189,6 +189,9 @@
     }
     return ids;
   });
+  // Every base the player owns, worn by anyone or loose: a missing set piece
+  // that is already owned is named as owned, not as one still to find.
+  const ownedBaseIds = $derived(new Set((inventory.data?.Equipment ?? []).map((item) => item.BaseItemId)));
 
   const candidatesBySlot = $derived.by(() => {
     const bySlot = new Map<number, InventoryEquipment[]>();
@@ -795,7 +798,7 @@
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
                 {@const scaleNote = setScaleNote(set.QualityScale, set.Pieces)}
-                {@const missing = missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds)}
+                {@const missing = splitOwned(missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds), ownedBaseIds)}
                 <li>
                   <Hint
                     text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
@@ -816,9 +819,14 @@
                       · rarity x{set.QualityScale.toFixed(2)} of x{SET_MAX_SCALE.toFixed(1)}{#if scaleNote.stepsLeft}, {scaleNote.stepsLeft} rarity {scaleNote.stepsLeft === 1 ? 'step' : 'steps'} to full{/if}
                     </span>
                   {/if}
-                  {#if missing.length > 0}
+                  {#if missing.owned.length > 0}
+                    <span class="dim tiny set-owned" data-testid="set-owned">
+                      · in your bag: {missing.owned.map((p) => prettifyBaseId(p.BaseItemId)).join(', ')}
+                    </span>
+                  {/if}
+                  {#if missing.toFind.length > 0}
                     <span class="dim tiny set-missing" data-testid="set-missing">
-                      · still to find: {describeMissing(missing, prettifyBaseId, (id) => monsterName(registry, id))}
+                      · still to find: {describeMissing(missing.toFind, prettifyBaseId, (id) => monsterName(registry, id))}
                     </span>
                   {/if}
                 </li>

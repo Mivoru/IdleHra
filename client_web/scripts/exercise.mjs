@@ -5350,34 +5350,86 @@ await go('Character');
       Array.isArray(sources) ? sources.map((s) => `${s.Family}:${s.Pieces.length}`).join(' ') : 'no answer',
     );
     const rows = page.locator('[data-testid="set-line"] li');
-    const partialSet = async () => {
+    const lineOf = async (family) => {
       const count = await rows.count();
       for (let i = 0; i < count; i++) {
         const text = (await rows.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ');
-        const have = Number(text.match(/Set: \S+ (\d)\/5/)?.[1] ?? 5);
-        if (have < 5) return { text, have };
+        if (new RegExp(`Set: ${family}\\b`, 'i').test(text)) return text;
       }
       return null;
     };
-    const namedFor = (partial) => {
-      const listed = partial.text.match(/still to find: (.*)$/)?.[1] ?? '';
-      return listed ? listed.split('; ').filter((x) => /\(.+\)/.test(x) && !/no monster drops it/.test(x)).length : 0;
-    };
-    let partial = await partialSet();
-    if (partial) {
-      record('a set short of five names where each missing piece drops', namedFor(partial) === 5 - partial.have, partial.text.slice(0, 180));
-    } else if ((await rows.count()) > 0) {
-      // Every worn set is complete (the fixture's): take the helmet off, read
-      // the line, and put the same piece back - a round trip. ONLY when the
-      // server will take it back: a region 2+ piece needs the previous
-      // region's boss beaten, and a fixture seeded before 68855874 has not
-      // beaten it - the piece would stay off and every later run would start
-      // a piece short.
+    const listAfter = (text, label) => (text?.match(new RegExp(`${label}: ([^·]*)`))?.[1] ?? '').trim();
+    const pretty = (baseId) => baseId.replace(/^eq_/, '').split('_')[1];   // "eq_linen_hood_helmet..." -> "hood"
+    const monsters = await fetch(`${API_BASE}/gamedata/monsters.json`).then((r) => r.json()).catch(() => []);
+    const monsterNameOf = (id) => monsters.find((m) => m.Id === id)?.Name ?? `Monster #${id}`;
+
+    // (1) A piece NOT OWNED is named with the monsters that drop it - every one
+    // of them, and no other. Person 2 wears nothing on the fixture; dressing
+    // them in two region 1 linen pieces (no region gate) and undressing them
+    // again is a round trip on any fixture. /dev/sets/partial hands out the
+    // two pieces once and finds them again after (DevFixtureSeeder).
+    const linen = (Array.isArray(sources) ? sources : []).find((s) => s.Family === 'linen') ?? null;
+    const partial = await apiPost('/api/v1/dev/sets/partial', {}).catch(() => null);
+    const second = page.locator('[data-testid="person-switcher"] .person').nth(1);
+    const secondSlot = Number(await second.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const invBefore = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+    const wornBySecond = invBefore.filter((e) => e.EquippedByCharacterSlot === secondSlot - 1);
+    if (!linen || !partial?.Ids || !Number.isFinite(secondSlot) || wornBySecond.some((e) => [1, 3].includes(e.EquippedInSlotIndex))) {
+      record('a piece no one owns is named with exactly the monsters that drop it', false,
+        `setup: linen ${Boolean(linen)}, partial ${JSON.stringify(partial)}, person 2 slot ${secondSlot}, person 2 already wears ${wornBySecond.map((e) => e.EquippedInSlotIndex).join(',')}`);
+    } else {
+      await second.click().catch(() => {});
+      await page.waitForTimeout(400);
+      const picker = page.getByTestId('equip-picker');
+      const dress = async (slotIndex, pieceId) => {
+        await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+        await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      };
+      await dress(1, partial.Ids[0]);
+      await dress(3, partial.Ids[1]);
+      await page.waitForFunction(() => /Set: Linen/i.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+      const text = await lineOf('Linen');
+      const owned = new Set((((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment) ?? []).map((e) => e.BaseItemId));
+      const expectToFind = linen.Pieces.filter((p) => !partial.BaseItemIds.includes(p.BaseItemId) && !owned.has(p.BaseItemId));
+      const expectInBag = linen.Pieces.filter((p) => !partial.BaseItemIds.includes(p.BaseItemId) && owned.has(p.BaseItemId));
+      const toFind = listAfter(text, 'still to find');
+      const wrong = [];
+      for (const piece of expectToFind) {
+        const entry = toFind.split('; ').find((x) => x.toLowerCase().includes(pretty(piece.BaseItemId)));
+        const named = (entry?.match(/\((.*)\)/)?.[1] ?? '').split(', ').filter(Boolean).sort();
+        const want = piece.MonsterIds.map(monsterNameOf).sort();
+        if (JSON.stringify(named) !== JSON.stringify(want)) wrong.push(`${pretty(piece.BaseItemId)}: shown [${named}] want [${want}]`);
+      }
+      const extra = toFind ? toFind.split('; ').length - expectToFind.length : -expectToFind.length;
+      record('a piece no one owns is named with exactly the monsters that drop it',
+        text !== null && expectToFind.length > 0 && wrong.length === 0 && extra === 0,
+        `${text ? text.slice(0, 200) : 'no Linen set line'}${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length}, in bag ${expectInBag.length})`);
+      // Undress person 2 again: the round trip.
+      for (const slotIndex of [1, 3]) {
+        await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+        await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
+        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      }
+      const after = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const stillWorn = after.filter((e) => e.EquippedByCharacterSlot === secondSlot - 1 && [1, 3].includes(e.EquippedInSlotIndex));
+      record('person 2 is undressed again after the set check', stillWorn.length === 0, stillWorn.map((e) => e.BaseItemId).join(', ') || 'helmet and gloves empty');
+      await page.locator('[data-testid="person-switcher"] .person').nth(0).click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+
+    // (2) A piece the player OWNS but this person does not wear is named as
+    // owned, not sent to the farm list (review, 2026-12-15). The main person's
+    // set is complete: take the helmet off, read the line, put it back - ONLY
+    // when the server will take it back (a region 2+ piece needs the previous
+    // region's boss beaten; a fixture seeded before 68855874 has not).
+    if ((await rows.count()) > 0) {
       const helmetSlot = page.locator('.gearslot[data-slot-index="1"]').first();
       const picker = page.getByTestId('equip-picker');
       const worn = ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [])
         .find((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex === 1) ?? null;
-      const region = (Array.isArray(sources) ? sources : []).find((s) => s.Pieces.some((p) => p.BaseItemId === worn?.BaseItemId))?.Region ?? 0;
+      const set = (Array.isArray(sources) ? sources : []).find((s) => s.Pieces.some((p) => p.BaseItemId === worn?.BaseItemId)) ?? null;
+      const region = set?.Region ?? 0;
       const bosses = (await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses ?? [];
       const canPutBack = region === 1 || (region > 1 && Boolean(bosses.find((b) => b.Region === region - 1)?.BossDefeated));
       let pieceId = null;
@@ -5385,27 +5437,27 @@ await go('Character');
         await helmetSlot.click().catch(() => {});
         pieceId = await picker.getByTestId('take-off').getAttribute('data-piece-id', { timeout: 5000 }).catch(() => null);
       }
-      const takeOff = picker.getByTestId('take-off');
       if (!canPutBack) {
-        console.log(`skip a set short of five names where each missing piece drops - the worn helmet (${worn?.BaseItemId ?? 'none'}, region ${region}) could not be put back: region ${region - 1}'s boss is not beaten on this fixture`);
-      } else if (pieceId) {
-        await takeOff.click().catch(() => {});
-        await page.waitForFunction(() => /still to find/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
-        partial = await partialSet();
-        record('a set short of five names where each missing piece drops',
-          partial !== null && namedFor(partial) === 5 - partial.have, partial ? partial.text.slice(0, 180) : 'no set short of five after taking the helmet off');
+        console.log(`skip an owned piece is named as owned, not as one to find - the worn helmet (${worn?.BaseItemId ?? 'none'}, region ${region}) could not be put back: region ${region - 1}'s boss is not beaten on this fixture`);
+      } else if (pieceId && set) {
+        await picker.getByTestId('take-off').click().catch(() => {});
+        await page.waitForFunction(() => /in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+        const text = await lineOf(set.Family);
+        const helm = pretty(worn.BaseItemId);
+        record('an owned piece is named as owned, not as one to find',
+          listAfter(text, 'in your bag').toLowerCase().includes(helm) && !listAfter(text, 'still to find').toLowerCase().includes(helm),
+          text ? text.slice(0, 200) : `no ${set.Family} line after taking the helmet off`);
         if ((await picker.count()) === 0) await helmetSlot.click().catch(() => {});
         await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
-        const whole = await page.waitForFunction(() => !/still to find/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).then(() => true).catch(() => false);
+        const whole = await page.waitForFunction(() => !/in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).then(() => true).catch(() => false);
         record('wearing the piece again puts the set back to five', whole, `piece ${pieceId}`);
         if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
       } else {
-        console.log('skip a set short of five names where each missing piece drops - no helmet worn to take off');
+        console.log('skip an owned piece is named as owned, not as one to find - no helmet worn to take off');
       }
     } else {
-      // Not a record: a skip must never count as a pass. SetSourceCatalogTests
-      // and setSources.test.ts cover the list and the pick; the line is not.
-      console.log('skip a set short of five names where each missing piece drops - no set worn');
+      // Not a record: a skip must never count as a pass.
+      console.log('skip an owned piece is named as owned, not as one to find - no set worn');
     }
   }
 

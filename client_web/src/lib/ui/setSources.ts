@@ -42,6 +42,24 @@ export function missingPieces(
 }
 
 /**
+ * Modul: A PIECE IN THE BAG IS NOT "STILL TO FIND" (review, 2026-12-15).
+ * missingPieces is about what this character WEARS, so a piece lying in the
+ * bag, or worn by another character, was listed with the monsters that drop
+ * it - sending the player to farm something they already own. The missing
+ * pieces are split: owned ones are named as owned, the rest keep their
+ * monsters. Ownership is any copy of the base, at any rarity.
+ */
+export function splitOwned(
+  missing: readonly SetPieceSource[],
+  ownedBaseIds: ReadonlySet<string>,
+): { owned: SetPieceSource[]; toFind: SetPieceSource[] } {
+  return {
+    owned: missing.filter((p) => ownedBaseIds.has(p.BaseItemId)),
+    toFind: missing.filter((p) => !ownedBaseIds.has(p.BaseItemId)),
+  };
+}
+
+/**
  * "Doom Crown (Ghoul, Wraith)" for each missing piece, joined with "; ".
  * Names come from the caller so this stays free of the content registry.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeMissing, missingPieces, type SetSources } from '../src/lib/ui/setSources';
+import { describeMissing, missingPieces, splitOwned, type SetSources } from '../src/lib/ui/setSources';
 
 // Shaped like GET /api/v1/sets/sources for set 9 (doom, region 5), from the
 // server's own SetSourceCatalogTests output on 2026-12-15.
@@ -42,5 +42,22 @@ describe('describeMissing', () => {
 
   it('says so when no monster drops a piece, instead of naming none', () => {
     expect(describeMissing([{ BaseItemId: 'eq_x_y_z', Slot: 1, MonsterIds: [] }], name, monster)).toBe('y (no monster drops it)');
+  });
+});
+
+// Review 2026-12-15: a piece in the bag was sent to the farm list.
+describe('splitOwned', () => {
+  it('names a missing piece the player owns as owned, not as one to find', () => {
+    const missing = missingPieces([doom], 9, new Set(['eq_doom_crown_helmet_armor_slot_base']));
+    const { owned, toFind } = splitOwned(missing, new Set(['eq_doom_pauldrons_chest_armor_slot_base', 'eq_doom_crown_helmet_armor_slot_base']));
+    expect(owned.map((p) => p.Slot)).toEqual([2]);
+    expect(toFind.map((p) => p.Slot)).toEqual([3, 4, 5]);
+  });
+
+  it('leaves every missing piece to find when nothing is owned', () => {
+    const missing = missingPieces([doom], 9, new Set());
+    const { owned, toFind } = splitOwned(missing, new Set());
+    expect(owned).toEqual([]);
+    expect(toFind).toEqual(missing);
   });
 });

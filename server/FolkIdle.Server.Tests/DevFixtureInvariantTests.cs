@@ -100,6 +100,47 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(3, characters.Select(c => c.Id).Distinct().Count());
         }
 
+        // Modul: the set-panel pieces (Variant A, 2026-12-15) are created once
+        // and then found again: exercise.mjs asks on every run, and a grant that
+        // added two rows each time would pile them up. The other three linen
+        // pieces must stay unowned, or the set line would have nothing "still
+        // to find" and the check would read a full set.
+        [Fact]
+        public async Task PartialSetPieces_AreCreatedOnce_AndLeaveThreeLinenPiecesUnowned()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+
+            long[] first = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+            long[] second = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+
+            Assert.Equal(2, first.Length);
+            Assert.Equal(first, second);
+            var linen = await db.EquipmentInstances.AsNoTracking()
+                .Where(e => e.PlayerId == playerId && e.BaseItemId.StartsWith("eq_linen_"))
+                .Select(e => e.BaseItemId)
+                .ToListAsync();
+            Assert.Equal(DevFixtureSeeder.DevPartialSetBaseIds.OrderBy(x => x), linen.OrderBy(x => x));
+            Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(DevFixtureSeeder.DevPartialSetBaseIds[0]));
+            Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(DevFixtureSeeder.DevPartialSetBaseIds[1]));
+        }
+
+        [Fact]
+        public async Task PartialSetPieces_WornByACharacter_AreNotHandedOutAgain_ANewLooseOneIsMade()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            long[] first = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+
+            var second = await db.CharacterRecords.Where(c => c.PlayerId == playerId).OrderBy(c => c.SlotIndex).Skip(1).FirstAsync();
+            second.EquippedHelmetId = first[0];
+            await db.SaveChangesAsync();
+
+            long[] again = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+            Assert.NotEqual(first[0], again[0]);
+            Assert.Equal(first[1], again[1]);
+        }
+
         // Modul: THE FIXTURE MUST BE ABLE TO PAY INTO THE DEEP, AND KEEP PAYING.
         //
         // exercise.mjs descends and walks out on every run. The Deep's first

@@ -89,6 +89,59 @@ namespace FolkIdle.Server.Models
             return pieces.Select(p => p.Id).ToArray();
         }
 
+        /// <summary>
+        /// Two pieces of the region 1 linen set, for the Character screen's set
+        /// line (Variant A, 2026-12-15).
+        /// </summary>
+        /// <remarks>
+        /// Modul: A SET SHORT OF FIVE THAT THE FIXTURE CAN REACH AND UNDO. The set
+        /// line names where a missing piece drops, but the fixture's only worn
+        /// set is complete, and taking a Sentry piece off and back is refused on
+        /// a fixture that has not beaten region 1's boss (the region gate). These
+        /// two are region 1 - no gate - so exercise.mjs can dress a second person,
+        /// who wears nothing, in a linen set of two, read the line, and take them
+        /// off again: a round trip on any fixture. IDEMPOTENT: a piece is created
+        /// only when the fixture holds no loose copy of that base, so repeated
+        /// runs do not pile up rows, and the other three linen pieces are never
+        /// created here, so the line always has something "still to find".
+        /// </remarks>
+        public static readonly string[] DevPartialSetBaseIds =
+        {
+            "eq_linen_hood_helmet_armor_slot_base",
+            "eq_linen_mitts_gloves_armor_slot_base",
+        };
+
+        public static async Task<long[]> EnsurePartialSetPiecesAsync(FolkIdleDbContext db, long playerId)
+        {
+            var wornRows = await db.CharacterRecords.AsNoTracking()
+                .Where(c => c.PlayerId == playerId)
+                .Select(c => new long?[] { c.EquippedWeaponId, c.EquippedHelmetId, c.EquippedChestId, c.EquippedGlovesId, c.EquippedLeggingsId,
+                    c.EquippedBootsId, c.EquippedAmuletId, c.EquippedRingId, c.EquippedAxeId, c.EquippedPickaxeId, c.EquippedRodId })
+                .ToListAsync();
+            var worn = wornRows.SelectMany(r => r).Where(id => id.HasValue).Select(id => id!.Value).ToHashSet();
+
+            var ids = new long[DevPartialSetBaseIds.Length];
+            for (int i = 0; i < DevPartialSetBaseIds.Length; i++)
+            {
+                string baseId = DevPartialSetBaseIds[i];
+                var owned = await db.EquipmentInstances.AsNoTracking()
+                    .Where(e => e.PlayerId == playerId && e.BaseItemId == baseId)
+                    .OrderBy(e => e.Id)
+                    .Select(e => e.Id)
+                    .ToListAsync();
+                long loose = owned.FirstOrDefault(id => !worn.Contains(id));
+                if (loose == 0)
+                {
+                    var piece = new EquipmentInstance { PlayerId = playerId, BaseItemId = baseId, QualityTier = 1 };
+                    db.EquipmentInstances.Add(piece);
+                    await db.SaveChangesAsync();
+                    loose = piece.Id;
+                }
+                ids[i] = loose;
+            }
+            return ids;
+        }
+
         public static async Task<long> SeedAsync(FolkIdleDbContext db)
         {
             string normalizedEmail = Email.ToLowerInvariant();
