@@ -7124,7 +7124,20 @@ if (want('ancestors')) {
     // and the row is marked. The toggle is remembered per browser (2026-11-14),
     // so it is switched back off right after, and the bulk trips below go
     // unprovisioned.
+    //
+    // Modul: THE PRICE IS READ FROM THE LEDGER, NOT FROM THE WALLET (2026-12-15).
+    // This compared the wallet before and after a 2 s wait, and the fixture
+    // keeps fighting meanwhile: in 2 of 10 runs a kill's gold (630-705)
+    // landed inside the window, the wallet fell by 107,295 instead of
+    // 108,000, and a correct charge read as a FAIL. The Expedition row of the
+    // spend ledger (GoldLedger.RecordSpendAsync, written in the same
+    // transaction as the debit) moves only by what this send cost, so it is
+    // compared EXACTLY with the quoted price. The wallet is only a sanity
+    // check that it really fell (by more than half the price): live combat
+    // income reaches the ledger at the next checkpoint, not per kill
+    // (GoldLedger.TallyIncome), so the ledger cannot net it out exactly.
     const goldBefore = (await apiGet('/api/v1/player/statistics').catch(() => null))?.Gold ?? 0;
+    const ledgerBeforeSend = await apiGet('/api/v1/dev/gold-ledger').catch(() => null);
     const provisionCost = before.ProvisionCosts?.[before.Durations.indexOf(12)] ?? 0;
     await page.getByTestId('expedition-provision').click().catch(() => {});
     await page.getByTestId('expedition-send').click().catch(() => {});
@@ -7132,9 +7145,13 @@ if (want('ancestors')) {
     const after = await apiGet('/api/v1/expeditions').catch(() => null);
     const away = (after?.Active ?? []).find((e) => e.CharacterId === target.CharacterId) ?? null;
     const goldAfter = (await apiGet('/api/v1/player/statistics').catch(() => null))?.Gold ?? 0;
+    const ledgerAfterSend = await apiGet('/api/v1/dev/gold-ledger').catch(() => null);
+    const sameDay = Boolean(ledgerBeforeSend?.Day) && ledgerBeforeSend?.Day === ledgerAfterSend?.Day;
+    const charged = (ledgerAfterSend?.Spend?.Expedition ?? 0) - (ledgerBeforeSend?.Spend?.Expedition ?? 0);
     record('a provisioned expedition takes its gold and is marked provisioned',
-      provisionCost > 0 && away?.Provisioned === true && goldAfter <= goldBefore - provisionCost,
-      `cost ${provisionCost}, provisioned ${away?.Provisioned}, gold ${goldBefore} -> ${goldAfter}`);
+      provisionCost > 0 && away?.Provisioned === true && sameDay && charged === provisionCost
+        && goldAfter <= goldBefore - provisionCost / 2,
+      `cost ${provisionCost}, ledger charged ${charged}${sameDay ? '' : ' (the ledger day rolled over between reads: rerun)'}, provisioned ${away?.Provisioned}, gold ${goldBefore} -> ${goldAfter}`);
     const toggle = page.getByTestId('expedition-provision');
     if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-pressed')) === 'true') await toggle.click().catch(() => {});
     record('the provisions toggle switches back off after a provisioned send',
