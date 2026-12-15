@@ -90,8 +90,10 @@ namespace FolkIdle.Server.Models
         }
 
         /// <summary>
-        /// Two pieces of the region 1 linen set, for the Character screen's set
-        /// line (Variant A, 2026-12-15).
+        /// Four pieces of the region 1 linen set, for the Character screen's set
+        /// line (Variant A, 2026-12-15): hood and mitts to wear, a shroud to
+        /// leave in the bag, trousers for ANOTHER person to wear. The sandals
+        /// are never made, so one piece is always genuinely missing.
         /// </summary>
         /// <remarks>
         /// Modul: A SET SHORT OF FIVE THAT THE FIXTURE CAN REACH AND UNDO. The set
@@ -102,13 +104,21 @@ namespace FolkIdle.Server.Models
         /// who wears nothing, in a linen set of two, read the line, and take them
         /// off again: a round trip on any fixture. IDEMPOTENT: a piece is created
         /// only when the fixture holds no loose copy of that base, so repeated
-        /// runs do not pile up rows, and the other three linen pieces are never
-        /// created here, so the line always has something "still to find".
+        /// runs do not pile up rows, and the sandals are never created here, so
+        /// the line always has something "still to find".
+        ///
+        /// THE ORDER IS THE CONTRACT with exercise.mjs (2026-12-15, the browser
+        /// check of every ownership state): [0] hood and [1] mitts are worn by
+        /// the person whose line is read, [2] the shroud stays in the bag, [3]
+        /// the trousers are worn by a third person. Equipped, in the bag, worn
+        /// elsewhere and missing are then all on one line, with no boss gate.
         /// </remarks>
         public static readonly string[] DevPartialSetBaseIds =
         {
             "eq_linen_hood_helmet_armor_slot_base",
             "eq_linen_mitts_gloves_armor_slot_base",
+            "eq_linen_shroud_chest_armor_slot_base",
+            "eq_linen_trousers_leggings_armor_slot_base",
         };
 
         public static async Task<long[]> EnsurePartialSetPiecesAsync(FolkIdleDbContext db, long playerId)

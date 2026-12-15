@@ -106,7 +106,7 @@ namespace FolkIdle.Server.Tests
         // pieces must stay unowned, or the set line would have nothing "still
         // to find" and the check would read a full set.
         [Fact]
-        public async Task PartialSetPieces_AreCreatedOnce_AndLeaveThreeLinenPiecesUnowned()
+        public async Task PartialSetPieces_AreCreatedOnce_AndLeaveOneLinenPieceUnowned()
         {
             await using var db = NewContext();
             long playerId = await DevFixtureSeeder.SeedAsync(db);
@@ -114,15 +114,19 @@ namespace FolkIdle.Server.Tests
             long[] first = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
             long[] second = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
 
-            Assert.Equal(2, first.Length);
+            Assert.Equal(4, first.Length);
             Assert.Equal(first, second);
             var linen = await db.EquipmentInstances.AsNoTracking()
                 .Where(e => e.PlayerId == playerId && e.BaseItemId.StartsWith("eq_linen_"))
                 .Select(e => e.BaseItemId)
                 .ToListAsync();
             Assert.Equal(DevFixtureSeeder.DevPartialSetBaseIds.OrderBy(x => x), linen.OrderBy(x => x));
-            Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(DevFixtureSeeder.DevPartialSetBaseIds[0]));
-            Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(DevFixtureSeeder.DevPartialSetBaseIds[1]));
+            Assert.All(DevFixtureSeeder.DevPartialSetBaseIds,
+                b => Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(b)));
+            // One linen ARMOUR piece is never handed out, so "still to find" is never empty.
+            var armour = FolkIdle.Server.Engine.SetSourceCatalog.All.Single(s => s.Family == "linen").Pieces.Select(p => p.BaseItemId).ToList();
+            Assert.Single(armour.Except(linen));
+            Assert.Equal("eq_linen_sandals_boots_armor_slot_base", armour.Except(linen).Single());
         }
 
         [Fact]
