@@ -237,6 +237,32 @@ migrations rewrote or dropped data (`docs/architecture/CURRENT_IMPLEMENTATION_ST
 the deploy skill's precedents). Treat **restore from backup** as the only
 rollback for a migration that touched data. For this candidate: no migration.
 
+**Returning forward after a rollback: the chronicle back-fill (R-1,
+2026-12-15).** A build older than the family chronicle's writer (for
+example production `0e36c63b`) creates characters with no Birth row. The
+`AddFamilyChronicle` migration back-filled only the characters that existed
+when it ran, and it does not run again. So after rolling back and then
+deploying this candidate (or any later build) again, the characters created
+in the rollback window have no birth in their chronicle. migtest-e stage H
+measured exactly this on a throwaway database: 2 characters without a
+birth.
+
+The answer already exists and is the RC13 rollback runbook's step 10
+(`RC13_RELEASE_2026_12_13.md`). Run it once, after the forward deploy is
+healthy:
+
+    $PSQL -qAt < rollback/chronicle-backfill.sql
+
+- It writes production rows, so it is run by hand, with the owner's
+  approval at that time, and never automatically on start-up or migrate.
+- It is idempotent (`ON CONFLICT DO NOTHING`), adds only missing births,
+  rewrites no recorded row and touches only `family_chronicle_events`.
+- Its last line must read `characters without a birth row=0`.
+- `ChronicleBackfillSqlTests` fails if the file stops being the same
+  statement as `FamilyChronicle.BackfillSql`. migtest-e stage H2 runs it
+  twice on the throwaway database and checks the count, the idempotence,
+  the existing rows and the lineage.
+
 **Service healthy again when:** `/healthz` answers 200, the bundle manifest
 answers the expected version, `smoke:screens` passes, and the app log shows no
 repeating exception for 10 minutes.
