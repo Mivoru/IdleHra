@@ -75,6 +75,36 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void NoGearAboveRegionFiveExists()
+        {
+            // Modul: the tier 6-10 ladder was cut on 2026-08-05 (d423b5ba) and
+            // its loop in EquipmentDropTable has found nothing since. An item
+            // authored at RegionTier 6+ would start dropping from the final
+            // boss - and be wearable only with every boss down - without any
+            // other change. That is a decision for the owner, so it fails here
+            // first (docs/design/ENDGAME_PROGRESSION_AUDIT_2026-12-15.md).
+            var above = new List<string>();
+            var items = ContentRegistry.ItemDefinitions;
+            for (int i = 0; i < items.Length; i++)
+            {
+                string baseItemId = ContentRegistry.GetItemBaseId(items[i].Id);
+                if (items[i].RegionTier > 5 && EquipmentDropTable.IsDroppableEquipment(baseItemId))
+                {
+                    above.Add($"{baseItemId} (region {items[i].RegionTier})");
+                }
+            }
+
+            int finalBoss = ContentRegistry.LastCanonicalMonsterId;
+            var bossAbove = EquipmentDropTable.GetDrops(finalBoss).ToArray()
+                .Where(id => ContentRegistry.ItemDefinitions[id - 1].RegionTier > 5)
+                .Select(id => ContentRegistry.GetItemBaseId(id))
+                .ToList();
+
+            Assert.True(above.Count == 0, "gear authored above region 5: " + string.Join(", ", above));
+            Assert.True(bossAbove.Count == 0, "the final boss drops gear above region 5: " + string.Join(", ", bossAbove));
+        }
+
+        [Fact]
         public void AMonsterDropsGearFromITSOWNREGION()
         {
             // Modul: THE QUESTION THE PLAYER ACTUALLY ASKED.
@@ -93,9 +123,9 @@ namespace FolkIdle.Server.Tests
                     foreach (int itemId in EquipmentDropTable.GetDrops(id))
                     {
                         var def = ContentRegistry.ItemDefinitions[itemId - 1];
-                        // The final boss also deals the endgame ladder (region
-                        // 6-10), which is deliberate - see EquipmentDropTable's
-                        // FirstEndgameRegionTier comment.
+                        // The final boss would also deal a region 6-10 ladder,
+                        // but none exists (NoGearAboveRegionFiveExists below,
+                        // and EquipmentDropTable's FirstEndgameRegionTier).
                         bool isFinalBoss = id == ContentRegistry.FirstCanonicalMonsterId + 5 * ContentRegistry.MonstersPerRegion - 1;
                         if (def.RegionTier == region) continue;
                         if (isFinalBoss && def.RegionTier >= 6) continue;
