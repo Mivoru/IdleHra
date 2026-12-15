@@ -529,10 +529,12 @@ namespace FolkIdle.Server.Domain.Combat
                     return;
                 }
 
-                Console.WriteLine($"SafeDispatchAsync[{context}] failed: {ex.Message}");
+                Console.WriteLine($"SafeDispatchAsync[{context}] failed: {ex.Message} | {ex.GetBaseException().Message}");
                 if (playerIdToDisconnectOnFailure != 0)
                 {
-                    _networkSystem.ForceDisconnect(playerIdToDisconnectOnFailure);
+                    // An exception here is the server's fault, not a verdict on the
+                    // player: a reconnect may cure it (DisconnectReasons).
+                    _networkSystem.ForceDisconnectRetryable(playerIdToDisconnectOnFailure, "dispatch " + context);
                 }
             }
             finally
@@ -1189,7 +1191,7 @@ namespace FolkIdle.Server.Domain.Combat
                                         // in again and the session loads from the database.
                                         if (stateDump.Length != System.Runtime.CompilerServices.Unsafe.SizeOf<TickStatePayload>())
                                         {
-                                            _networkSystem.ForceDisconnect(pId);
+                                            _networkSystem.ForceDisconnectRetryable(pId, "migration dump of another build");
                                             return;
                                         }
                                         TickStatePayload payload;
@@ -1207,12 +1209,12 @@ namespace FolkIdle.Server.Domain.Combat
                                     }
                                     else
                                     {
-                                        _networkSystem.ForceDisconnect(pId);
+                                        _networkSystem.ForceDisconnectRetryable(pId, "migration dump missing");
                                     }
                                 }
                                 else
                                 {
-                                    _networkSystem.ForceDisconnect(pId);
+                                    _networkSystem.ForceDisconnectRetryable(pId, "migration without Redis");
                                 }
                             });
                         }
@@ -1334,11 +1336,13 @@ namespace FolkIdle.Server.Domain.Combat
                             var payload = await _checkpointManager.LoadPlayerState(tId);
 
                             long currentUnixTimestamp = GameClock.UtcNowOffset.ToUnixTimeSeconds();
-                            if (!ClientCommandValidator.ValidateLoginTime(ref payload, currentUnixTimestamp))
+                            // A stored logout in the server's future is a server clock
+                            // anomaly: clamped to now (no offline credit for it), logged,
+                            // and the login proceeds. See ReconcileLoginTime.
+                            long logoutSecondsAhead = ClientCommandValidator.ReconcileLoginTime(ref payload, currentUnixTimestamp);
+                            if (logoutSecondsAhead > 0)
                             {
-                                _playerRegistry.UnregisterPlayer(tId);
-                                _networkSystem.ForceDisconnect(routingPlayerId);
-                                return;
+                                Console.WriteLine($"[clock] player {tId}: stored logout time was {logoutSecondsAhead} s ahead of the server clock; clamped to now, no offline progress for that interval.");
                             }
 
                             await using (var offlineDb = await _contextFactory.CreateDbContextAsync())
@@ -1908,7 +1912,7 @@ namespace FolkIdle.Server.Domain.Combat
                             Console.WriteLine($"Tick processing failed for PlayerId {currentPayload.PlayerId}: {tickException.Message}");
                             currentPayload.IsSuspended = true;
                             currentPayload.IsDirty = true;
-                            _networkSystem.ForceDisconnect(currentPayload.PlayerId);
+                            _networkSystem.ForceDisconnectRetryable(currentPayload.PlayerId, "tick exception");
                         }
                     }
                 }

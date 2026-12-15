@@ -192,21 +192,56 @@ namespace FolkIdle.Server.Engine
                 || payload.Contains("\"is_affix_locked\":1", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool ValidateLoginTime(ref TickStatePayload payload, long currentUnixTimestamp)
+        /// <summary>
+        /// Reconciles a stored logout time that lies in the server's future,
+        /// and returns how many seconds ahead it was (0 when it was not).
+        /// </summary>
+        /// <remarks>
+        /// Modul: A FUTURE LOGOUT STAMP IS CLAMPED, NOT A LOCKOUT (2026-12-15).
+        /// This used to be ValidateLoginTime, which REFUSED the login and kicked
+        /// the socket with the generic "token" close reason - and refused every
+        /// later login the same way, because nothing ever corrected the stamp. So
+        /// one backward step of the host clock (an NTP correction, a VM restore),
+        /// or a stamp written by a dev server on a fast GameClock, locked the
+        /// account out with a sign-in screen that signing in could not fix, for as
+        /// long as the stamp stayed ahead. Measured locally (docs/release
+        /// CHRONICLE_SEASON_2_RELEASE_READINESS section 4a): a stamp one hour
+        /// ahead gave 16 kicks in 2 s and the sign-in screen.
+        ///
+        /// Nothing a client sends reaches LastLogoutTimestamp: the server writes
+        /// it at Logout with its own clock. So a future stamp is a SERVER clock
+        /// anomaly, not a cheat the player can profit from, and refusing the
+        /// login protects nothing. What the old check did protect is the offline
+        /// catch-up, and that protection is kept: the stamp is set to now, so the
+        /// untrusted interval earns exactly zero (ExtrapolateOfflineProgressAsync
+        /// returns at once on a zero delta). The payload is marked dirty so the
+        /// login's flush writes the corrected stamp and the next login does not
+        /// meet the same anomaly. The anomaly is recorded as before (telemetry
+        /// event 3, Value2 = 2 for "clamped", Value1 = seconds ahead, saturated).
+        ///
+        /// No tolerance window: any future stamp is clamped, a few seconds of
+        /// skew included. A tolerance would only decide whether those seconds are
+        /// dropped silently or recorded, and recording them costs nothing.
+        /// </remarks>
+        public static long ReconcileLoginTime(ref TickStatePayload payload, long currentUnixTimestamp)
         {
-            if (payload.LastLogoutTimestamp > currentUnixTimestamp)
+            if (payload.LastLogoutTimestamp <= currentUnixTimestamp)
             {
-                TelemetryStreamer.TryWrite(new TelemetryEvent 
-                { 
-                    PlayerId = payload.PlayerId, 
-                    EventType = 3, 
-                    Value1 = 0, 
-                    Value2 = 0, 
-                    Timestamp = Environment.TickCount64 
-                });
-                return false;
+                return 0L;
             }
-            return true;
+
+            long secondsAhead = payload.LastLogoutTimestamp - currentUnixTimestamp;
+            TelemetryStreamer.TryWrite(new TelemetryEvent
+            {
+                PlayerId = payload.PlayerId,
+                EventType = 3,
+                Value1 = secondsAhead > int.MaxValue ? int.MaxValue : (int)secondsAhead,
+                Value2 = 2,
+                Timestamp = Environment.TickCount64
+            });
+            payload.LastLogoutTimestamp = currentUnixTimestamp;
+            payload.IsDirty = true;
+            return secondsAhead;
         }
 
         public static bool ValidateCommand(ref TickStatePayload payload, byte commandType)

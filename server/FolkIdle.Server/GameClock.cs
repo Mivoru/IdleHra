@@ -28,8 +28,10 @@ namespace FolkIdle.Server
     /// Trap: at speed N the clock is AHEAD of the wall clock and writes future
     /// timestamps (LastLogoutTimestamp, expiries) into the database, and a
     /// restart re-anchors it to the wall clock - a timestamp "from the future"
-    /// then refuses that login (ValidateLoginTime). Run fast servers on their
-    /// own database and throw it away after a run (server/FolkIdle.Bots/README).
+    /// then used to refuse that login. It is clamped now (ReconcileLoginTime:
+    /// the login proceeds, with no offline progress for that interval), but the
+    /// other future timestamps remain: run fast servers on their own database
+    /// and throw it away after a run (server/FolkIdle.Bots/README).
     /// </summary>
     public static class GameClock
     {

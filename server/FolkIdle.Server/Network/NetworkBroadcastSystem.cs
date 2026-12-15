@@ -4569,7 +4569,6 @@ namespace FolkIdle.Server.Network
                 // writer has nobody left to write to - stop it rather than
                 // leave it parked on its signal.
                 session?.Shutdown();
-
                 if (playerId != 0)
                 {
                     // Modul: F18. Retires THIS session only. A login that has
@@ -4783,7 +4782,8 @@ namespace FolkIdle.Server.Network
             KickRetiredSession(playerId, session, DescribeKickOrigin(1), closeReason);
         }
 
-        private void KickRetiredSession(long playerId, WebSocketSession? session, string origin, string? closeReason = null)
+        private void KickRetiredSession(long playerId, WebSocketSession? session, string origin, string? closeReason = null,
+            WebSocketCloseStatus status = WebSocketCloseStatus.PolicyViolation)
         {
             Interlocked.Increment(ref _forcedDisconnectsTotal);
             Console.WriteLine($"[kick] player {playerId} force-disconnected by {origin}");
@@ -4803,9 +4803,47 @@ namespace FolkIdle.Server.Network
                 // cross-pod "superseded by a new login", and the new session
                 // revocation path - wants the same outcome: stop, don't retry
                 // with this token. Keep the word "token" in this string.
-                session.CloseAsync(WebSocketCloseStatus.PolicyViolation, closeReason ?? "Violent termination - token no longer valid", CancellationToken.None)
+                session.CloseAsync(status, closeReason ?? DisconnectReasons.Security, CancellationToken.None)
                     .ContinueWith(_logSendFault, playerId, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
             }
+        }
+
+        private readonly RetryableKickBudget _retryableKickBudget = new();
+
+        /// <summary>
+        /// Ends a session because of a fault on the SERVER's side, in a way the
+        /// client may cure by reconnecting: 1011 with <see cref="DisconnectReasons.ServerFault"/>.
+        /// Escalates to <see cref="ForceDisconnect(long)"/> once the player's
+        /// <see cref="RetryableKickBudget"/> is spent. Never use it for a
+        /// verdict about the player or the command - see DisconnectReasons.
+        /// </summary>
+        /// <remarks>
+        /// Modul: integration with F18 (2026-12-15). The session is retired the
+        /// way every other kick retires it (RetireSessionLocked under the
+        /// player's SessionGate: this session's entry only, its Logout queued
+        /// once), and only the close differs: 1011 and a reason without the word
+        /// "token", so the client reconnects instead of signing out.
+        /// </remarks>
+        public void ForceDisconnectRetryable(long playerId, string context)
+        {
+            if (_retryableKickBudget.RecordAndCheckEscalate(playerId, Environment.TickCount64))
+            {
+                Console.WriteLine($"[kick] player {playerId}: server-fault kicks over budget ({RetryableKickBudget.MaxKicks} in {RetryableKickBudget.WindowMs / 1000} s), escalated ({context})");
+                ForceDisconnect(playerId);
+                return;
+            }
+
+            WebSocketSession? session;
+            lock (SessionGate(playerId))
+            {
+                if (!_connectedClients.TryGetValue(playerId, out session) || !RetireSessionLocked(playerId, session))
+                {
+                    session = null;
+                }
+            }
+
+            KickRetiredSession(playerId, session, $"a retryable server fault ({context}) at {DescribeKickOrigin(1)}",
+                DisconnectReasons.ServerFault, WebSocketCloseStatus.InternalServerError);
         }
 
         // Modul: no-op under the JWT scheme - there is no server-side token

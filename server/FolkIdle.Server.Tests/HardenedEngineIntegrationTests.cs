@@ -7691,9 +7691,9 @@ namespace FolkIdle.Server.Tests
         // cannot forge time by manipulating its OS clock because no
         // client-supplied timestamp is ever a progression input - but the
         // one clock-integrity signal the server does check at login
-        // (ValidateLoginTime: a LastLogoutTimestamp in the future relative
+        // (ReconcileLoginTime: a LastLogoutTimestamp in the future relative
         // to the server's own clock, indicating DB clock skew or a
-        // rolled-back/tampered record) must reject the session. And the
+        // rolled-back/tampered record) must earn nothing for it. And the
         // offline extrapolation path must grant zero progress for a
         // non-positive elapsed delta and clamp an absurdly long one to
         // MaxOfflineSeconds - so even a tampered LastLogoutTimestamp far
@@ -7708,15 +7708,19 @@ namespace FolkIdle.Server.Tests
                 PlayerId = 970002001L,
                 LastLogoutTimestamp = serverNow + 3600L
             };
-            Assert.False(ClientCommandValidator.ValidateLoginTime(ref forgedPayload, serverNow),
-                "A LastLogoutTimestamp in the server's future must reject the login.");
+            // Changed 2026-12-15 (R2, SessionClockAndReconnectTests): a future stamp
+            // is a server clock anomaly - nothing a client sends reaches it - so it is
+            // clamped to now (no offline credit) instead of refusing the login, which
+            // locked the account out until the clock caught up.
+            Assert.Equal(3600L, ClientCommandValidator.ReconcileLoginTime(ref forgedPayload, serverNow));
+            Assert.Equal(serverNow, forgedPayload.LastLogoutTimestamp);
 
             var honestPayload = new TickStatePayload
             {
                 PlayerId = 970002002L,
                 LastLogoutTimestamp = serverNow - 600L
             };
-            Assert.True(ClientCommandValidator.ValidateLoginTime(ref honestPayload, serverNow));
+            Assert.Equal(0L, ClientCommandValidator.ReconcileLoginTime(ref honestPayload, serverNow));
         }
 
         // Modul: Comprehensive Game System Audit, Part 4/8. The
