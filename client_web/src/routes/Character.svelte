@@ -189,9 +189,20 @@
     }
     return ids;
   });
-  // Every base the player owns, worn by anyone or loose: a missing set piece
-  // that is already owned is named as owned, not as one still to find.
-  const ownedBaseIds = $derived(new Set((inventory.data?.Equipment ?? []).map((item) => item.BaseItemId)));
+  // A missing set piece the player already owns is not "still to find":
+  // loose copies are "in your bag", copies worn by another person are named
+  // with who wears them (setSources.splitOwned).
+  const looseBaseIds = $derived(new Set((inventory.data?.Equipment ?? [])
+    .filter((item) => item.EquippedByCharacterSlot < 0).map((item) => item.BaseItemId)));
+  const wornElsewhereBaseIds = $derived.by(() => {
+    const byBase = new Map<string, number>();
+    if (!selected) return byBase;
+    for (const item of inventory.data?.Equipment ?? []) {
+      if (item.EquippedByCharacterSlot < 0 || item.EquippedByCharacterSlot === selected.slot - 1) continue;
+      if (!byBase.has(item.BaseItemId)) byBase.set(item.BaseItemId, item.EquippedByCharacterSlot);
+    }
+    return byBase;
+  });
 
   const candidatesBySlot = $derived.by(() => {
     const bySlot = new Map<number, InventoryEquipment[]>();
@@ -798,7 +809,7 @@
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
                 {@const scaleNote = setScaleNote(set.QualityScale, set.Pieces)}
-                {@const missing = splitOwned(missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds), ownedBaseIds)}
+                {@const missing = splitOwned(missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds), looseBaseIds, wornElsewhereBaseIds)}
                 <li>
                   <Hint
                     text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
@@ -819,9 +830,17 @@
                       · rarity x{set.QualityScale.toFixed(2)} of x{SET_MAX_SCALE.toFixed(1)}{#if scaleNote.stepsLeft}, {scaleNote.stepsLeft} rarity {scaleNote.stepsLeft === 1 ? 'step' : 'steps'} to full{/if}
                     </span>
                   {/if}
-                  {#if missing.owned.length > 0}
+                  {#if missing.inBag.length > 0}
                     <span class="dim tiny set-owned" data-testid="set-owned">
-                      · in your bag: {missing.owned.map((p) => prettifyBaseId(p.BaseItemId)).join(', ')}
+                      · in your bag: {missing.inBag.map((p) => prettifyBaseId(p.BaseItemId)).join(', ')}
+                    </span>
+                  {/if}
+                  {#if missing.wornElsewhere.length > 0}
+                    <span class="dim tiny set-worn-elsewhere" data-testid="set-worn-elsewhere">
+                      · worn by someone else: {missing.wornElsewhere.map(({ piece, characterSlot }) => {
+                        const owner = people.find((c) => c.slot - 1 === characterSlot);
+                        return `${prettifyBaseId(piece.BaseItemId)} (${owner ? personName(owner.id, owner.raceId) : 'another character'})`;
+                      }).join(', ')}
                     </span>
                   {/if}
                   {#if missing.toFind.length > 0}

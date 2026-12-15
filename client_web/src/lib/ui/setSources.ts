@@ -46,17 +46,30 @@ export function missingPieces(
  * missingPieces is about what this character WEARS, so a piece lying in the
  * bag, or worn by another character, was listed with the monsters that drop
  * it - sending the player to farm something they already own. The missing
- * pieces are split: owned ones are named as owned, the rest keep their
- * monsters. Ownership is any copy of the base, at any rarity.
+ * pieces are split three ways, because each asks for a different action:
+ * - inBag: a loose copy exists, so it can be put on now;
+ * - wornElsewhere: the only copies are on other people, so wearing it here
+ *   takes it off them (the first review called these "in your bag" too,
+ *   which sent the player to a bag that did not hold them);
+ * - toFind: no copy at all, so the monsters that drop it are named.
+ * A loose copy wins over a worn one. Ownership is any copy of the base, at
+ * any rarity. wornElsewhere maps a base to the 0-based character slot of
+ * one person who wears it.
  */
 export function splitOwned(
   missing: readonly SetPieceSource[],
-  ownedBaseIds: ReadonlySet<string>,
-): { owned: SetPieceSource[]; toFind: SetPieceSource[] } {
-  return {
-    owned: missing.filter((p) => ownedBaseIds.has(p.BaseItemId)),
-    toFind: missing.filter((p) => !ownedBaseIds.has(p.BaseItemId)),
-  };
+  looseBaseIds: ReadonlySet<string>,
+  wornElsewhere: ReadonlyMap<string, number> = new Map(),
+): { inBag: SetPieceSource[]; wornElsewhere: { piece: SetPieceSource; characterSlot: number }[]; toFind: SetPieceSource[] } {
+  const inBag: SetPieceSource[] = [];
+  const worn: { piece: SetPieceSource; characterSlot: number }[] = [];
+  const toFind: SetPieceSource[] = [];
+  for (const piece of missing) {
+    if (looseBaseIds.has(piece.BaseItemId)) inBag.push(piece);
+    else if (wornElsewhere.has(piece.BaseItemId)) worn.push({ piece, characterSlot: wornElsewhere.get(piece.BaseItemId)! });
+    else toFind.push(piece);
+  }
+  return { inBag, wornElsewhere: worn, toFind };
 }
 
 /**
