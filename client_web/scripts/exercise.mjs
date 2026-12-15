@@ -5370,6 +5370,15 @@ await go('Character');
     // two pieces once and finds them again after (DevFixtureSeeder).
     const linen = (Array.isArray(sources) ? sources : []).find((s) => s.Family === 'linen') ?? null;
     const partial = await apiPost('/api/v1/dev/sets/partial', {}).catch(() => null);
+    // The pieces were made over REST, behind the screen's back: the inventory
+    // the picker lists is cached, so reload, as the Forge's dev stack does.
+    if (partial?.Ids) {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Character');
+      await characterTab('gear');
+    }
     const second = page.locator('[data-testid="person-switcher"] .person').nth(1);
     const secondSlot = Number(await second.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
     const invBefore = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
@@ -5406,10 +5415,17 @@ await go('Character');
         text !== null && expectToFind.length > 0 && wrong.length === 0 && extra === 0,
         `${text ? text.slice(0, 200) : 'no Linen set line'}${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length}, in bag ${expectInBag.length})`);
       // Undress person 2 again: the round trip.
+      // Spaced and confirmed one at a time: two commands inside the server's
+      // 100 ms rule drop the second (Character.svelte's moveHere says the same).
       for (const slotIndex of [1, 3]) {
         await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
         await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
         if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+        for (let i = 0; i < 10; i++) {
+          const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+          if (!inv.some((e) => e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === slotIndex)) break;
+          await page.waitForTimeout(500);
+        }
       }
       const after = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
       const stillWorn = after.filter((e) => e.EquippedByCharacterSlot === secondSlot - 1 && [1, 3].includes(e.EquippedInSlotIndex));
