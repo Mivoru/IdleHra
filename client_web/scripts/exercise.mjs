@@ -302,9 +302,10 @@ async function closePetWindows() {
 // The owner asked for each Variant A signpost to be checked at 320, 360 and
 // 390 px and on a desktop. This resizes the page in place, so the state a
 // step just built (a set half worn, a rebirth panel open) is measured as it
-// is, then puts the viewport back. Per width: the element is there, it lies
-// inside the viewport horizontally, and no box in it cuts its own text off
-// (scrollWidth past clientWidth). A screenshot per width goes to
+// is, then puts the viewport back. Per width, with the element scrolled to the
+// middle: it is there, it lies inside the viewport horizontally, no box in it
+// cuts its own text off (scrollWidth past clientWidth), nothing fixed sits on
+// top of its first or last line, and no single word is broken over two lines. A screenshot per width goes to
 // FOLKIDLE_SIGNPOST_SHOTS when that is set, for a person to look at.
 const SIGNPOST_WIDTHS = [320, 360, 390, 1280];
 async function signpostFits(locator, label) {
@@ -315,17 +316,43 @@ async function signpostFits(locator, label) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(400);
     const el = locator.first();
-    await el.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    // Centred, not merely "in view": a fixed bottom bar (the next-step strip,
+    // the tab bar) covers whatever scrollIntoViewIfNeeded leaves at the edge.
+    await el.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
+    await page.waitForTimeout(250);
     const box = await el.boundingBox().catch(() => null);
+    // Covered: the element's first and last line probed where a finger would
+    // land; another element on top (a fixed bar) means it cannot be read there.
+    const covered = await el.evaluate((root) => {
+      const r = root.getBoundingClientRect();
+      const probes = [[r.left + 6, r.top + 4], [r.left + 6, r.bottom - 4], [r.right - 6, r.bottom - 4]];
+      return probes.filter(([x, y]) => {
+        const top = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1));
+        return y >= innerHeight || (top !== null && top !== root && !root.contains(top));
+      }).length;
+    }).catch(() => -1);
     const cut = await el.evaluate((root) => {
       const boxes = [root, ...root.querySelectorAll('*')];
       return boxes.filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1
         && getComputedStyle(b).overflowX !== 'visible').length;
     }).catch(() => -1);
+    // A single word laid out over two lines (a name broken mid-word, as the
+    // Forge's "Ra" / "re" at 320 px was): an element whose whole text is one
+    // word but whose boxes sit on different lines.
+    const split = await el.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((b) => {
+      const t = (b.textContent ?? '').trim();
+      if (t === '' || /\s/.test(t) || b.children.length > 0) return false;
+      // The text's own line boxes (a Range), not the element's: a flex item
+      // is one block box however many lines its text takes.
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      return tops.size > 1;
+    }).map((b) => b.textContent.trim())).catch(() => ['?']);
     const inside = box !== null && box.x >= -1 && box.x + box.width <= width + 1;
-    const fine = box !== null && box.width > 0 && inside && cut === 0;
+    const fine = box !== null && box.width > 0 && inside && cut === 0 && covered === 0 && split.length === 0;
     if (!fine) ok = false;
-    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}`);
+    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}${covered ? ` covered ${covered}` : ''}${split.length ? ` split word ${split.join('/')}` : ''}`);
     const dir = process.env.FOLKIDLE_SIGNPOST_SHOTS;
     if (dir && box) {
       await page.screenshot({ path: `${dir}/${label.replace(/[^a-z0-9]+/gi, '-')}-${width}.png`,
