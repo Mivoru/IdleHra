@@ -31,7 +31,8 @@ import { DamageFeed, type DamageEvent, type DamageSource } from './damage';
 import { pushCombatEvent, resetCombatLog, CombatEventKind, CombatEventFlag } from './combatLog';
 import { claimSeasonalDeath, noteSeasonalCombatEvent, noteSeasonalResults, resetSeasonalFightSession } from './seasonalFight';
 import { CommandResultFeed, COMMAND_RESULT_SUCCESS, shouldPlayErrorTone, type CommandResultEntry } from './commandResults';
-import { queryClient } from '../net/queryClient';
+import { queryClient, invalidateOwnedItems } from '../net/queryClient';
+import { createDropRefresh } from './dropRefresh';
 import type { QueryClient } from '@tanstack/svelte-query';
 import { play, playHit, playSkill, playWithFallback } from '../ui/audio';
 import { calloutFor } from '../ui/skillProcs';
@@ -246,6 +247,9 @@ export function dismissLootReveal(): void {
   lootReveal.set(null);
 }
 
+// A kept equipment drop refreshes what the player owns (stores/dropRefresh.ts).
+const dropRefresh = createDropRefresh(() => invalidateOwnedItems(queryClient));
+
 /**
  * One loot drop, from the wire or from the dev demo hook - the same path, so
  * the demo proves the real handler rather than a copy of it.
@@ -253,6 +257,7 @@ export function dismissLootReveal(): void {
 export function acceptLootDrop(packet: ResponseLootDrop): void {
   const tier = Number(packet.QualityTier);
   const kind = Number(packet.DropKind);
+  dropRefresh.noteDrop(kind, Number(packet.InstanceId ?? 0));
 
   // Modul: TASK 54 - a cosmetic chest. Its QualityTier is the CHEST's rarity
   // (1-4), not an item tier, and it has no item id - so it must not reach the
