@@ -36,8 +36,18 @@ export interface Release {
 export const RELEASE_NOTES: readonly Release[] = [
   {
     version: '1.149.0',
-    date: '2026-12-13',
+    date: '2026-12-16',
     sections: [
+      {
+        title: 'Sets and the Forge',
+        items: [
+          'Character → Gear has a Set planner. It lists all ten sets and, for the set you pick, every piece: worn, in your bag, worn by someone else in your family, or still to find, with the monsters that drop it.',
+          'Pick a set as a person\'s goal and the planner header keeps its progress in view. Wear puts on a piece from your bag, Wear all from bag puts on every one at once, and Move here takes a piece from another family member.',
+          'The set line under your gear shows how far each worn set\'s rarity is from its cap, which pieces you already own, and where the missing ones drop.',
+          'The Forge says how many more copies an item needs to reach the next rarity.',
+          'Before a rebirth, the Vault names the Legendary and better gear you would lose, and one tap keeps all of it at the usual Vault price, with a warning when your gold would not cover it.',
+        ],
+      },
       {
         title: 'Your family',
         items: [
@@ -79,6 +89,8 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Error messages no longer show technical request details.',
           'Deleting your account now removes all of its game data.',
           'The DPS, set and Locked labels are plain text, with what they mean written next to them or in the item detail.',
+          'Gear from a region you have not opened yet no longer offers Wear. It says which boss opens it instead.',
+          'Move here no longer leaves the other person without their piece when it cannot be worn. A refused move now changes nothing.',
         ],
       },
     ],
