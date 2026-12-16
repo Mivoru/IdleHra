@@ -1,0 +1,99 @@
+import { describe, it, expect } from 'vitest';
+import { planSet, planAll, defaultSetId, wearableFromBag, stepLine, familyLabel, type PlannerItem } from '../src/lib/ui/setPlanner';
+import type { SetSources } from '../src/lib/ui/setSources';
+
+const LINEN: SetSources = {
+  SetId: 1,
+  Family: 'linen',
+  Region: 1,
+  Offensive: false,
+  TierPieces: [2, 3, 5],
+  Pieces: [
+    { BaseItemId: 'eq_linen_hood', Slot: 1, MonsterIds: [91] },
+    { BaseItemId: 'eq_linen_shroud', Slot: 2, MonsterIds: [92] },
+    { BaseItemId: 'eq_linen_mitts', Slot: 3, MonsterIds: [93] },
+    { BaseItemId: 'eq_linen_trousers', Slot: 4, MonsterIds: [94, 95] },
+    { BaseItemId: 'eq_linen_sandals', Slot: 5, MonsterIds: [] },
+  ],
+};
+const DOOM: SetSources = { ...LINEN, SetId: 9, Family: 'doom', Region: 5, Pieces: LINEN.Pieces.map((p) => ({ ...p, BaseItemId: p.BaseItemId.replace('linen', 'doom') })) };
+
+let nextId = 1;
+function item(base: string, tier: number, wornBy = -1, slot = -1): PlannerItem {
+  return { Id: nextId++, BaseItemId: base, QualityTier: tier, EquippedByCharacterSlot: wornBy, EquippedInSlotIndex: slot };
+}
+
+describe('planSet: every piece of a set, for one character', () => {
+  it('tells worn, in the bag, worn by someone else and missing apart', () => {
+    const hood = item('eq_linen_hood', 3, 0, 1);
+    const shroud = item('eq_linen_shroud', 2);
+    const mitts = item('eq_linen_mitts', 4, 1, 3);
+    const ironChest = item('eq_iron_chest', 5, 0, 2);
+    const plan = planSet(LINEN, [hood, shroud, mitts, ironChest], 0);
+    expect(plan.pieces.map((p) => p.state)).toEqual(['worn', 'bag', 'elsewhere', 'missing', 'missing']);
+    expect(plan.pieces[0].item).toBe(hood);
+    expect(plan.pieces[1].item).toBe(shroud);
+    // Wearing the shroud takes the iron chest off.
+    expect(plan.pieces[1].replaces).toBe(ironChest);
+    expect(plan.pieces[2].ownerSlot).toBe(1);
+    expect(plan.pieces[2].replaces).toBeNull();
+    expect([plan.worn, plan.bag, plan.elsewhere, plan.missing]).toEqual([1, 1, 1, 2]);
+  });
+
+  it('the same pieces read differently for the person who wears them', () => {
+    const mitts = item('eq_linen_mitts', 4, 1, 3);
+    expect(planSet(LINEN, [mitts], 1).pieces[2].state).toBe('worn');
+    expect(planSet(LINEN, [mitts], 0).pieces[2].state).toBe('elsewhere');
+  });
+
+  it('a loose copy wins over a worn one, and the best usable copy is the one put on', () => {
+    const worn = item('eq_linen_hood', 9, 2, 1);
+    const low = item('eq_linen_hood', 2);
+    const high = item('eq_linen_hood', 6);
+    const lockedHigher = item('eq_linen_hood', 8);
+    const plan = planSet(LINEN, [worn, low, high, lockedHigher], 0, (e) => e.Id !== lockedHigher.Id);
+    expect(plan.pieces[0].state).toBe('bag');
+    expect(plan.pieces[0].item).toBe(high);
+    // Only locked copies left: still named, so the screen can say why.
+    expect(planSet(LINEN, [lockedHigher], 0, () => false).pieces[0].item).toBe(lockedHigher);
+  });
+
+  it('the bonus steps come from the server catalogue', () => {
+    const none = planSet(LINEN, [], 0);
+    expect(none.nextStep).toBe(2);
+    expect(stepLine(none)).toBe('2 more pieces worn for the first bonus (2 of 5).');
+    const two = planSet(LINEN, [item('eq_linen_hood', 1, 0, 1), item('eq_linen_shroud', 1, 0, 2)], 0);
+    expect([two.stepsReached, two.nextStep]).toEqual([1, 3]);
+    expect(stepLine(two)).toBe('1 more piece worn for the next bonus step (3 of 5).');
+    const full = planSet(LINEN, LINEN.Pieces.map((p) => item(p.BaseItemId, 1, 0, p.Slot)), 0);
+    expect([full.worn, full.stepsReached, full.nextStep]).toEqual([5, 3, null]);
+    expect(stepLine(full)).toBe('Full set: every bonus step is active.');
+    // An older server without the field: no step is invented.
+    expect(planSet({ ...LINEN, TierPieces: undefined }, [], 0).nextStep).toBeNull();
+  });
+});
+
+describe('the planner around the plan', () => {
+  it('opens on the set the character is furthest into, else the first', () => {
+    expect(defaultSetId(planAll([LINEN, DOOM], [], 0))).toBe(1);
+    const doomHood = item('eq_doom_hood', 1, 0, 1);
+    expect(defaultSetId(planAll([LINEN, DOOM], [doomHood], 0))).toBe(9);
+    // Owned but not worn still counts, the higher region on a tie.
+    expect(defaultSetId(planAll([LINEN, DOOM], [item('eq_linen_hood', 1), item('eq_doom_mitts', 1)], 0))).toBe(9);
+    expect(defaultSetId([])).toBeNull();
+  });
+
+  it('"wear all from the bag" lists only bag pieces the character can wear', () => {
+    const shroud = item('eq_linen_shroud', 2);
+    const trousers = item('eq_linen_trousers', 2);
+    const elsewhere = item('eq_linen_mitts', 2, 1, 3);
+    const plan = planSet(LINEN, [shroud, trousers, elsewhere], 0);
+    expect(wearableFromBag(plan, () => true)).toEqual([shroud, trousers]);
+    expect(wearableFromBag(plan, (e) => e.Id !== trousers.Id)).toEqual([shroud]);
+  });
+
+  it('names a family the way the set line does', () => {
+    expect(familyLabel('linen')).toBe('Linen');
+    expect(familyLabel('')).toBe('');
+  });
+});

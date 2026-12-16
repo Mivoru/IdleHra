@@ -16,6 +16,7 @@ import {
   CATCH_UP_GAP,
 } from '../src/lib/net/commands';
 import { MAX_MARKET_PRICE, MAX_FORGE_LEVEL } from '../src/lib/net/commands';
+import { SET_REFERENCE_TIER, SET_MAX_SCALE, SET_MIN_SCALE } from '../src/lib/ui/setScale';
 import { refineCost, REFINE_OPERATION } from '../src/lib/net/commands';
 import { KNOWN_AFFIX_IDS, RETIRED_AFFIX_IDS } from '../src/lib/ui/affixes';
 import { SKILL_PROC, SKILL_CALLOUTS } from '../src/lib/ui/skillProcs';
@@ -184,6 +185,31 @@ describe('the numbers the client mirrors still match the server', () => {
     expect(num(forge, /FORGE_FEE_GROWTH = ([\d.]+)/, 'client fusion growth')).toBe(
       num(splicing, /Math\.Ceiling\(BaseGoldCost \* Math\.Pow\(([\d.]+),/, 'server fusion growth'),
     );
+  });
+
+  // Modul: the Forge's progress bar values a piece as the product of
+  // piecesFor below it, so a drift here would put the bar's 100% where no
+  // fusion lands. Pinned to the server's own switch.
+  it('fusion: pieces per fusion (3, 4 out of Demonic, 5 from Godly)', () => {
+    const splicing = read(serverRoot, 'Domain', 'Economy', 'ForgeSplicingEngine.cs');
+    const forge = read(clientRoot, 'lib', 'ui', 'fusionRows.ts');
+    const server = after(splicing, 'public static int PiecesFor(int fromTier)', 'server PiecesFor');
+    const body = server.slice(0, server.indexOf('};'));
+    expect(num(body, /RarityTier\.Demonic => (\d+)/, 'server Demonic pieces')).toBe(4);
+    expect(num(body, />= RarityTier\.Godly => (\d+)/, 'server Godly pieces')).toBe(5);
+    expect(num(body, /_ => (\d+)/, 'server default pieces')).toBe(3);
+    expect(num(forge, /fromTier === DEMONIC_TIER\) return (\d+)/, 'client Demonic pieces')).toBe(4);
+    expect(num(forge, /fromTier > DEMONIC_TIER\) return (\d+)/, 'client Godly pieces')).toBe(5);
+    expect(num(forge, /DEMONIC_TIER = (\d+)/, 'client Demonic tier')).toBe(
+      num(read(serverRoot, 'Engine', 'CombatLootEngine.cs'), /Demonic = (\d+)/, 'server Demonic tier'),
+    );
+  });
+
+  it('sets: the rarity scale (reference Rare, 0.4 to 2.0)', () => {
+    const sets = read(serverRoot, 'Domain', 'Combat', 'SetBonusEngine.cs');
+    expect(num(sets, /ReferenceQualityTier = (\d+)/, 'server set reference')).toBe(SET_REFERENCE_TIER);
+    expect(num(sets, /MaxQualityScale = ([\d.]+)f/, 'server set max')).toBe(SET_MAX_SCALE);
+    expect(num(sets, /MinQualityScale = ([\d.]+)f/, 'server set min')).toBe(SET_MIN_SCALE);
   });
 
   it('fusion: the rarity ceiling', () => {

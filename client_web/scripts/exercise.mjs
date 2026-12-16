@@ -324,6 +324,72 @@ async function closePetWindows() {
   }
 }
 
+// Modul: A SIGNPOST HAS TO FIT A PHONE (Variant A browser check, 2026-12-15).
+// The owner asked for each Variant A signpost to be checked at 320, 360 and
+// 390 px and on a desktop. This resizes the page in place, so the state a
+// step just built (a set half worn, a rebirth panel open) is measured as it
+// is, then puts the viewport back. Per width, with the element scrolled to the
+// middle: it is there, it lies inside the viewport horizontally, no box in it
+// cuts its own text off (scrollWidth past clientWidth), nothing fixed sits on
+// top of its first or last line, and no single word is broken over two lines. A screenshot per width goes to
+// FOLKIDLE_SIGNPOST_SHOTS when that is set, for a person to look at.
+const SIGNPOST_WIDTHS = [320, 360, 390, 1280];
+async function signpostFits(locator, label) {
+  const original = page.viewportSize() ?? { width: 1280, height: 800 };
+  const notes = [];
+  let ok = true;
+  for (const width of SIGNPOST_WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(400);
+    const el = locator.first();
+    // Centred, not merely "in view": a fixed bottom bar (the next-step strip,
+    // the tab bar) covers whatever scrollIntoViewIfNeeded leaves at the edge.
+    await el.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
+    await page.waitForTimeout(250);
+    const box = await el.boundingBox().catch(() => null);
+    // Covered: the element's first and last line probed where a finger would
+    // land; another element on top (a fixed bar) means it cannot be read there.
+    const covered = await el.evaluate((root) => {
+      const r = root.getBoundingClientRect();
+      const probes = [[r.left + 6, r.top + 4], [r.left + 6, r.bottom - 4], [r.right - 6, r.bottom - 4]];
+      return probes.filter(([x, y]) => {
+        const top = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1));
+        return y >= innerHeight || (top !== null && top !== root && !root.contains(top));
+      }).length;
+    }).catch(() => -1);
+    const cut = await el.evaluate((root) => {
+      const boxes = [root, ...root.querySelectorAll('*')];
+      return boxes.filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1
+        && getComputedStyle(b).overflowX !== 'visible').length;
+    }).catch(() => -1);
+    // A single word laid out over two lines (a name broken mid-word, as the
+    // Forge's "Ra" / "re" at 320 px was): an element whose whole text is one
+    // word but whose boxes sit on different lines.
+    const split = await el.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((b) => {
+      const t = (b.textContent ?? '').trim();
+      if (t === '' || /\s/.test(t) || b.children.length > 0) return false;
+      // The text's own line boxes (a Range), not the element's: a flex item
+      // is one block box however many lines its text takes.
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      return tops.size > 1;
+    }).map((b) => b.textContent.trim())).catch(() => ['?']);
+    const inside = box !== null && box.x >= -1 && box.x + box.width <= width + 1;
+    const fine = box !== null && box.width > 0 && inside && cut === 0 && covered === 0 && split.length === 0;
+    if (!fine) ok = false;
+    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}${covered ? ` covered ${covered}` : ''}${split.length ? ` split word ${split.join('/')}` : ''}`);
+    const dir = process.env.FOLKIDLE_SIGNPOST_SHOTS;
+    if (dir && box) {
+      await page.screenshot({ path: `${dir}/${label.replace(/[^a-z0-9]+/gi, '-')}-${width}.png`,
+        clip: { x: 0, y: Math.max(0, box.y - 120), width, height: Math.min(800, box.height + 240) } }).catch(() => {});
+    }
+  }
+  await page.setViewportSize(original);
+  await page.waitForTimeout(300);
+  record(`${label} fits at 320, 360, 390 px and desktop`, ok, notes.join(', '));
+}
+
 async function dismissOfflineSummary(waitMs = 6000) {
   const deadline = Date.now() + waitMs;
   let dismissed = false;
@@ -1251,6 +1317,31 @@ async function forgeTab(name) {
         pressed === 3 && quick.length === 3 && quick.every((i) => i.QualityTier === 2) && !sawReconnect,
         `${pressed} presses -> ${quick.map((i) => `T${i.QualityTier}`).join(', ') || 'nothing'}${sawReconnect ? ', reconnected' : ''}`,
       );
+      // Variant A (2026-12-15): the row's bar is the spares' worth against the
+      // first rarity they cannot make yet. Three Commons make an Uncommon
+      // (that is the Fuse), so the bar must read a third of a Rare - read
+      // from the row the server's own list produced, after a reload.
+      if (quick.length === 3) {
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.waitForTimeout(1200);
+        await dismissOfflineSummary(3000);
+        await go('Forge');
+        await page.waitForTimeout(1200);
+        await forgeTab('fusion');
+        const findAgain = page.getByPlaceholder('Find an item...');
+        if ((await findAgain.count()) > 0) await findAgain.fill('Doom Gorget');
+        const bar = page
+          .locator('[data-testid="fusion-row"]', { hasText: 'Doom Gorget' })
+          .getByTestId('fusion-row-progress')
+          .first();
+        const barText = ((await bar.textContent({ timeout: 8000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+        record(
+          'the fusion row shows how far the spares are from the next rarity',
+          /33% of the way to Rare\b/.test(barText),
+          barText || 'no progress line',
+        );
+        await signpostFits(bar, 'the Forge progress bar');
+      }
       for (const piece of await held()) {
         await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
       }
@@ -5703,6 +5794,296 @@ await go('Character');
   const toolSlots = await page.locator('.gearslot.tool').count();
   record('the doll has the three tool slots', toolSlots === 3, `${toolSlots} tool slots`);
 
+  // Variant A set panel (2026-12-15): the set line names, for a set short of
+  // five, each missing piece and the monsters that drop it. The server's list
+  // is read too, so a screen that drew nothing would not pass for "no set".
+  {
+    const sources = await apiGet('/api/v1/sets/sources').catch(() => null);
+    record(
+      "the server lists where every armour set's pieces drop",
+      Array.isArray(sources) && sources.length === 10
+        && sources.every((s) => s.Pieces.length === 5 && s.Pieces.every((p) => p.MonsterIds.length > 0)),
+      Array.isArray(sources) ? sources.map((s) => `${s.Family}:${s.Pieces.length}`).join(' ') : 'no answer',
+    );
+    const rows = page.locator('[data-testid="set-line"] li');
+    const lineOf = async (family) => {
+      const count = await rows.count();
+      for (let i = 0; i < count; i++) {
+        const text = (await rows.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (new RegExp(`Set: ${family}\\b`, 'i').test(text)) return text;
+      }
+      return null;
+    };
+    const listAfter = (text, label) => (text?.match(new RegExp(`${label}: ([^·]*)`))?.[1] ?? '').trim();
+    const pretty = (baseId) => baseId.replace(/^eq_/, '').split('_')[1];   // "eq_linen_hood_helmet..." -> "hood"
+    const monsters = await fetch(`${API_BASE}/gamedata/monsters.json`).then((r) => r.json()).catch(() => []);
+    const monsterNameOf = (id) => monsters.find((m) => m.Id === id)?.Name ?? `Monster #${id}`;
+
+    // (1) Every ownership state on ONE line, with no boss gate (2026-12-15).
+    // /dev/sets/partial hands out four region 1 linen pieces, once, and finds
+    // them again after (DevFixtureSeeder.DevPartialSetBaseIds - the order is
+    // the contract): person 2 wears [0] hood and [1] mitts (EQUIPPED: counted
+    // in "2/5", in no list), [2] the shroud stays loose (IN THE BAG), person 3
+    // wears [3] the trousers (WORN BY SOMEONE ELSE, named), and the sandals are
+    // never made (MISSING: named with exactly the monsters that drop them).
+    // Everything is taken off again after: a round trip on any fixture.
+    const linen = (Array.isArray(sources) ? sources : []).find((s) => s.Family === 'linen') ?? null;
+    const partial = await apiPost('/api/v1/dev/sets/partial', {}).catch(() => null);
+    // The pieces were made over REST, behind the screen's back: the inventory
+    // the picker lists is cached, so reload, as the Forge's dev stack does.
+    if (partial?.Ids) {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Character');
+      await characterTab('gear');
+    }
+    const personAt = (i) => page.locator('[data-testid="person-switcher"] .person').nth(i);
+    const second = personAt(1);
+    const third = personAt(2);
+    const secondSlot = Number(await second.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdSlot = Number(await third.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdName = ((await third.locator('.pname').first().innerText({ timeout: 3000 }).catch(() => '')) || '').trim();
+    const invBefore = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+    const wornBy = (slot, inv) => inv.filter((e) => e.EquippedByCharacterSlot === slot - 1);
+    const picker = page.getByTestId('equip-picker');
+    const dress = async (slotIndex, pieceId) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+    };
+    // Spaced and confirmed one at a time: two commands inside the server's
+    // 100 ms rule drop the second (Character.svelte's moveHere says the same).
+    const waitWorn = async (slot, slotIndex, wanted) => {
+      for (let i = 0; i < 10; i++) {
+        const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        if (inv.some((e) => e.EquippedByCharacterSlot === slot - 1 && e.EquippedInSlotIndex === slotIndex) === wanted) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+    const undress = async (slot, slotIndex) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      await waitWorn(slot, slotIndex, false);
+    };
+    const setupOk = linen && partial?.Ids?.length === 4 && Number.isFinite(secondSlot) && Number.isFinite(thirdSlot)
+      && !wornBy(secondSlot, invBefore).some((e) => [1, 3].includes(e.EquippedInSlotIndex))
+      && !wornBy(thirdSlot, invBefore).some((e) => e.EquippedInSlotIndex === 4);
+    if (!setupOk) {
+      record('the set line tells equipped, in the bag, worn elsewhere and missing apart', false,
+        `setup: linen ${Boolean(linen)}, partial ${JSON.stringify(partial)}, person 2 slot ${secondSlot}, person 3 slot ${thirdSlot}, `
+        + `person 2 wears ${wornBy(secondSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}, person 3 wears ${wornBy(thirdSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}`);
+    } else {
+      // Person 3 first: the trousers.
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await dress(4, partial.Ids[3]);
+      const thirdDressed = await waitWorn(thirdSlot, 4, true);
+      // Person 2: hood, then mitts.
+      await second.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await dress(1, partial.Ids[0]);
+      await waitWorn(secondSlot, 1, true);
+      await dress(3, partial.Ids[1]);
+      await waitWorn(secondSlot, 3, true);
+      await page.waitForFunction(() => /Set: Linen 2\/5/i.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+      const text = await lineOf('Linen');
+      const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const loose = new Set(inv.filter((e) => e.EquippedByCharacterSlot < 0).map((e) => e.BaseItemId));
+      const elsewhere = new Set(inv.filter((e) => e.EquippedByCharacterSlot >= 0 && e.EquippedByCharacterSlot !== secondSlot - 1).map((e) => e.BaseItemId));
+      const worn = new Set(wornBy(secondSlot, inv).map((e) => e.BaseItemId));
+      const notWorn = linen.Pieces.filter((p) => !worn.has(p.BaseItemId));
+      const expectInBag = notWorn.filter((p) => loose.has(p.BaseItemId));
+      const expectElsewhere = notWorn.filter((p) => !loose.has(p.BaseItemId) && elsewhere.has(p.BaseItemId));
+      const expectToFind = notWorn.filter((p) => !loose.has(p.BaseItemId) && !elsewhere.has(p.BaseItemId));
+      const bag = listAfter(text, 'in your bag').toLowerCase();
+      const other = listAfter(text, 'worn by someone else').toLowerCase();
+      const toFind = listAfter(text, 'still to find');
+      const has = (list, baseId) => list.toLowerCase().includes(pretty(baseId));
+
+      record('an equipped set piece is counted, and named in no list',
+        /Set: Linen 2\/5/i.test(text ?? '')
+          && [partial.BaseItemIds[0], partial.BaseItemIds[1]].every((b) => !has(bag, b) && !has(other, b) && !has(toFind, b)),
+        text ? text.slice(0, 240) : 'no Linen set line');
+      record('a set piece in the bag is named as in the bag, and only there',
+        expectInBag.some((p) => p.BaseItemId === partial.BaseItemIds[2])
+          && expectInBag.every((p) => has(bag, p.BaseItemId) && !has(other, p.BaseItemId) && !has(toFind, p.BaseItemId)),
+        `in your bag: "${bag}" (expected ${expectInBag.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'})`);
+      record('a set piece another person wears is named with who wears it, and only there',
+        thirdDressed && expectElsewhere.some((p) => p.BaseItemId === partial.BaseItemIds[3])
+          && expectElsewhere.every((p) => has(other, p.BaseItemId) && !has(bag, p.BaseItemId) && !has(toFind, p.BaseItemId))
+          && thirdName !== '' && other.includes(thirdName.toLowerCase()),
+        `worn by someone else: "${other}" (expected ${expectElsewhere.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'} on ${thirdName || '?'})`);
+      const wrong = [];
+      for (const piece of expectToFind) {
+        const entry = toFind.split('; ').find((x) => x.toLowerCase().includes(pretty(piece.BaseItemId)));
+        const named = (entry?.match(/\((.*)\)/)?.[1] ?? '').split(', ').filter(Boolean).sort();
+        const want = piece.MonsterIds.map(monsterNameOf).sort();
+        if (JSON.stringify(named) !== JSON.stringify(want)) wrong.push(`${pretty(piece.BaseItemId)}: shown [${named}] want [${want}]`);
+      }
+      const extra = toFind ? toFind.split('; ').length - expectToFind.length : -expectToFind.length;
+      record('a piece no one owns is named with exactly the monsters that drop it',
+        text !== null && expectToFind.length > 0 && wrong.length === 0 && extra === 0,
+        `still to find: "${toFind.slice(0, 160)}"${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length})`);
+
+      // The rarity scale and all four groups on one line, at every width.
+      {
+        const count = await rows.count();
+        let linenRow = null;
+        for (let i = 0; i < count && !linenRow; i++) {
+          if (/Set: Linen\b/i.test(await rows.nth(i).innerText().catch(() => ''))) linenRow = rows.nth(i);
+        }
+        record('the set line shows the rarity scale against its cap', /rarity x\d\.\d\d of x\d\.\d/.test(text ?? ''),
+          (text ?? '').match(/rarity[^·]*/)?.[0] ?? 'no scale');
+        if (linenRow) await signpostFits(linenRow, 'the set line (equipped, bag, worn elsewhere, missing)');
+        else record('the set line (equipped, bag, worn elsewhere, missing) fits at 320, 360, 390 px and desktop', false, 'no Linen row');
+      }
+      // (1b) THE SET PLANNER (2026-12-16), on the same four pieces. The line
+      // above only lists what is not worn; the planner draws all five with a
+      // state each, and its Wear / Move here buttons must change the world -
+      // the inventory, not only the screen. Person 2 then wears the shroud
+      // from the bag and the trousers taken off person 3: four of five. Only
+      // when person 2's chest and legs are empty, so nothing of theirs is
+      // swapped into the bag and left there.
+      let plannerDressed = false;
+      if (wornBy(secondSlot, invBefore).some((e) => [2, 4].includes(e.EquippedInSlotIndex))) {
+        console.log(`skip the set planner - person 2 already wears a chest or legs piece: ${wornBy(secondSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}`);
+      } else {
+        const planner = page.getByTestId('set-planner');
+        const toggle = planner.getByTestId('set-planner-toggle');
+        if ((await toggle.getAttribute('aria-expanded', { timeout: 5000 }).catch(() => null)) !== 'true') await toggle.click().catch(() => {});
+        await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 5000 }).catch(() => {});
+        const detail = planner.locator(`[data-testid="set-planner-detail"][data-set-id="${linen.SetId}"]`);
+        const pieceRow = (baseId) => detail.locator(`li.piece[data-base-id="${baseId}"]`);
+        const statesNow = async () => {
+          const out = {};
+          for (const p of linen.Pieces) out[p.BaseItemId] = await pieceRow(p.BaseItemId).getAttribute('data-state', { timeout: 3000 }).catch(() => null);
+          return out;
+        };
+        const [hoodId, mittsId, shroudId, trousersId] = partial.BaseItemIds;
+        const sandals = linen.Pieces.find((p) => !partial.BaseItemIds.includes(p.BaseItemId));
+        const states = await statesNow();
+        const sandalsText = ((await pieceRow(sandals?.BaseItemId ?? '').innerText({ timeout: 3000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+        // Expected from the inventory, by the line's own rules (worn, loose,
+        // worn elsewhere): the fixture decides whether the sandals are truly
+        // missing, the four granted pieces are fixed by the setup above.
+        const expected = Object.fromEntries(linen.Pieces.map((p) => [p.BaseItemId,
+          worn.has(p.BaseItemId) ? 'worn' : loose.has(p.BaseItemId) ? 'bag' : elsewhere.has(p.BaseItemId) ? 'elsewhere' : 'missing']));
+        const sandalsOk = expected[sandals?.BaseItemId] !== 'missing'
+          || ((sandals?.MonsterIds ?? []).every((id) => sandalsText.includes(monsterNameOf(id))) && sandalsText.includes('Drops from'));
+        record('the set planner tells worn, in the bag, worn by another and missing apart, piece by piece',
+          states[hoodId] === 'worn' && states[mittsId] === 'worn' && states[shroudId] === 'bag' && states[trousersId] === 'elsewhere'
+            && JSON.stringify(states) === JSON.stringify(expected) && sandalsOk,
+          `${JSON.stringify(states)} want ${JSON.stringify(expected)} | fifth: "${sandalsText.slice(0, 120)}"`);
+        const stepText = ((await detail.getByTestId('set-planner-step').innerText({ timeout: 3000 }).catch(() => '')) || '');
+        record('the set planner counts only what this person wears toward the next bonus step',
+          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\)/.test(stepText), stepText);
+
+        // Fit before anything changes: the chips and the five rows.
+        await signpostFits(planner.getByTestId('set-planner-sets'), 'the set planner set chips');
+        await signpostFits(detail.getByTestId('set-planner-pieces'), 'the set planner pieces (worn, bag, worn elsewhere, missing)');
+
+        // Wear from the bag: the shroud goes on person 2's chest.
+        plannerDressed = true;
+        await pieceRow(shroudId).getByTestId('set-planner-wear').click({ timeout: 5000 }).catch(() => {});
+        const shroudOn = await waitWorn(secondSlot, 2, true);
+        const invWear = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        await page.waitForFunction((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'worn', shroudId, { timeout: 8000 }).catch(() => {});
+        record('the set planner\'s Wear puts the bag piece on this person',
+          shroudOn && invWear.some((e) => e.BaseItemId === shroudId && e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === 2)
+            && (await pieceRow(shroudId).getAttribute('data-state').catch(() => null)) === 'worn',
+          `worn on slot 2: ${invWear.find((e) => e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === 2)?.BaseItemId ?? 'nothing'}`);
+
+        // Move here: the trousers come off person 3 and onto person 2.
+        await page.waitForTimeout(600);
+        await pieceRow(trousersId).getByTestId('set-planner-move').click({ timeout: 5000 }).catch(() => {});
+        const trousersOn = await waitWorn(secondSlot, 4, true);
+        const invMove = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        await page.waitForFunction((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'worn', trousersId, { timeout: 8000 }).catch(() => {});
+        const copies = invMove.filter((e) => e.BaseItemId === trousersId);
+        record('the set planner\'s Move here takes the piece off the other person and puts it on this one',
+          trousersOn && copies.length === 1 && copies[0].EquippedByCharacterSlot === secondSlot - 1 && copies[0].EquippedInSlotIndex === 4
+            && !wornBy(thirdSlot, invMove).some((e) => e.EquippedInSlotIndex === 4),
+          copies.map((e) => `${e.Id}@${e.EquippedByCharacterSlot}/${e.EquippedInSlotIndex}`).join(' ') || 'no trousers');
+        const stepAfter = ((await detail.getByTestId('set-planner-step').innerText().catch(() => '')) || '');
+        record('the set planner\'s count follows the inventory after Wear and Move here', /4\/5 worn\./.test(stepAfter), stepAfter);
+
+        // A goal stays in view on the folded header, and is unset again.
+        await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
+        await toggle.click().catch(() => {});
+        const goalText = ((await planner.getByTestId('set-planner-goal').innerText({ timeout: 3000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+        record('a set made the goal stays on the folded planner with what is left',
+          /Goal: Linen 4\/5/.test(goalText) && /1 to find/.test(goalText), goalText || 'no goal summary');
+        await toggle.click().catch(() => {});
+        await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});
+        await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
+        if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
+      }
+
+      // The round trip: person 2 first (the line's owner), then person 3.
+      // Chest and legs too: the planner may have dressed them.
+      await undress(secondSlot, 1);
+      if (plannerDressed) await undress(secondSlot, 2);
+      await undress(secondSlot, 3);
+      if (plannerDressed) await undress(secondSlot, 4);
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await undress(thirdSlot, 4);
+      const after = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const stillWorn = [...wornBy(secondSlot, after).filter((e) => [1, 2, 3, 4].includes(e.EquippedInSlotIndex)
+          && partial.BaseItemIds.includes(e.BaseItemId)),
+        ...wornBy(thirdSlot, after).filter((e) => e.EquippedInSlotIndex === 4)];
+      record('persons 2 and 3 are undressed again after the set check', stillWorn.length === 0,
+        stillWorn.map((e) => e.BaseItemId).join(', ') || 'person 2 helmet and gloves, person 3 leggings empty');
+      await personAt(0).click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+
+    // (2) A piece the player OWNS but this person does not wear is named as
+    // owned, not sent to the farm list (review, 2026-12-15). The main person's
+    // set is complete: take the helmet off, read the line, put it back - ONLY
+    // when the server will take it back (a region 2+ piece needs the previous
+    // region's boss beaten; a fixture seeded before 68855874 has not).
+    if ((await rows.count()) > 0) {
+      const helmetSlot = page.locator('.gearslot[data-slot-index="1"]').first();
+      const picker = page.getByTestId('equip-picker');
+      const worn = ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [])
+        .find((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex === 1) ?? null;
+      const set = (Array.isArray(sources) ? sources : []).find((s) => s.Pieces.some((p) => p.BaseItemId === worn?.BaseItemId)) ?? null;
+      const region = set?.Region ?? 0;
+      const bosses = (await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses ?? [];
+      const canPutBack = region === 1 || (region > 1 && Boolean(bosses.find((b) => b.Region === region - 1)?.BossDefeated));
+      let pieceId = null;
+      if (canPutBack) {
+        await helmetSlot.click().catch(() => {});
+        pieceId = await picker.getByTestId('take-off').getAttribute('data-piece-id', { timeout: 5000 }).catch(() => null);
+      }
+      if (!canPutBack) {
+        console.log(`skip an owned piece is named as owned, not as one to find - the worn helmet (${worn?.BaseItemId ?? 'none'}, region ${region}) could not be put back: region ${region - 1}'s boss is not beaten on this fixture`);
+      } else if (pieceId && set) {
+        await picker.getByTestId('take-off').click().catch(() => {});
+        await page.waitForFunction(() => /in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+        const text = await lineOf(set.Family);
+        const helm = pretty(worn.BaseItemId);
+        record('an owned piece is named as owned, not as one to find',
+          listAfter(text, 'in your bag').toLowerCase().includes(helm) && !listAfter(text, 'still to find').toLowerCase().includes(helm),
+          text ? text.slice(0, 200) : `no ${set.Family} line after taking the helmet off`);
+        if ((await picker.count()) === 0) await helmetSlot.click().catch(() => {});
+        await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        const whole = await page.waitForFunction(() => !/in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).then(() => true).catch(() => false);
+        record('wearing the piece again puts the set back to five', whole, `piece ${pieceId}`);
+        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      } else {
+        console.log('skip an owned piece is named as owned, not as one to find - no helmet worn to take off');
+      }
+    } else {
+      // Not a record: a skip must never count as a pass.
+      console.log('skip an owned piece is named as owned, not as one to find - no set worn');
+    }
+  }
+
   // Modul: a WORN TOOL HAS TO SHOW. Counting the slots proved only that three
   // buttons render, and for as long as tools have existed all three rendered
   // EMPTY however many were equipped: the inventory snapshot recorded the
@@ -5765,7 +6146,29 @@ await go('Character');
     const opened = await page.evaluate(() => document.querySelector('[data-testid="equip-picker"]') !== null);
     record('clicking a slot opens its item picker', opened);
 
-    const wear = page.locator('[data-testid="equip-picker"] button[data-piece-id]', { hasText: /^Wear$/ });
+    // Modul: A CLOSED REGION SAYS SO (2026-12-16). The server refuses a piece
+    // from a region whose gate boss still stands; the picker used to offer
+    // Wear on it all the same, and on a fresh fixture (region 1's boss not
+    // beaten) the press below changed nothing. Such a row must name the lock
+    // and its Wear must be disabled; the round trip uses an enabled one.
+    {
+      const unlocked = Number((await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses
+        ?.filter((b) => b.BossDefeated).length ?? NaN);
+      const lockedRows = page.locator('[data-testid="equip-picker"] li', { has: page.getByTestId('region-locked') });
+      const lockedCount = await lockedRows.count();
+      if (lockedCount > 0) {
+        const enabledWear = await lockedRows.locator('button[data-piece-id]:not([disabled])', { hasText: /^Wear$/ }).count();
+        const lockText = ((await lockedRows.first().getByTestId('region-locked').innerText().catch(() => '')) || '').trim();
+        record('a weapon from a closed region names the lock and offers no Wear', enabledWear === 0 && /locked: beat region \d's boss/.test(lockText),
+          `${lockedCount} locked row(s), ${enabledWear} enabled Wear, "${lockText}" (bosses down: ${unlocked})`);
+      } else {
+        console.log(`skip a weapon from a closed region names the lock - no region-locked weapon in the picker (bosses down: ${unlocked})`);
+      }
+    }
+    const wear = page.locator('[data-testid="equip-picker"] button[data-piece-id]:not([disabled])', { hasText: /^Wear$/ });
+    if ((await wear.count()) === 0) {
+      console.log('skip wearing an item from the doll dresses the character - no weapon this character may wear in the picker');
+    }
     if ((await wear.count()) > 0) {
       await dismissToasts();
       // Modul: BY INSTANCE ID, not by the slot's text. The picker never lists
@@ -7775,6 +8178,34 @@ await go('Ancestors');
       'gear can be ticked to keep, and the price adds up',
       /Keeping 0 pieces: 0 of/.test(zeroText) && /Keeping 1 piece: [1-9]/.test(tickedText),
       `${zeroText} -> ${tickedText}`,
+    );
+    // Variant A (2026-12-15): Legendary-and-better gear not in the Vault is
+    // named, and one tap keeps it all. The fixture is geared, so the line
+    // must be there; the tap must tick that many pieces, and the line must go.
+    // Round-trips: the shown boxes are unticked again before Cancel.
+    const atRisk = panel.locator('[data-testid="rebirth-at-risk"]');
+    const riskText = (await atRisk.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const named = Number(riskText.match(/^(\d+) piece/)?.[1] ?? 0);
+    let keptText = '';
+    let goneAfter = false;
+    if (named > 0) {
+      await signpostFits(atRisk, 'the Vault at-risk line and its keep-all button');
+      await panel.locator('[data-testid="rebirth-keep-at-risk"]').click();
+      await page.waitForTimeout(300);
+      keptText = await keepTotal.innerText().catch(() => '');
+      goneAfter = (await atRisk.count()) === 0;
+      // Always the FIRST ticked box: `:checked` is re-evaluated after every
+      // uncheck, so the positions of `.all()` shift under the loop and its
+      // last entries point past the end (it timed out at nth(6), 2026-12-15).
+      const ticked = panel.locator('.keep-row input[type="checkbox"]:checked');
+      for (let guard = 0; guard < 50 && (await ticked.count()) > 0; guard++) await ticked.first().uncheck();
+      // A ticked piece past the shown page stays ticked - client state only:
+      // nothing is sent without the typed word, and Cancel follows.
+    }
+    record(
+      'the Vault names Legendary-and-better gear a rebirth would take, and keeps it in one tap',
+      named > 0 && new RegExp(`Keeping ${named} piece`).test(keptText) && goneAfter,
+      `${riskText.slice(0, 90) || 'no at-risk line'} -> ${keptText}`,
     );
     // 2026-10-08: the confirm stays disabled until the word is typed, and the
     // warning says it cannot be undone. Typed, checked, then cleared - Cancel
