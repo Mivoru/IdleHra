@@ -43,3 +43,20 @@ export function unkeptRare(
     price: pieces.reduce((sum, g) => sum + priceOf(g.QualityTier), 0),
   };
 }
+
+/**
+ * The keep list after "keep them all": every at-risk id added once, in the
+ * order the player already chose followed by the new ones. A second tap, or
+ * an id already ticked by hand, adds nothing, so the server is never sent a
+ * piece twice (it prices the list it is sent).
+ */
+export function keepAll(keep: readonly number[], ids: readonly number[]): number[] {
+  const out = [...keep];
+  const seen = new Set(keep);
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}

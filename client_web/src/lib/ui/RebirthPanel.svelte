@@ -47,7 +47,7 @@
   import { pushLocalNotice } from '../stores/game';
   import { formatNumber } from './format';
   import { rarityColor, rarityName } from './rarity';
-  import { unkeptRare, VAULT_WARN_TIER } from './rebirthVault';
+  import { keepAll, unkeptRare, VAULT_WARN_TIER } from './rebirthVault';
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from './slots';
   import { contentRegistry } from '../net/registry.svelte';
   import RebirthRoadmap from './RebirthRoadmap.svelte';
@@ -177,7 +177,7 @@
   // terms, with one tap to keep them all (rebirthVault.ts).
   const atRisk = $derived(unkeptRare(sortedGear, keep, priceOf));
   function keepAtRisk() {
-    keep = [...keep, ...atRisk.ids.filter((id) => !keep.includes(id))];
+    keep = keepAll(keep, atRisk.ids);
   }
   function toggleKeep(id: number) {
     keep = keep.includes(id) ? keep.filter((k) => k !== id) : [...keep, id];
@@ -462,6 +462,14 @@
             <button class="tiny-btn" data-testid="rebirth-keep-at-risk" disabled={working} onclick={keepAtRisk}>
               Keep {atRisk.ids.length === 1 ? 'it' : 'all of them'} &middot; {formatNumber(atRisk.price)} gold
             </button>
+            <!-- Modul: say BEFORE the tap that the gold will not cover it
+                 (signposts review, 2026-12-16): the total line turns red only
+                 after, and the rebirth would then be refused as a whole. -->
+            {#if keepTotal + atRisk.price > p.Gold}
+              <span class="tiny warn" data-testid="rebirth-at-risk-short">
+                more than your {formatNumber(p.Gold)} gold with what you keep already
+              </span>
+            {/if}
           </div>
         {/if}
       </div>

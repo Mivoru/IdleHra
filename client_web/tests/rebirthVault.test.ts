@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { unkeptRare, VAULT_WARN_TIER } from '../src/lib/ui/rebirthVault';
+import { keepAll, unkeptRare, VAULT_WARN_TIER } from '../src/lib/ui/rebirthVault';
 import { RARITY_TIER_NAMES } from '../src/lib/ui/rarity';
 
 const price = (tier: number) => [0, 1, 2, 3, 4, 5, 6, 5_000_000, 10_000_000, 20_000_000, 40_000_000, 60_000_000, 80_000_000, 100_000_000, 100_000_000][tier];
@@ -26,5 +26,13 @@ describe('unkeptRare: the gear a rebirth would take that is worth naming', () =>
   it('is empty when everything rare is kept or there is nothing rare', () => {
     expect(unkeptRare([{ Id: 1, QualityTier: 8 }], [1], price)).toEqual({ ids: [], bestTier: 0, price: 0 });
     expect(unkeptRare([{ Id: 1, QualityTier: 3 }], [], price)).toEqual({ ids: [], bestTier: 0, price: 0 });
+  });
+});
+
+describe('keepAll: one tap keeps every at-risk piece once', () => {
+  it('adds the new ids after the ones already chosen, never twice', () => {
+    expect(keepAll([5, 9], [9, 12, 3])).toEqual([5, 9, 12, 3]);
+    expect(keepAll(keepAll([], [1, 2]), [1, 2])).toEqual([1, 2]);
+    expect(keepAll([4], [])).toEqual([4]);
   });
 });
