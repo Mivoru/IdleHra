@@ -352,11 +352,15 @@ async function signpostFits(locator, label) {
     const covered = await el.evaluate((root) => {
       const r = root.getBoundingClientRect();
       const probes = [[r.left + 6, r.top + 4], [r.left + 6, r.bottom - 4], [r.right - 6, r.bottom - 4]];
-      return probes.filter(([x, y]) => {
+      // Names what is on top, so a FAIL says which bar to look at.
+      return probes.map(([x, y]) => {
+        if (y >= innerHeight) return `below the viewport (y ${Math.round(y)} of ${innerHeight})`;
         const top = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1));
-        return y >= innerHeight || (top !== null && top !== root && !root.contains(top));
-      }).length;
-    }).catch(() => -1);
+        if (top === null || top === root || root.contains(top)) return null;
+        const id = top.getAttribute('data-testid');
+        return `${top.tagName.toLowerCase()}${id ? `[${id}]` : ''}${top.className && typeof top.className === 'string' ? '.' + top.className.trim().split(/\s+/).join('.') : ''}`;
+      }).filter((what) => what !== null);
+    }).catch(() => ['?']);
     const cut = await el.evaluate((root) => {
       const boxes = [root, ...root.querySelectorAll('*')];
       return boxes.filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1
@@ -376,9 +380,9 @@ async function signpostFits(locator, label) {
       return tops.size > 1;
     }).map((b) => b.textContent.trim())).catch(() => ['?']);
     const inside = box !== null && box.x >= -1 && box.x + box.width <= width + 1;
-    const fine = box !== null && box.width > 0 && inside && cut === 0 && covered === 0 && split.length === 0;
+    const fine = box !== null && box.width > 0 && inside && cut === 0 && covered.length === 0 && split.length === 0;
     if (!fine) ok = false;
-    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}${covered ? ` covered ${covered}` : ''}${split.length ? ` split word ${split.join('/')}` : ''}`);
+    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}${covered.length ? ` covered ${covered.length} by ${[...new Set(covered)].join(', ')}` : ''}${split.length ? ` split word ${split.join('/')}` : ''}`);
     const dir = process.env.FOLKIDLE_SIGNPOST_SHOTS;
     if (dir && box) {
       await page.screenshot({ path: `${dir}/${label.replace(/[^a-z0-9]+/gi, '-')}-${width}.png`,
