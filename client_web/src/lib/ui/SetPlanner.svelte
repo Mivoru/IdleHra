@@ -109,7 +109,7 @@
   const fromBag = $derived(shown ? wearableFromBag(shown, wearable) : []);
 
   // Wear sends one EquipItem per piece. The server drops a second command
-  // inside its 100 ms rule (Character.svelte's moveHere), so several are
+  // inside its 100 ms rule (ValidateCommand), so several are
   // spaced, and the buttons stay disabled until the last one is sent; the
   // command acknowledgement then refreshes the inventory this plan reads.
   const SEND_GAP_MS = 450;
@@ -136,8 +136,9 @@
     if (sending) return;
     sending = true;
     onMoveHere(item);
-    // moveHere is two commands 400 ms apart.
-    setTimeout(() => (sending = false), 900);
+    // One command since 2026-12-16 (a server-side move); the gap only keeps a
+    // second tap out of the 100 ms rule.
+    setTimeout(() => (sending = false), SEND_GAP_MS);
   }
 
   // One string, so no template whitespace can glue "4/5" to the next part.
@@ -158,8 +159,8 @@
   function setTitle(set: SetSources): string {
     return `${familyLabel(set.Family)} · region ${set.Region}`;
   }
-  // Why Wear or Move here would be refused. Move here must check it too: it
-  // takes the piece off its wearer before the equip the server would refuse.
+  // Why Wear or Move here would be refused, shown before the tap. The server
+  // refuses the same cases on its own, and a refused move changes nothing.
   function blockReason(piece: PlannedPiece): string | null {
     if (!piece.item) return null;
     if (vaultLocked(piece.item)) return 'Vault lock';

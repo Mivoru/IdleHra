@@ -348,12 +348,18 @@ namespace FolkIdle.Server.Domain.Combat
             public readonly bool Committed;
             public readonly byte? ResultCode;
             public readonly EquipmentSlotUpdateNotification Notification;
+            // Modul: the character a move took the piece FROM (2026-12-16). Its
+            // tick register holds the piece's stats until it hears it is gone,
+            // so a move publishes two slot updates, never one.
+            public readonly EquipmentSlotUpdateNotification? SourceNotification;
 
-            public EquipAttemptOutcome(bool committed, byte? resultCode, EquipmentSlotUpdateNotification notification)
+            public EquipAttemptOutcome(bool committed, byte? resultCode, EquipmentSlotUpdateNotification notification,
+                EquipmentSlotUpdateNotification? sourceNotification = null)
             {
                 Committed = committed;
                 ResultCode = resultCode;
                 Notification = notification;
+                SourceNotification = sourceNotification;
             }
 
             // Modul: a rejection with no code reported NOTHING to the client -
@@ -383,8 +389,9 @@ namespace FolkIdle.Server.Domain.Combat
             // unequip has to report too, or the client never hears the
             // command resolved and falls back to the stale timer this fix
             // removes.
-            public static EquipAttemptOutcome Success(EquipmentSlotUpdateNotification notification) =>
-                new(true, (byte)FolkIdle.Server.Network.CommandResultCode.Success, notification);
+            public static EquipAttemptOutcome Success(EquipmentSlotUpdateNotification notification,
+                EquipmentSlotUpdateNotification? sourceNotification = null) =>
+                new(true, (byte)FolkIdle.Server.Network.CommandResultCode.Success, notification, sourceNotification);
         }
 
         // Modul: retryable equip. Equipping several pieces in quick succession
@@ -404,7 +411,19 @@ namespace FolkIdle.Server.Domain.Combat
         // The delegate is re-runnable: it clears the change tracker on entry so
         // a retry does not inherit a half-applied graph, and it returns its
         // outcome instead of enqueuing anything.
-        public async Task EquipItemAsync(long playerId, long itemInstanceId, Guid characterId = default)
+        //
+        // Modul: takeFromWearer - MOVE HERE IN ONE TRANSACTION (2026-12-16).
+        // The Character screen's "Move here" used to be two commands: unequip
+        // the piece from the person wearing it, then equip it 400 ms later.
+        // When the second one was refused (region lock, attribute minimum,
+        // Vault lock) or lost, the first had already committed: the other
+        // person stood undressed and the piece lay in the bag. With this flag
+        // the wearer's slot is cleared inside the same transaction, after
+        // every gate has passed, so a refused move changes nothing at all and
+        // an accepted one never leaves the piece unworn in between. The flag
+        // is opt-in, so every older client's plain equip still answers
+        // ItemEquipped for a worn piece, as it always has.
+        public async Task EquipItemAsync(long playerId, long itemInstanceId, Guid characterId = default, bool takeFromWearer = false)
         {
             await using var db = new FolkIdleDbContext(_serviceProvider.GetRequiredService<RetryingDbContextOptions>().Options);
             var strategy = db.Database.CreateExecutionStrategy();
@@ -461,10 +480,34 @@ namespace FolkIdle.Server.Domain.Combat
                     // worn by two characters at once. Without this, equipping the
                     // same sword on all three would triple its stats across the
                     // roster from a single drop.
+                    CharacterRecord? fromWearer = null;
+                    int wearerSlot = -1;
                     if (await IsEquippedAnywhereAsync(db, playerId, itemInstanceId))
                     {
-                        await transaction.SafeRollbackAsync();
-                        return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.ItemEquipped);
+                        if (takeFromWearer)
+                        {
+                            // The roster is already locked (LockRosterAsync), so
+                            // the wearer read here cannot change before commit.
+                            var others = await db.CharacterRecords
+                                .Where(c => c.PlayerId == playerId && c.Id != character.Id)
+                                .ToListAsync();
+                            foreach (var other in others)
+                            {
+                                for (int s = 0; s < SlotCount && fromWearer == null; s++)
+                                {
+                                    if (ReadSlot(other, s) == item.Id) { fromWearer = other; wearerSlot = s; }
+                                }
+                                if (fromWearer != null) break;
+                            }
+                        }
+
+                        // Worn by this very character (nothing to move), or a
+                        // plain equip of a worn piece: refused as before.
+                        if (fromWearer == null)
+                        {
+                            await transaction.SafeRollbackAsync();
+                            return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.ItemEquipped);
+                        }
                     }
 
                     // Modul: region gate at equip time, replacing the level
@@ -536,15 +579,23 @@ namespace FolkIdle.Server.Domain.Combat
                         item.VaultLockRegion = 0;
                     }
 
+                    // Every gate has passed: only now is the wearer undressed.
+                    if (fromWearer != null) WriteSlot(fromWearer, wearerSlot, null);
                     WriteSlot(character, slotIndex, item.Id);
 
                     await db.SaveChangesAsync();
 
                     EquipmentSlotUpdateNotification notification = await BuildNotificationAsync(db, character);
+                    EquipmentSlotUpdateNotification? sourceNotification =
+                        fromWearer != null ? await BuildNotificationAsync(db, fromWearer) : null;
 
                     await transaction.CommitAsync();
 
-                    return EquipAttemptOutcome.Success(notification);
+                    if (fromWearer != null)
+                    {
+                        Console.WriteLine($"Equip moved item {item.Id} for player {playerId}: character {fromWearer.Id} slot {wearerSlot} -> character {character.Id}.");
+                    }
+                    return EquipAttemptOutcome.Success(notification, sourceNotification);
                 });
             }
             catch (Exception ex)
@@ -643,6 +694,24 @@ namespace FolkIdle.Server.Domain.Combat
             if (outcome.ResultCode.HasValue)
             {
                 _playerRegistry?.EnqueueCommandResult(playerId, outcome.ResultCode.Value);
+            }
+
+            if (outcome.Committed && outcome.SourceNotification.HasValue)
+            {
+                // A move: the character it came from loses the piece's stats
+                // on the tick as well. Published first, so no tick ever sees
+                // the piece counted on both.
+                var source = outcome.SourceNotification.Value;
+                try
+                {
+                    db.ChangeTracker.Clear();
+                    source = await WithCharacterToolsAsync(db, source);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Equip tool loadout read failed for player {playerId}: {ex.Message}");
+                }
+                _playerRegistry?.EquipmentSlotUpdateQueue.Enqueue(source);
             }
 
             if (outcome.Committed)

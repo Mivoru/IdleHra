@@ -3,9 +3,11 @@
 // EquipmentSlotEngine refuses a piece whose region the player has not opened
 // (RegionUnlockGate.CanWearRegionTier, CommandResultCode.RegionLocked). The
 // picker and the set planner offered Wear on such a piece anyway, and the
-// press did nothing visible. Worse, "Move here" is two commands: the take-off
+// press did nothing visible. Worse, "Move here" was two commands: the take-off
 // from the other person succeeded and the equip was then refused, so a piece
-// ended up in the bag and someone was left undressed.
+// ended up in the bag and someone was left undressed. Move here is one
+// server transaction now (EquipmentSlotEngine takeFromWearer), so a refusal
+// changes nothing; this check is what explains the refusal before the press.
 //
 // This is a display check only; the server still decides. Both of its inputs
 // are the server's: HighestUnlockedRegion comes off the StateUpdate, and the

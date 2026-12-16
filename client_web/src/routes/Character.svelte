@@ -511,19 +511,23 @@
 
   /**
    * Takes a piece off the character who wears it and puts it on this one.
-   * Two commands, spaced past ValidateCommand's 100 ms rule: the server will
-   * not let one item be worn twice, so it must come off first.
+   *
+   * Modul: ONE COMMAND, ONE SERVER TRANSACTION (2026-12-16). This used to
+   * send UnequipItem to the wearer, then EquipItem 400 ms later; when the
+   * equip was refused (region lock, attribute minimum, Vault lock) or lost,
+   * the wearer had already been undressed and the piece sat in the bag.
+   * EquipItem with IsBuy = 1 now means "take it from whoever wears it": the
+   * server clears the wearer's slot inside the equip's own transaction, after
+   * every gate has passed, so a refusal changes nothing. The region / attribute
+   * checks that disable the button stay - they explain the refusal before the
+   * tap - but they are no longer what keeps the wearer dressed.
    */
   function moveHere(item: InventoryEquipment) {
     if (!selected) return;
     const owner = people.find((c) => c.slot - 1 === item.EquippedByCharacterSlot);
     if (!owner) return;
-    const target = selected.id;
-    connection.send({ Command: CommandType.UnequipItem, TargetId: item.EquippedInSlotIndex, TargetGuid: owner.id });
-    setTimeout(() => {
-      connection.send({ Command: CommandType.EquipItem, TargetId: item.Id, TargetGuid: target });
-      play('itemEquipped');
-    }, 400);
+    connection.send({ Command: CommandType.EquipItem, TargetId: item.Id, TargetGuid: selected.id, IsBuy: 1 });
+    play('itemEquipped');
     pickerSlot = -1;
   }
 

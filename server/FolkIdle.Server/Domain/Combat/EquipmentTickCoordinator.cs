@@ -30,11 +30,15 @@ namespace FolkIdle.Server.Domain.Combat
             // client that predates the roster sends - resolves to the
             // main character, so old behaviour is preserved exactly.
             System.Guid equipCharacterId = cmd.TargetGuid;
+            // Modul: IsBuy on EquipItem = "Move here": take the piece from the
+            // character wearing it in the same transaction (2026-12-16, see
+            // EquipmentSlotEngine.EquipItemAsync). An old client never sets it.
+            bool takeFromWearer = cmd.IsBuy != 0;
             if (equipItemId > 0 && ctx.EquipmentSlotEngine != null)
             {
                 var equipmentSlotEngine = ctx.EquipmentSlotEngine;
                 ctx.SafeDispatch("Equipment.Equip", equipPlayerId, async () => {
-                    await equipmentSlotEngine.EquipItemAsync(equipPlayerId, equipItemId, equipCharacterId);
+                    await equipmentSlotEngine.EquipItemAsync(equipPlayerId, equipItemId, equipCharacterId, takeFromWearer);
                 });
             }
         }
