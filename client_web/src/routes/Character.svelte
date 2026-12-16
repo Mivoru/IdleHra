@@ -79,6 +79,8 @@
   import { onMount } from 'svelte';
   import { play } from '../lib/ui/audio';
   import QueryError from '../lib/ui/QueryError.svelte';
+  import SetPlanner from '../lib/ui/SetPlanner.svelte';
+  import { regionLockReason } from '../lib/ui/regionLock';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
   // Recipes carry no id of their own on the wire - the crafting activity id is
@@ -136,6 +138,26 @@
       minimum: requirement.minimum,
       met: attributeValue(attribute.key) >= requirement.minimum,
     };
+  }
+
+  // The region gate (regionLock.ts): the server's HighestUnlockedRegion
+  // against the piece's own RegionTier. Null when the piece may be worn.
+  const unlockedRegion = $derived(Number($playerState?.HighestUnlockedRegion) || 1);
+  function regionLock(baseItemId: string): string | null {
+    const definition = registry?.itemsByBaseId.get(baseItemId);
+    return definition ? regionLockReason(Number(definition.RegionTier ?? 0), unlockedRegion) : null;
+  }
+
+  // Modul: WHAT STOPS "MOVE HERE" (2026-12-16). Move here takes the piece off
+  // its wearer first and only then asks the server to put it on this person.
+  // When the server is bound to refuse that second command, the first one
+  // still lands: the other person is undressed and the piece goes to the bag.
+  // So a refusal this screen can see coming disables the button instead.
+  function moveBlock(item: InventoryEquipment): string | null {
+    const locked = regionLock(item.BaseItemId);
+    if (locked) return locked;
+    const req = requirementFor(item.BaseItemId);
+    return req && !req.met ? `needs ${req.minimum} ${req.label}` : null;
   }
 
   const visual = $derived($visualState);
@@ -569,6 +591,9 @@
                         {#if vaultLocked(candidate)}
                           <span class="req unmet" data-testid="vault-locked">Vault lock: reach region {candidate.VaultLockRegion} this life</span>
                         {/if}
+                        {#if regionLock(candidate.BaseItemId)}
+                          <span class="req unmet" data-testid="region-locked">{regionLock(candidate.BaseItemId)}</span>
+                        {/if}
                         <!-- Task 138 (audit C-3): what wearing it changes, the
                              loot row's own measure - base ATK/DEF by quality and
                              the rarity step - and its first affixes, so two
@@ -584,7 +609,7 @@
                         class="tiny-btn"
                         data-guide={candidateIndex === 0 ? 'wear-first' : undefined}
                         data-piece-id={candidate.Id}
-                        disabled={vaultLocked(candidate)}
+                        disabled={vaultLocked(candidate) || regionLock(candidate.BaseItemId) !== null}
                         onclick={() => equipInstance(candidate.Id)}
                       >Wear</button>
                     </li>
@@ -602,14 +627,18 @@
                 <ul class="choices elsewhere" data-testid="equip-elsewhere">
                   {#each elsewhere as piece (piece.Id)}
                     {@const owner = people.find((c) => c.slot - 1 === piece.EquippedByCharacterSlot)}
+                    {@const blocked = moveBlock(piece)}
                     <li>
                       <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} qualityTier={piece.QualityTier} size="sm" />
                       <span class="cname">
                         <span style="color: {rarityColor(piece.QualityTier)}">{prettifyBaseId(piece.BaseItemId)}</span>
                         <span class="dim tiny">[{rarityName(piece.QualityTier)}]</span>
                         <span class="dim tiny">worn by {owner ? personName(owner.id, owner.raceId) : 'another character'}</span>
+                        {#if blocked}
+                          <span class="req unmet" data-testid="move-blocked">{blocked}</span>
+                        {/if}
                       </span>
-                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner} onclick={() => moveHere(piece)}>Move here</button>
+                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner || blocked !== null} onclick={() => moveHere(piece)}>Move here</button>
                     </li>
                   {/each}
                 </ul>
@@ -853,6 +882,32 @@
             </ul>
           {:else}
             <p class="dim tiny sets-none">No armour set yet - two pieces of one family start a set bonus.</p>
+          {/if}
+
+          <!-- Modul: the set planner (2026-12-16) - every set, piece by piece, for
+               this person, with Wear / Move here on what is already owned. It
+               reuses the same set catalogue query, the picker's attribute and
+               Vault checks, and the same equip commands, so it cannot disagree
+               with the picker above. -->
+          {#if selected}
+            {@const plannerFor = selected}
+            <SetPlanner
+              sources={setSources}
+              equipment={inventory.data?.Equipment ?? []}
+              characterSlot={plannerFor.slot - 1}
+              characterId={plannerFor.id}
+              ownerName={(slot) => {
+                const owner = people.find((c) => c.slot - 1 === slot);
+                return owner ? personName(owner.id, owner.raceId) : 'another character';
+              }}
+              pieceName={prettifyBaseId}
+              monsterName={(id) => monsterName(registry, id)}
+              {requirementFor}
+              {regionLock}
+              vaultLocked={(item) => vaultLocked(item as InventoryEquipment)}
+              onWear={equipInstance}
+              onMoveHere={(item) => moveHere(item as InventoryEquipment)}
+            />
           {/if}
 
           {#if $unopenedChests > 0}
