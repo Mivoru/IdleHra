@@ -134,33 +134,33 @@ namespace FolkIdle.Server.Engine
         public static readonly Milestone[] Milestones =
         {
             // MIGHT - the blow itself, and getting it through armour.
-            new(Might, 25,  "Heavy Hands",   MilestoneEffect.AttackPowerPct, 5f),
-            new(Might, 60,  "Sunder",        MilestoneEffect.ArmourPenetrationFlat, 40f),
-            new(Might, 120, "Executioner",   MilestoneEffect.AttackPowerPct, 8f),
-            new(Might, 200, "Titan's Grip",  MilestoneEffect.ArmourPenetrationFlat, 80f),
+            new(Might, 25,  "Strong Arm",   MilestoneEffect.AttackPowerPct, 5f),
+            new(Might, 60,  "Armour Biter",        MilestoneEffect.ArmourPenetrationFlat, 40f),
+            new(Might, 120, "Bogatyr's Arm",   MilestoneEffect.AttackPowerPct, 8f),
+            new(Might, 200, "Mailrender",  MilestoneEffect.ArmourPenetrationFlat, 80f),
             new(Might, 300, "Worldbreaker",  MilestoneEffect.AttackPowerPct, 12f),
 
             // FINESSE - landing it, and landing it well.
             new(Finesse, 25,  "Quick Step",        MilestoneEffect.AttackSpeedPct, 3f),
-            new(Finesse, 60,  "Keen Eye",          MilestoneEffect.AccuracyFlat, 25f),
+            new(Finesse, 60,  "True Aim",          MilestoneEffect.AccuracyFlat, 25f),
             new(Finesse, 120, "Deadly Precision",  MilestoneEffect.CritDamagePct, 15f),
-            new(Finesse, 200, "Flurry",            MilestoneEffect.AttackSpeedPct, 4f),
+            new(Finesse, 200, "Swift Hands",            MilestoneEffect.AttackSpeedPct, 4f),
             new(Finesse, 300, "Perfect Form",      MilestoneEffect.CritDamagePct, 25f),
 
             // VIGOUR - the bar, and what gets through to it.
             new(Vigour, 25,  "Hardy",        MilestoneEffect.MaxHpPct, 5f),
             new(Vigour, 60,  "Thick Skin",   MilestoneEffect.ArmourPct, 10f),
             new(Vigour, 120, "Second Wind",  MilestoneEffect.RegenPerSecond, 2f),
-            new(Vigour, 200, "Ironhide",     MilestoneEffect.MaxHpPct, 8f),
+            new(Vigour, 200, "Oak Heart",     MilestoneEffect.MaxHpPct, 8f),
             new(Vigour, 300, "Unbreakable",  MilestoneEffect.CritMitigationPct, 25f),
 
             // FORTUNE - the only track that reaches outside a fight, which is
             // what stops it being the dump stat it has always been.
-            new(Fortune, 25,  "Scavenger",         MilestoneEffect.LootLuckPct, 8f),
-            new(Fortune, 60,  "Prospector",        MilestoneEffect.GatheringYieldPct, 5f),
+            new(Fortune, 25,  "Lucky Find",         MilestoneEffect.LootLuckPct, 8f),
+            new(Fortune, 60,  "Bountiful Hands",        MilestoneEffect.GatheringYieldPct, 5f),
             new(Fortune, 120, "Lucky Strike",      MilestoneEffect.CritChancePct, 2f),
-            new(Fortune, 200, "Golden Touch",      MilestoneEffect.GoldPct, 8f),
-            new(Fortune, 300, "Fortune's Favour",  MilestoneEffect.ForgeSuccessPct, 8f),  // 8% off fusion fees
+            new(Fortune, 200, "Gilded Purse",      MilestoneEffect.GoldPct, 8f),
+            new(Fortune, 300, "Smith's Favour",  MilestoneEffect.ForgeSuccessPct, 8f),  // 8% off fusion fees
         };
 
         /// <summary>How many rungs of an attribute's track a value has reached.</summary>

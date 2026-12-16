@@ -133,6 +133,16 @@ namespace FolkIdle.Server.Domain.Combat
             }
         }
 
+        // Test-only (F1): which connection owns the live payload, and its
+        // epoch - (-1, -1) when the player has none.
+        internal (long OwnerSessionId, long Epoch) GetActivePlayerOwnerAndEpoch(long playerId)
+        {
+            lock (_activePlayers)
+            {
+                return _activePlayers.TryGetValue(playerId, out var payload) ? (payload.OwnerSessionId, payload.LogicEpochCounter) : (-1L, -1L);
+            }
+        }
+
         internal bool IsActivePlayerPresent(long playerId)
         {
             lock (_activePlayers)

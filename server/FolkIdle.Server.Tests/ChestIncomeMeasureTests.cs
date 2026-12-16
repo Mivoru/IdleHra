@@ -28,8 +28,9 @@ namespace FolkIdle.Server.Tests
             await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
             {
                 db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
-                // 100.8B earned in a week = 10M a minute, far above every region floor.
-                db.GoldIncomeDaily.Add(new GoldIncomeDaily { PlayerId = playerId, Day = today, Source = (short)GoldIncomeSource.CombatAway, Amount = 100_800_000_000L });
+                // 108B over the window at noon (7 days + 12 h = 10,800 minutes)
+                // = 10M a minute, far above every region floor.
+                db.GoldIncomeDaily.Add(new GoldIncomeDaily { PlayerId = playerId, Day = today, Source = (short)GoldIncomeSource.CombatAway, Amount = 108_000_000_000L });
                 // Rewards and trades: none of these may move the measure.
                 foreach (var source in new[] { GoldIncomeSource.Mail, GoldIncomeSource.Market, GoldIncomeSource.Dungeon, GoldIncomeSource.LootChest, GoldIncomeSource.GuildPayout, GoldIncomeSource.Delve })
                 {

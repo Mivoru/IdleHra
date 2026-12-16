@@ -384,6 +384,23 @@ namespace FolkIdle.Server.Network
                     return;
                 }
 
+                // Variant A set panel: two loose region 1 linen pieces, created
+                // only when none is held (DevFixtureSeeder.EnsurePartialSetPiecesAsync).
+                if (requestPath == "/api/v1/dev/sets/partial" && context.Request.HttpMethod == "POST")
+                {
+                    using var scope = _serviceProvider.CreateScope();
+                    var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                    long[] ids = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+                    context.Response.StatusCode = 200;
+                    context.Response.ContentType = "application/json";
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new
+                    {
+                        BaseItemIds = DevFixtureSeeder.DevPartialSetBaseIds,
+                        Ids = ids,
+                    });
+                    return;
+                }
+
                 // A title for the caller, through the real idempotent grant, so
                 // the title picker and the profile can be exercised without a
                 // player first clearing floor 10 by luck.

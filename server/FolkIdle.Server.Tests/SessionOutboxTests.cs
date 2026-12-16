@@ -184,15 +184,27 @@ namespace FolkIdle.Server.Tests
             NetworkBroadcastSystem.EnqueueEventTo(new ConcurrentDictionary<long, WebSocketSession>(), 99, ref warm);
             _ = PacketJsonCodec.SerializeToUtf8(ref warm);
 
-            var dropA = new ResponseLootDropPacket { PlayerId = 1 };
-            var dropB = new ResponseLootDropPacket { PlayerId = 2 };
-
+            // Modul: BLOCKED IS "NEVER RETURNS", NOT "SLOWER THAN 5 MS" (2026-12-11).
+            // A's gate stays shut until the end of this test, so a dispatch that
+            // waited on A's writer would not come back at all. The old bound was
+            // a 5 ms stopwatch, and it failed once in a full suite run ("dispatch
+            // took 33,05 ms", four seconds after the suite started, while the
+            // other test classes were starting in parallel) and passed ten of
+            // ten runs on its own. A 2 s bound still fails a dispatch that
+            // blocks, and no longer fails on a busy machine.
             var clock = Stopwatch.StartNew();
-            Assert.True(NetworkBroadcastSystem.EnqueueEventTo(clients, 1, ref dropA));
-            Assert.True(NetworkBroadcastSystem.EnqueueEventTo(clients, 2, ref dropB));
+            var dispatch = Task.Run(() =>
+            {
+                var dropA = new ResponseLootDropPacket { PlayerId = 1 };
+                var dropB = new ResponseLootDropPacket { PlayerId = 2 };
+                return NetworkBroadcastSystem.EnqueueEventTo(clients, 1, ref dropA)
+                    && NetworkBroadcastSystem.EnqueueEventTo(clients, 2, ref dropB);
+            });
+            var first = await Task.WhenAny(dispatch, Task.Delay(TimeSpan.FromSeconds(2)));
             clock.Stop();
 
-            Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(5), $"dispatch took {clock.Elapsed.TotalMilliseconds:F2} ms");
+            Assert.True(first == dispatch, $"dispatch was still waiting after {clock.Elapsed.TotalMilliseconds:F0} ms: it waited on the stalled session");
+            Assert.True(await dispatch);
 
             // B's event arrives while A is still stuck.
             await healthy.WaitForFramesAsync(1);

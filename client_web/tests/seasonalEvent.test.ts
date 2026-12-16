@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EVENT_THEME_STORAGE_KEY } from '../src/lib/ui/eventTheme';
-import { chancePct, eventThemeKey, EVENT_KEYS } from '../src/lib/net/seasonalEvent';
+import { chancePct, eventThemeKey, EVENT_KEYS, seasonalEventIsStale, type SeasonalEvent } from '../src/lib/net/seasonalEvent';
 
 // The seasonal event's theme is read in two places that cannot share an
 // import: eventTheme.ts (the bundle) writes the key, boot.js (a classic script
@@ -58,5 +58,32 @@ describe('dev theme override', () => {
     expect(boot).toContain(`localStorage.getItem('${DEV_THEME_OVERRIDE_KEY}')`);
     const known = new Set([...Object.values(EVENT_KEYS), 'off']);
     for (const value of DEV_THEME_VALUES) expect(known.has(value), value).toBe(true);
+  });
+});
+
+// The header chip shows only the event the wire says is live, and the query
+// key is one key for every event. On 2026-12-10 Yule went live, the dev
+// fixture was switched to Samhain mid-session, the cache kept Yule and the
+// chip vanished until a reload. EventChip refetches when this says so.
+describe('a cached event that is not the live one', () => {
+  const cached = (id: number) => ({ Id: id }) as SeasonalEvent;
+
+  it('is stale when the live event changed under it', () => {
+    expect(seasonalEventIsStale(1, cached(2))).toBe(true);
+    expect(seasonalEventIsStale(2, cached(1))).toBe(true);
+  });
+
+  it('is stale when the cache answered "no event" before one began', () => {
+    expect(seasonalEventIsStale(2, null)).toBe(true);
+  });
+
+  it('is fresh when it matches, and nothing cached yet is not stale', () => {
+    expect(seasonalEventIsStale(2, cached(2))).toBe(false);
+    expect(seasonalEventIsStale(2, undefined)).toBe(false);
+  });
+
+  it('asks for nothing while no event is live', () => {
+    expect(seasonalEventIsStale(0, cached(2))).toBe(false);
+    expect(seasonalEventIsStale(0, null)).toBe(false);
   });
 });

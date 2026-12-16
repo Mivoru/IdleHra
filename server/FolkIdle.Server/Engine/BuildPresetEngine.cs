@@ -81,6 +81,44 @@ namespace FolkIdle.Server.Engine
         }
     }
 
+    /// <summary>
+    /// A suggested attribute split (masterplan P1-2): shares of the placed
+    /// points, in percent, Might / Finesse / Vigour / Fortune.
+    /// </summary>
+    /// <remarks>
+    /// Modul: A TEMPLATE IS A SPLIT THE PLAYER COULD ALREADY SET (owner's
+    /// condition, 2026-12-10). It fills an EMPTY saved build and applies
+    /// nothing by itself; applying the build then goes through the ordinary
+    /// RespecAttributes and spend commands, so every rule and cost of the
+    /// respec applies unchanged. No balance change: these are numbers a player
+    /// can type by hand.
+    ///
+    /// Every template is a MEASURED row, not a guess: BuildDiversityHarnessTests
+    /// (FOLKIDLE_BUILD_HARNESS=1), required gear, no tree, food, 2-3 seeds.
+    /// - Farm 70/30/0/0: the most XP an hour on a regular in regions 3 and 5,
+    ///   within 7% of All Might in region 1.
+    /// - Wall, regions 2-3, 40/30/30/0: no deaths at the first-clear wall in
+    ///   region 2 (51.5 kills/h) and region 3 (26.0; every offence split
+    ///   died there).
+    /// - Wall, regions 4-5, 40/0/60/0: the only split with no deaths at the
+    ///   region 4 and 5 walls (4.0 kills/h each; 40/30/30 died half the time
+    ///   in region 4).
+    /// Dungeon and Gatherer were proposed too and are NOT here: neither is
+    /// measured (the harness does not fight the dungeon, and the gathering
+    /// aptitudes are outside it). Add one only with its harness row.
+    /// </remarks>
+    public sealed record BuildTemplate(string Key, string Name, string Why, int MightPct, int FinessePct, int VigourPct, int FortunePct, int FromRegion, int ToRegion);
+
+    public static class BuildTemplates
+    {
+        public static readonly BuildTemplate[] All =
+        {
+            new("farm", "Farm", "Most XP an hour on a fight you already survive.", 70, 30, 0, 0, 1, 5),
+            new("wall", "Wall", "A region 2-3 boss's first clear: enough Vigour to live through it.", 40, 30, 30, 0, 2, 3),
+            new("deep-wall", "Deep wall", "A region 4-5 boss's first clear: Vigour first, or it kills you.", 40, 0, 60, 0, 4, 5),
+        };
+    }
+
     public sealed class BuildPresetView
     {
         public int Slot { get; set; }

@@ -9,6 +9,7 @@
 // Testing the wiring is not the same as testing the rule, and only one of the
 // two is worth a test here.
 import type { StateUpdate } from '../net/protocol.generated';
+import { xpToNextLevel } from '../ui/levelCurve';
 
 // Modul: these numbers are IDENTITY, not order. The order is the order of
 // STEPS below, and it changed on 2026-09-02 without these moving: a step's
@@ -65,20 +66,43 @@ export type TutorialStepValue = (typeof TutorialStep)[keyof typeof TutorialStep]
  * steps are GUIDED (guided.ts): the screen dims and only the one control the
  * step needs can be pressed.
  */
+/**
+ * Modul: LEVEL 2 ENDS THE TUTORIAL, and it has to say so (2026-12-11).
+ *
+ * The steps are a pure function of the snapshot, with no latch, so a step
+ * whose fact later stopped being true came BACK. The larder is the one that
+ * does: forty starter fish last about six Field Mice, which is about level 2,
+ * and the starter order then sends the character fishing with an empty
+ * larder. Measured on a fresh guest against RC12: level 2 at 194.5 s, the
+ * cue gone, and at 212.6 s the guided overlay was back over the whole screen
+ * - "Load your fish into the larder", nothing pressable but "Go to Auto-Eat"
+ * and Skip - for every new player who had not skipped the tutorial, and for
+ * every later empty larder after that. A fence that returns is exactly the
+ * "locks a player out of their own village" the guided minute promised not
+ * to be (guided.ts).
+ *
+ * Level 2 is the last step's own fact, so a player who has reached it has
+ * done the tutorial; the two earlier steps count as done from then on,
+ * whatever the larder or the weapon slot holds later.
+ */
+const pastTheTutorial = (s: StateUpdate) => s.CurrentLevel >= 2;
+
 const STEPS = [
   {
     step: TutorialStep.StockTheLarder,
     done: (s: StateUpdate) =>
-      Number(s.Food1_Count) + Number(s.Food2_Count) + Number(s.Food3_Count) > 0,
+      pastTheTutorial(s) || Number(s.Food1_Count) + Number(s.Food2_Count) + Number(s.Food3_Count) > 0,
     screen: 'larder' as const,
     title: 'Fill the larder',
+    // P0-3: a new account's fish start IN the larder, so whoever sees this
+    // has eaten them (or is an account from before). Not "in the chest".
     body:
-      'Your first fish are in the chest. Load them into Auto-Eat - it heals you mid-fight, ' +
-      'and without food the very first monster will kill you. When they run out, fish for more.',
+      'Your larder is empty. Load fish into Auto-Eat - it heals you mid-fight, and without food ' +
+      'the first monsters will kill you. No fish left? Go fishing, then load the catch.',
   },
   {
     step: TutorialStep.EquipADrop,
-    done: (s: StateUpdate) => Number(s.EquippedWeaponId) > 0,
+    done: (s: StateUpdate) => pastTheTutorial(s) || Number(s.EquippedWeaponId) > 0,
     screen: 'character' as const,
     title: 'Wear your weapon',
     body:
@@ -88,7 +112,7 @@ const STEPS = [
   {
     step: TutorialStep.WinAFight,
     /** Level 2 is the first thing that cannot happen without a kill. */
-    done: (s: StateUpdate) => s.CurrentLevel >= 2,
+    done: pastTheTutorial,
     screen: 'combat' as const,
     title: 'Pick a fight',
     body:
@@ -96,6 +120,43 @@ const STEPS = [
       'own, even after you close the page.',
   },
 ] as const;
+
+/**
+ * The fight step's copy once the fight is under way.
+ *
+ * Modul: "PICK A FIGHT" STAYED UP FOR THREE MINUTES AFTER THE PLAYER DID.
+ * The step completes at level 2 - the first thing that cannot happen without
+ * a kill - and a new account needs about six kills to get there. Measured on
+ * a fresh guest (record:motion, 2026-12-11): Fight pressed at 25 s, level 2 at
+ * 192 s. For those three minutes the cue kept telling the player to do the
+ * thing they had already done. The rule stays (sprint 1, section 12.6,
+ * option b); only the words change, once the first kill has paid XP. CurrentXp
+ * is the XP WITHIN the level, so at level 1 it is exactly what the kills so
+ * far have earned.
+ */
+function fightUnderWay(snapshot: StateUpdate): { title: string; body: string } | null {
+  const xp = Number(snapshot.CurrentXp);
+  if (snapshot.CurrentLevel >= 2) return null;
+  if (!(xp > 0)) {
+    // P0-3: a new account's founder is fighting from the first second, so
+    // "press Fight" would ask for something already happening.
+    const activity = Number(snapshot.ActiveActivityId);
+    if (!(activity >= 1 && activity <= 999)) return null;
+    return {
+      title: 'Win your first fight',
+      body:
+        'Your founder is already fighting. Watch the first kill, or come back later - ' +
+        'the fight goes on without you. Level 2 finishes this step.',
+    };
+  }
+  const need = xpToNextLevel(1);
+  return {
+    title: 'Keep fighting',
+    body:
+      `Your first kill is in. ${Math.min(xp, need)} of ${need} XP to level 2, which finishes this step. ` +
+      'Your character keeps fighting on its own, even after you close the page.',
+  };
+}
 
 export type TutorialPrompt = {
   step: TutorialStepValue;
@@ -125,15 +186,20 @@ export type TutorialPrompt = {
 export function nextTutorialStep(snapshot: StateUpdate | null): TutorialPrompt | null {
   if (!snapshot) return null;
 
-  for (let i = 0; i < STEPS.length; i++) {
-    if (!STEPS[i].done(snapshot)) {
+  // Modul: A LARDER THAT IS ALREADY FULL IS NOT A STEP (P0-3). A new account
+  // starts with its fish loaded, so counting the larder step would open the
+  // tutorial on "Step 2 / 3". It is counted only while it is outstanding.
+  const steps = STEPS.filter((s) => s.step !== TutorialStep.StockTheLarder || !s.done(snapshot));
+  for (let i = 0; i < steps.length; i++) {
+    if (!steps[i].done(snapshot)) {
+      const copy = steps[i].step === TutorialStep.WinAFight ? fightUnderWay(snapshot) : null;
       return {
-        step: STEPS[i].step,
+        step: steps[i].step,
         index: i + 1,
-        total: STEPS.length,
-        screen: STEPS[i].screen,
-        title: STEPS[i].title,
-        body: STEPS[i].body,
+        total: steps.length,
+        screen: steps[i].screen,
+        title: copy?.title ?? steps[i].title,
+        body: copy?.body ?? steps[i].body,
       };
     }
   }

@@ -129,6 +129,22 @@ export async function openEventGift(): Promise<EventGiftOpened> {
 
 export const seasonalEventKeys = { all: ['seasonalEvent'] as const };
 
+/**
+ * True when the cached answer is not the event the wire says is live, so the
+ * cache must be asked again. `undefined` (nothing cached yet) is not stale -
+ * the first fetch is on its way. A cached `null` while an event is live is
+ * stale: it was the answer from before the event began.
+ *
+ * Modul: ONE QUERY KEY FOR EVERY EVENT (2026-12-10). The key does not carry
+ * the event id, so a session that sees the live event change keeps the old
+ * answer until something refetches. Found when Yule went live and
+ * exercise.mjs switched the dev fixture to Samhain: the header chip hid
+ * itself (it shows only a matching event) and the run crashed there.
+ */
+export function seasonalEventIsStale(liveEventId: number, cached: SeasonalEvent | null | undefined): boolean {
+  return liveEventId > 0 && cached !== undefined && (cached?.Id ?? 0) !== liveEventId;
+}
+
 export async function fetchSeasonalEvent(): Promise<SeasonalEvent | null> {
   const answer = await authedGet<{ Event: SeasonalEvent | null }>('/api/v1/event');
   return answer.Event;

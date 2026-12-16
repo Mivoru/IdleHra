@@ -550,6 +550,7 @@ namespace FolkIdle.Server.Engine
             var existing = await db.PlayerRecords.AsNoTracking().FirstOrDefaultAsync(p => p.DeviceId == deviceId);
             if (existing != null)
             {
+                await TestIdentities.MarkIfListedAsync(db, existing.Id, existing.Email, deviceId);
                 return (existing.Id, existing.PlayerGuid);
             }
 
@@ -583,7 +584,9 @@ namespace FolkIdle.Server.Engine
                         PlayerGuid = characterId,
                         DeviceId = deviceId,
                         LastLogoutTimestamp = 0L,
-                        PremiumDiamonds = 0
+                        PremiumDiamonds = 0,
+                        // P0-4: only the server's own allowlist decides this.
+                        IsTest = TestIdentities.Matches(null, deviceId)
                     };
                     db.PlayerRecords.Add(player);
                     await db.SaveChangesAsync();
@@ -620,7 +623,11 @@ namespace FolkIdle.Server.Engine
 
                     await db.SaveChangesAsync();
                     await StarterEquipmentGrant.EquipOnAsync(db, characterId, starterTools);
-                    await StarterEquipmentGrant.SeedStarterFoodAsync(db, player.Id);
+                    await StarterEquipmentGrant.GiveStarterOrdersAsync(db, characterId);
+                    // P0-3: the fish in the larder and the founder in the fight.
+                    var founder = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                        ?? await db.CharacterRecords.FirstAsync(c => c.Id == characterId);
+                    StarterEquipmentGrant.StartInTheFight(player, founder);
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 
@@ -766,6 +773,7 @@ namespace FolkIdle.Server.Engine
                 return (false, 0L, Guid.Empty);
             }
 
+            await TestIdentities.MarkIfListedAsync(db, existing.Id, existing.Email, deviceId);
             return (true, existing.Id, existing.PlayerGuid);
         }
 
@@ -847,7 +855,13 @@ namespace FolkIdle.Server.Engine
                         Username = trimmedUsername,
                         PasswordHash = passwordHash,
                         LastLogoutTimestamp = 0L,
-                        PremiumDiamonds = 0
+                        PremiumDiamonds = 0,
+                        // P0-4: only the server's own allowlist decides this,
+                        // and on the email route only the ADDRESS counts. The
+                        // device id here is the client's choice of what to
+                        // bind, so honouring it would let anyone register
+                        // with the smoke guest's id and hide from the boards.
+                        IsTest = TestIdentities.Matches(normalizedEmail, null)
                     };
                     db.PlayerRecords.Add(player);
                     await db.SaveChangesAsync();
@@ -869,7 +883,11 @@ namespace FolkIdle.Server.Engine
 
                     await db.SaveChangesAsync();
                     await StarterEquipmentGrant.EquipOnAsync(db, characterId, starterTools);
-                    await StarterEquipmentGrant.SeedStarterFoodAsync(db, player.Id);
+                    await StarterEquipmentGrant.GiveStarterOrdersAsync(db, characterId);
+                    // P0-3: the fish in the larder and the founder in the fight.
+                    var founder = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                        ?? await db.CharacterRecords.FirstAsync(c => c.Id == characterId);
+                    StarterEquipmentGrant.StartInTheFight(player, founder);
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 
@@ -945,10 +963,13 @@ namespace FolkIdle.Server.Engine
                 }
             }
 
+            // The address only - the device id is the client's to choose (see
+            // RegisterWithEmailAsync).
+            await TestIdentities.MarkIfListedAsync(db, player.Id, player.Email, null);
             return (EmailLoginOutcome.Success, player.Id, player.PlayerGuid);
         }
 
-        private static string NormalizeEmail(string? email)
+        internal static string NormalizeEmail(string? email)
         {
             return (email ?? string.Empty).Trim().ToLowerInvariant();
         }
@@ -958,7 +979,7 @@ namespace FolkIdle.Server.Engine
         // shape-checking to reject obvious garbage before it reaches the
         // database: exactly one '@', not at either end, at least one '.'
         // somewhere after it.
-        private static bool IsValidEmailFormat(string normalizedEmail)
+        internal static bool IsValidEmailFormat(string normalizedEmail)
         {
             if (string.IsNullOrEmpty(normalizedEmail) || normalizedEmail.Length > 254)
             {

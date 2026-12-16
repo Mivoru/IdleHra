@@ -211,6 +211,7 @@ Base value and growth per item tier, in tenths of a percent as stored.
 | Rare Nisse | MonsterRare | +16% Gold |
 | Rare Ogham Monolith | MonsterRare | +16% Armour |
 | Golden Aurochs | Chronicle | +12% Gold |
+| Snow Owl | Chronicle | +12% Xp |
 
 ## 6. Potions
 

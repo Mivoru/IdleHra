@@ -172,6 +172,24 @@ namespace FolkIdle.Server.Domain.Combat
         private DateTime _lockstepLastDay;
         private readonly System.Collections.Concurrent.ConcurrentQueue<TickStatePayload> _readyLogins = new();
 
+        // Modul: F1 (owner, 2026-12-15). ONE LOGIN LOAD AT A TIME PER PLAYER.
+        // Two simultaneous logins each read the player's row at the same
+        // LogicEpochCounter; the first to write (the offline catch-up flush,
+        // or its logout) moved the database past the other's copy, which was
+        // then refused as a split brain - and the refusal closed the live
+        // login. They also collided on PK_DailyQuestRecords. A login now loads
+        // only after the previous login's load, and its catch-up write, have
+        // finished, so it reads what that one wrote. Held for one load only;
+        // nothing it waits on waits for the tick. One small semaphore per
+        // player id that has logged in since the process started.
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<long, SemaphoreSlim> _loginLoadGates = new();
+
+        // Test seam (InternalsVisibleTo): runs inside a login's load, after the
+        // row is read and before anything is written, with (playerId,
+        // sessionId). The F1 tests hold a login here, or throw from here as
+        // the database would.
+        internal Func<long, long, Task>? AfterLoginLoadForTests;
+
         private EngineMetricsPayload _metrics;
         public ref EngineMetricsPayload GetMetrics() => ref _metrics;
 
@@ -488,6 +506,17 @@ namespace FolkIdle.Server.Domain.Combat
             _ = SafeDispatchAsyncCore(context, playerIdToDisconnectOnFailure, action, gating);
         }
 
+        // Modul: F1. The same, for work done for ONE connection (a login): a
+        // fault disconnects that connection if it is still live, and nobody
+        // if it has ended - never a newer connection of the same player.
+        private void SafeDispatchForSession(string context, long playerIdToDisconnectOnFailure, long ownerSessionId, Func<Task> action)
+        {
+            Interlocked.Increment(ref _inFlightDispatches);
+            bool gating = IsWorldGatingDispatch(context);
+            if (gating) Interlocked.Increment(ref _inFlightGatingDispatches);
+            _ = SafeDispatchAsyncCore(context, playerIdToDisconnectOnFailure, action, gating, ownerSessionId);
+        }
+
         // The dispatches that decide WHO and WHAT is in the world - a login, an
         // activity change, a consumable, a node migration. Lockstep waits for
         // these before every tick; the rest (village production writes, forge,
@@ -503,7 +532,7 @@ namespace FolkIdle.Server.Domain.Combat
         // (logins above all). Lockstep waits for it - see LockstepBeforeTick.
         private int _inFlightDispatches;
 
-        private async Task SafeDispatchAsyncCore(string context, long playerIdToDisconnectOnFailure, Func<Task> action, bool gating = false)
+        private async Task SafeDispatchAsyncCore(string context, long playerIdToDisconnectOnFailure, Func<Task> action, bool gating = false, long ownerSessionId = 0)
         {
             try
             {
@@ -529,10 +558,12 @@ namespace FolkIdle.Server.Domain.Combat
                     return;
                 }
 
-                Console.WriteLine($"SafeDispatchAsync[{context}] failed: {ex.Message}");
+                Console.WriteLine($"SafeDispatchAsync[{context}] failed: {ex.Message} | {ex.GetBaseException().Message}");
                 if (playerIdToDisconnectOnFailure != 0)
                 {
-                    _networkSystem.ForceDisconnect(playerIdToDisconnectOnFailure);
+                    // An exception here is the server's fault, not a verdict on the
+                    // player: a reconnect may cure it (DisconnectReasons).
+                    _networkSystem.ForceDisconnectRetryable(playerIdToDisconnectOnFailure, "dispatch " + context, ownerSessionId);
                 }
             }
             finally
@@ -1130,6 +1161,7 @@ namespace FolkIdle.Server.Domain.Combat
                 {
                     var cmd = cmdWrapper.Packet;
                     long routingPlayerId = cmdWrapper.PlayerId;
+                    long commandSessionId = cmdWrapper.SessionId;
 
                     // Modul: THESE THREE STAY INLINE AND RUN BEFORE THE GATE,
                     // deliberately not in the dispatch table. Node migration,
@@ -1189,7 +1221,7 @@ namespace FolkIdle.Server.Domain.Combat
                                         // in again and the session loads from the database.
                                         if (stateDump.Length != System.Runtime.CompilerServices.Unsafe.SizeOf<TickStatePayload>())
                                         {
-                                            _networkSystem.ForceDisconnect(pId);
+                                            _networkSystem.ForceDisconnectRetryable(pId, "migration dump of another build");
                                             return;
                                         }
                                         TickStatePayload payload;
@@ -1207,12 +1239,12 @@ namespace FolkIdle.Server.Domain.Combat
                                     }
                                     else
                                     {
-                                        _networkSystem.ForceDisconnect(pId);
+                                        _networkSystem.ForceDisconnectRetryable(pId, "migration dump missing");
                                     }
                                 }
                                 else
                                 {
-                                    _networkSystem.ForceDisconnect(pId);
+                                    _networkSystem.ForceDisconnectRetryable(pId, "migration without Redis");
                                 }
                             });
                         }
@@ -1319,7 +1351,22 @@ namespace FolkIdle.Server.Domain.Combat
                         // Funnel steps 11-12 (a day-1 / day-7 return) and the
                         // re-arm of the per-session guard. See FunnelRecorder.
                         FunnelRecorder.BeginSession(tId);
-                        SafeDispatchAsync("Login", tId, async () => {
+                        long loginSessionId = commandSessionId;
+                        SafeDispatchForSession("Login", tId, loginSessionId, async () => {
+                          var loadGate = _loginLoadGates.GetOrAdd(tId, _ => new SemaphoreSlim(1, 1));
+                          await loadGate.WaitAsync();
+                          try
+                          {
+                            // Modul: F1. A connection that ended while it
+                            // waited for the gate (a newer login took over,
+                            // the socket closed) loads nothing: the payload
+                            // would belong to nobody.
+                            if (loginSessionId != 0 && !_networkSystem.IsLiveSession(tId, loginSessionId))
+                            {
+                                Console.WriteLine($"[login] player {tId}: connection {loginSessionId} ended before its load; nothing loaded");
+                                return;
+                            }
+
                             // Modul: A LOGIN READS THE ROW ONLY AFTER THE LAST
                             // SESSION'S LOGOUT HAS WRITTEN IT (task 43). The
                             // logout flush is queued on CheckpointWriter now,
@@ -1332,13 +1379,17 @@ namespace FolkIdle.Server.Domain.Combat
                             // queued jobs, and only theirs.
                             await _checkpointManager.WaitForPendingFlushesAsync(tId);
                             var payload = await _checkpointManager.LoadPlayerState(tId);
+                            payload.OwnerSessionId = loginSessionId;
+                            if (AfterLoginLoadForTests != null) await AfterLoginLoadForTests(tId, loginSessionId);
 
                             long currentUnixTimestamp = GameClock.UtcNowOffset.ToUnixTimeSeconds();
-                            if (!ClientCommandValidator.ValidateLoginTime(ref payload, currentUnixTimestamp))
+                            // A stored logout in the server's future is a server clock
+                            // anomaly: clamped to now (no offline credit for it), logged,
+                            // and the login proceeds. See ReconcileLoginTime.
+                            long logoutSecondsAhead = ClientCommandValidator.ReconcileLoginTime(ref payload, currentUnixTimestamp);
+                            if (logoutSecondsAhead > 0)
                             {
-                                _playerRegistry.UnregisterPlayer(tId);
-                                _networkSystem.ForceDisconnect(routingPlayerId);
-                                return;
+                                Console.WriteLine($"[clock] player {tId}: stored logout time was {logoutSecondsAhead} s ahead of the server clock; clamped to now, no offline progress for that interval.");
                             }
 
                             await using (var offlineDb = await _contextFactory.CreateDbContextAsync())
@@ -1369,6 +1420,11 @@ namespace FolkIdle.Server.Domain.Combat
                             CosmeticGrantEngine.NoteLevel(payload.PlayerId, payload.CurrentLevel);
 
                             _readyLogins.Enqueue(payload);
+                          }
+                          finally
+                          {
+                            loadGate.Release();
+                          }
                         });
                         continue;
                     }
@@ -1719,6 +1775,15 @@ namespace FolkIdle.Server.Domain.Combat
                     // No client path ever sent it, so it was pure attack surface.
                     else if (cmd.Command == CommandType.Logout)
                     {
+                        // Modul: F1. A Logout names its connection. The payload
+                        // here belongs to another one (a newer login's), so
+                        // this Logout has nothing of its own to flush or remove.
+                        if (commandSessionId != 0 && currentPayload.OwnerSessionId != 0 && commandSessionId != currentPayload.OwnerSessionId)
+                        {
+                            Console.WriteLine($"[logout] player {routingPlayerId}: connection {commandSessionId} ended; the payload belongs to connection {currentPayload.OwnerSessionId} and stays");
+                            continue;
+                        }
+
                         // Modul: STAYS INLINE, deliberately not in the dispatch
                         // table. Server-internal session lifecycle: it is the
                         // flush-and-remove path CLAUDE.md records as broken by
@@ -1757,6 +1822,25 @@ namespace FolkIdle.Server.Domain.Combat
                 {
                     if (!_playerRegistry.IsPlayerOnline(readyState.PlayerId))
                     {
+                        continue;
+                    }
+
+                    // Modul: F1. A login whose connection ended while it
+                    // loaded is not adopted: the player-wide online flag above
+                    // was set by whichever login came last, and adopting this
+                    // payload put a superseded login's copy in the newer one's
+                    // place - the stale copy whose refused flush then closed
+                    // the newer connection. Its Logout was already consumed
+                    // with nothing to flush (the payload was not active yet),
+                    // so when no connection is left at all the player goes
+                    // offline here, where that Logout would have done it.
+                    if (readyState.OwnerSessionId != 0 && !_networkSystem.IsLiveSession(readyState.PlayerId, readyState.OwnerSessionId))
+                    {
+                        Console.WriteLine($"[login] player {readyState.PlayerId}: connection {readyState.OwnerSessionId} ended during its load; payload not adopted");
+                        if (_networkSystem.PeekSession(readyState.PlayerId) == null && !_activePlayers.ContainsKey(readyState.PlayerId))
+                        {
+                            _playerRegistry.UnregisterPlayer(readyState.PlayerId);
+                        }
                         continue;
                     }
                     readyState.IsSuspended = false;
@@ -1908,7 +1992,7 @@ namespace FolkIdle.Server.Domain.Combat
                             Console.WriteLine($"Tick processing failed for PlayerId {currentPayload.PlayerId}: {tickException.Message}");
                             currentPayload.IsSuspended = true;
                             currentPayload.IsDirty = true;
-                            _networkSystem.ForceDisconnect(currentPayload.PlayerId);
+                            _networkSystem.ForceDisconnectRetryable(currentPayload.PlayerId, "tick exception");
                         }
                     }
                 }

@@ -45,7 +45,8 @@ namespace FolkIdle.Server.Domain.Economy
             var rows = await db.PlayerRecords.AsNoTracking()
                 .Where(p => p.DelveWeekKey == week
                             && p.DelveDeepestThisWeek > 0
-                            && p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel)
+                            && p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel
+                            && !p.IsTest)
                 .OrderByDescending(p => p.DelveDeepestThisWeek)
                 .ThenBy(p => p.DelveDeepestThisWeekAtUtc)
                 .ThenBy(p => p.Id)

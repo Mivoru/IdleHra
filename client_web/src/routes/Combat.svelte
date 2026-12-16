@@ -22,7 +22,7 @@
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, type HuntingEstimate } from '../lib/net/rest';
-  import { bestPick, estimateLine, killTimeText, safety } from '../lib/ui/huntingEstimate';
+  import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -30,8 +30,10 @@
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { workersOf, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
-  import { fetchBreedingRoster } from '../lib/net/rest';
-  import { locationBackground } from '../lib/ui/sprites';
+  import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
+  import { wallTemplateFor } from '../lib/ui/buildTemplates';
+  import { locationBackground, raceIcon } from '../lib/ui/sprites';
+  import { beatFor, createBeatGate, unplayedLine, type HeroMotion } from '../lib/ui/heroScene';
   import { onMount } from 'svelte';
   import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
   import {
@@ -110,39 +112,51 @@
   // The mask says which bosses are already down; every fifth monster of a
   // region is its boss, which is content canon rather than an inference from
   // this screen.
-  // Modul: A HIT HAS TO LAND SOMEWHERE.
+  // Modul: A HIT HAS TO LAND SOMEWHERE - AND THE HERO DELIVERS IT.
   //
-  // The bar simply got shorter, which is information without impact - the
-  // difference between a progress meter and a fight. The portrait now flinches
-  // when the monster loses health.
+  // The bar simply got shorter, which is information without impact. The
+  // monster flinches when a blow lands and, since the hero scene
+  // (COMBAT_HERO_SCENE_PROPOSAL_2026_12.md), the hero beside it lunges,
+  // flinches or guards. Both read the COMBAT EVENT FEED, keyed on the
+  // server's sequence number (heroScene.ts). The monster's flinch used to
+  // read a drop in the snapshot's health; that inference is deleted rather
+  // than kept as a fallback, because two readings of one fight disagree.
   //
-  // Driven off the SERVER's HP field, not the interpolated one: the smoothed
-  // value changes every animation frame, so keying on it would restart the
-  // flash sixty times a second. This codebase has already paid for an effect
-  // keyed to a per-frame signal - it starved the main thread.
+  // Never keyed on a per-frame value: the interpolated health changes every
+  // animation frame, and an effect keyed on such a signal has starved this
+  // codebase's main thread before. At most one motion per portrait per 140 ms
+  // (createBeatGate): ten blows a second must not strobe.
   //
-  // Rate-limited to one flash per 140ms. At ten ticks a second an unthrottled
-  // class toggle is a strobe, and a strobing screen is a health problem rather
-  // than a flourish.
+  // Only slot 1 fights on the live tick, so only its feed exists; another
+  // slot's portrait stands still, as its health bar does.
   let struck = $state(false);
-  let lastServerMonsterHp = 0;
-  let lastFlashAtMs = 0;
+  let heroMotion = $state<HeroMotion>(null);
+  let heroBeat = $state(0);
+  let lastPlayedId = 0;
+  const beatGate = createBeatGate();
 
   $effect(() => {
-    const hp = bars.monsterHp;
-    const previous = lastServerMonsterHp;
-    lastServerMonsterHp = hp;
+    const line = unplayedLine($combatLog, lastPlayedId);
+    if (!line) return;
+    lastPlayedId = line.id;
+    if (chosenSlot !== 1) return;
 
-    if (previous <= 0 || hp >= previous) return;
-
-    const now = Date.now();
-    if (now - lastFlashAtMs < 140) return;
-    lastFlashAtMs = now;
-
-    struck = true;
+    const beat = beatGate.pass(beatFor(line.kind, line.flags), Date.now());
+    if (beat.hero) {
+      heroMotion = beat.hero;
+      heroBeat++;
+    }
+    if (beat.monster) struck = true;
+    if (!beat.monster) return;
     const handle = setTimeout(() => (struck = false), 120);
     return () => clearTimeout(handle);
   });
+
+  // The hero is the character chosen in "Who fights": its own race and sex
+  // (the roster carries IsFemale; the wire carries only the race).
+  const heroFemale = $derived((rosterNames.data ?? []).find((c) => c.CharacterId === chosen?.id)?.IsFemale ?? false);
+  const heroArt = $derived(chosen ? raceIcon(chosen.raceId, heroFemale) : null);
+  const heroName = $derived(chosen ? (nameById.get(chosen.id) ?? 'Your character') : 'Your character');
 
   // Modul: A MONSTER USED TO SIMPLY VANISH AND BE REPLACED.
   //
@@ -242,6 +256,16 @@
   let registry = $state<ContentRegistry | null>(null);
   let contentError = $state('');
   let selectedMonsterId = $state(0);
+  // P1-2: the advisor's template for a first-clear wall. Read only once a
+  // monster's detail is open (so declared after selectedMonsterId: the
+  // query's options run at once, and before it they threw a TDZ error); the templates are fixed server data.
+  const buildList = createQuery(() => ({
+    queryKey: ['build', 'presets', 'templates'],
+    queryFn: fetchBuildPresets,
+    staleTime: 10 * 60_000,
+    enabled: selectedMonsterId !== null && selectedMonsterId !== 0,
+  }));
+  const buildTemplates = $derived(buildList.data?.Templates ?? []);
   // Which region's rules are open (0 = none), and which bosses' Challenges +
   // Ascension line is unfolded. Screen state only: a fold is not a setting.
   let rulesOpen = $state(0);
@@ -716,6 +740,22 @@
                flashes. Outside the shake, so the mark stays where it hit. -->
           <HitSpark />
           <span class="floatwrap"><FloatingDamage /></span>
+          {#if heroArt}
+            <!-- The hero faces the monster from the left. data-motion and
+                 data-beat are the scene's STATE (exercise.mjs reads them):
+                 a blow from the feed changes them, not only a picture. -->
+            <span
+              class="hero-wrap"
+              data-testid="combat-hero"
+              data-race={chosen?.raceId ?? 0}
+              data-motion={heroMotion ?? 'idle'}
+              data-beat={heroBeat}
+            >
+              {#key heroBeat}
+                <img class="hero-art {heroMotion ?? ''}" src={heroArt} alt={heroName} decoding="async" />
+              {/key}
+            </span>
+          {/if}
         </div>
         <div class="scene-foot">
           <div class="hpblock grow">
@@ -789,7 +829,7 @@
       {#if larderEmpty}
         <div class="larder-warning" role="note">
           <p>Your larder is empty. Without food a fight is usually lost.</p>
-          <button onclick={() => requestScreen('larder')}>Stock the larder</button>
+          <button class="primary" data-testid="larder-warning-stock" onclick={() => requestScreen('larder')}>Stock the larder</button>
         </div>
       {/if}
       {#if registry}
@@ -878,7 +918,7 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
-                <li class:selected={open} class:best class:quiet-fight={bestMonster !== null && !best}>
+                <li class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
                        One flex-wrapped line left the verdict ("you would die")
                        as an orphaned last token, and Fight was styled like the
@@ -953,6 +993,16 @@
                           {firstClearAttackMultiplier(bossRegion)}x damage until it falls once,
                           then it drops to its normal stats for good. {describeBossGearRequirement(bossRegion)}
                         </p>
+                        {#if wallTemplateFor(bossRegion, buildTemplates)}
+                          {@const wall = wallTemplateFor(bossRegion, buildTemplates)!}
+                          <!-- P1-2: the advisor names the measured template for
+                               this wall. Saving and using it are two taps on
+                               Character, through the ordinary respec. -->
+                          <p class="dim tiny" data-testid="first-clear-build">
+                            Suggested build: <strong>{wall.Name}</strong> (Might {wall.MightPct}%, Finesse {wall.FinessePct}%,
+                            Vigour {wall.VigourPct}%). {wall.Why} Character → Builds saves it, and Use applies it for free.
+                          </p>
+                        {/if}
                       {/if}
                       {#if dropPreviewFor !== monster.Id}
                         <p class="dim tiny">Loading drops...</p>
@@ -1134,6 +1184,68 @@
 
   @media (prefers-reduced-motion: reduce) {
     .struckwrap.struck {
+      animation: none;
+    }
+  }
+
+  /* Modul: THE HERO (2026-12-10). Bottom left of the stage, facing the
+     monster, a third of the stage's height at most so the monster stays the
+     subject. Transform and opacity only, so the motion stays on the
+     compositor; the duel's lunge, shortened. Phone: smaller, same corner. */
+  .hero-wrap {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.25rem;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .hero-art {
+    display: block;
+    width: clamp(3.5rem, 16vw, 8rem);
+    height: auto;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    transform-origin: 50% 100%;
+  }
+
+  .hero-art.lunge {
+    animation: hero-lunge 220ms ease-out 1;
+  }
+
+  .hero-art.flinch {
+    animation: hero-flinch 200ms ease-out 1;
+  }
+
+  .hero-art.guard {
+    animation: hero-guard 260ms ease-out 1;
+  }
+
+  @keyframes hero-lunge {
+    0% { transform: translateX(0); }
+    40% { transform: translateX(0.9rem) scale(1.04); }
+    100% { transform: translateX(0); }
+  }
+
+  @keyframes hero-flinch {
+    0% { transform: translateX(0); opacity: 1; }
+    35% { transform: translateX(-0.45rem); opacity: 0.8; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+
+  /* A blocked blow: a small push back and a blink, the glint. Opacity, not
+     a filter, so it stays on the compositor. */
+  @keyframes hero-guard {
+    0% { transform: scale(1); opacity: 1; }
+    35% { transform: scale(0.95); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-art.lunge,
+    .hero-art.flinch,
+    .hero-art.guard {
       animation: none;
     }
   }
@@ -1484,13 +1596,22 @@
     height: 2.75rem;
     padding-block: 0;
     width: 100%;
-    /* In Combat's ember, lit at the top (sections.ts / app.css). */
+    /* B1: the action colour, as button.primary (app.css). Red is for risk
+       only - see riskyFight. */
+    background-color: var(--action-primary-fill);
+    background-image: linear-gradient(180deg, rgba(255, 240, 205, 0.3), rgba(0, 0, 0, 0.08));
+    border-color: var(--action-primary-deep);
+    color: var(--action-primary-ink);
+    font-weight: 700;
+  }
+
+  /* A fight this character would lose: Combat's ember, lit at the top. */
+  .monsters li.risky-fight .fight:not(:disabled) {
     background-color: var(--sec-combat-deep);
     background-image: linear-gradient(180deg, color-mix(in srgb, var(--sec-combat) 88%, #fff), var(--sec-combat) 45%, var(--sec-combat-deep));
     border-color: color-mix(in srgb, var(--sec-combat) 70%, #fff);
     color: #fff4ef;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
-    font-weight: 700;
   }
 
   .fight:disabled {
@@ -1656,9 +1777,16 @@
   .monsters li.quiet-fight .fight:not(:disabled) {
     background: transparent;
     background-image: none;
+    border-color: color-mix(in srgb, var(--action-primary) 70%, transparent);
+    color: var(--action-primary);
+    text-shadow: none;
+  }
+
+  /* Quiet AND risky: the outline in the danger colour (proposal B's lethal
+     empty-larder row looks exactly as it did). */
+  .monsters li.quiet-fight.risky-fight .fight:not(:disabled) {
     border-color: color-mix(in srgb, var(--sec-combat) 75%, transparent);
     color: var(--sec-combat);
-    text-shadow: none;
   }
 
   @media (min-width: 64rem) {

@@ -31,6 +31,8 @@ export interface ConnectionMessage {
   body: string;
   /** Whether a manual retry is worth offering. */
   showRetry: boolean;
+  /** The retry button's words, when "Try again" is not what it does. */
+  retryLabel?: string;
   /**
    * How loud to be. `working` is the ordinary first connect and a retry in
    * flight; `stuck` is a state that has stopped improving on its own.
@@ -92,6 +94,17 @@ export function describeConnection(
         tone: attempt > 3 ? 'stuck' : 'working',
       };
 
+    // The retry is resumeFromBackground, which opens a fresh socket - a new
+    // login, which takes the session back here and closes the other place.
+    case 'superseded':
+      return {
+        title: 'Playing somewhere else',
+        body: `This account was opened in another tab, window or device, and it plays in one place at a time. ${KEEPS_PLAYING}`,
+        showRetry: true,
+        retryLabel: 'Play here',
+        tone: 'stuck',
+      };
+
     case 'failed':
       return {
         title: 'Cannot reach FolkIdle',
@@ -138,6 +151,8 @@ export function shouldShowConnectionPanel(
   msSinceDisconnected: number,
 ): boolean {
   if (phase === 'live' || phase === 'idle' || phase === 'signedout') return false;
+  // Not an outage that may still heal: say so at once.
+  if (phase === 'superseded') return true;
   // Modul: measured from when the session STOPPED being live, not from the
   // last phase change. `report('reconnecting', ...)` fires again on every
   // backoff attempt, so a per-change timer would be reset by the retries and
@@ -169,5 +184,7 @@ export function connectionChip(phase: ConnectionPhase): string | null {
       return 'Offline';
     case 'signedout':
       return 'Signing in';
+    case 'superseded':
+      return 'Elsewhere';
   }
 }

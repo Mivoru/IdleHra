@@ -312,12 +312,15 @@ namespace FolkIdle.Server.Domain.Economy
         /// </remarks>
         internal static async Task<double> GoldPerMinuteAsync(FolkIdleDbContext db, long playerId, int highestRegion, DateTime utcNow)
         {
-            var since = DateOnly.FromDateTime(utcNow.AddDays(-7));
+            // Modul: GoldRewardScale's window and divisor, not a copy of them
+            // (audit 2026-12-09): this divided 168 + h hours of rows by a flat
+            // 168, the same overstatement the reward scale had.
+            var since = GoldRewardScale.WindowStart(utcNow);
             var earnedSources = GoldRewardScale.EarnedSources.Select(s => (short)s).ToArray();
             long earned = await db.GoldIncomeDaily.AsNoTracking()
                 .Where(g => g.PlayerId == playerId && g.Day >= since && earnedSources.Contains(g.Source))
                 .SumAsync(g => (long?)g.Amount) ?? 0L;
-            double measured = earned / (7.0 * 24 * 60);
+            double measured = Math.Max(0L, earned) / (GoldRewardScale.WindowHours(utcNow) * 60.0);
             return Math.Max(measured, GoldPerMinuteFloorByRegion[highestRegion - 1]);
         }
     }

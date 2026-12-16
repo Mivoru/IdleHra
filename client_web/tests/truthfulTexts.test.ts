@@ -42,4 +42,12 @@ describe('screens say what the server does', () => {
     const visible = summary.replace(/<!--[\s\S]*?-->/g, '');
     expect(visible).not.toMatch(/harder monster running and this goes up/);
   });
+
+  it('the Welcome back crew table numbers slots from 1 (perCharacter is already 1-based)', () => {
+    const summary = read('client_web', 'src', 'lib', 'ui', 'OfflineSummary.svelte');
+    const store = read('client_web', 'src', 'lib', 'stores', 'game.ts');
+    expect(store).toMatch(/slot: 1,/);
+    expect(summary).toMatch(/Slot \{worker\.slot\}/);
+    expect(summary).not.toMatch(/Slot \{worker\.slot \+ 1\}/);
+  });
 });

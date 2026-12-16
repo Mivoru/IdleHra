@@ -140,7 +140,9 @@ namespace FolkIdle.Server.Tests
                     PlayerId = playerId,
                     Day = DateOnly.FromDateTime(Monday).AddDays(-1),
                     Source = (short)GoldIncomeSource.Combat,
-                    Amount = hourly * 24L * GoldRewardScale.WindowDays,
+                    // Exactly `hourly` over the hours the window covers at
+                    // Monday 09:00 (7 days + 9 h), GoldRewardScale.WindowHours.
+                    Amount = (long)(hourly * GoldRewardScale.WindowHours(Monday)),
                 });
                 await db.SaveChangesAsync();
             }

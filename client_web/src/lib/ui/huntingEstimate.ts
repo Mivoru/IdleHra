@@ -30,6 +30,43 @@ export function safety(e: HuntingEstimate): { tone: SafetyTone; text: string } {
   return { tone: 'danger', text: 'you would die' };
 }
 
+/**
+ * Whether a monster row's Fight button is drawn quiet (outlined) instead of
+ * filled.
+ *
+ * Modul: PROPOSAL B, APPROVED BY THE OWNER 2026-12-10 (release sprint, audit
+ * item D1). Quiet already meant "not the recommended fight". It now also means
+ * "a fight this character would not hold with the larder empty": a level-1
+ * player who skipped the tutorial saw a filled Fight beside "you would die"
+ * and died in eighteen seconds. Advice, not a gate - the button still works,
+ * and the larder warning's "Stock the larder" becomes the filled action.
+ */
+export function quietFight(
+  bestExists: boolean,
+  isBest: boolean,
+  larderEmpty: boolean,
+  tone: SafetyTone | string | null,
+): boolean {
+  if (bestExists && !isBest) return true;
+  return larderEmpty && tone !== null && tone !== 'safe';
+}
+
+/**
+ * Whether a monster row's Fight button is drawn in the danger colour.
+ *
+ * Modul: RED MEANS RISK, NOT COMBAT (visual audit B1, 2026-12-11). Every
+ * Fight was drawn in Combat's ember, so the button beside a green "safe" chip
+ * was the danger colour too, and the colour said nothing. Fight is the action
+ * colour now; red is kept for a fight this character would lose - "you would
+ * die", "cannot hurt it" - and for one that needs food while the larder is
+ * empty. Proposal B (quietFight) answered the empty-larder case with a quiet
+ * button; this is the same reading, generalised to the colour.
+ */
+export function riskyFight(tone: SafetyTone | string | null, larderEmpty: boolean): boolean {
+  if (tone === 'danger') return true;
+  return tone === 'food' && larderEmpty;
+}
+
 /** The whole line, for a title attribute and for tests. */
 export function estimateLine(e: HuntingEstimate): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';

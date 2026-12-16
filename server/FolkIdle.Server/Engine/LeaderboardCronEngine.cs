@@ -15,6 +15,9 @@ namespace FolkIdle.Server.Engine
 {
     public sealed class LeaderboardCronEngine
     {
+        /// <summary>The player mastery board: one member per player id.</summary>
+        internal const string MasteryBoardKey = "leaderboard:mastery";
+
         private const int TickIntervalMs = 300000; // 5 minutes
         private readonly IServiceProvider _serviceProvider;
         private readonly IConnectionMultiplexer _redis;
@@ -184,6 +187,7 @@ namespace FolkIdle.Server.Engine
                             LIMIT 1
                         ) m ON TRUE
                         WHERE NOT p.""IsQuarantined"" AND NOT p.""Quarantine_Active""
+                          AND NOT p.""IsTest""
                           AND p.""CurrentLevel"" >= @minLevel
                         ORDER BY p.""CurrentLevel"" DESC,
                                  COALESCE(m.""MonsterId"", 0) DESC,
@@ -196,7 +200,7 @@ namespace FolkIdle.Server.Engine
 
                 // 2. Stream to Staging ZSET
                 string stagingKey = "leaderboard:mastery:staging";
-                string prodKey = "leaderboard:mastery";
+                string prodKey = MasteryBoardKey;
                 
                 await dbRedis.KeyDeleteAsync(stagingKey);
 
@@ -414,7 +418,7 @@ namespace FolkIdle.Server.Engine
         {
             return db.PlayerRecords
                 .AsNoTracking()
-                .CountAsync(p => p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel, ct);
+                .CountAsync(p => p.CurrentLevel >= LeaderboardTierRegistry.MinimumRankedLevel && !p.IsTest, ct);
         }
 
         /// <summary>
@@ -428,7 +432,7 @@ namespace FolkIdle.Server.Engine
             return await (
                     from m in db.GuildMembers.AsNoTracking()
                     join p in db.PlayerRecords.AsNoTracking() on m.PlayerId equals p.Id
-                    where p.CurrentLevel >= minLevel
+                    where p.CurrentLevel >= minLevel && !p.IsTest
                     group m by m.GuildId into g
                     where g.Count() >= minimumQualifyingMembers
                     select g.Key)

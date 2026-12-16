@@ -84,17 +84,18 @@ namespace FolkIdle.Server.Engine
         };
 
         /// <summary>
-        /// The five authored locations are RegionTiers 1-5. Items authored at
-        /// RegionTier 6-10 are the endgame ladder above them - real, wearable
-        /// gear whose equip gate (see RegionUnlockGate) already demands all five
-        /// regions cleared - but no reachable monster carries those tiers, so
-        /// before this they could not drop from anything at all.
+        /// Modul: THE ENDGAME LADDER IS GONE, AND THIS LOOP FINDS NOTHING.
         ///
-        /// They are dealt to the FINAL BOSS. That is the one monster a player
-        /// can only reach with all five regions cleared, which is exactly the
-        /// condition for wearing them, so the drop and the gate agree. It also
-        /// keeps them rare without a second rarity knob: they share one table
-        /// with his ordinary share, so any single one of them is a chase item.
+        /// The five authored locations are RegionTiers 1-5. On 2026-08-05
+        /// commit 667daf2f dealt the gear authored at RegionTier 6-10 to the
+        /// final boss, and two hours later d423b5ba cut the catalogue to the 75
+        /// pieces that have artwork - every one of them RegionTier 1-5. So the
+        /// loop below runs on every boot and adds no item: no tier 6+ gear
+        /// exists (docs/design/ENDGAME_PROGRESSION_AUDIT_2026-12-15.md, "Tier
+        /// 6-10"). EquipmentDropTableTests.NoGearAboveRegionFiveExists pins
+        /// that, so an item authored at tier 6 cannot start dropping from the
+        /// last boss unnoticed. Restoring the ladder, or deleting this loop and
+        /// the legacy monsters 61-90, is an owner decision - not a cleanup.
         /// </summary>
         private const int FirstEndgameRegionTier = 6;
 
@@ -194,7 +195,8 @@ namespace FolkIdle.Server.Engine
                 }
             }
 
-            // The endgame tiers, all of them, onto the last boss.
+            // The endgame tiers onto the last boss - empty today (see
+            // FirstEndgameRegionTier).
             int finalBoss = ContentRegistry.LastCanonicalMonsterId;
             for (int slotIndex = 0; slotIndex < SlotDealOrder.Length; slotIndex++)
             {

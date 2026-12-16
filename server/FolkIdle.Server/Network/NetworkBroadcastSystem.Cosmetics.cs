@@ -107,6 +107,11 @@ namespace FolkIdle.Server.Network
             // mastery panel show it.
             if (requestPath == "/api/v1/races" && method == "GET") { await HandleRaceDescriptions(context); return true; }
 
+            // Public content: which monster drops each armour set's pieces
+            // (SetSourceCatalog, read from EquipmentDropTable). The Character
+            // screen's set line names where a missing piece is found.
+            if (requestPath == "/api/v1/sets/sources" && method == "GET") { await HandleSetSources(context); return true; }
+
             if (!requestPath.StartsWith("/api/v1/cosmetics", StringComparison.Ordinal)) return false;
 
             if (requestPath == "/api/v1/cosmetics/catalogue" && method == "GET") { await HandleCosmeticsCatalogue(context); return true; }
@@ -124,6 +129,23 @@ namespace FolkIdle.Server.Network
             context.Response.StatusCode = 200;
             context.Response.ContentType = "application/json";
             await JsonSerializer.SerializeAsync(context.Response.OutputStream, value);
+        }
+
+        private static async Task HandleSetSources(HttpListenerContext context)
+        {
+            try
+            {
+                await WriteJsonAsync(context, FolkIdle.Server.Engine.SetSourceCatalog.All);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Set sources error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
         }
 
         private static async Task HandleRaceDescriptions(HttpListenerContext context)

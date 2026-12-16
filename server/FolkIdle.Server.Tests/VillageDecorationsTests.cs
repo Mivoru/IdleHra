@@ -141,6 +141,57 @@ namespace FolkIdle.Server.Tests
             return await db.VillageDecorations.AsNoTracking().SingleAsync(d => d.Id == pieceId);
         }
 
+        /// <summary>
+        /// Release hardening 2026-12-10: concurrent gold purchases. The gold row
+        /// is read FOR UPDATE under the per-player layout lock, so four buys
+        /// racing for gold that pays for one must charge exactly once and leave
+        /// no partial state (no piece without a charge, no charge without a
+        /// piece, one spend-ledger entry).
+        /// </summary>
+        [Fact]
+        public async Task ConcurrentGoldPurchases_ChargeOnlyWhatTheGoldCovers()
+        {
+            const long player = 953_300_021;
+            var birch = VillageDecorations.KindOf("birch")!;
+            long start = birch.Gold * 2 - 1; // enough for one, not two
+            await SeedAsync(player, townHall: 1, gold: start);
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BuyAsync(player, "birch")));
+
+            Assert.Single(results, r => r.Refusal == null);
+            Assert.All(results.Where(r => r.Refusal != null), r => Assert.Equal("gold", r.Refusal));
+            Assert.Equal(start - birch.Gold, await GoldAsync(player));
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.Equal(1, await db.VillageDecorations.CountAsync(d => d.PlayerId == player && d.Kind == "birch"));
+            Assert.Equal(birch.Gold, await db.GoldSpendDaily
+                .Where(g => g.PlayerId == player && g.Category == (short)GoldSpendCategory.Decoration)
+                .SumAsync(g => g.Amount));
+        }
+
+        /// <summary>
+        /// The per-kind limit under a race: more concurrent buys than the limit
+        /// allows, with gold for all of them, end at exactly the limit and are
+        /// charged exactly that many times.
+        /// </summary>
+        [Fact]
+        public async Task ConcurrentPurchases_StopExactlyAtTheKindLimit()
+        {
+            const long player = 953_300_022;
+            var kind = VillageDecorations.Catalog
+                .Where(k => k.Event == null && !k.Path && k.TownHall <= 1)
+                .OrderBy(k => k.Limit).First();
+            long start = kind.Gold * (kind.Limit + 3);
+            await SeedAsync(player, townHall: 1, gold: start);
+
+            var results = await Task.WhenAll(Enumerable.Range(0, kind.Limit + 3).Select(_ => BuyAsync(player, kind.Id)));
+
+            Assert.Equal(kind.Limit, results.Count(r => r.Refusal == null));
+            Assert.All(results.Where(r => r.Refusal != null), r => Assert.Equal("limit", r.Refusal));
+            Assert.Equal(start - kind.Gold * kind.Limit, await GoldAsync(player));
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.Equal(kind.Limit, await db.VillageDecorations.CountAsync(d => d.PlayerId == player && d.Kind == kind.Id));
+        }
+
         [Fact]
         public async Task Buy_ChargesOnce_IntoStorage_AndRecordsTheSpend()
         {
@@ -290,6 +341,33 @@ namespace FolkIdle.Server.Tests
                 Assert.Equal(1, await VillageDecorations.LiftPathAsync(db, player, new[] { (0, 1), (5, 5) }));
             Assert.Null((await LayAsync(player, "stone_path", (0, 1))).Refusal);
             Assert.Contains(await PiecesAsync(player), p => p.Kind == "dirt_path" && p.X == null);
+        }
+
+        /// <summary>
+        /// Release hardening 2026-12-10: a stroke the purse covers only in part
+        /// is refused whole. Gold for two tiles of a three-tile drag must not
+        /// lay two and charge for two - nothing is laid and nothing is charged.
+        /// Two such strokes racing for the gold of one also charge exactly once.
+        /// </summary>
+        [Fact]
+        public async Task APathStroke_TheGoldCoversOnlyInPart_IsRefusedWhole_AndRacesChargeOnce()
+        {
+            const long player = 953_300_023;
+            var dirt = VillageDecorations.KindOf("dirt_path")!;
+            await SeedAsync(player, townHall: 1, gold: dirt.Gold * 2);
+
+            var refused = await LayAsync(player, "dirt_path", (0, 0), (1, 0), (2, 0));
+            Assert.Equal(("gold", 0L, 0), (refused.Refusal, refused.GoldSpent, refused.Laid));
+            Assert.Empty(await PiecesAsync(player));
+            Assert.Equal(dirt.Gold * 2, await GoldAsync(player));
+
+            var raced = await Task.WhenAll(
+                LayAsync(player, "dirt_path", (0, 2), (1, 2)),
+                LayAsync(player, "dirt_path", (0, 4), (1, 4)));
+            Assert.Single(raced, r => r.Refusal == null);
+            Assert.Single(raced, r => r.Refusal == "gold");
+            Assert.Equal(0L, await GoldAsync(player));
+            Assert.Equal(2, (await PiecesAsync(player)).Count(p => p.X != null));
         }
 
         private async Task ClearTierAsync(long playerId, int eventId, int tier)

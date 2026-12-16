@@ -742,7 +742,51 @@ A quarantine is otherwise irreversible in-game, so
 `Program.cs --lift-quarantine <playerId>` exists as an operator path; it also
 releases the account's frozen market listings.
 
+### Test accounts (`PlayerRecord.IsTest`, masterplan P0-4)
+
+`IsTest` keeps test accounts out of the funnel query (`docs/ops/funnel.sql`)
+and off the leaderboards: the mastery cron, the qualifying-population counts,
+Deepest, Fastest lives and the weekly bloodline board. Gameplay ignores it.
+Two boards do NOT filter it yet: the world boss damage board (it is also the
+payout order, so filtering changes who is paid) and the weekly guild
+contribution board (it ranks guilds, not players). Both are open questions,
+not oversights.
+
+Only trusted server-side paths set it. No packet, request body, header or
+query parameter maps onto it (`TestAccountFlagTests` proves both halves):
+
+- `--seed-dev` marks the dev fixture.
+- `FOLKIDLE_TEST_IDENTITIES` is an allowlist in server configuration
+  (`Engine/TestIdentities.cs`), checked at registration and at every login.
+  Entries are `email:<address>`, `device:<guest device id>` and, for dev
+  boxes, `email-suffix:@folkidle.local`. An account with an email is judged
+  by its email only, because the device id is the client's own string. A
+  login that matches sets the flag; a login never clears it.
+- `--mark-test <playerId|email> [--clear]` is the operator's one-off command.
+
+Production has no allowlist configured yet. Setting
+`FOLKIDLE_TEST_IDENTITIES=device:e2e-smoke-guest-v1` (plus any account the
+owner names) is a configuration change for an approved deployment. The smoke
+guest is then marked at its next sign-in, so no backfill is needed for it.
+
 ## 15. Progression Model (measured, not assumed)
+
+> **STALE - checked 2026-12-09 (phase-2 audit, B3).**
+>
+> The invariant below no longer holds. `monsters.json` is read directly as
+> `BaseXpReward` and `BaseGoldReward`. XP per HP is 0.200 in region 1, then
+> 0.147, 0.136, 0.127 and 0.118 in regions 2-5, for regulars and bosses
+> alike. Gold per HP falls the same way, from 0.049 down to 0.029.
+>
+> The level cost is no longer `400 * 1.06^level` either. It is now
+> `220 * 1.114^L * e^(4.4 (1 - e^(-L/6)))`
+> (`ProgressionEngine.LevelCurve*`).
+>
+> Armour and dodge in `monsters.json` are placeholders.
+> `MonsterDefenceCurve` overwrites them at load.
+>
+> See `docs/design/FULL_GAME_DESIGN_ANALYSIS_2026_12.md` section 4.1. The
+> rest of this section is kept as the record of the original model.
 
 The pacing of this game is analytically solvable because of one invariant:
 **every monster grants `XP = MaxHp / 5` and `gold = MaxHp / 20`**. Monster HP

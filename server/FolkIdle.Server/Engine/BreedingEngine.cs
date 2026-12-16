@@ -314,6 +314,9 @@ namespace FolkIdle.Server.Engine
 
                 dbContext.CharacterRecords.Add(newChar);
                 dbContext.CharacterLineages.Add(newLineage);
+                // F1: the birth commits with the child or not at all.
+                FamilyChronicle.RecordBirth(dbContext, newChar, newLineage, ChronicleBirthOrigin.BredWithKin,
+                    await FamilyChronicle.CurrentLifeAsync(dbContext, playerId), nowEpoch);
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -540,7 +543,7 @@ namespace FolkIdle.Server.Engine
                 var childId = Guid.NewGuid();
                 bool childIsFemale = Random.Shared.Next(2) == 1;
 
-                dbContext.CharacterRecords.Add(new CharacterRecord
+                var child = new CharacterRecord
                 {
                     Id = childId,
                     PlayerId = playerId,
@@ -550,7 +553,8 @@ namespace FolkIdle.Server.Engine
                     SlotIndex = await CharacterGrantEngine.NextFreeSlotIndexAsync(dbContext, playerId),
                     IsFemale = childIsFemale,
                     BornAtEpoch = nowEpoch
-                });
+                };
+                dbContext.CharacterRecords.Add(child);
 
                 var newLineage = new CharacterLineageRegistry
                 {
@@ -571,6 +575,12 @@ namespace FolkIdle.Server.Engine
                 newLineage.SetAptitudeVector(childAptitudes);
 
                 dbContext.CharacterLineages.Add(newLineage);
+                // F1: the birth commits with the child. The newcomer parent has
+                // no character row and its own row goes at the next rebirth, so
+                // the chronicle snapshots all of its blood here.
+                FamilyChronicle.RecordBirth(dbContext, child, newLineage, ChronicleBirthOrigin.BredWithNewcomer,
+                    await FamilyChronicle.CurrentLifeAsync(dbContext, playerId), nowEpoch,
+                    newcomer: newcomer);
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 

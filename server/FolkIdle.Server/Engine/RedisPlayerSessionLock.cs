@@ -42,7 +42,17 @@ namespace FolkIdle.Server.Engine
         // whatever connection existed before it (preventing multi-boxing),
         // rather than being blocked by a lock a dropped connection simply
         // never got to release.
-        public async Task<string> ForceAcquireAndEvictAsync(long playerId)
+        //
+        // Modul: A NOTICE NAMES ITS LOGIN'S PLACE IN LINE (F18, release
+        // sprint 2026-12-10). The notice used to carry only the new token,
+        // and a pod evicted any session whose token differed from it. A
+        // notice that arrived late - after a NEWER login had already
+        // registered - therefore evicted that newer session: the one the
+        // player was actually using. A per-player generation from Redis
+        // INCR orders the logins across pods, so a receiver can tell an
+        // older notice from a newer one and ignore the older. 0 means "no
+        // generation" (Redis unreachable): no notice is sent then either.
+        public async Task<(string Token, long Generation)> ForceAcquireAndEvictAsync(long playerId)
         {
             string token = Guid.NewGuid().ToString("N");
 
@@ -50,23 +60,51 @@ namespace FolkIdle.Server.Engine
             {
                 // No cross-pod eviction possible without Redis - the caller's
                 // own same-pod _connectedClients replacement still applies.
-                return token;
+                return (token, 0);
             }
 
+            long generation = 0;
             try
             {
+                var database = _redis.GetDatabase();
+                generation = await database.StringIncrementAsync(GenerationKey(playerId));
+
                 RedisKey key = LockKey(playerId);
-                await _redis.GetDatabase().StringSetAsync(key, token, TimeSpan.FromMilliseconds(LeaseMilliseconds));
+                await database.StringSetAsync(key, token, TimeSpan.FromMilliseconds(LeaseMilliseconds));
 
                 var subscriber = _redis.GetSubscriber();
-                await subscriber.PublishAsync(RedisChannel.Literal(EvictionChannel), $"{playerId}:{token}");
+                await subscriber.PublishAsync(RedisChannel.Literal(EvictionChannel), FormatEvictionNotice(playerId, token, generation));
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Redis force-acquire/evict failed for player {playerId}: {ex.Message}");
             }
 
-            return token;
+            return (token, generation);
+        }
+
+        /// <summary>The eviction notice: "{playerId}:{token}:{generation}".</summary>
+        public static string FormatEvictionNotice(long playerId, string token, long generation)
+            => $"{playerId}:{token}:{generation}";
+
+        /// <summary>
+        /// Reads an eviction notice. A notice without a generation (the
+        /// two-part form an older build published) parses with generation 0.
+        /// </summary>
+        public static bool TryParseEvictionNotice(string payload, out long playerId, out string token, out long generation)
+        {
+            playerId = 0;
+            token = string.Empty;
+            generation = 0;
+
+            string[] parts = payload.Split(':');
+            if (parts.Length < 2 || parts.Length > 3 || !long.TryParse(parts[0], out playerId) || parts[1].Length == 0)
+            {
+                return false;
+            }
+
+            token = parts[1];
+            return parts.Length == 2 || long.TryParse(parts[2], out generation);
         }
 
         // Modul: Play Mode audit fix. This previously returned false (=
@@ -157,6 +195,11 @@ namespace FolkIdle.Server.Engine
             }
         }
 
-        private static RedisKey LockKey(long playerId) => $"lock:player:{playerId}";
+        internal static RedisKey LockKey(long playerId) => $"lock:player:{playerId}";
+
+        // Modul: no expiry, deliberately. A generation that restarted at 1
+        // while an older session was still alive would rank the newer login
+        // below it. One small integer per player who ever signed in.
+        internal static RedisKey GenerationKey(long playerId) => $"lock:player:{playerId}:gen";
     }
 }

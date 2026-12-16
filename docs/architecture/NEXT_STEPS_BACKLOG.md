@@ -5087,7 +5087,9 @@ weapons and offhands (armour was on a boss-only roll), and the canonical bows
 could not drop anywhere because the code grepped `_ranged_weapon_slot_`
 against ids authored `_range_weapon_slot_`. `EquipmentDropTable` deals each
 location's equipment across its five monsters; the RegionTier 6-10 endgame
-ladder, which no reachable monster carried, goes to Malakor.
+ladder, which no reachable monster carried, goes to Malakor. *(2026-12-15: the
+same day's catalogue cut, `d423b5ba`, removed every tier 6-10 piece, so that
+loop has found nothing since. See ENDGAME_PROGRESSION_AUDIT_2026-12-15.md.)*
 
 **H1 was misdiagnosed and is now measured.** A fresh character on region 1,
 driven through the real tick for a simulated hour, reaches **level 7** - the

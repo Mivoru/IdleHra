@@ -60,6 +60,8 @@ interface Snapshot {
   arrivedAtMs: number;
   /** Monster identity at this snapshot; see the discontinuity note below. */
   monsterId: number;
+  /** Character level at this snapshot; see the level-up note in sample(). */
+  level: number;
 }
 
 export function lerp(from: number, to: number, t: number): number {
@@ -99,7 +101,7 @@ export class SnapshotInterpolator {
     return Math.max(MIN_RENDER_DELAY_MS, Math.min(this.maxDelayMs, this.intervalEstimateMs));
   }
 
-  push(values: InterpolatedFields, monsterId: number, arrivedAtMs: number): void {
+  push(values: InterpolatedFields, monsterId: number, arrivedAtMs: number, level = 0): void {
     const gap = this.current === null ? 0 : arrivedAtMs - this.current.arrivedAtMs;
 
     // A dead monster replaced by the next one is a genuine discontinuity, not
@@ -117,7 +119,7 @@ export class SnapshotInterpolator {
 
     if (isDiscontinuity) {
       this.previous = null;
-      this.current = { values, monsterId, arrivedAtMs };
+      this.current = { values, monsterId, arrivedAtMs, level };
       return;
     }
 
@@ -127,7 +129,7 @@ export class SnapshotInterpolator {
     }
 
     this.previous = this.current;
-    this.current = { values, monsterId, arrivedAtMs };
+    this.current = { values, monsterId, arrivedAtMs, level };
   }
 
   reset(): void {
@@ -168,6 +170,14 @@ export class SnapshotInterpolator {
     for (const field of INTERPOLATED_FIELD_NAMES) {
       out[field] = lerp(from[field], to[field], t);
     }
+    // Modul: A LEVEL-UP IS A DISCONTINUITY FOR XP, and only for XP (2026-12-11).
+    // CurrentXp is the XP WITHIN the level: the server subtracts the level's
+    // cost when it pays it. Across a level-up the number falls (465 of level 1
+    // became 76 of level 2), so a lerp slid the bar BACKWARDS for up to
+    // MAX_RENDER_DELAY_MS while the label paired the old level's XP with the
+    // new level's cost (Combat.svelte reads the level raw). Health and gold
+    // are still smoothed across it: nothing about them jumped.
+    if (this.previous.level !== this.current.level) out.CurrentXp = to.CurrentXp;
     return out;
   }
 }

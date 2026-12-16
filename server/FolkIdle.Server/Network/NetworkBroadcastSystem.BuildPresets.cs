@@ -24,7 +24,7 @@ namespace FolkIdle.Server.Network
                 long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
                 if (playerId <= 0) { context.Response.StatusCode = 401; return; }
                 var presets = await new BuildPresetEngine(_serviceProvider, _playerSessionRegistry).ListAsync(playerId);
-                await WriteJsonAsync(context, new { MaxSlots = BuildPresetRules.MaxSlots, Presets = presets });
+                await WriteJsonAsync(context, new { MaxSlots = BuildPresetRules.MaxSlots, Presets = presets, Templates = BuildTemplates.All });
             }
             catch (Exception ex)
             {

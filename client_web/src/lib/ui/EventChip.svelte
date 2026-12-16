@@ -9,7 +9,7 @@
   import { spriteUrl } from './spriteUrl';
   import { formatExact, formatNumber } from './format';
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchSeasonalEvent, seasonalEventKeys } from '../net/seasonalEvent';
+  import { fetchSeasonalEvent, seasonalEventIsStale, seasonalEventKeys } from '../net/seasonalEvent';
 
   interface Props {
     onOpen: () => void;
@@ -34,6 +34,25 @@
     queryFn: fetchSeasonalEvent,
     enabled: eventId > 0,
   }));
+  /*
+    Modul: THE CACHED EVENT MUST BE THE LIVE ONE (2026-12-10). The query key
+    is one key for every event, and the chip hides itself unless the cached
+    event's Id matches the wire's SeasonalEventId. When the live event changed
+    while a session was open - found when Yule went live on 2026-12-10 and
+    exercise.mjs then switched the dev fixture to Samhain - the cache kept the
+    old event, nothing asked for the new one, and the chip vanished until a
+    reload. A mismatch now refetches, which updates the shared cache for the
+    event screen and the intro as well. Once per event id: if the server
+    keeps answering with another event, this must not become a request loop.
+  */
+  let refetchedFor = 0;
+  $effect(() => {
+    if (seasonalEventIsStale(eventId, event.data) && !event.isFetching && refetchedFor !== eventId) {
+      refetchedFor = eventId;
+      void event.refetch();
+    }
+  });
+
   const currency = $derived(
     // A failed fetch hides the chip rather than showing a nameless one.
     eventId > 0 && !event.isError && event.data && event.data.Id === eventId

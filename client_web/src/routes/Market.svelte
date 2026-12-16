@@ -413,7 +413,9 @@
     {#if listings.isPending}
       <p class="dim">Loading the market...</p>
     {:else if listings.isError}
-      <p class="err">{listings.error?.message}</p>
+      <!-- The raw request alone was the whole message here; QueryError
+           says what failed, offers Retry and keeps the detail closed. -->
+      <QueryError query={listings} what="the listings" />
     {:else if rows.length === 0}
       <!-- Modul: TWO EMPTY STATES. "Nothing matches those filters" was said
            even with no filter set, blaming the player for an empty book. -->
@@ -425,7 +427,9 @@
       {:else}
         <!-- An empty book is an opening, not a dead end: the first seller sets the price. -->
         <p class="dim" data-testid="market-empty">
-          The market is empty - nobody has listed anything yet.
+          <!-- P1-6: the owner's wording. True on a quiet server, and it says
+               what the player can do about it in the same line. -->
+          No active listings right now.
           <button class="linkish" onclick={() => (seg = 'sell')}>Be the first to sell</button>
         </p>
       {/if}
@@ -1130,10 +1134,6 @@
     font-size: 0.8rem;
     margin: 0 0 0.7rem;
   }
-  .err {
-    color: var(--danger);
-  }
-
   .warn {
     padding: 0.5rem 0.65rem;
     background: rgba(224, 85, 63, 0.12);

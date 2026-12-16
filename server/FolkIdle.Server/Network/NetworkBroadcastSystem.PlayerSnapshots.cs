@@ -315,6 +315,35 @@ namespace FolkIdle.Server.Network
             context.Response.Close();
         }
 
+        private async Task HandleOfflineReturn(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0)
+                {
+                    context.Response.StatusCode = 401;
+                    context.Response.Close();
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var view = await ReturnReport.BuildViewAsync(db, playerId);
+
+                context.Response.StatusCode = 200;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, view);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Offline return error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+
+            context.Response.Close();
+        }
+
         // Modul 13: authorized snapshot of the player's real Race Mastery
         // progress. PlayerRaceMasteries is already populated by CodexEngine's
         // kill-event cron. Uses plain LINQ rather than raw SQL - the table is

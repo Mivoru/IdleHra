@@ -124,6 +124,12 @@ namespace FolkIdle.Server.Tests
             await DbSeeder.SeedAllAsync(db);
         }
 
+        /// <summary>
+        /// Runs a command inside the Postgres container (pg_dump, pg_restore):
+        /// the erasure journal's restore test uses the real tools.
+        /// </summary>
+        public Task<DotNet.Testcontainers.Containers.ExecResult> ExecInPostgresAsync(params string[] command) => _container.ExecAsync(command);
+
         public async Task DisposeAsync()
         {
             await _container.DisposeAsync();
@@ -3950,15 +3956,35 @@ namespace FolkIdle.Server.Tests
                 // SOMETHING could be crafted on day one, which read to players
                 // as a glitch because a pile of ore appearing in an empty
                 // account is one.
-                // Since 2026-09-28 also ten region-1 fish (the owner's starter
-                // food), so two rows: gold and the fish.
+                // The starter fish (2026-09-28) were a second row here until
+                // P0-3 moved them out of the chest and into larder slot 1, so
+                // the chest is back to gold alone.
                 int commodityCount = await verifyDb.CommodityRecords.AsNoTracking().CountAsync(c => c.PlayerId == playerId);
-                Assert.Equal(2, commodityCount);
-                long fish = await verifyDb.CommodityRecords.AsNoTracking()
-                    .Where(c => c.PlayerId == playerId && c.ItemId != "gold")
-                    .Select(c => c.Quantity)
+                Assert.Equal(1, commodityCount);
+                var larder = await verifyDb.PlayerRecords.AsNoTracking()
+                    .Where(p => p.Id == playerId)
+                    .Select(p => new { p.LarderSlot1ItemId, p.LarderSlot1Count, p.PlayerGuid })
                     .SingleAsync();
-                Assert.Equal(StarterEquipmentGrant.StarterFishCount, fish);
+                Assert.Equal(FoodRegistry.FirstRawFishOfTier(1), larder.LarderSlot1ItemId);
+                Assert.Equal(StarterEquipmentGrant.StarterFishCount, larder.LarderSlot1Count);
+
+                // P0-3: the founder is already fighting the first monster; the
+                // partner is not doing anything.
+                var activities = await verifyDb.CharacterRecords.AsNoTracking()
+                    .Where(c => c.PlayerId == playerId)
+                    .Select(c => new { c.Id, c.ActiveActivityId })
+                    .ToListAsync();
+                Assert.Equal(ContentRegistry.FirstCanonicalMonsterId, activities.Single(c => c.Id == larder.PlayerGuid).ActiveActivityId);
+                Assert.All(activities.Where(c => c.Id != larder.PlayerGuid), c => Assert.Equal(0L, c.ActiveActivityId));
+
+                // Proposal D2 (2026-12-10): the first character starts with
+                // the "fish when the larder runs dry" order, the second none.
+                var orders = await verifyDb.CharacterRecords.AsNoTracking()
+                    .Where(c => c.PlayerId == playerId)
+                    .Select(c => c.AutomationRules)
+                    .ToListAsync();
+                Assert.Single(orders, o => o == StarterEquipmentGrant.StarterOrders());
+                Assert.Single(orders, o => o == 0L);
 
                 // What replaced it: the three tools gathering actually needs.
                 // An account owning none of them could not usefully work any of
@@ -7665,9 +7691,9 @@ namespace FolkIdle.Server.Tests
         // cannot forge time by manipulating its OS clock because no
         // client-supplied timestamp is ever a progression input - but the
         // one clock-integrity signal the server does check at login
-        // (ValidateLoginTime: a LastLogoutTimestamp in the future relative
+        // (ReconcileLoginTime: a LastLogoutTimestamp in the future relative
         // to the server's own clock, indicating DB clock skew or a
-        // rolled-back/tampered record) must reject the session. And the
+        // rolled-back/tampered record) must earn nothing for it. And the
         // offline extrapolation path must grant zero progress for a
         // non-positive elapsed delta and clamp an absurdly long one to
         // MaxOfflineSeconds - so even a tampered LastLogoutTimestamp far
@@ -7682,15 +7708,19 @@ namespace FolkIdle.Server.Tests
                 PlayerId = 970002001L,
                 LastLogoutTimestamp = serverNow + 3600L
             };
-            Assert.False(ClientCommandValidator.ValidateLoginTime(ref forgedPayload, serverNow),
-                "A LastLogoutTimestamp in the server's future must reject the login.");
+            // Changed 2026-12-15 (R2, SessionClockAndReconnectTests): a future stamp
+            // is a server clock anomaly - nothing a client sends reaches it - so it is
+            // clamped to now (no offline credit) instead of refusing the login, which
+            // locked the account out until the clock caught up.
+            Assert.Equal(3600L, ClientCommandValidator.ReconcileLoginTime(ref forgedPayload, serverNow));
+            Assert.Equal(serverNow, forgedPayload.LastLogoutTimestamp);
 
             var honestPayload = new TickStatePayload
             {
                 PlayerId = 970002002L,
                 LastLogoutTimestamp = serverNow - 600L
             };
-            Assert.True(ClientCommandValidator.ValidateLoginTime(ref honestPayload, serverNow));
+            Assert.Equal(0L, ClientCommandValidator.ReconcileLoginTime(ref honestPayload, serverNow));
         }
 
         // Modul: Comprehensive Game System Audit, Part 4/8. The

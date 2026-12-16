@@ -859,6 +859,9 @@ export const SCREEN_COVERAGE: readonly ScreenCoverage[] = [
   { screen: 'Village', label: 'Village', status: 'documented', tab: 'village', note: 'Every building, the Town Hall ceiling, the tier materials and the generated cost table.' },
   { screen: 'Breeding', label: 'Bloodline: Breeding', status: 'documented', tab: 'breeding', note: 'Aptitudes, genes, the two pairings and what a child inherits.' },
   { screen: 'Ancestors', label: 'Hall of Ancestors', status: 'documented', tab: 'longgame', note: 'The roster, the cap, fielding, and who survives the cull.' },
+  { screen: 'Family', label: 'Family', status: 'no-page-needed', note: 'A read-only view of the births the chronicle recorded. Every card says who it is and how they came; there is no rule here to play around.' },
+  { screen: 'Household', label: 'Household', status: 'no-page-needed', note: 'The Head and the heir. The tab states its own rules: who can take each role, why not, what the next rebirth does, and that neither role gives a bonus.' },
+  { screen: 'FamilyHistory', label: 'Family history', status: 'no-page-needed', note: 'The family chronicle as one timeline, newest life first: births with both parents, departures from the Hall, heads, heirs and handovers, and the family in numbers. Read only.' },
   { screen: 'Rebirth', label: 'Rebirth', status: 'documented', tab: 'longgame', note: 'What each rebirth pays, the road to ten, the Vault and its prices.' },
   { screen: 'Inheritance', label: 'Inheritance', status: 'documented', tab: 'longgame', note: 'The six permanent bonuses diamonds buy, and their cost curve.' },
   { screen: 'Expeditions', label: 'Expeditions', status: 'documented', tab: 'longgame', note: 'Benched grown ancestors go away 4, 8 or 12 hours (2 slots, 3 from Breeding Grounds 8) and bring back a loot chest of your highest region: 4 h Bronze; 8 h Bronze, Silver at 25% plus up to 30% for aptitudes; 12 h Silver, Gold at 15% plus the same. Away means not fielded and not bred.' },
@@ -903,7 +906,7 @@ export const WIKI_SEARCH_INDEX: readonly WikiSearchEntry[] = [
   { tab: 'basics', anchor: 'halts', title: 'Why a character stopped', keywords: 'halt idle stuck nothing happening out of food died quarantine' },
   { tab: 'basics', anchor: 'currencies', title: 'Gold, diamonds and materials', keywords: 'currency premium money commodity' },
 
-  { tab: 'combat', anchor: 'attributes', title: 'STR, DEX, CON and LCK', keywords: 'strength dexterity constitution luck stats attributes armour penetration accuracy' },
+  { tab: 'combat', anchor: 'attributes', title: 'Might, Finesse, Vigour and Fortune', keywords: 'might finesse vigour fortune strength dexterity constitution luck str dex con lck stats attributes armour penetration accuracy' },
   { tab: 'combat', anchor: 'damage', title: 'How a hit is resolved', keywords: 'damage armour mitigation crit dodge block lifesteal' },
   { tab: 'combat', anchor: 'autoeat', title: 'Auto-eat and the larder', keywords: 'food fish heal threshold larder starve' },
   { tab: 'combat', anchor: 'ascension', title: 'Boss Ascension', keywords: 'ascension ladder steps boss again harder title frame cosmetic swift clock' },

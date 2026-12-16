@@ -79,7 +79,11 @@ namespace FolkIdle.Server.Engine
             bool IsKept,
             bool IsEpicMutation,
             int AptitudeTotal,
-            int GenerationIndex);
+            int GenerationIndex,
+            // F3: the Head of the household or the heir. Ranked right after
+            // the founder and guaranteed a place like the founder - the owner's
+            // rule is that neither is ever removed by the cull.
+            bool IsHousehold = false);
 
         /// <summary>
         /// Who survives the rollover, best first.
@@ -93,8 +97,11 @@ namespace FolkIdle.Server.Engine
         ///    equip, starter tools, the crafter - is whoever stands in slot 1.)
         ///    They occupy a slot like anyone else; they simply cannot be the one
         ///    let go.
+        /// 1b. **The Head of the household and the heir** (F3, 2026-12-11).
+        ///    The owner's rule: neither is ever removed by the cull. Guaranteed
+        ///    a place exactly as the main character is.
         /// 2. **Whoever the player MARKED.** This is the decision the cap exists
-        ///    to create, so nothing outranks it but the invariant above.
+        ///    to create, so nothing outranks it but the invariants above.
         /// 3. **Then the strongest blood** - aptitude total, then epic, then the
         ///    later generation.
         ///
@@ -126,22 +133,36 @@ namespace FolkIdle.Server.Engine
             // The main character can outrank the cap but never fall outside it.
             // Reached only when a player has bought no slots and marked ten
             // others, which is a legal thing to do and must not cost them their
-            // account.
+            // account. Since F3 the same guarantee covers the Head and the
+            // heir: each protected member missing from the list replaces the
+            // lowest-ranked unprotected survivor. The sort already put every
+            // protected member first, so this only runs when the cap is
+            // smaller than the protected count would ever need - cap 1 in a
+            // test - and then the founder still wins, being first.
             for (int i = 0; i < ranked.Count; i++)
             {
-                if (!ranked[i].IsMainCharacter) continue;
-                if (survivors.Contains(ranked[i].CharacterId)) break;
+                if (!IsProtected(ranked[i])) continue;
+                if (survivors.Contains(ranked[i].CharacterId)) continue;
 
-                survivors[survivors.Count - 1] = ranked[i].CharacterId;
-                break;
+                int victim = -1;
+                for (int s = survivors.Count - 1; s >= 0; s--)
+                {
+                    var member = ranked.Find(m => m.CharacterId == survivors[s]);
+                    if (!IsProtected(member)) { victim = s; break; }
+                }
+                if (victim < 0) break;
+                survivors[victim] = ranked[i].CharacterId;
             }
 
             return survivors;
         }
 
+        private static bool IsProtected(Member m) => m.IsMainCharacter || m.IsHousehold;
+
         private static int Compare(Member a, Member b)
         {
             if (a.IsMainCharacter != b.IsMainCharacter) return a.IsMainCharacter ? -1 : 1;
+            if (a.IsHousehold != b.IsHousehold) return a.IsHousehold ? -1 : 1;
             if (a.IsKept != b.IsKept) return a.IsKept ? -1 : 1;
             if (a.AptitudeTotal != b.AptitudeTotal) return b.AptitudeTotal - a.AptitudeTotal;
             if (a.IsEpicMutation != b.IsEpicMutation) return a.IsEpicMutation ? -1 : 1;

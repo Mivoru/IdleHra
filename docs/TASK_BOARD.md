@@ -86,6 +86,38 @@ something to learn:
 
 ## Open
 
+### 140. Expedition bulk send and claim-and-resend have no test (owner, 2026-12-13) - OPEN
+
+**What is true.** The RC13 review (2026-12-13) turned up three expedition
+checks in `exercise.mjs` that had never run on the dev fixture but had
+printed "ok". They are now marked GAP, and the summary lists them as not
+covered.
+- **One round trip** (send one ancestor, it is locked, it brings back a
+  chest): the engine side is covered by
+  `ExpeditionTests.AnAncestorGoesAway_IsLocked_AndBringsBackOneChest`. The
+  screen path is not.
+- **Bulk send** and **claim-and-resend** are covered nowhere. Both loops run
+  on the client: it calls start and claim once per slot.
+
+These paths did not change in RC13. The owner rated this as a real gap: it
+does not block RC13, but it must stay on the roadmap.
+
+**Acceptance.**
+1. A vitest of the client loop against a stubbed API covers send-all,
+   claim-all and claim-and-resend. It asserts:
+   - one start per free slot;
+   - a claim before each resend;
+   - the loop stops at the first refusal and says so.
+2. The exercise expedition steps make their own state and restore it:
+   - return every expedition (`/api/v1/expeditions/dev/return`);
+   - free two bench ancestors;
+   - run both loops;
+   - put the fixture back.
+   All three GAP lines then become real checks. `tests/exerciseSkips.test.ts`
+   must still pass.
+3. Run it on an isolated stack (the exercise `ancestors` section, the
+   ordered run) and record PASS / FAIL / SKIP / GAP separately.
+
 ### 139. Painted village - owner's redesign pass (owner, 2026-12-08) - OPEN, plan agreed
 
 **State 2026-12-08:** the painted village shipped in #517 (client 1.138.0, OTA

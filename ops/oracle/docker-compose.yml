@@ -31,6 +31,19 @@
 # persistence off) - and since the checkpoint learned to persist gold without
 # it, an outage is now a slower flush rather than lost coins.
 
+# Modul: F6/R8 (owner review 2026-12-10). Docker's default json-file driver
+# keeps a container's log forever unless the daemon says otherwise, and the
+# app's log names player ids. Rotated here, per service, so the limit is in
+# the repository rather than in a daemon.json nobody reads: at most five
+# files of 10 MB per container. At today's volume that is weeks of history.
+# It applies when a container is recreated (`docker compose up -d`). It does
+# not shrink a log that already exists; see ops/oracle/README.md.
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   app:
     build:
@@ -46,6 +59,7 @@ services:
       # applying migrations here. Safe at exactly one replica - see its comment.
       dockerfile: server/Dockerfile
     restart: unless-stopped
+    logging: *rotated-logs
     env_file: .env
     environment:
       # The listener prefix is hardcoded http://+:8080/ in Program.cs.
@@ -56,6 +70,13 @@ services:
       # Supabase's 15-client session pooler; this Postgres allows 100, and
       # fourteen StartCron workers plus request handlers queued behind twelve.
       FOLKIDLE_DB_MAX_POOL: "40"
+      # Modul: F6/R8. The erasure journal: the ids of accounts erased in the
+      # last 40 days, re-applied at every start. On a bind mount OUTSIDE the
+      # database and its dumps, so restoring a dump cannot take an erasure
+      # back. Never restore this file from an older copy - only add to it.
+      FOLKIDLE_ERASURE_JOURNAL: /var/lib/folkidle/erasure/journal.log
+    volumes:
+      - ./erasure:/var/lib/folkidle/erasure
     depends_on:
       redis:
         condition: service_healthy
@@ -83,6 +104,7 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *rotated-logs
     # pg_stat_statements is what found the egress (on Supabase, where it was
     # preloaded); keeping it here is how the next hot query gets found.
     # Read it with: select calls, rows, query from pg_stat_statements
@@ -106,6 +128,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *rotated-logs
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -137,6 +160,7 @@ services:
         # stays inert, which is the safe state.
         FOLKIDLE_BUNDLE_VERSION: "${FOLKIDLE_BUNDLE_VERSION:-}"
     restart: unless-stopped
+    logging: *rotated-logs
     ports:
       - "80:80"
       - "443:443"

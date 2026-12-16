@@ -47,12 +47,15 @@
   import { pushLocalNotice } from '../stores/game';
   import { formatNumber } from './format';
   import { rarityColor, rarityName } from './rarity';
+  import { keepAll, unkeptRare, VAULT_WARN_TIER } from './rebirthVault';
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from './slots';
   import { contentRegistry } from '../net/registry.svelte';
   import RebirthRoadmap from './RebirthRoadmap.svelte';
   import AncestralBoons from './AncestralBoons.svelte';
   import { formatDuration } from '../net/commands';
   import { requestScreen } from '../stores/navigation';
+  import { APTITUDES, APTITUDE_NAME_LIST } from './aptitudes';
+  import { currentLifeLabel, handoverLine } from './household';
 
   const client = useQueryClient();
   const preview = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
@@ -172,6 +175,12 @@
     sortedGear.filter((e) => keep.includes(e.Id)).reduce((sum, e) => sum + priceOf(e.QualityTier), 0),
   );
   const keepAffordable = $derived(!p || keepTotal <= p.Gold);
+  // Legendary and better that the rebirth would take - named before the
+  // terms, with one tap to keep them all (rebirthVault.ts).
+  const atRisk = $derived(unkeptRare(sortedGear, keep, priceOf));
+  function keepAtRisk() {
+    keep = keepAll(keep, atRisk.ids);
+  }
   function toggleKeep(id: number) {
     keep = keep.includes(id) ? keep.filter((k) => k !== id) : [...keep, id];
   }
@@ -262,7 +271,8 @@
     <div class="hero" data-testid="rebirth-hero">
       <div class="count">
         <span class="shield" class:max={p.RebirthCount >= p.MaxRebirths}>{p.RebirthCount}</span>
-        <span><strong>{p.RebirthCount}</strong> {p.RebirthCount === 1 ? 'rebirth' : 'rebirths'} taken</span>
+        <!-- U1: the same phrase as the Household, so "life 3" and "2 rebirths" are seen as one count. -->
+        <span data-testid="rebirth-life">{currentLifeLabel(p.RebirthCount)}</span>
       </div>
       <div class="stats">
         <span class="stat"><strong>{p.BloodlineCeilingNow}</strong> bloodline ceiling{#if p.BloodlineCeilingAfter > p.BloodlineCeilingNow}&nbsp;({p.BloodlineCeilingAfter} after the next){:else} (the highest){/if}</span>
@@ -349,11 +359,10 @@
               <strong>{m.Name || 'Unnamed'}</strong>
               <span class="dim tiny">gen {m.GenerationIndex}{#if m.IsKept} &middot; kept{/if}{#if m.IsEpicMutation} &middot; epic{/if}</span>
             </span>
-            <span class="apts" aria-label="Strength, Skill, Endurance, Fortune">
-              <span title="Strength">STR {m.AptitudeStrength}</span>
-              <span title="Skill">SKL {m.AptitudeSkill}</span>
-              <span title="Endurance">END {m.AptitudeEndurance}</span>
-              <span title="Fortune">FOR {m.AptitudeFortune}</span>
+            <span class="apts" aria-label={APTITUDE_NAME_LIST}>
+              {#each APTITUDES as apt (apt.short)}
+                <span title={apt.name}>{apt.short} {apt.of(m)}</span>
+              {/each}
             </span>
           </li>
         {/each}
@@ -443,6 +452,28 @@
           Keeping {keep.length} {keep.length === 1 ? 'piece' : 'pieces'}: {formatNumber(keepTotal)} of
           {formatNumber(p.Gold)} gold.
         </p>
+        {#if inventory.data !== undefined && atRisk.ids.length > 0 && !chosenTrial?.ForbidsVault}
+          <div class="at-risk" data-testid="rebirth-at-risk">
+            <p class="small">
+              <strong>{atRisk.ids.length} {atRisk.ids.length === 1 ? 'piece' : 'pieces'}</strong> at
+              <span style="color: {rarityColor(VAULT_WARN_TIER)}">{rarityName(VAULT_WARN_TIER)}</span> or better
+              {atRisk.ids.length === 1 ? 'is' : 'are'} not in the Vault, the best
+              <span style="color: {rarityColor(atRisk.bestTier)}">{rarityName(atRisk.bestTier)}</span>.
+              The rebirth takes {atRisk.ids.length === 1 ? 'it' : 'them'}.
+            </p>
+            <button class="tiny-btn" data-testid="rebirth-keep-at-risk" disabled={working} onclick={keepAtRisk}>
+              Keep {atRisk.ids.length === 1 ? 'it' : 'all of them'} &middot; {formatNumber(atRisk.price)} gold
+            </button>
+            <!-- Modul: say BEFORE the tap that the gold will not cover it
+                 (signposts review, 2026-12-16): the total line turns red only
+                 after, and the rebirth would then be refused as a whole. -->
+            {#if keepTotal + atRisk.price > p.Gold}
+              <span class="tiny warn" data-testid="rebirth-at-risk-short">
+                more than your {formatNumber(p.Gold)} gold with what you keep already
+              </span>
+            {/if}
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -527,6 +558,13 @@
               <p class="dim tiny">There is no way out of a trial but through it: the life lasts until it reaches the rebirth level.</p>
             {/if}
           </fieldset>
+        {/if}
+        {#if p.HeadName}
+          <!-- F3: the handover, said before the player confirms (R7: an heir
+               who no longer qualifies is set aside, and this says so first). -->
+          <p class={p.HandoverHeirProblem ? 'warn' : 'dim'} data-testid="rebirth-handover">
+            {handoverLine(p.HeadName, p.HandoverHeir, p.HandoverHeirProblem)}
+          </p>
         {/if}
         {#if p.HallLetGo.length > 0}
           <!-- A count and the first names, not a wall: the dev fixture listed
@@ -785,6 +823,21 @@
     font-size: 0.68rem;
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
+  }
+
+  .at-risk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--brass);
+    border-radius: var(--radius);
+  }
+
+  .at-risk p {
+    margin: 0;
+    flex: 1 1 14rem;
   }
 
   .keep-list {

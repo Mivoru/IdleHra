@@ -31,6 +31,16 @@ describe('interpretClose', () => {
     expect(outcome.detail).toMatch(/LogicEpochCounter/);
   });
 
+  // F18 follow-up: two open tabs took the session from each other, because
+  // the older one read "Superseded" as a drop and reconnected at once.
+  it('stays down when a newer login took the session, and does not refresh', () => {
+    for (const reason of ['Superseded by a new login', 'Superseded by a new login - token no longer valid']) {
+      const outcome = interpretClose(1008, reason);
+      expect(outcome.phase).toBe('superseded');
+      expect(outcome.reconnect).toBe(false);
+    }
+  });
+
   it('reconnects on an ordinary drop', () => {
     const outcome = interpretClose(1006, '');
 
@@ -60,5 +70,26 @@ describe('interpretClose', () => {
     const nonceRejected = interpretClose(1008, 'Session revoked - token no longer valid');
     expect(nonceRejected.phase).toBe('signedout');
     expect(nonceRejected.reconnect).toBe(false);
+  });
+
+  // 2026-12-15: the handshake's other refusals do not name the token, and the
+  // generic 1008 branch retried them every 15 s forever.
+  it('stops on an account the server refuses, instead of retrying forever', () => {
+    for (const reason of ['Unknown account', 'Account blacklisted', ' account BLACKLISTED ']) {
+      const outcome = interpretClose(1008, reason);
+      expect(outcome.reconnect, reason).toBe(false);
+      expect(outcome.phase, reason).toBe('signedout');
+    }
+  });
+
+  it('stops on an asset integrity refusal and offers a manual retry, not a timer', () => {
+    const outcome = interpretClose(1008, 'Asset Integrity Failure');
+    expect(outcome.reconnect).toBe(false);
+    expect(outcome.phase).toBe('failed');
+  });
+
+  it('keeps retrying a 1008 that merely mentions an account in passing', () => {
+    // Only the handshake's exact refusals stop; other wire 1008s keep the retry.
+    expect(interpretClose(1008, 'Stale epoch for account 12').reconnect).toBe(true);
   });
 });

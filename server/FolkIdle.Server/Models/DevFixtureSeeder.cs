@@ -39,6 +39,7 @@ namespace FolkIdle.Server.Models
         private const int Diamonds = 5_000;
         /// <summary>Enough for exercise.mjs to spend some and still leave a balance.</summary>
         public const int FixtureUnspentAttributePoints = 25;
+        public const int FixtureMasteryLevel = 10;
 
         private const int PlayerLevel = 40;
 
@@ -89,6 +90,69 @@ namespace FolkIdle.Server.Models
             return pieces.Select(p => p.Id).ToArray();
         }
 
+        /// <summary>
+        /// Four pieces of the region 1 linen set, for the Character screen's set
+        /// line (Variant A, 2026-12-15): hood and mitts to wear, a shroud to
+        /// leave in the bag, trousers for ANOTHER person to wear. The sandals
+        /// are never made, so one piece is always genuinely missing.
+        /// </summary>
+        /// <remarks>
+        /// Modul: A SET SHORT OF FIVE THAT THE FIXTURE CAN REACH AND UNDO. The set
+        /// line names where a missing piece drops, but the fixture's only worn
+        /// set is complete, and taking a Sentry piece off and back is refused on
+        /// a fixture that has not beaten region 1's boss (the region gate). These
+        /// two are region 1 - no gate - so exercise.mjs can dress a second person,
+        /// who wears nothing, in a linen set of two, read the line, and take them
+        /// off again: a round trip on any fixture. IDEMPOTENT: a piece is created
+        /// only when the fixture holds no loose copy of that base, so repeated
+        /// runs do not pile up rows, and the sandals are never created here, so
+        /// the line always has something "still to find".
+        ///
+        /// THE ORDER IS THE CONTRACT with exercise.mjs (2026-12-15, the browser
+        /// check of every ownership state): [0] hood and [1] mitts are worn by
+        /// the person whose line is read, [2] the shroud stays in the bag, [3]
+        /// the trousers are worn by a third person. Equipped, in the bag, worn
+        /// elsewhere and missing are then all on one line, with no boss gate.
+        /// </remarks>
+        public static readonly string[] DevPartialSetBaseIds =
+        {
+            "eq_linen_hood_helmet_armor_slot_base",
+            "eq_linen_mitts_gloves_armor_slot_base",
+            "eq_linen_shroud_chest_armor_slot_base",
+            "eq_linen_trousers_leggings_armor_slot_base",
+        };
+
+        public static async Task<long[]> EnsurePartialSetPiecesAsync(FolkIdleDbContext db, long playerId)
+        {
+            var wornRows = await db.CharacterRecords.AsNoTracking()
+                .Where(c => c.PlayerId == playerId)
+                .Select(c => new long?[] { c.EquippedWeaponId, c.EquippedHelmetId, c.EquippedChestId, c.EquippedGlovesId, c.EquippedLeggingsId,
+                    c.EquippedBootsId, c.EquippedAmuletId, c.EquippedRingId, c.EquippedAxeId, c.EquippedPickaxeId, c.EquippedRodId })
+                .ToListAsync();
+            var worn = wornRows.SelectMany(r => r).Where(id => id.HasValue).Select(id => id!.Value).ToHashSet();
+
+            var ids = new long[DevPartialSetBaseIds.Length];
+            for (int i = 0; i < DevPartialSetBaseIds.Length; i++)
+            {
+                string baseId = DevPartialSetBaseIds[i];
+                var owned = await db.EquipmentInstances.AsNoTracking()
+                    .Where(e => e.PlayerId == playerId && e.BaseItemId == baseId)
+                    .OrderBy(e => e.Id)
+                    .Select(e => e.Id)
+                    .ToListAsync();
+                long loose = owned.FirstOrDefault(id => !worn.Contains(id));
+                if (loose == 0)
+                {
+                    var piece = new EquipmentInstance { PlayerId = playerId, BaseItemId = baseId, QualityTier = 1 };
+                    db.EquipmentInstances.Add(piece);
+                    await db.SaveChangesAsync();
+                    loose = piece.Id;
+                }
+                ids[i] = loose;
+            }
+            return ids;
+        }
+
         public static async Task<long> SeedAsync(FolkIdleDbContext db)
         {
             string normalizedEmail = Email.ToLowerInvariant();
@@ -110,6 +174,9 @@ namespace FolkIdle.Server.Models
 
             player.PasswordHash = PasswordHasher.Hash(Password);
             player.CurrentLevel = PlayerLevel;
+            // P0-4: the fixture is a test account, by the trusted path that
+            // made it. It stays off the boards and out of the funnel.
+            player.IsTest = true;
 
             // Modul: AND IT HAS NOT BEEN AWAY (TASK_BOARD 120, 2026-10-29).
             //
@@ -168,6 +235,25 @@ namespace FolkIdle.Server.Models
             // rather than incremented, like everything else here - a re-seed
             // returns this account to a known state.
             player.UnspentAttributePoints = FixtureUnspentAttributePoints;
+
+            // Modul: AND SOME GATHERING MASTERY, because craft points are derived
+            // from it (HearthPoints: one per ten summed levels) and never stored.
+            // A freshly seeded fixture had none, so the Hearth half of the skill
+            // tree had nothing to draft and exercise.mjs's "a drafted Hearth level
+            // is priced in craft points" failed on every fresh-database run. It
+            // passed only on an old database whose gathering runs had raised the
+            // mastery. Ten in each gives four points, and the summed 40 stays well
+            // under the gathering deed's 100, so the deed checks still see an
+            // unfinished deed. Assigned, like everything here: a re-seed returns
+            // the account to a known state.
+            player.WoodcuttingMasteryLevel = FixtureMasteryLevel;
+            player.MiningMasteryLevel = FixtureMasteryLevel;
+            player.FishingMasteryLevel = FixtureMasteryLevel;
+            player.HerbalismMasteryLevel = FixtureMasteryLevel;
+            player.WoodcuttingMasteryXp = 0;
+            player.MiningMasteryXp = 0;
+            player.FishingMasteryXp = 0;
+            player.HerbalismMasteryXp = 0;
 
             // Modul: RESET THE INHERITANCE LADDER, 2026-09-01, for the same
             // reason the attributes above are recomputed rather than
@@ -302,11 +388,89 @@ namespace FolkIdle.Server.Models
 
             await EnsureCharactersAsync(db, playerId);
             await EnsureLineagesAsync(db, playerId);
+            await EnsureBirthsAsync(db, playerId);
             await EnsureVillagersAsync(db, playerId);
             await EnsureEquipmentAsync(db, playerId);
+            await EnsureRegionOneBossDefeatedAsync(db, playerId);
 
             await db.SaveChangesAsync();
             return playerId;
+        }
+
+        // Modul: THE FIXTURE HAS BEATEN THE BOSS ITS GEAR COMES FROM BEHIND
+        // (F9, release sprint 2026-12-10). It is handed the Sentry set, which
+        // region 1's boss guards, but on a freshly seeded database it had
+        // killed no boss at all - so the equip gate refused to put its own
+        // helmet back on ("has not unlocked the region") and exercise.mjs
+        // failed a re-equip check on fixture state, not code, everywhere but
+        // the long-lived dev database. The unlock is read from the codex
+        // (RegionUnlockGate.LoadDefeatedBossesAsync), so the codex gets the
+        // one kill a real player would have. No trophy, no first-clear
+        // reward: only the fact the gate asks about.
+        private static async Task EnsureRegionOneBossDefeatedAsync(FolkIdleDbContext db, long playerId)
+        {
+            int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(RaceUnlockRegistry.FirstRegion);
+            if (bossId == 0)
+            {
+                return;
+            }
+
+            var entry = await db.MonsterCodexEntries.FirstOrDefaultAsync(e => e.PlayerId == playerId && e.MonsterId == bossId);
+            if (entry == null)
+            {
+                db.MonsterCodexEntries.Add(new MonsterCodexEntry { PlayerId = playerId, MonsterId = bossId, KillCount = 1, FirstDrawnRarity = 1 });
+            }
+            else if (entry.KillCount < 1)
+            {
+                entry.KillCount = 1;
+            }
+        }
+
+        public const string FixtureGuildName = "Dev Fixture Guild";
+
+        /// <summary>
+        /// Puts the fixture in a guild if it is in none, through the same
+        /// engine call as the Found button. Returns the guild id.
+        /// </summary>
+        /// <remarks>
+        /// Modul: F9, release sprint 2026-12-10. --seed-dev made no guild, so
+        /// on a fresh database market and cosmetic Sell stayed disabled and
+        /// ten guild and whisper checks failed on the fixture. Founding it
+        /// from inside exercise.mjs broke the combat section and was
+        /// withdrawn; the release harness founded it over HTTP instead. This
+        /// is that same founding, done once by the seeder: the guild engine's
+        /// own level gate, name check and membership row, nothing written
+        /// around it.
+        /// </remarks>
+        public static async Task<long> EnsureGuildAsync(RetryingDbContextOptions retryingOptions, long playerId)
+        {
+            await using (var db = new FolkIdleDbContext(retryingOptions.Options))
+            {
+                long existing = await db.PlayerRecords.AsNoTracking().Where(p => p.Id == playerId).Select(p => p.GuildId).FirstOrDefaultAsync();
+                if (existing > 0)
+                {
+                    return existing;
+                }
+            }
+
+            var engine = new Domain.Social.GuildManagementEngine(retryingOptions, new PlayerSessionRegistry());
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                string name = attempt == 0 ? FixtureGuildName : $"{FixtureGuildName} {attempt + 1}";
+                var outcome = await engine.CreateGuildAsync(playerId, name);
+                if (outcome.GuildId > 0)
+                {
+                    return outcome.GuildId;
+                }
+
+                if (outcome.Refusal != Domain.Social.GuildManagementEngine.GuildCreateRefusal.NameTaken)
+                {
+                    Console.WriteLine($"Dev fixture guild not founded: {outcome.Refusal}.");
+                    return 0;
+                }
+            }
+
+            return 0;
         }
 
         private static async Task UpsertCommodityAsync(FolkIdleDbContext db, long playerId, string itemId, long quantity)
@@ -682,6 +846,48 @@ namespace FolkIdle.Server.Models
         /// CharacterGrantEngine gives a real account, so the fixture cannot
         /// behave differently from one.
         /// </summary>
+        /// <summary>
+        /// One Birth row per fixture character, as a founder (F1).
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE FIXTURE IS BORN TOO (2026-12-11). Characters come into
+        /// the game through three engines, and each records its Birth in the
+        /// same transaction. This seeder is the fourth writer of characters
+        /// and recorded none, and the migration's backfill runs before the
+        /// seed, so on every fresh database the fixture's three characters
+        /// had no Birth row: the F1 exercise check "characters without a birth
+        /// row" read 3, all of them the fixture's. Production is not affected
+        /// (its characters predate the backfill or come through the engines),
+        /// but a fixture without a family cannot show F1 or F2 at all.
+        /// Idempotent: a character that already has a Birth row is skipped,
+        /// so a re-seed never writes a second one.
+        /// </remarks>
+        private static async Task EnsureBirthsAsync(FolkIdleDbContext db, long playerId)
+        {
+            var characters = await db.CharacterRecords
+                .Where(c => c.PlayerId == playerId)
+                .ToListAsync();
+            var ids = characters.Select(c => c.Id).ToList();
+            var born = await db.FamilyChronicleEvents
+                .Where(e => e.PlayerId == playerId && e.Kind == (short)ChronicleEventKind.Birth
+                         && e.CharacterId != null && ids.Contains(e.CharacterId.Value))
+                .Select(e => e.CharacterId!.Value)
+                .ToListAsync();
+            var lineages = await db.CharacterLineages
+                .Where(l => ids.Contains(l.CharacterId))
+                .ToDictionaryAsync(l => l.CharacterId);
+            int life = await FamilyChronicle.CurrentLifeAsync(db, playerId);
+            long now = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+
+            foreach (var character in characters)
+            {
+                if (born.Contains(character.Id) || !lineages.TryGetValue(character.Id, out var lineage)) continue;
+                FamilyChronicle.RecordBirth(db, character, lineage, ChronicleBirthOrigin.Founder, life, now);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
         private static async Task EnsureLineagesAsync(FolkIdleDbContext db, long playerId)
         {
             var characterIds = await db.CharacterRecords
@@ -782,10 +988,20 @@ namespace FolkIdle.Server.Models
         /// no-op with no outcome to observe. exercise.mjs read that as the
         /// equip path being broken. A fixture that cannot exercise a swap
         /// cannot test one.
+        ///
+        /// Modul: and ONE PIECE FROM A CLOSED REGION (2026-12-16). The fixture
+        /// has beaten region 1's boss only (EnsureRegionOneBossDefeatedAsync),
+        /// so regions 1-2 are open and a region 3 weapon is not wearable yet.
+        /// Without one, the picker's region-lock line ("region 3 locked: beat
+        /// region 2's boss", no Wear) was never drawn on the fixture and
+        /// exercise.mjs could only log a skip for it. The cleaver is the
+        /// lowest-region weapon past the gate; it changes nothing the fixture
+        /// can wear.
         /// </summary>
         private static readonly string[] FixtureSpares =
         {
             "eq_moss_staff_magic_weapon_slot_base",
+            "eq_obsidian_cleaver_melee_weapon_slot_base",
         };
 
         private static async Task EnsureEquipmentAsync(FolkIdleDbContext db, long playerId)

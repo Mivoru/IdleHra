@@ -19,6 +19,11 @@
 --   3 first_equip     7 level_5          11 returned_d1
 --   4 first_craft     8 level_10         12 returned_d7
 --
+-- IsTest (masterplan P0-4): an account a trusted server-side path marked as a
+-- test account - the dev fixture, the configured identity allowlist, the
+-- operator's --mark-test - is outside the cohort. The two name filters stay as
+-- well: they cover accounts registered before the flag existed.
+--
 -- D2 (the first-kill rule, fixed before the data): reopen the first-kill
 -- decision only if the cohort holds >= 30 registrations AND step 1 -> 2 is the
 -- LARGEST drop below AND that drop is >= 25%.
@@ -30,6 +35,7 @@ WITH cohort AS (
     WHERE f."Step" = 1
       AND COALESCE(p."Username", '') NOT LIKE 'exercise%'
       AND COALESCE(p."Username", '') <> 'dev'
+      AND NOT p."IsTest"
 ),
 counts AS (
     SELECT f."Step", count(*) AS players

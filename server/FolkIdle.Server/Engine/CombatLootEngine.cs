@@ -1632,6 +1632,14 @@ namespace FolkIdle.Server.Engine
                     }
                 }
 
+                // Masterplan P1-3: the return card's best piece. After the
+                // commit, so it names only a piece the player owns; in memory
+                // only (ReturnReport), so it cannot fail the request.
+                if (_requestBestTier > 0 && (source == DropSource.Offline || source == DropSource.OfflineBossGuarantee))
+                {
+                    ReturnReport.NoteOfflineDrop(playerId, _requestBestTier, _requestBestBaseId);
+                }
+
                 // Task 51: after the commit, never inside it - see
                 // PersonalRecords.RecordBestDropAsync. Its own try: a record is
                 // decoration, and a failure here must not reach the catch below,

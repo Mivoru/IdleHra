@@ -10,6 +10,7 @@
   import Bar from '../lib/ui/Bar.svelte';
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
+  import QueryError from '../lib/ui/QueryError.svelte';
 
   const codex = createQuery(() => ({ queryKey: queryKeys.codex, queryFn: fetchCodex }));
 
@@ -95,7 +96,7 @@
     {#if codex.isPending}
       <Skeleton />
     {:else if codex.isError}
-      <p class="err">{codex.error?.message}</p>
+      <QueryError query={codex} what="the codex" />
     {:else if !registry}
       <p class="dim">Loading content...</p>
     {:else}

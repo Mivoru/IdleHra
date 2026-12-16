@@ -25,6 +25,7 @@
   // ONE state and a pin; the rest - traits, parents, fielding - opens in a
   // sheet. The split itself is the server's WouldCarry, never recomputed here
   // (see hallSections.ts).
+  import { onDestroy } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { pushLocalNotice } from '../lib/stores/game';
   import { queryKeys, fetchAncestorsHall, fetchTraits, fetchExpeditions, type HallMember } from '../lib/net/rest';
@@ -41,6 +42,7 @@
   import { commandInFlight } from '../lib/ui/commandInFlight';
   import { APTITUDES } from '../lib/ui/aptitudes';
   import { splitHall, claimedCount, hallBadge, aptitudeTotal } from '../lib/ui/hallSections';
+  import { confirmByServer, ConfirmTracker } from '../lib/ui/hallConfirm';
 
   const client = useQueryClient();
   const hall = createQuery(() => ({ queryKey: queryKeys.ancestorsHall, queryFn: fetchAncestorsHall }));
@@ -106,17 +108,47 @@
   let sheetId = $state<string | null>(null);
   const sheetMember = $derived(sheetId === null ? null : (members.find((m) => m.CharacterId === sheetId) ?? null));
 
-  function refresh() {
-    setTimeout(() => {
-      client.invalidateQueries({ queryKey: queryKeys.ancestorsHall });
-      client.invalidateQueries({ queryKey: queryKeys.breedingRoster });
-    }, 900);
+  // Modul: H8 (2026-12-15) - see lib/ui/hallConfirm.ts. These commands are
+  // answered by nothing on success, and one refetch on a 900 ms clock missed
+  // a write that landed later: the pin stayed stale and the next tap sent the
+  // same mark again. Each change now reads the Hall back until the server
+  // shows it, and every read puts the server's answer on screen.
+  const confirms = new ConfirmTracker();
+  onDestroy(() => confirms.cancelAll());
+
+  // What the player last asked for, per member, while the server has not yet
+  // shown it. Only for the NEXT tap: a second tap before the first is
+  // confirmed asks for the opposite of the first, not of the stale row. The
+  // pin itself always shows the server's state, never this.
+  let wantKept = $state<Record<string, boolean>>({});
+
+  function readHall() {
+    return client.fetchQuery({ queryKey: queryKeys.ancestorsHall, queryFn: fetchAncestorsHall, staleTime: 0 });
+  }
+
+  function confirmHall(key: string, done: (hall: Awaited<ReturnType<typeof fetchAncestorsHall>>) => boolean, after?: () => void) {
+    const signal = confirms.start(key);
+    void confirmByServer({ fetch: readHall, done, signal }).then((outcome) => {
+      if (!confirms.finish(key, signal)) return; // replaced or the screen is gone
+      after?.();
+      if (outcome !== 'cancelled') client.invalidateQueries({ queryKey: queryKeys.breedingRoster });
+    });
+  }
+
+  function keptIs(hall: { Members: HallMember[] }, id: string, kept: boolean): boolean {
+    return hall.Members.find((x) => x.CharacterId === id)?.IsKept === kept;
   }
 
   function mark(m: HallMember) {
-    const outcome = setAncestorKept(m.CharacterId, !m.IsKept);
+    const id = m.CharacterId;
+    const want = !(wantKept[id] ?? m.IsKept);
+    const outcome = setAncestorKept(id, want);
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
-    refresh();
+    wantKept = { ...wantKept, [id]: want };
+    confirmHall(`keep:${id}`, (hall) => keptIs(hall, id, want), () => {
+      const { [id]: _done, ...rest } = wantKept;
+      wantKept = rest;
+    });
   }
 
   // One tap for the fix the lost-blood nudge names: unmark the weaker, mark
@@ -127,13 +159,13 @@
     const on = setAncestorKept(better.CharacterId, true);
     if (!on.ok) return pushLocalNotice(on.reason, 'error');
     pushLocalNotice(`${nameOf(better)} will carry instead of ${nameOf(weaker)}.`, 'info');
-    refresh();
+    confirmHall('swap', (hall) => keptIs(hall, weaker.CharacterId, false) && keptIs(hall, better.CharacterId, true));
   }
 
   function field(m: HallMember, slotIndex: number) {
     const outcome = assignCharacterSlot(m.CharacterId, slotIndex);
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
-    refresh();
+    confirmHall(`slot:${slotIndex}`, (hall) => hall.Members.find((x) => x.CharacterId === m.CharacterId)?.PlayableSlot === slotIndex);
   }
 
   function buySlot() {
@@ -141,7 +173,8 @@
     const outcome = commandInFlight.run('ancestor-slot', () => purchaseAncestorSlot());
     if (outcome === null) return;
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
-    refresh();
+    const before = data?.SlotsPurchased ?? 0;
+    confirmHall('buy-slot', (hall) => hall.SlotsPurchased > before);
   }
 
   function nameOf(m: HallMember): string {
@@ -176,6 +209,9 @@
   /** What the badge means, in a sentence, for the sheet. */
   function fateLine(m: HallMember): string {
     if (m.IsMainCharacter) return 'Your first character always carries.';
+    // F3: the Head and the heir are guaranteed a place, like the founder.
+    if (m.IsHead) return 'The Head of the household always carries.';
+    if (m.IsHeir) return 'The heir always carries, and becomes the Head at the rebirth.';
     if (m.IsKept && !m.WouldCarry) {
       return `Marked to keep, but more are marked than there are slots (${claimed} for ${data?.Cap ?? 0}). The stronger marks carry; this one is lost at rebirth unless you buy a slot or unmark somebody.`;
     }
@@ -200,6 +236,8 @@
           <span class="badge {badge.kind}">{badge.text}</span>
           <!-- Children grow up on their own within an hour of birth since
                2026-11-13 (ChildGrowth); "Field to raise" no longer applies. -->
+          {#if m.IsHead}<span class="badge role" data-testid="hall-head">Head</span>{/if}
+          {#if m.IsHeir}<span class="badge role" data-testid="hall-heir">Heir</span>{/if}
           {#if m.AgePhase === 0}<span class="badge raise" data-testid="hall-raise">Growing up</span>{/if}
           {#if m.IsAway}<span class="badge raise">On expedition</span>{/if}
         </span>
@@ -228,6 +266,7 @@
         class:on={m.IsKept}
         class:over={m.IsKept && !m.WouldCarry}
         aria-pressed={m.IsKept}
+        aria-busy={m.CharacterId in wantKept}
         aria-label={m.IsKept ? `Unmark ${nameOf(m)}` : `Keep ${nameOf(m)} through the rebirth`}
         title={m.IsKept ? 'Marked to keep - tap to unmark' : 'Mark to keep through the rebirth'}
         onclick={() => mark(m)}
@@ -522,7 +561,7 @@
       {#if m.IsMainCharacter}
         <span class="dim small">Always carries</span>
       {:else}
-        <button type="button" class="keep sheet-keep" class:on={m.IsKept} aria-pressed={m.IsKept} onclick={() => mark(m)}>
+        <button type="button" class="keep sheet-keep" class:on={m.IsKept} aria-pressed={m.IsKept} aria-busy={m.CharacterId in wantKept} onclick={() => mark(m)}>
           {m.IsKept ? 'Unmark' : 'Keep through rebirth'}
         </button>
       {/if}
@@ -751,6 +790,12 @@
   }
 
   /* A child on the bench: the next thing to do, not a warning. */
+  /* F3: the Head and the heir, in the brass of the Household tab's Head card. */
+  .badge.role {
+    border-color: var(--brass-lit);
+    color: var(--brass-lit);
+  }
+
   .badge.raise {
     border-color: var(--good);
     color: var(--good);

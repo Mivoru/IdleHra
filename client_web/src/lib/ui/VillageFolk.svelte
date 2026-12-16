@@ -272,10 +272,10 @@
         <!-- Owner, 2026-10-28: the four letters said nothing about what they
              do. What each one passes on to a child, said once above the list. -->
         <p class="aptlegend" data-testid="aptitude-legend">
-          <span><b>STR</b> harder blows</span>
-          <span><b>SKL</b> faster gathering &amp; crafting</span>
-          <span><b>END</b> more health</span>
-          <span><b>FOR</b> better drops</span>
+          <span><b>{APTITUDES[0].short}</b> harder blows</span>
+          <span><b>{APTITUDES[1].short}</b> faster gathering &amp; crafting</span>
+          <span><b>{APTITUDES[2].short}</b> more health</span>
+          <span><b>{APTITUDES[3].short}</b> better drops</span>
         </p>
         {@render columns()}
         <ul data-testid="gene-pool-list">

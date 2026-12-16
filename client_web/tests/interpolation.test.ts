@@ -178,6 +178,33 @@ describe('SnapshotInterpolator', () => {
     }
   });
 
+  it('counts XP up within a level, so the bar trails a kill for a moment', () => {
+    // The probe of 2026-12-11: a kill paid 93 XP, and the bar read "2 / 482"
+    // for one frame. That is this lerp at its start - the render time sits up
+    // to MAX_RENDER_DELAY_MS behind the newest snapshot - and it reaches 93.
+    const interp = new SnapshotInterpolator();
+    interp.push(fields({ CurrentXp: 0 }), 91, 0, 1);
+    interp.push(fields({ CurrentXp: 93 }), 91, REAL_GAP_SHORT, 1);
+    const early = interp.sample(interp.renderDelayMs + 30)!.CurrentXp;
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(93);
+    expect(interp.sample(REAL_GAP_SHORT + interp.renderDelayMs)!.CurrentXp).toBe(93);
+  });
+
+  it('does NOT slide XP backwards across a level-up, but still smooths health', () => {
+    // Within-level XP falls at a level-up (465 of level 1 -> 76 of level 2).
+    // A lerp drew the bar going backwards, against the new level's cost.
+    const interp = new SnapshotInterpolator();
+    interp.push(fields({ CurrentXp: 465, PlayerHp: 100 }), 91, 0, 1);
+    interp.push(fields({ CurrentXp: 76, PlayerHp: 200 }), 91, REAL_GAP_SHORT, 2);
+    for (const at of [0, 300, 600, 900, 1200, 1500, 2000, 2600]) {
+      expect(interp.sample(at)!.CurrentXp).toBe(76);
+    }
+    const hp = interp.sample(REAL_GAP_SHORT / 2 + interp.renderDelayMs)!.PlayerHp;
+    expect(hp).toBeGreaterThan(100);
+    expect(hp).toBeLessThan(200);
+  });
+
   it('forgets everything on reset, so a resumed session does not animate the gap', () => {
     const interp = new SnapshotInterpolator();
     interp.push(fields({ PlayerHp: 100 }), 91, 0);

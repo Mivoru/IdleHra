@@ -29,10 +29,11 @@ const EVERY_PHASE: ConnectionPhase[] = [
   'reconnecting',
   'failed',
   'signedout',
+  'superseded',
 ];
 
 /** The phases that put something on screen. */
-const TROUBLED: ConnectionPhase[] = ['connecting', 'authenticating', 'reconnecting', 'failed'];
+const TROUBLED: ConnectionPhase[] = ['connecting', 'authenticating', 'reconnecting', 'failed', 'superseded'];
 
 describe('what every trouble state says', () => {
   it.each(TROUBLED)('%s names the situation and promises nothing is lost', (phase) => {
@@ -161,5 +162,17 @@ describe('connectionChip (task 95)', () => {
       expect(chip).not.toMatch(/retry|attempt|\d|signedout|authenticating/i);
       expect(chip![0]).toBe(chip![0].toUpperCase());
     }
+  });
+});
+
+// F18 follow-up: a tab whose session moved elsewhere says where it went at
+// once, and its one button brings the game back here.
+describe('a session taken over by a newer login', () => {
+  it('says so at once and offers to play here', () => {
+    const message = describeConnection('superseded', 1, true);
+    expect(message.title).toMatch(/somewhere else/i);
+    expect(message.showRetry).toBe(true);
+    expect(message.retryLabel).toBe('Play here');
+    expect(shouldShowConnectionPanel('superseded', 0)).toBe(true);
   });
 });

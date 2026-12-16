@@ -20,6 +20,29 @@ function record(name, ok, detail) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` - ${detail}` : ''}`);
 }
 
+// Modul: A DECLARED DEPENDENCY, NOT A SILENT ONE (2026-12-11, owner review).
+// A few checks read state another section makes - a sealed chapter, a member
+// on the bench. Run alone on a fresh database that state does not exist, and
+// they used to FAIL, which read as a defect in a working game. Where a cheap,
+// reversible setup exists the check now makes its own state (fish, junk, a
+// fusion, a first hit); where it does not, it says which section it needs and
+// is not counted either way. The producing section asserts that state itself,
+// so a regression there is still caught there.
+//
+// Modul: A SKIP IS NEVER AN OK (2026-12-13, owner review of the RC13 night).
+// Fourteen checks that could not run used to call record(name, true) and
+// print "ok": a guest-claim section that never claimed passed that way. A
+// skip is now its own outcome. It is listed again at the end with its reason
+// and is counted in neither passed nor failed. `gap` marks a check this
+// fixture can never run: a hole in the coverage, listed as NOT COVERED with
+// the test that should cover it instead. tests/exerciseSkips.test.ts fails
+// when a record() call passes a literal `true` it has not been allowed to.
+const skips = [];
+function skip(name, reason, gap) {
+  skips.push({ name, reason, gap });
+  console.log(`${gap ? 'GAP ' : 'skip'} ${name} - ${reason}`);
+}
+
 // Modul: EXERCISE_ONLY=<sections> (TASK_BOARD 120, 2026-10-29). A full run
 // is ~10 minutes; iterating on one feature needs one section. A section is
 // everything between two top-level go() calls, named after its screen in
@@ -100,6 +123,9 @@ page.on('response', (r) => { if (r.status() === 404) missedUrls.push(r.url()); }
 const SUB_TABS = {
   Breeding: ['Bloodline', 'breeding'],
   Ancestors: ['Bloodline', 'ancestors'],
+  Family: ['Bloodline', 'family'],
+  Household: ['Bloodline', 'household'],
+  History: ['Bloodline', 'familyhistory'],
   Inheritance: ['Bloodline', 'inheritance'],
   // Task 76 made Friends, Market, Guild and Leaderboards one family. Task 95
   // gave Community (which opens Friends), Market and Guild menu entries of
@@ -296,6 +322,76 @@ async function closePetWindows() {
     await close.first().click().catch(() => {});
     await page.waitForTimeout(500);
   }
+}
+
+// Modul: A SIGNPOST HAS TO FIT A PHONE (Variant A browser check, 2026-12-15).
+// The owner asked for each Variant A signpost to be checked at 320, 360 and
+// 390 px and on a desktop. This resizes the page in place, so the state a
+// step just built (a set half worn, a rebirth panel open) is measured as it
+// is, then puts the viewport back. Per width, with the element scrolled to the
+// middle: it is there, it lies inside the viewport horizontally, no box in it
+// cuts its own text off (scrollWidth past clientWidth), nothing fixed sits on
+// top of its first or last line, and no single word is broken over two lines. A screenshot per width goes to
+// FOLKIDLE_SIGNPOST_SHOTS when that is set, for a person to look at.
+const SIGNPOST_WIDTHS = [320, 360, 390, 1280];
+async function signpostFits(locator, label) {
+  const original = page.viewportSize() ?? { width: 1280, height: 800 };
+  const notes = [];
+  let ok = true;
+  for (const width of SIGNPOST_WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(400);
+    const el = locator.first();
+    // Centred, not merely "in view": a fixed bottom bar (the next-step strip,
+    // the tab bar) covers whatever scrollIntoViewIfNeeded leaves at the edge.
+    await el.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
+    await page.waitForTimeout(250);
+    const box = await el.boundingBox().catch(() => null);
+    // Covered: the element's first and last line probed where a finger would
+    // land; another element on top (a fixed bar) means it cannot be read there.
+    const covered = await el.evaluate((root) => {
+      const r = root.getBoundingClientRect();
+      const probes = [[r.left + 6, r.top + 4], [r.left + 6, r.bottom - 4], [r.right - 6, r.bottom - 4]];
+      // Names what is on top, so a FAIL says which bar to look at.
+      return probes.map(([x, y]) => {
+        if (y >= innerHeight) return `below the viewport (y ${Math.round(y)} of ${innerHeight})`;
+        const top = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1));
+        if (top === null || top === root || root.contains(top)) return null;
+        const id = top.getAttribute('data-testid');
+        return `${top.tagName.toLowerCase()}${id ? `[${id}]` : ''}${top.className && typeof top.className === 'string' ? '.' + top.className.trim().split(/\s+/).join('.') : ''}`;
+      }).filter((what) => what !== null);
+    }).catch(() => ['?']);
+    const cut = await el.evaluate((root) => {
+      const boxes = [root, ...root.querySelectorAll('*')];
+      return boxes.filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1
+        && getComputedStyle(b).overflowX !== 'visible').length;
+    }).catch(() => -1);
+    // A single word laid out over two lines (a name broken mid-word, as the
+    // Forge's "Ra" / "re" at 320 px was): an element whose whole text is one
+    // word but whose boxes sit on different lines.
+    const split = await el.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((b) => {
+      const t = (b.textContent ?? '').trim();
+      if (t === '' || /\s/.test(t) || b.children.length > 0) return false;
+      // The text's own line boxes (a Range), not the element's: a flex item
+      // is one block box however many lines its text takes.
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      return tops.size > 1;
+    }).map((b) => b.textContent.trim())).catch(() => ['?']);
+    const inside = box !== null && box.x >= -1 && box.x + box.width <= width + 1;
+    const fine = box !== null && box.width > 0 && inside && cut === 0 && covered.length === 0 && split.length === 0;
+    if (!fine) ok = false;
+    notes.push(`${width}px ${box ? `${Math.round(box.x)}+${Math.round(box.width)}` : 'missing'}${cut ? ` cut ${cut}` : ''}${covered.length ? ` covered ${covered.length} by ${[...new Set(covered)].join(', ')}` : ''}${split.length ? ` split word ${split.join('/')}` : ''}`);
+    const dir = process.env.FOLKIDLE_SIGNPOST_SHOTS;
+    if (dir && box) {
+      await page.screenshot({ path: `${dir}/${label.replace(/[^a-z0-9]+/gi, '-')}-${width}.png`,
+        clip: { x: 0, y: Math.max(0, box.y - 120), width, height: Math.min(800, box.height + 240) } }).catch(() => {});
+    }
+  }
+  await page.setViewportSize(original);
+  await page.waitForTimeout(300);
+  record(`${label} fits at 320, 360, 390 px and desktop`, ok, notes.join(', '));
 }
 
 async function dismissOfflineSummary(waitMs = 6000) {
@@ -628,6 +724,26 @@ await page.waitForTimeout(4000);
   const frameMs = Date.now() - started;
   record('the page stays responsive during combat', frameMs < 400, `${frameMs}ms to the next frame`);
 
+  // Modul: THE HERO SCENE (2026-12-10). The scene shows the character who
+  // fights - its race, from the wire's slot race - and a blow from the combat
+  // feed changes the scene's STATE (data-beat counts played motions), not only
+  // a picture. A hero that renders and never moves is the inert-screen shape.
+  {
+    const hero = page.getByTestId('combat-hero').first();
+    const shown = await hero.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+    const race = Number(await hero.getAttribute('data-race').catch(() => NaN));
+    const art = await hero.locator('img').getAttribute('src').catch(() => '');
+    record('the fight scene shows the hero who fights', shown && race > 0 && Boolean(art), `race ${race}, ${art}`);
+    const beat0 = Number(await hero.getAttribute('data-beat').catch(() => 0));
+    let beat1 = beat0;
+    for (let i = 0; i < 40 && beat1 === beat0; i++) {
+      await page.waitForTimeout(250);
+      beat1 = Number(await hero.getAttribute('data-beat').catch(() => beat0));
+    }
+    record('a blow from the combat feed moves the hero', beat1 > beat0,
+      `beat ${beat0} -> ${beat1}, motion ${await hero.getAttribute('data-motion').catch(() => '?')}`);
+  }
+
   // Modul: THE FIGHT LOG HAS TO FILL, not merely render.
   //
   // A panel that draws perfectly and never receives anything is this project's
@@ -697,11 +813,18 @@ await page.waitForTimeout(4000);
     lootPanel.sections.length === 2,
     lootPanel.sections.join(' / '),
   );
-  record(
-    'the loot panel fills from the server feed',
-    lootPanel.rows > 0,
-    `${lootPanel.rows} rows`,
-  );
+  // Modul: A RARE DROP IS NOT A DEAD FEED (2026-12-10). The fight above is the
+  // strongest unlocked region, where nine runs averaged about 1.2 rows in 60 s:
+  // zero rows then happens in roughly three runs of ten on a working feed (one
+  // did, on the hero-scene branch, with a Mythic drop and wearable rows later
+  // in the same run). So zero rows here does not decide it yet. The wear step
+  // below falls back to region 1 after 20 s, where drops are frequent, and the
+  // verdict is taken after it, over the same panel. The check still fails when
+  // no row arrives in either fight; no other wait changed.
+  const lootFillStarted = Date.now() - 60000;
+  const recordLootFill = (rows, note) =>
+    record('the loot panel fills from the server feed', rows > 0, `${rows} rows${note}`);
+  if (lootPanel.rows > 0) recordLootFill(lootPanel.rows, '');
 
   // The layout half of the same request: the fight goes under the monster, the
   // drops go beside it.
@@ -803,6 +926,12 @@ await page.waitForTimeout(4000);
         }
         record('an empty slot is emptied again after the loot-row Wear', cleared, `slot ${worn.SlotIndex}`);
       }
+    }
+    if (lootPanel.rows === 0) {
+      const rows = await page.evaluate(() =>
+        [...document.querySelectorAll('.loot .lootsection')].reduce((n, sec) => n + sec.querySelectorAll('li').length, 0),
+      );
+      recordLootFill(rows, `, none in the first 60 s; after ${Math.round((Date.now() - lootFillStarted) / 1000)} s${switchedToRegionOne ? ', region 1 included' : ''}`);
     }
     // Back to the fight every later step was written against.
     if (switchedToRegionOne) {
@@ -942,8 +1071,8 @@ await go('Combat');
   };
 
   if (count < 2) {
-    record('only one character may fight at a time', true, 'one person fielded - skipped');
-    record('Fight sends the character picked, not slot 1', true, 'one person fielded - skipped');
+    skip('only one character may fight at a time', 'one person fielded');
+    skip('Fight sends the character picked, not slot 1', 'one person fielded');
   } else {
     let fighter = -1;
     for (let i = 0; i < count; i++) if (/Fighting/.test(await jobOf(i))) fighter = i;
@@ -969,7 +1098,7 @@ await go('Combat');
       if ((await stop.count()) > 0) await stop.first().click();
       await waitFor(async () => !/Fighting/.test(await jobOf(fighter)));
     } else {
-      record('only one character may fight at a time', true, 'nobody was fighting - refusal not exercised');
+      skip('only one character may fight at a time', 'nobody was fighting, so the refusal was not exercised');
     }
 
     await people.nth(other).click();
@@ -1192,6 +1321,31 @@ async function forgeTab(name) {
         pressed === 3 && quick.length === 3 && quick.every((i) => i.QualityTier === 2) && !sawReconnect,
         `${pressed} presses -> ${quick.map((i) => `T${i.QualityTier}`).join(', ') || 'nothing'}${sawReconnect ? ', reconnected' : ''}`,
       );
+      // Variant A (2026-12-15): the row's bar is the spares' worth against the
+      // first rarity they cannot make yet. Three Commons make an Uncommon
+      // (that is the Fuse), so the bar must read a third of a Rare - read
+      // from the row the server's own list produced, after a reload.
+      if (quick.length === 3) {
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.waitForTimeout(1200);
+        await dismissOfflineSummary(3000);
+        await go('Forge');
+        await page.waitForTimeout(1200);
+        await forgeTab('fusion');
+        const findAgain = page.getByPlaceholder('Find an item...');
+        if ((await findAgain.count()) > 0) await findAgain.fill('Doom Gorget');
+        const bar = page
+          .locator('[data-testid="fusion-row"]', { hasText: 'Doom Gorget' })
+          .getByTestId('fusion-row-progress')
+          .first();
+        const barText = ((await bar.textContent({ timeout: 8000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+        record(
+          'the fusion row shows how far the spares are from the next rarity',
+          /33% of the way to Rare\b/.test(barText),
+          barText || 'no progress line',
+        );
+        await signpostFits(bar, 'the Forge progress bar');
+      }
       for (const piece of await held()) {
         await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
       }
@@ -1226,9 +1380,20 @@ await go('Market');
     'browse is the default',
   );
 
+  // P1-6 (e71de26f) reworded the empty book to "No active listings right
+  // now."; the old "market is empty" never matched again and this failed on
+  // every fresh database, where nobody has listed yet (p03night, 2026-12-11).
+  // The book is read once it has answered, not while it still says Loading.
+  await page.waitForFunction(
+    () => /Page \d+ of \d+|Nothing matches|No active listings/.test(document.body.innerText),
+    null,
+    { timeout: 8000 },
+  ).catch(() => {});
+  const book = await page.evaluate(() => document.body.innerText);
   record(
     'the market pages rather than dumping the book',
-    /Page \d+ of \d+/.test(before) || /Nothing matches|market is empty/i.test(before),
+    /Page \d+ of \d+/.test(book) || /Nothing matches|No active listings/i.test(book),
+    /Page \d+ of \d+/.test(book) ? (book.match(/Page \d+ of \d+/)?.[0] ?? '') : 'empty book line',
   );
 
   // Task 102: the filters are chips in a sheet behind "Filters (n)", so the
@@ -1264,11 +1429,10 @@ await go('Market');
 
   if (hasList) {
     const disabled = await listButton.first().isDisabled();
-    record(
-      'market list button reflects the guild trade licence',
-      true,
-      disabled ? 'disabled (no guild licence or no item picked)' : 'enabled',
-    );
+    // Modul: this used to record `true` whatever the button showed. Which
+    // state is right needs the licence and the picked item, which this
+    // step does not set up, so it says what it saw and asserts nothing.
+    skip('market list button reflects the guild trade licence', `not asserted: the button is ${disabled ? 'disabled' : 'enabled'}`);
 
     // Task 102: the sell flow names the item before listing. Picking a piece
     // swaps the picker for a card, and the button says what it lists.
@@ -1740,12 +1904,33 @@ await go('Auto-Eat');
   record('Auto-Eat is one screen with no Boosts tab left over', tabs.length === 0, tabs.join(',') || 'no tabs');
 }
 {
+  // Setup (2026-12-11): the fish normally come from the gathering section. On
+  // a fresh database run alone the chest holds none, so a few are granted
+  // (dev route) and taken back below - only when the chest truly holds no
+  // fish, so a panel that hides fish the player owns still fails.
+  const fishHeld = async () => {
+    const mats = await apiGet('/api/v1/player/materials').catch(() => null);
+    // content.ts RAW_FISH_BASE_IDS, the ten raw fish.
+    const raw = ['sunlit_perch', 'shimmering_trout', 'moss_bass', 'ancient_eel', 'lava_carp', 'hellfire_salmon', 'frost_cod', 'glacier_halibut', 'void_ray', 'spectral_lanternfish'];
+    return (mats?.Stacks ?? []).filter((m) => raw.includes(m.ItemId)).reduce((n, m) => n + m.Quantity, 0);
+  };
+  let grantedPerch = 0;
+  if ((await fishHeld()) === 0) {
+    const after = await apiPost('/api/v1/dev/materials/grant', { BaseId: 'sunlit_perch', Quantity: 5 });
+    grantedPerch = after?.Quantity ? 5 : 0;
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    await dismissOfflineSummary(3000);
+    await go('Auto-Eat');
+    await page.waitForTimeout(800);
+  }
   const text = await page.evaluate(() => document.body.innerText);
   record(
     'auto-eat can be stocked with the fish you caught',
     !/No food in the chest/i.test(text),
-    /Load all|\+ Add food/.test(text) ? 'food offered' : 'panel shown',
+    `${/Load all|\+ Add food/.test(text) ? 'food offered' : 'panel shown'}${grantedPerch ? ' (5 Sunlit Perch granted for this check)' : ''}`,
   );
+  if (grantedPerch) await apiPost('/api/v1/dev/materials/grant', { BaseId: 'sunlit_perch', Quantity: -grantedPerch });
 }
 // Modul: the larder round-trip (2026-10-31). The slot used to be read from
 // the saved row and written back as an absolute count, so food eaten since
@@ -1766,7 +1951,7 @@ await go('Auto-Eat');
     record('a larder slot gives food back to the chest and takes it again', mid < before && after > mid && after <= before,
       `${before} -> ${mid} -> ${after}`);
   } else {
-    record('a larder slot gives food back to the chest and takes it again (skipped: no stocked slot)', true);
+    skip('a larder slot gives food back to the chest and takes it again', 'no stocked slot');
   }
 }
 
@@ -1861,7 +2046,7 @@ if (want('potions')) {
     const off = !(await auto.isChecked().catch(() => true));
     record('auto-drink switches on and off', on && off, `on ${on}, off ${off}`);
   } else {
-    record('auto-drink switches on and off (skipped: the shelf is empty after drinking)', true);
+    skip('auto-drink switches on and off', 'the shelf is empty after drinking');
   }
 
   // Round trip: anything left on the shelf goes back, and the granted herbs
@@ -1926,7 +2111,7 @@ if (want('dungeon')) {
     // The road row is gated on bosses really beaten; the dev unlock above only
     // opens the Dungeon screen, so on the fixture the row may be absent.
     if (dungeonRow) record('Your road names the nearest next Dungeon stage', /stage \d+/.test(dungeonRow.Hint), dungeonRow.Hint);
-    else record('Your road dungeon hint (skipped: the fixture has not beaten the region 2 boss)', true);
+    else skip('Your road dungeon hint', 'the fixture has not beaten the region 2 boss');
   }
   record('each gate shows its own loaded ticket picture', ticketArt.length === 3
     && new Set(ticketArt).size === 3 && ticketArt.every((t) => t.endsWith(':ok')), ticketArt.join(' ') || 'none');
@@ -2037,7 +2222,7 @@ if (want('dungeon')) {
       record('a sweep pays a beaten stage for a ticket', /Victory/.test(sweptText) && /gold/.test(sweptText) && goldLeft === 2, `${goldLeft} left | ${sweptText.slice(0, 100)}`);
       await page.getByRole('button', { name: 'Back to the gates' }).click().catch(() => {});
     } else {
-      record('a sweep pays a beaten stage for a ticket (skipped: the Gold run was lost)', true);
+      skip('a sweep pays a beaten stage for a ticket', 'the Gold run was lost');
     }
 
     // The Equipment gate pays a piece and a chest; bin and open them after.
@@ -2058,7 +2243,7 @@ if (want('dungeon')) {
     if (/Victory/.test(eqText)) {
       record('a won Equipment stage pays a piece and a loot chest', /loot chest/.test(eqText) && /(Rare|Epic|Legendary|Mythic|Relic|Ultra)/i.test(eqText), eqText.slice(0, 160));
     } else {
-      record('a won Equipment stage pays a piece and a loot chest (skipped: the fixture lost stage 1)', true);
+      skip('a won Equipment stage pays a piece and a loot chest', 'the fixture lost stage 1');
     }
     const chests = await apiGet('/api/v1/chests').catch(() => null);
     const bronze = chests?.Chests?.find((c) => c.Tier === 1);
@@ -2069,7 +2254,7 @@ if (want('dungeon')) {
       await apiPost('/api/v1/dev/dungeon/tickets', { Kind: kind, Tickets: before[key] ?? 4 });
     }
   } else {
-    record('a run plays back and ends in a verdict (skipped: dungeon locked for this account)', true);
+    skip('a run plays back and ends in a verdict', 'dungeon locked for this account');
   }
   await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 }).catch(() => {});
 }
@@ -2140,7 +2325,23 @@ await openCommissions();
     if ((await regionChip.count()) > 0) await regionChip.first().click();
     await panel.locator('[data-testid="workshop-pieces"] button').first().click();
     await panel.locator('[data-testid="workshop-affixes"] button').first().click();
-    await panel.locator('[data-testid="workshop-commission"]').click();
+    // Modul: A DISABLED BUTTON IS A RESULT, NOT A HANG (2026-12-10). On the
+    // RC run of 2026-12-10 this button stayed disabled although the API
+    // called region 1 affordable; the click waited 30 s and aborted the whole
+    // Crafting section. Now it waits up to 10 s, and when the button stays
+    // disabled the check fails with what the panel showed, and the section goes on.
+    const commissionButton = panel.locator('[data-testid="workshop-commission"]');
+    let commissionReady = false;
+    for (let i = 0; i < 20 && !commissionReady; i++) {
+      commissionReady = await commissionButton.isEnabled().catch(() => false);
+      if (!commissionReady) await page.waitForTimeout(500);
+    }
+    if (commissionReady) {
+      await commissionButton.click();
+    } else {
+      const shownPanel = (await panel.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 220);
+      record('the commission button opens once a piece and an affix are chosen', false, `still disabled; panel: ${shownPanel}`);
+    }
     const started = await panel
       .locator('[data-testid="workshop-running"]')
       .waitFor({ timeout: 10000 })
@@ -2264,7 +2465,7 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
         `${before} -> ${after}${artisan ? ' (Master Artisan week)' : ''}`,
       );
     } else {
-      record('a x10 craft produces ten items in one press', true, 'no recipe affordable at x10 - skipped');
+      skip('a x10 craft produces ten items in one press', 'no recipe affordable at x10');
     }
   }
 
@@ -2316,7 +2517,7 @@ await go('Guild');
   if (warUnlock === null) {
     record('the guild war lock reports its progress', false, '/api/v1/guild/war-unlock did not answer');
   } else if (warUnlock.Unlocked) {
-    record('the guild war lock reports its progress', true, 'already unlocked on this server');
+    skip('the guild war lock reports its progress', 'already unlocked on this server');
   } else {
     // Task 107: the locked war card is collapsed to one line; a player opens it.
     await page.locator('[data-testid="guild-war-toggle"]').first().click().catch(() => {});
@@ -2793,6 +2994,116 @@ await page.waitForTimeout(600);
 }
 if (want('chest')) {
 await go('Chest');
+
+// Modul: NOTABLE DROPS (masterplan P1-4 part A). Read only. The mark is the
+// best upgrade per character and slot (lib/ui/notable.ts), so a household of
+// three can carry at most 33 of them, and never on a piece someone wears. The
+// list is windowed, so this counts what is rendered - an upper bound holds.
+{
+  await page.waitForTimeout(1500);
+  const marks = await page.evaluate(() => {
+    const chips = [...document.querySelectorAll('[data-testid="chest-notable"]')];
+    const onWorn = chips.filter((c) => c.closest('.row')?.querySelector('.chip.worn')).length;
+    return { count: chips.length, onWorn };
+  });
+  record('the chest marks at most one upgrade per slot and character, never a worn piece',
+    marks.count <= 33 && marks.onWorn === 0, `${marks.count} marked, ${marks.onWorn} on worn rows`);
+}
+
+// Modul: THE UPGRADE CHIP IS A LABEL, NOT A CONTROL (2026-12-12). It was a
+// Hint trigger: a 56x16 px button on a phone, under the touch floor, and a
+// bigger hit area overflowed the virtual list's clipped row slot. It is plain
+// text now, with its explanation in the item's detail. The fully dressed
+// fixture shows no chip, so the step makes one: it takes the main character's
+// first worn piece off (a loose piece now beats an empty slot), checks the
+// chip at phone width, then wears the same piece again - round trip.
+{
+  const wornBefore = (await apiGet('/api/v1/player/worn').catch(() => null))?.Pieces ?? [];
+  const piece = wornBefore.find((p) => p.SlotIndex === 0) ?? wornBefore[0];
+  if (!piece) {
+    record('the Upgrade chip is plain text that fits its row', false, 'the main character wears nothing to take off');
+  } else {
+    const viewport = page.viewportSize();
+    // Modul: WAIT FOR THE CHEST'S OWN REFETCH BEFORE SCROLLING (RC13 night
+    // run, 2026-12-14). The server says the piece is off long before the
+    // chest re-reads its inventory, and this step used to start scrolling at
+    // once. When the refetch landed after the first scroll (measured: 429 ms
+    // against a 400 ms first wait), the new chip sat above the windowed list's
+    // rendered rows and the loop only ever scrolled down, so it failed on a
+    // working chest about one run in two. Listen before the unequip, so a
+    // fast answer is not missed, and wrap back to the top at the bottom.
+    const chestRefetch = page
+      .waitForResponse((r) => r.url().includes('/player/inventory') && r.request().method() === 'GET', { timeout: 15000 })
+      .then(() => true, () => false);
+    await page.evaluate((slot) => globalThis.__folkidleUnequip?.(slot), piece.SlotIndex);
+    let off = false;
+    for (let i = 0; i < 20 && !off; i++) {
+      await page.waitForTimeout(500);
+      off = !((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).some((p) => p.InstanceId === piece.InstanceId);
+    }
+    const refetched = await chestRefetch;
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The list is windowed: scroll it until a marked row is rendered.
+    let chip = null;
+    for (let i = 0; i < 40 && !chip; i++) {
+      await page.waitForTimeout(400);
+      chip = await page.evaluate(() => {
+        const c = document.querySelector('[data-testid="chest-notable"]');
+        if (!c) {
+          const list = document.querySelector('ul.viewport') ?? document.scrollingElement;
+          const doc = document.scrollingElement;
+          const atEnd = (el) => !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+          if (atEnd(list) && atEnd(doc)) {
+            list?.scrollTo(0, 0);
+            window.scrollTo(0, 0);
+          } else {
+            list?.scrollBy(0, 600);
+            window.scrollBy(0, 600);
+          }
+          return null;
+        }
+        c.scrollIntoView({ block: 'center' });
+        const row = c.closest('.row')?.getBoundingClientRect();
+        const box = c.getBoundingClientRect();
+        return {
+          interactive: !!c.closest('button, a, [tabindex], [role="button"], [onclick]'),
+          tabIndex: c.tabIndex,
+          inRow: !!row && box.top >= row.top - 0.5 && box.bottom <= row.bottom + 0.5 && box.right <= row.right + 0.5,
+          size: `${Math.round(box.width)}x${Math.round(box.height)}`,
+          rowId: c.closest('.row')?.getAttribute('data-equipment-id') ?? null,
+        };
+      });
+    }
+    record('the Upgrade chip is plain text that fits its row (390 px)',
+      !!chip && !chip.interactive && chip.tabIndex < 0 && chip.inRow,
+      chip ? `${chip.size}, interactive=${chip.interactive}, tabIndex=${chip.tabIndex}, inside its row=${chip.inRow}`
+        : `no chip after taking off instance ${piece.InstanceId} (off=${off}, chest refetched=${refetched})`);
+
+    // Its explanation moved to the detail: Inspect from the row's menu, at
+    // the width every other Inspect step in this script uses.
+    if (viewport) await page.setViewportSize(viewport);
+    if (chip?.rowId) {
+      const row = page.locator(`.row[data-equipment-id="${chip.rowId}"]`);
+      await row.getByRole('button', { name: 'More', exact: true }).click().catch(() => {});
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click().catch(() => {});
+      const why = page.locator(`[data-inspected-id="${chip.rowId}"] [data-testid="chest-notable-why"]`);
+      await why.waitFor({ timeout: 5000 }).catch(() => {});
+      const text = ((await why.textContent().catch(() => '')) ?? '').trim();
+      record('the item detail says which character and slot the Upgrade is for', /slot \d/.test(text), text || 'no explanation in the detail');
+      await page.getByRole('button', { name: 'Close', exact: true }).first().click().catch(() => {});
+    }
+
+    await page.evaluate((id) => globalThis.__folkidleEquip?.(id), piece.InstanceId);
+    let restored = false;
+    for (let i = 0; i < 20 && !restored; i++) {
+      await page.waitForTimeout(500);
+      restored = ((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).some(
+        (p) => p.InstanceId === piece.InstanceId && p.SlotIndex === piece.SlotIndex);
+    }
+    record('the fixture wears its own piece again after the Upgrade chip check', restored, `instance ${piece.InstanceId}, slot ${piece.SlotIndex}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
 // --- loot chests (CHESTS_DUNGEONS_DIAMONDS.md section 1, 2026-10-30) ---------
 // Modul: ROUND-TRIPS BY CONSTRUCTION. The dev route grants the chest this
 // step opens, so the fixture ends with the shelf it started with; what came
@@ -2848,10 +3159,21 @@ await go('Chest');
       return isLocked();
     };
 
+    // Modul: the Locked badge is a label, not a control (2026-12-13, owner
+    // decision on the RC13 report). Checked while the piece is locked.
+    const lockedBadgeIsPlain = async () => row.locator('.lockbadge').evaluate((b) => {
+      const interactive = 'button, a, [tabindex], [role="button"]';
+      const r = b.getBoundingClientRect();
+      const rr = b.closest('.row')?.getBoundingClientRect();
+      return { plain: !b.closest(interactive), fits: !!rr && r.right <= rr.right + 1 && r.bottom <= rr.bottom + 1, size: `${Math.round(r.width)}x${Math.round(r.height)}` };
+    }).catch(() => null);
     const before = await isLocked();
+    let badge = before ? await lockedBadgeIsPlain() : null;
     await toggleLock();
     const after = await waitFor(!before);
     record('locking a piece changes its state on the server', after !== before, `${before} -> ${after}`);
+    if (after) badge = await lockedBadgeIsPlain();
+    record('the Locked badge is plain text inside its row', badge?.plain === true && badge?.fits === true, JSON.stringify(badge));
 
     // Modul: AND PUT IT BACK. A check that leaves the fixture locked would
     // change what every later run of this script is looking at - the same
@@ -4011,15 +4333,31 @@ await go('The Delve');
       await page.getByRole('tab', { name: /^Deepest/i }).first().click();
       await page.waitForTimeout(1500);
       const board = (await apiGet('/api/v1/leaderboard/deepest'))?.Entries ?? [];
+      // Modul: THE FIXTURE IS A TEST ACCOUNT (P0-4, bfbbf828). --seed-dev sets
+      // IsTest and DeepestBoard.TopAsync leaves test accounts out, so the
+      // fixture's floor-8 record from above must NOT be on the board. This step
+      // used to look for the fixture's own row and failed on a working game
+      // once P0-4 landed (night run p03night, 2026-12-11). It now asserts both
+      // halves: the screen draws exactly what the server ranks, and the
+      // fixture - whose record moved two steps up - is not among it.
       // The fixture's username is DevFixtureSeeder.Username, 'dev'.
       const selfId = board.find((r) => r.Name === 'dev') ?? null;
-      const rowText = selfId
-        ? await page.locator('.deepest .board li', { hasText: selfId.Name }).first().textContent().catch(() => '')
-        : '';
+      await page.waitForFunction(
+        () => document.querySelectorAll('.deepest .board li').length > 0 || /Nobody has gone below the Delve/.test(document.body.innerText),
+        null,
+        { timeout: 8000 },
+      ).catch(() => {});
+      const deepRows = await page.locator('.deepest .board li').count();
+      const deepEmpty = /Nobody has gone below the Delve/.test(await page.locator('.deepest').first().innerText().catch(() => ''));
       record(
-        'the Deepest board shows the fixture and its record',
-        Boolean(selfId) && (rowText ?? '').includes(`floor ${out?.DeepestThisWeek}`),
-        selfId ? `#${selfId.Rank} ${selfId.Name}, floor ${selfId.Floor}; row "${(rowText ?? '').trim().replace(/\s+/g, ' ')}"` : `${board.length} rows, fixture not among them`,
+        'the Deepest board draws the server\'s ranking',
+        board.length === 0 ? deepEmpty : deepRows === board.length,
+        `${deepRows} rows, server ${board.length}`,
+      );
+      record(
+        'the dev fixture (a test account) takes no place on the Deepest board',
+        !selfId && (out?.DeepestThisWeek ?? 0) > 0,
+        selfId ? `fixture ranked #${selfId.Rank}, floor ${selfId.Floor}` : `fixture reached floor ${out?.DeepestThisWeek ?? 0} this week, ${board.length} ranked rows`,
       );
 
       // --- 2026-12-01: the podium. Each board's first three rows wear a
@@ -4077,12 +4415,14 @@ await go('The Delve');
         const worn = await apiGet('/api/v1/player/titles');
         record('wearing a title is saved on the server', worn?.Active?.Slug === 'deep_10', worn?.Active ? worn.Active.Name : 'no active title');
 
-        await go('Leaderboards');
-        await page.getByRole('tab', { name: /^Deepest/i }).first().click();
-        await page.waitForTimeout(1200);
-        const nameButton = selfId ? page.locator('.deepest .who-btn', { hasText: selfId.Name }).first() : null;
+        // The fixture is on no board (a test account, above), so its profile
+        // is opened from the guild roster - the fixture is always in the Dev
+        // Fixture Guild (DevFixtureSeeder, F9) and every roster name opens it.
+        await go('Guild');
+        const nameButton = page.locator('[data-testid="guild-member-name"]', { hasText: /^\s*dev\s*$/ }).first();
+        await nameButton.waitFor({ timeout: 10000 }).catch(() => {});
         let modalTitle = '';
-        if (nameButton && (await nameButton.count()) > 0) {
+        if ((await nameButton.count()) > 0) {
           await nameButton.click();
           await page.waitForTimeout(1500);
           // The badge became TitleChip (16fb804d); its class moved with it.
@@ -4483,6 +4823,18 @@ await go('The Delve');
       before === 0 && (await marker.count()) === 1 && (await marker.getAttribute('data-stage')) === '2',
       `before ${before}, after ${await marker.count()} at stage ${await marker.getAttribute('data-stage').catch(() => null)}`,
     );
+    // F5: each built stage says who led the family when it was raised (U3
+    // wording: "recorded while X led the family"). Stages a dev tool set were
+    // never deposited, so the chronicle holds no row for them and the sheet
+    // must say so rather than guess a name.
+    await go('Village');
+    await page.getByTestId('great-work-open-1').click().catch(() => {});
+    await gwSheet.waitFor({ timeout: 3000 }).catch(() => {});
+    const under = await gwSheet.getByTestId('work-built-under').allInnerTexts().catch(() => []);
+    record('the Great Works sheet says who led the family when each built stage was raised (dev-set stages: before the chronicle)',
+      under.length === 2 && under.every((t) => /recorded while .+ led the family|raised before the chronicle/.test(t)),
+      under.map((t) => t.trim()).join(' | ') || 'no lines');
+    await closeGwSheet();
     await apiPost('/api/v1/dev/great-works/restore', { Region: 1, Stage: origStage, Progress: origProgress, Material: 0, StockDelta: 0 });
     await page.waitForTimeout(500);
 
@@ -4513,7 +4865,7 @@ await go('The Delve');
     const hallBack = await apiGet('/api/v1/ancestors/hall');
     record('the Hall is back to its own ceiling', hallBack?.Cap === hallBefore?.Cap, `cap ${hallBack?.Cap} (was ${hallBefore?.Cap})`);
   } else {
-    record('Great Works round trip skipped (monument 1 already started on this account)', true, `stage ${origStage}`);
+    skip('Great Works round trip', `monument 1 already started on this account (stage ${origStage})`);
   }
 }
 
@@ -4676,11 +5028,32 @@ await go('The Delve');
     // Modul: the boss's name is the server's (Yule, 2026-12-08) - Karachun when Yule is live.
     record('and the World Boss screen stays where it was', (await page.getByTestId('seasonal-boss').count()) > 0);
 
+    // Modul: THE WAIT FOLLOWS THE FIGHT, NOT A FIXED CLOCK (2026-12-10). The
+    // step waited 90 s, and the fixture's tier-1 fight takes about 100: the
+    // boss has 22,815 HP and loses about 230 a second (a direct repro was
+    // still at 2,191 HP at 90 s). Tier 1 has no time limit, so its length is
+    // the fixture's damage, which drifts with gear. The step now waits while
+    // either health bar still moves and fails if both stand still for 30 s - a
+    // stuck fight is the defect this guards. Five minutes is the ceiling for
+    // this one step only; no other timeout changed.
     const ended = page.locator('[data-testid="seasonal-fight-won"], [data-testid="seasonal-fight-lost"]').first();
-    await ended.waitFor({ timeout: 90000 }).catch(() => {});
+    const bars = page.locator('[data-testid="seasonal-fight-bars"] [role="progressbar"]');
+    const readBars = async () => (await bars.evaluateAll((els) => els.map((e) => e.getAttribute('aria-valuenow')).join('/')).catch(() => ''));
+    const fightStart = Date.now();
+    let lastBars = await readBars();
+    let lastMove = Date.now();
+    let stalled = false;
+    while ((await ended.count()) === 0 && Date.now() - fightStart < 300000) {
+      await page.waitForTimeout(2000);
+      const now = await readBars();
+      if (now !== lastBars) { lastBars = now; lastMove = Date.now(); }
+      if (Date.now() - lastMove > 30000) { stalled = true; break; }
+    }
+    const fightSeconds = Math.round((Date.now() - fightStart) / 1000);
     const outcome = (await page.getByTestId('seasonal-fight-won').count()) > 0 ? 'won'
       : (await page.getByTestId('seasonal-fight-lost').count()) > 0 ? 'lost' : 'none';
-    record('the fight ends in the window, won or lost', outcome !== 'none', outcome);
+    record('the fight ends in the window, won or lost', outcome !== 'none',
+      `${outcome} after ${fightSeconds} s${stalled ? `, both health bars stood still for 30 s at ${lastBars}` : ''}`);
     record('a death to her shows no second death card', (await page.getByText('killed you').count()) === 0);
     if (outcome === 'won') {
       record('a win offers the next winter', (await page.getByTestId('seasonal-fight-next').count()) > 0);
@@ -4728,7 +5101,7 @@ await go('The Delve');
     const refused = await apiPost(`/api/v1/quests/${locked.Id}/claim`, {});
     record('a locked quest step cannot be claimed', refused?.Result === 'Locked', `${locked.Id} -> ${refused?.Result}`);
   } else {
-    record('a locked quest step cannot be claimed (nothing locked on this fixture)', true);
+    skip('a locked quest step cannot be claimed', 'nothing locked on this fixture');
   }
 
   const waiting = steps.find((st) => st.State === 'done');
@@ -4756,10 +5129,7 @@ await go('The Delve');
       `${waiting.Id} -> ${restored?.Steps.find((st) => st.Id === waiting.Id)?.State}`,
     );
   } else {
-    record(
-      `the quest claim pays once (skipped: ${alreadyClaimed ? alreadyClaimed.Id + ' is already claimed on this fixture' : 'no finished step on this fixture'})`,
-      true,
-    );
+    skip('the quest claim pays once', alreadyClaimed ? `${alreadyClaimed.Id} is already claimed on this fixture` : 'no finished step on this fixture');
   }
 
   // The panel itself, on Home. The fixture has finished the first minute, so it
@@ -4788,7 +5158,7 @@ await go('The Delve');
       if ((await got.count()) > 0) await got.click();
       await go('Home');
     } else {
-      record('"Show me" (skipped: no open quest step on this fixture)', true);
+      skip('"Show me"', 'no open quest step on this fixture');
     }
   }
 }
@@ -4996,8 +5366,25 @@ await go('Character');
     if (!(await owned())) {
       await apiPost('/api/v1/dev/pet-drop', { PetId: target.Id });
       record('a found monster pet becomes yours', await waitFor(owned), target.Id);
+      // Modul: A FIRST FIND IS ITS OWN WINDOW (2026-12-10). On a fresh
+      // database the pet is new here, so its "new pet" window opens now - and
+      // left open, it was still the window on screen after the duplicate
+      // below, so the duplicate check read duplicate=false and failed on
+      // every fresh-database run (four of four), passing only where an
+      // earlier run had already owned and closed it. Check the first-find
+      // window, close it the way a player would, then drop the duplicate.
+      const firstWindow = page.locator('.pet-found').first();
+      const firstShown = await page.getByTestId('pet-found').first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      const firstDuplicate = firstShown ? await firstWindow.getAttribute('data-duplicate') : null;
+      record(
+        'a newly found pet opens a window naming it as new',
+        firstShown && (await firstWindow.getAttribute('data-pet').catch(() => null)) === target.Id && firstDuplicate === 'false',
+        firstShown ? `duplicate=${firstDuplicate}` : 'no window',
+      );
+      await closePetWindows();
+      await waitFor(async () => !((await apiGet('/api/v1/pets').catch(() => null))?.Pets ?? []).some((p) => p.Id === target.Id && p.Unseen));
     } else {
-      record('a found monster pet becomes yours', true, `${target.Id} already owned from an earlier run`);
+      skip('a found monster pet becomes yours', `${target.Id} already owned from an earlier run`);
     }
     const before = await mailWith50();
     await apiPost('/api/v1/dev/pet-drop', { PetId: target.Id });
@@ -5079,6 +5466,49 @@ await go('Character');
 }
 if (want('character')) {
 await go('Character');
+// Modul: LABELS, NOT CONTROLS (2026-12-13, owner decision on the RC13
+// report). "DPS" and the set name were Hint triggers under the touch floor;
+// they are plain text now, and what they mean is a line of text beside them.
+// Asserted at the phone width, where the Hints failed check:touch.
+{
+  await characterTab('gear');
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('combat-rating').waitFor({ timeout: 10000 }).catch(() => {});
+  const labels = await page.evaluate(() => {
+    const interactive = 'button, a, [tabindex], [role="button"]';
+    const rating = document.querySelector('[data-testid="combat-rating"]');
+    const dps = [...(rating?.querySelectorAll('dt') ?? [])].find((d) => d.textContent?.trim() === 'DPS');
+    const setNames = [...document.querySelectorAll('[data-testid="set-line"] .set-name')];
+    const why = document.querySelector('[data-testid="dps-why"]');
+    const panel = rating?.closest('section');
+    const box = panel?.getBoundingClientRect();
+    const inPanel = (el) => {
+      const r = el.getBoundingClientRect();
+      return box ? r.left >= box.left - 1 && r.right <= box.right + 1 : false;
+    };
+    return {
+      dps: dps ? { plain: !dps.closest(interactive) && !dps.querySelector(interactive) } : null,
+      why: why ? { text: why.textContent.trim().slice(0, 40), fits: inPanel(why) } : null,
+      sets: setNames.map((n) => ({ plain: !n.closest(interactive), fits: inPanel(n.closest('li') ?? n), why: !!n.closest('li')?.querySelector('[data-testid="set-why"]') })),
+    };
+  });
+  record(
+    'DPS is a plain label and its meaning is a line of text (390 px)',
+    labels.dps?.plain === true && (labels.why === null || (labels.why.fits && /^DPS: damage a second/.test(labels.why.text))),
+    JSON.stringify(labels.dps) + ' ' + JSON.stringify(labels.why),
+  );
+  if (labels.sets.length > 0) {
+    record(
+      'each worn set is a plain label with its effect written under it (390 px)',
+      labels.sets.every((x) => x.plain && x.fits && x.why),
+      JSON.stringify(labels.sets),
+    );
+  } else {
+    skip('each worn set is a plain label with its effect written under it', 'no set worn by the selected character');
+  }
+  if (desktop) await page.setViewportSize(desktop);
+}
 {
   await characterTab('gear');
   const chips = page.locator('[data-testid="person-switcher"] .person');
@@ -5097,7 +5527,7 @@ await go('Character');
     await page.keyboard.press('Escape').catch(() => {});
     await chips.first().click().catch(() => {});
   } else {
-    record("a slot lists what the character's companions wear, with Move here", true, 'only one person on the fixture');
+    skip("a slot lists what the character's companions wear, with Move here", 'only one person on the fixture');
   }
 }
 
@@ -5299,6 +5729,60 @@ await go('Character');
         record('a build preset slot can be cleared again', cleared);
       }
     }
+
+    // Modul: A TEMPLATE ROUND TRIP (masterplan P1-2, 2026-12-11). Save the
+    // current build into the first empty slot (the restore point), fill the
+    // next empty slot from the Farm template, Use it, and see the panel call
+    // it the current build - which it does only when the live attributes,
+    // from the server's state packet, equal the template's numbers, so the
+    // split really went through the respec and spend commands. Then Use the
+    // restore point and clear both slots. Both builds carry the current
+    // tree, so this spends no tree respec; the attribute respec is free.
+    {
+      const panel = page.getByTestId('build-presets');
+      const cards = panel.locator('article.build');
+      const empties = await cards.evaluateAll((els) => els.map((el, i) => (el.classList.contains('empty') ? i : -1)).filter((i) => i >= 0)).catch(() => []);
+      if (empties.length < 2) {
+        skip('a build template saves, applies and restores', `two empty build slots (${empties.length} empty)`);
+      } else {
+        const home = cards.nth(empties[0]);
+        await home.locator('input.name').fill('Exercise restore').catch(() => {});
+        await home.locator('button', { hasText: /Save current/ }).first().click().catch(() => {});
+        await home.locator('text=This is your current build.').waitFor({ timeout: 10000 }).catch(() => {});
+
+        const farmButton = page.getByTestId('build-template-farm');
+        const offered = await farmButton.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+        record('an empty build slot offers the measured templates', offered && (await page.getByTestId('build-template-wall').count()) > 0);
+        const cost = await page.getByTestId('build-cost').innerText().catch(() => '');
+        record('the Builds panel says what using a build costs', /free/i.test(cost), cost.slice(0, 80));
+
+        if (offered) {
+          const farmSlot = cards.nth(empties[1]);
+          await farmButton.click();
+          await farmSlot.locator('button', { hasText: /^Use$/ }).waitFor({ timeout: 8000 }).catch(() => {});
+          const listedFarm = await apiGet('/api/v1/skilltree/presets').catch(() => null);
+          const savedFarm = (listedFarm?.Presets ?? []).some((x) => x.Slot === empties[1] + 1 && x.Name === 'Farm');
+          await farmSlot.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          const farmIsCurrent = await farmSlot.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+          const homeStill = await home.locator('text=This is your current build.').count();
+          record(
+            'using a template build changes the attributes through the respec',
+            savedFarm && farmIsCurrent && homeStill === 0,
+            `saved ${savedFarm}, Farm current ${farmIsCurrent}, restore point still current ${homeStill > 0}`,
+          );
+
+          await home.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          const restored = await home.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+          record('the original attributes come back by using the saved build', restored);
+          await farmSlot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
+          await page.waitForTimeout(800);
+        }
+        await home.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
+        await page.waitForTimeout(800);
+        const left = await cards.evaluateAll((els) => els.filter((el) => el.classList.contains('empty')).length).catch(() => 0);
+        record('the template round trip leaves the build slots as it found them', left >= empties.length, `${left} empty`);
+      }
+    }
   }
 
   // A gear slot is a button now; clicking one opens its picker.
@@ -5313,6 +5797,331 @@ await go('Character');
   // could carry neither.
   const toolSlots = await page.locator('.gearslot.tool').count();
   record('the doll has the three tool slots', toolSlots === 3, `${toolSlots} tool slots`);
+
+  // Variant A set panel (2026-12-15): the set line names, for a set short of
+  // five, each missing piece and the monsters that drop it. The server's list
+  // is read too, so a screen that drew nothing would not pass for "no set".
+  {
+    const sources = await apiGet('/api/v1/sets/sources').catch(() => null);
+    record(
+      "the server lists where every armour set's pieces drop",
+      Array.isArray(sources) && sources.length === 10
+        && sources.every((s) => s.Pieces.length === 5 && s.Pieces.every((p) => p.MonsterIds.length > 0)),
+      Array.isArray(sources) ? sources.map((s) => `${s.Family}:${s.Pieces.length}`).join(' ') : 'no answer',
+    );
+    const rows = page.locator('[data-testid="set-line"] li');
+    const lineOf = async (family) => {
+      const count = await rows.count();
+      for (let i = 0; i < count; i++) {
+        const text = (await rows.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (new RegExp(`Set: ${family}\\b`, 'i').test(text)) return text;
+      }
+      return null;
+    };
+    const listAfter = (text, label) => (text?.match(new RegExp(`${label}: ([^·]*)`))?.[1] ?? '').trim();
+    const pretty = (baseId) => baseId.replace(/^eq_/, '').split('_')[1];   // "eq_linen_hood_helmet..." -> "hood"
+    const monsters = await fetch(`${API_BASE}/gamedata/monsters.json`).then((r) => r.json()).catch(() => []);
+    const monsterNameOf = (id) => monsters.find((m) => m.Id === id)?.Name ?? `Monster #${id}`;
+
+    // (1) Every ownership state on ONE line, with no boss gate (2026-12-15).
+    // /dev/sets/partial hands out four region 1 linen pieces, once, and finds
+    // them again after (DevFixtureSeeder.DevPartialSetBaseIds - the order is
+    // the contract): person 2 wears [0] hood and [1] mitts (EQUIPPED: counted
+    // in "2/5", in no list), [2] the shroud stays loose (IN THE BAG), person 3
+    // wears [3] the trousers (WORN BY SOMEONE ELSE, named), and the sandals are
+    // never made (MISSING: named with exactly the monsters that drop them).
+    // Everything is taken off again after: a round trip on any fixture.
+    const linen = (Array.isArray(sources) ? sources : []).find((s) => s.Family === 'linen') ?? null;
+    const partial = await apiPost('/api/v1/dev/sets/partial', {}).catch(() => null);
+    // The pieces were made over REST, behind the screen's back: the inventory
+    // the picker lists is cached, so reload, as the Forge's dev stack does.
+    if (partial?.Ids) {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Character');
+      await characterTab('gear');
+    }
+    const personAt = (i) => page.locator('[data-testid="person-switcher"] .person').nth(i);
+    const second = personAt(1);
+    const third = personAt(2);
+    const secondSlot = Number(await second.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdSlot = Number(await third.getAttribute('data-person-slot', { timeout: 3000 }).catch(() => 'NaN'));
+    const thirdName = ((await third.locator('.pname').first().innerText({ timeout: 3000 }).catch(() => '')) || '').trim();
+    const invBefore = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+    const wornBy = (slot, inv) => inv.filter((e) => e.EquippedByCharacterSlot === slot - 1);
+    const picker = page.getByTestId('equip-picker');
+    const dress = async (slotIndex, pieceId) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+    };
+    // Spaced and confirmed one at a time: two commands inside the server's
+    // 100 ms rule drop the second (Character.svelte's moveHere says the same).
+    const waitWorn = async (slot, slotIndex, wanted) => {
+      for (let i = 0; i < 10; i++) {
+        const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        if (inv.some((e) => e.EquippedByCharacterSlot === slot - 1 && e.EquippedInSlotIndex === slotIndex) === wanted) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+    const undress = async (slot, slotIndex) => {
+      await page.locator(`.gearslot[data-slot-index="${slotIndex}"]`).first().click().catch(() => {});
+      await picker.getByTestId('take-off').click({ timeout: 5000 }).catch(() => {});
+      if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      await waitWorn(slot, slotIndex, false);
+    };
+    const setupOk = linen && partial?.Ids?.length === 4 && Number.isFinite(secondSlot) && Number.isFinite(thirdSlot)
+      && !wornBy(secondSlot, invBefore).some((e) => [1, 3].includes(e.EquippedInSlotIndex))
+      && !wornBy(thirdSlot, invBefore).some((e) => e.EquippedInSlotIndex === 4);
+    if (!setupOk) {
+      record('the set line tells equipped, in the bag, worn elsewhere and missing apart', false,
+        `setup: linen ${Boolean(linen)}, partial ${JSON.stringify(partial)}, person 2 slot ${secondSlot}, person 3 slot ${thirdSlot}, `
+        + `person 2 wears ${wornBy(secondSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}, person 3 wears ${wornBy(thirdSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}`);
+    } else {
+      // Person 3 first: the trousers.
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await dress(4, partial.Ids[3]);
+      const thirdDressed = await waitWorn(thirdSlot, 4, true);
+      // Person 2: hood, then mitts.
+      await second.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await dress(1, partial.Ids[0]);
+      await waitWorn(secondSlot, 1, true);
+      await dress(3, partial.Ids[1]);
+      await waitWorn(secondSlot, 3, true);
+      await page.waitForFunction(() => /Set: Linen 2\/5/i.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+      const text = await lineOf('Linen');
+      const inv = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const loose = new Set(inv.filter((e) => e.EquippedByCharacterSlot < 0).map((e) => e.BaseItemId));
+      const elsewhere = new Set(inv.filter((e) => e.EquippedByCharacterSlot >= 0 && e.EquippedByCharacterSlot !== secondSlot - 1).map((e) => e.BaseItemId));
+      const worn = new Set(wornBy(secondSlot, inv).map((e) => e.BaseItemId));
+      const notWorn = linen.Pieces.filter((p) => !worn.has(p.BaseItemId));
+      const expectInBag = notWorn.filter((p) => loose.has(p.BaseItemId));
+      const expectElsewhere = notWorn.filter((p) => !loose.has(p.BaseItemId) && elsewhere.has(p.BaseItemId));
+      const expectToFind = notWorn.filter((p) => !loose.has(p.BaseItemId) && !elsewhere.has(p.BaseItemId));
+      const bag = listAfter(text, 'in your bag').toLowerCase();
+      const other = listAfter(text, 'worn by someone else').toLowerCase();
+      const toFind = listAfter(text, 'still to find');
+      const has = (list, baseId) => list.toLowerCase().includes(pretty(baseId));
+
+      record('an equipped set piece is counted, and named in no list',
+        /Set: Linen 2\/5/i.test(text ?? '')
+          && [partial.BaseItemIds[0], partial.BaseItemIds[1]].every((b) => !has(bag, b) && !has(other, b) && !has(toFind, b)),
+        text ? text.slice(0, 240) : 'no Linen set line');
+      record('a set piece in the bag is named as in the bag, and only there',
+        expectInBag.some((p) => p.BaseItemId === partial.BaseItemIds[2])
+          && expectInBag.every((p) => has(bag, p.BaseItemId) && !has(other, p.BaseItemId) && !has(toFind, p.BaseItemId)),
+        `in your bag: "${bag}" (expected ${expectInBag.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'})`);
+      record('a set piece another person wears is named with who wears it, and only there',
+        thirdDressed && expectElsewhere.some((p) => p.BaseItemId === partial.BaseItemIds[3])
+          && expectElsewhere.every((p) => has(other, p.BaseItemId) && !has(bag, p.BaseItemId) && !has(toFind, p.BaseItemId))
+          && thirdName !== '' && other.includes(thirdName.toLowerCase()),
+        `worn by someone else: "${other}" (expected ${expectElsewhere.map((p) => pretty(p.BaseItemId)).join(', ') || 'nothing'} on ${thirdName || '?'})`);
+      const wrong = [];
+      for (const piece of expectToFind) {
+        const entry = toFind.split('; ').find((x) => x.toLowerCase().includes(pretty(piece.BaseItemId)));
+        const named = (entry?.match(/\((.*)\)/)?.[1] ?? '').split(', ').filter(Boolean).sort();
+        const want = piece.MonsterIds.map(monsterNameOf).sort();
+        if (JSON.stringify(named) !== JSON.stringify(want)) wrong.push(`${pretty(piece.BaseItemId)}: shown [${named}] want [${want}]`);
+      }
+      const extra = toFind ? toFind.split('; ').length - expectToFind.length : -expectToFind.length;
+      record('a piece no one owns is named with exactly the monsters that drop it',
+        text !== null && expectToFind.length > 0 && wrong.length === 0 && extra === 0,
+        `still to find: "${toFind.slice(0, 160)}"${wrong.length ? ' | ' + wrong.join('; ') : ''} (to find ${expectToFind.length})`);
+
+      // The rarity scale and all four groups on one line, at every width.
+      {
+        const count = await rows.count();
+        let linenRow = null;
+        for (let i = 0; i < count && !linenRow; i++) {
+          if (/Set: Linen\b/i.test(await rows.nth(i).innerText().catch(() => ''))) linenRow = rows.nth(i);
+        }
+        record('the set line shows the rarity scale against its cap', /rarity x\d\.\d\d of x\d\.\d/.test(text ?? ''),
+          (text ?? '').match(/rarity[^·]*/)?.[0] ?? 'no scale');
+        if (linenRow) await signpostFits(linenRow, 'the set line (equipped, bag, worn elsewhere, missing)');
+        else record('the set line (equipped, bag, worn elsewhere, missing) fits at 320, 360, 390 px and desktop', false, 'no Linen row');
+      }
+      // (1b) THE SET PLANNER (2026-12-16), on the same four pieces. The line
+      // above only lists what is not worn; the planner draws all five with a
+      // state each, and its Wear / Move here buttons must change the world -
+      // the inventory, not only the screen. Person 2 then wears the shroud
+      // from the bag and the trousers taken off person 3: four of five. Only
+      // when person 2's chest and legs are empty, so nothing of theirs is
+      // swapped into the bag and left there.
+      let plannerDressed = false;
+      if (wornBy(secondSlot, invBefore).some((e) => [2, 4].includes(e.EquippedInSlotIndex))) {
+        console.log(`skip the set planner - person 2 already wears a chest or legs piece: ${wornBy(secondSlot, invBefore).map((e) => e.EquippedInSlotIndex).join(',')}`);
+      } else {
+        const planner = page.getByTestId('set-planner');
+        const toggle = planner.getByTestId('set-planner-toggle');
+        if ((await toggle.getAttribute('aria-expanded', { timeout: 5000 }).catch(() => null)) !== 'true') await toggle.click().catch(() => {});
+        await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 5000 }).catch(() => {});
+        const detail = planner.locator(`[data-testid="set-planner-detail"][data-set-id="${linen.SetId}"]`);
+        const pieceRow = (baseId) => detail.locator(`li.piece[data-base-id="${baseId}"]`);
+        const statesNow = async () => {
+          const out = {};
+          for (const p of linen.Pieces) out[p.BaseItemId] = await pieceRow(p.BaseItemId).getAttribute('data-state', { timeout: 3000 }).catch(() => null);
+          return out;
+        };
+        const [hoodId, mittsId, shroudId, trousersId] = partial.BaseItemIds;
+        const sandals = linen.Pieces.find((p) => !partial.BaseItemIds.includes(p.BaseItemId));
+        const states = await statesNow();
+        const sandalsText = ((await pieceRow(sandals?.BaseItemId ?? '').innerText({ timeout: 3000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+        // Expected from the inventory, by the line's own rules (worn, loose,
+        // worn elsewhere): the fixture decides whether the sandals are truly
+        // missing, the four granted pieces are fixed by the setup above.
+        const expected = Object.fromEntries(linen.Pieces.map((p) => [p.BaseItemId,
+          worn.has(p.BaseItemId) ? 'worn' : loose.has(p.BaseItemId) ? 'bag' : elsewhere.has(p.BaseItemId) ? 'elsewhere' : 'missing']));
+        const sandalsOk = expected[sandals?.BaseItemId] !== 'missing'
+          || ((sandals?.MonsterIds ?? []).every((id) => sandalsText.includes(monsterNameOf(id))) && sandalsText.includes('Drops from'));
+        record('the set planner tells worn, in the bag, worn by another and missing apart, piece by piece',
+          states[hoodId] === 'worn' && states[mittsId] === 'worn' && states[shroudId] === 'bag' && states[trousersId] === 'elsewhere'
+            && JSON.stringify(states) === JSON.stringify(expected) && sandalsOk,
+          `${JSON.stringify(states)} want ${JSON.stringify(expected)} | fifth: "${sandalsText.slice(0, 120)}"`);
+        const stepText = ((await detail.getByTestId('set-planner-step').innerText({ timeout: 3000 }).catch(() => '')) || '');
+        record('the set planner counts only what this person wears toward the next bonus step',
+          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\)/.test(stepText), stepText);
+
+        // Every set in the catalogue has a chip, and each chip opens its own
+        // set: five rows (or however many the set has) and a step line. Then
+        // back to linen for the rest of the round trip.
+        {
+          const catalogue = Array.isArray(sources) ? sources : [];
+          const chips = await planner.locator('[data-testid="set-planner-sets"] button[data-set-id]').count().catch(() => 0);
+          const bad = [];
+          for (const set of catalogue) {
+            await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${set.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+            const shownSet = planner.locator(`[data-testid="set-planner-detail"][data-set-id="${set.SetId}"]`);
+            const rowsShown = await shownSet.locator('li.piece').count().catch(() => 0);
+            const step = ((await shownSet.getByTestId('set-planner-step').innerText({ timeout: 2000 }).catch(() => '')) || '');
+            if (rowsShown !== set.Pieces.length || !/worn\./.test(step)) bad.push(`${set.Family} ${rowsShown}/${set.Pieces.length} "${step.slice(0, 40)}"`);
+          }
+          await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+          record('the set planner has a chip for every set, and each chip opens that set piece by piece',
+            catalogue.length >= 10 && chips === catalogue.length && bad.length === 0,
+            `${chips} chips, ${catalogue.length} sets${bad.length ? ' | ' + bad.join('; ') : ''}`);
+        }
+
+        // Fit before anything changes: the chips and the five rows.
+        await signpostFits(planner.getByTestId('set-planner-sets'), 'the set planner set chips');
+        await signpostFits(detail.getByTestId('set-planner-pieces'), 'the set planner pieces (worn, bag, worn elsewhere, missing)');
+
+        // Wear from the bag: the shroud goes on person 2's chest.
+        plannerDressed = true;
+        await pieceRow(shroudId).getByTestId('set-planner-wear').click({ timeout: 5000 }).catch(() => {});
+        const shroudOn = await waitWorn(secondSlot, 2, true);
+        const invWear = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        await page.waitForFunction((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'worn', shroudId, { timeout: 8000 }).catch(() => {});
+        record('the set planner\'s Wear puts the bag piece on this person',
+          shroudOn && invWear.some((e) => e.BaseItemId === shroudId && e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === 2)
+            && (await pieceRow(shroudId).getAttribute('data-state').catch(() => null)) === 'worn',
+          `worn on slot 2: ${invWear.find((e) => e.EquippedByCharacterSlot === secondSlot - 1 && e.EquippedInSlotIndex === 2)?.BaseItemId ?? 'nothing'}`);
+
+        // Move here: the trousers come off person 3 and onto person 2.
+        await page.waitForTimeout(600);
+        await pieceRow(trousersId).getByTestId('set-planner-move').click({ timeout: 5000 }).catch(() => {});
+        const trousersOn = await waitWorn(secondSlot, 4, true);
+        const invMove = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+        await page.waitForFunction((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'worn', trousersId, { timeout: 8000 }).catch(() => {});
+        const copies = invMove.filter((e) => e.BaseItemId === trousersId);
+        record('the set planner\'s Move here takes the piece off the other person and puts it on this one',
+          trousersOn && copies.length === 1 && copies[0].EquippedByCharacterSlot === secondSlot - 1 && copies[0].EquippedInSlotIndex === 4
+            && !wornBy(thirdSlot, invMove).some((e) => e.EquippedInSlotIndex === 4),
+          copies.map((e) => `${e.Id}@${e.EquippedByCharacterSlot}/${e.EquippedInSlotIndex}`).join(' ') || 'no trousers');
+        const stepAfter = ((await detail.getByTestId('set-planner-step').innerText().catch(() => '')) || '');
+        record('the set planner\'s count follows the inventory after Wear and Move here', /4\/5 worn\./.test(stepAfter), stepAfter);
+
+        // Wear all from bag: take the hood and mitts off (into the bag), then
+        // one press puts both back on - the count returns to 4/5. Two equips
+        // in a row, so this is also the 100 ms rule's spacing under test.
+        await undress(secondSlot, 1);
+        await undress(secondSlot, 3);
+        await page.waitForFunction(([h, m]) => [h, m].every((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'bag'),
+          [hoodId, mittsId], { timeout: 8000 }).catch(() => {});
+        await detail.getByTestId('set-planner-wear-all').click({ timeout: 5000 }).catch(() => {});
+        const hoodBack = await waitWorn(secondSlot, 1, true);
+        const mittsBack = await waitWorn(secondSlot, 3, true);
+        await page.waitForFunction(() => /4\/5 worn\./.test(document.querySelector('[data-testid="set-planner-step"]')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+        const stepAll = ((await detail.getByTestId('set-planner-step').innerText().catch(() => '')) || '');
+        record('the set planner\'s Wear all from bag puts every bag piece on, one after another',
+          hoodBack && mittsBack && /4\/5 worn\./.test(stepAll), `hood ${hoodBack}, mitts ${mittsBack}, "${stepAll}"`);
+
+        // A goal stays in view on the folded header, and is unset again.
+        await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
+        await toggle.click().catch(() => {});
+        const goalText = ((await planner.getByTestId('set-planner-goal').innerText({ timeout: 3000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+        record('a set made the goal stays on the folded planner with what is left',
+          /Goal: Linen 4\/5/.test(goalText) && /1 to find/.test(goalText), goalText || 'no goal summary');
+        await toggle.click().catch(() => {});
+        await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});
+        await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
+        if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
+      }
+
+      // The round trip: person 2 first (the line's owner), then person 3.
+      // Chest and legs too: the planner may have dressed them.
+      await undress(secondSlot, 1);
+      if (plannerDressed) await undress(secondSlot, 2);
+      await undress(secondSlot, 3);
+      if (plannerDressed) await undress(secondSlot, 4);
+      await third.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await undress(thirdSlot, 4);
+      const after = (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+      const stillWorn = [...wornBy(secondSlot, after).filter((e) => [1, 2, 3, 4].includes(e.EquippedInSlotIndex)
+          && partial.BaseItemIds.includes(e.BaseItemId)),
+        ...wornBy(thirdSlot, after).filter((e) => e.EquippedInSlotIndex === 4)];
+      record('persons 2 and 3 are undressed again after the set check', stillWorn.length === 0,
+        stillWorn.map((e) => e.BaseItemId).join(', ') || 'person 2 helmet and gloves, person 3 leggings empty');
+      await personAt(0).click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+
+    // (2) A piece the player OWNS but this person does not wear is named as
+    // owned, not sent to the farm list (review, 2026-12-15). The main person's
+    // set is complete: take the helmet off, read the line, put it back - ONLY
+    // when the server will take it back (a region 2+ piece needs the previous
+    // region's boss beaten; a fixture seeded before 68855874 has not).
+    if ((await rows.count()) > 0) {
+      const helmetSlot = page.locator('.gearslot[data-slot-index="1"]').first();
+      const picker = page.getByTestId('equip-picker');
+      const worn = ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [])
+        .find((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex === 1) ?? null;
+      const set = (Array.isArray(sources) ? sources : []).find((s) => s.Pieces.some((p) => p.BaseItemId === worn?.BaseItemId)) ?? null;
+      const region = set?.Region ?? 0;
+      const bosses = (await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses ?? [];
+      const canPutBack = region === 1 || (region > 1 && Boolean(bosses.find((b) => b.Region === region - 1)?.BossDefeated));
+      let pieceId = null;
+      if (canPutBack) {
+        await helmetSlot.click().catch(() => {});
+        pieceId = await picker.getByTestId('take-off').getAttribute('data-piece-id', { timeout: 5000 }).catch(() => null);
+      }
+      if (!canPutBack) {
+        console.log(`skip an owned piece is named as owned, not as one to find - the worn helmet (${worn?.BaseItemId ?? 'none'}, region ${region}) could not be put back: region ${region - 1}'s boss is not beaten on this fixture`);
+      } else if (pieceId && set) {
+        await picker.getByTestId('take-off').click().catch(() => {});
+        await page.waitForFunction(() => /in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+        const text = await lineOf(set.Family);
+        const helm = pretty(worn.BaseItemId);
+        record('an owned piece is named as owned, not as one to find',
+          listAfter(text, 'in your bag').toLowerCase().includes(helm) && !listAfter(text, 'still to find').toLowerCase().includes(helm),
+          text ? text.slice(0, 200) : `no ${set.Family} line after taking the helmet off`);
+        if ((await picker.count()) === 0) await helmetSlot.click().catch(() => {});
+        await picker.locator(`button[data-piece-id="${pieceId}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        const whole = await page.waitForFunction(() => !/in your bag/.test(document.querySelector('[data-testid="set-line"]')?.textContent ?? ''), null, { timeout: 10000 }).then(() => true).catch(() => false);
+        record('wearing the piece again puts the set back to five', whole, `piece ${pieceId}`);
+        if ((await picker.count()) > 0) await picker.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+      } else {
+        console.log('skip an owned piece is named as owned, not as one to find - no helmet worn to take off');
+      }
+    } else {
+      // Not a record: a skip must never count as a pass.
+      console.log('skip an owned piece is named as owned, not as one to find - no set worn');
+    }
+  }
 
   // Modul: a WORN TOOL HAS TO SHOW. Counting the slots proved only that three
   // buttons render, and for as long as tools have existed all three rendered
@@ -5376,7 +6185,29 @@ await go('Character');
     const opened = await page.evaluate(() => document.querySelector('[data-testid="equip-picker"]') !== null);
     record('clicking a slot opens its item picker', opened);
 
-    const wear = page.locator('[data-testid="equip-picker"] button[data-piece-id]', { hasText: /^Wear$/ });
+    // Modul: A CLOSED REGION SAYS SO (2026-12-16). The server refuses a piece
+    // from a region whose gate boss still stands; the picker used to offer
+    // Wear on it all the same, and on a fresh fixture (region 1's boss not
+    // beaten) the press below changed nothing. Such a row must name the lock
+    // and its Wear must be disabled; the round trip uses an enabled one.
+    {
+      const unlocked = Number((await apiGet('/api/v1/boss-ascension').catch(() => null))?.Bosses
+        ?.filter((b) => b.BossDefeated).length ?? NaN);
+      const lockedRows = page.locator('[data-testid="equip-picker"] li', { has: page.getByTestId('region-locked') });
+      const lockedCount = await lockedRows.count();
+      if (lockedCount > 0) {
+        const enabledWear = await lockedRows.locator('button[data-piece-id]:not([disabled])', { hasText: /^Wear$/ }).count();
+        const lockText = ((await lockedRows.first().getByTestId('region-locked').innerText().catch(() => '')) || '').trim();
+        record('a weapon from a closed region names the lock and offers no Wear', enabledWear === 0 && /locked: beat region \d's boss/.test(lockText),
+          `${lockedCount} locked row(s), ${enabledWear} enabled Wear, "${lockText}" (bosses down: ${unlocked})`);
+      } else {
+        console.log(`skip a weapon from a closed region names the lock - no region-locked weapon in the picker (bosses down: ${unlocked})`);
+      }
+    }
+    const wear = page.locator('[data-testid="equip-picker"] button[data-piece-id]:not([disabled])', { hasText: /^Wear$/ });
+    if ((await wear.count()) === 0) {
+      console.log('skip wearing an item from the doll dresses the character - no weapon this character may wear in the picker');
+    }
     if ((await wear.count()) > 0) {
       await dismissToasts();
       // Modul: BY INSTANCE ID, not by the slot's text. The picker never lists
@@ -5417,15 +6248,28 @@ await go('Character');
         // the fixture unarmed once (2026-10-01), the guided "wear a weapon"
         // overlay came up over the whole shell, and every later step timed
         // out behind it - the run died rather than reporting this one line.
+        // Modul: WHY NOT, when not (2026-12-11). Failed once in a stack run
+        // and then passed twice on the same branch and once on the base, so
+        // the retry's click and what it met are kept for the detail: an
+        // intermittent failure with no reason recorded cannot be told apart
+        // from a defect.
+        let why = '';
         if (!restored) {
           if ((await page.locator('[data-testid="equip-picker"]').count()) === 0) {
             await gearSlot.click().catch(() => {});
             await page.waitForTimeout(400);
           }
-          await ((await same.count()) > 0 ? same : wear).first().click().catch(() => {});
+          const target = ((await same.count()) > 0 ? same : wear).first();
+          const pickerButtons = await page.locator('[data-testid="equip-picker"] button').count();
+          await target.click({ timeout: 8000 }).catch((e) => {
+            why = String(e?.message ?? e).split('\n').find((l) => /intercepts|not visible|not enabled|detached|Timeout/.test(l)) ?? String(e?.message ?? e).split('\n')[0];
+          });
           restored = await waitWorn('filled', '');
+          if (!restored) {
+            why = `${why || 'the retry click landed'}; picker ${pickerButtons} buttons, same piece ${await same.count()}, toasts: ${(await toasts()).join(' | ').slice(0, 80) || 'none'}`;
+          }
         }
-        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}`);
+        record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}${why ? ` - ${why}` : ''}`);
       }
     }
   }
@@ -5543,6 +6387,26 @@ await go('Chest');
   // CLAUDE.md records. What is asserted is that the control exists, is
   // reachable, and quotes a count that AGREES WITH THE API about what it would
   // take; the destructive half is covered by the server's own path.
+  // Setup (2026-12-11): the junk normally comes from the fixture's fights in
+  // the combat section. A fresh database run alone held none, so the bulk-bin
+  // confirmation had nothing to confirm. Nine Normal pieces from the dev stack
+  // route stand in, and are binned again after the panel was read.
+  let devJunkBase = null;
+  {
+    const settingsNow = await apiGet('/api/v1/chest/settings');
+    const invNow = await apiGet('/api/v1/player/inventory');
+    const ceiling = settingsNow?.MaxSweepableQualityTier ?? 1;
+    const junk = (invNow?.Equipment ?? []).filter((e) => e.QualityTier <= ceiling && !e.IsEquipped).length;
+    if (junk === 0) {
+      devJunkBase = (await apiPost('/api/v1/dev/forge/stack', {}))?.BaseItemId ?? null;
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Chest');
+      await page.waitForTimeout(800);
+      console.log(`setup chest: no junk at any sweepable tier; dev stack ${devJunkBase ?? 'refused'}`);
+    }
+  }
   const sweep = page.locator('section.sweep');
   record('the chest offers a bulk clear-out', (await sweep.count()) > 0);
 
@@ -5625,18 +6489,49 @@ await go('Chest');
       `tier ${tier} -> ${settings.MaxSweepableQualityTier}: ${shown} -> ${widened}`,
     );
 
-    await sweep.locator('select').selectOption(String(tier));
+    // Modul: NOTHING TO BIN IS A DISABLED BUTTON, NOT A HANG (2026-12-10).
+    // This step went back to the player's own tier and clicked Bin them all.
+    // On a fresh database the fixture held nothing at tier 1 ("tier 1 -> 8:
+    // 0 -> 4"), the button was rightly disabled, and the click waited 30 s
+    // and aborted the whole section. With nothing at the player's tier, the
+    // disabled button is checked, and the confirmation is checked at the
+    // widest tier instead - and cancelled, so nothing is destroyed either way.
+    const bin = page.getByRole('button', { name: 'Bin them all' });
+    let confirmTier = tier;
+    if (shown === 0) {
+      // Modul: read at the player's OWN tier. The select still stood at the
+      // widest tier from the check above, where there was junk, so the button
+      // was rightly enabled and this failed on a working screen (2026-12-11).
+      await sweep.locator('select').selectOption(String(tier));
+      await page.waitForTimeout(400);
+      record('Bin them all is disabled with nothing to bin', await bin.isDisabled().catch(() => false), `tier ${tier}`);
+      if (widened > 0) confirmTier = settings.MaxSweepableQualityTier;
+    }
+    await sweep.locator('select').selectOption(String(confirmTier));
+    await page.waitForTimeout(400);
 
     // Both halves confirm before doing anything, because both are irreversible
     // across thousands of items. A one-click bulk destroy is the finding.
-    await page.getByRole('button', { name: 'Bin them all' }).click();
-    await page.waitForTimeout(300);
-    const confirming = await sweep.innerText();
-    record(
-      'a bulk bin asks before destroying anything',
-      /Permanently bin/i.test(confirming) && (await page.getByRole('button', { name: 'Cancel' }).count()) > 0,
-    );
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    if (await bin.isEnabled().catch(() => false)) {
+      await bin.click();
+      await page.waitForTimeout(300);
+      const confirming = await sweep.innerText();
+      record(
+        'a bulk bin asks before destroying anything',
+        /Permanently bin/i.test(confirming) && (await page.getByRole('button', { name: 'Cancel' }).count()) > 0,
+        confirmTier === tier ? '' : `at tier ${confirmTier}`,
+      );
+      await page.getByRole('button', { name: 'Cancel' }).click();
+    } else {
+      record('a bulk bin asks before destroying anything', false, 'nothing sweepable at any tier - the fixture holds no junk');
+    }
+    await sweep.locator('select').selectOption(String(tier));
+  }
+  if (devJunkBase) {
+    const inv = await apiGet('/api/v1/player/inventory');
+    for (const piece of (inv?.Equipment ?? []).filter((e) => e.BaseItemId === devJunkBase && !e.IsEquipped)) {
+      await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
+    }
   }
 }
 
@@ -5645,7 +6540,42 @@ await go('Chest');
 // The stack fusion above spends gold (and the Delve/Deep steps do too). The
 // ledger must have recorded it by category, and Progress must draw the split.
 {
-  const ledger = await apiGet('/api/v1/player/gold-ledger');
+  let ledger = await apiGet('/api/v1/player/gold-ledger');
+  // Setup (2026-12-11): the Fusion spend normally comes from the forge
+  // section. When that section is not part of this run and the database has
+  // none, one dev-stack fusion is made here (nine Normal pieces -> Uncommon,
+  // the same flow the forge section asserts) and its pieces are binned again.
+  // When the forge section DID run in this process, nothing is set up: a
+  // missing Fusion line is then a real failure.
+  const hasFusion = (l) => (l?.Categories ?? []).some((c) => c.Category === 'Fusion');
+  if (!hasFusion(ledger) && !want('forge')) {
+    const stack = await apiPost('/api/v1/dev/forge/stack', {});
+    const base = stack?.BaseItemId;
+    const held = async () =>
+      ((await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? []).filter((i) => i.BaseItemId === base);
+    if (base) {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      await dismissOfflineSummary(3000);
+      await go('Forge');
+      await page.waitForTimeout(1200);
+      await page.getByTestId('forge-tab-fusion').click().catch(() => {});
+      await page.waitForTimeout(400);
+      const search = page.getByPlaceholder('Find an item...');
+      if ((await search.count()) > 0) await search.fill('Doom Gorget');
+      const chip = page.locator('[data-testid="fusion-row"]', { hasText: 'Doom Gorget' }).getByTestId('fusion-row-stack').first();
+      if ((await chip.count()) > 0) {
+        await chip.click();
+        await page.getByTestId('fuse-stack-to').selectOption({ label: 'Uncommon' }).catch(() => {});
+        await page.getByTestId('fuse-stack-go').click({ timeout: 10000 }).catch(() => {});
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline && (await held()).length !== 1) await page.waitForTimeout(500);
+      }
+      for (const piece of await held()) await apiPost('/api/v1/chest/discard', { equipmentId: piece.Id });
+      ledger = await apiGet('/api/v1/player/gold-ledger');
+      console.log(`setup ledger: forge not in this run; one dev-stack fusion made, Fusion now ${hasFusion(ledger)}`);
+    }
+  }
   const categories = (ledger?.Categories ?? []).map((c) => c.Category);
   record(
     'the gold ledger records spending by category',
@@ -5966,11 +6896,7 @@ await go('Village');
     record('sending somebody on frees the slot', left < held, `${held} -> ${left}`);
     await dismissToasts();
   } else if (dismissable === 1) {
-    record(
-      'sending somebody on frees the slot',
-      true,
-      'held back - the last unmarried villager is the breeding step\'s partner',
-    );
+    skip('sending somebody on frees the slot', 'held back: the last unmarried villager is the breeding step\'s partner');
   }
 }
 
@@ -6219,7 +7145,9 @@ await go('Breeding');
     record(
       'the preview quotes what the child would inherit',
       /What the child would inherit/i.test(preview) &&
-        /Strength/.test(preview) && /Fortune/.test(preview),
+        // The fourth aptitude is shown as Dolya since the audit of
+        // 2026-12-09 (it read "Fortune", the fourth attribute's name).
+        /Strength/.test(preview) && /Dolya/.test(preview),
     );
     // On a failure the screen's own refusal is the useful detail - it is a
     // sentence now rather than a server code, so it says what to fix.
@@ -6445,11 +7373,29 @@ await go('Progress');
   // Tasks 56/57: Progress is four tabs; the records live under Statistics.
   await page.locator('[data-progress-tab="stats"]').first().click();
   await page.waitForTimeout(1500);
-  const hitLine = await page
+  const readHit = () => page
     .locator('[data-records] div', { hasText: 'Highest hit' })
     .first()
     .innerText()
     .catch(() => '');
+  let hitLine = await readHit();
+  // Setup (2026-12-11): "the fixture has fought by now" holds in a full run
+  // only. Run alone on a fresh database it has never landed a blow, so it
+  // fights region 1's first monster until the line moves (live stream), then
+  // the check reads it as before.
+  if (!/Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine)) {
+    await go('Combat');
+    const fight = page.getByRole('button', { name: 'Fight', exact: true }).first();
+    await fight.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    await fight.click().catch(() => {});
+    await go('Progress');
+    await page.locator('[data-progress-tab="stats"]').first().click().catch(() => {});
+    for (let i = 0; i < 30 && !/Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine); i++) {
+      await page.waitForTimeout(1000);
+      hitLine = await readHit();
+    }
+    console.log(`setup progress: no blow landed yet on this database; fought until "${hitLine.replace(/\s+/g, ' ')}"`);
+  }
   record('the Progress screen shows a real highest hit', /Highest hit\s*[\d,.\s]*[1-9]/.test(hitLine), hitLine.replace(/\s+/g, ' '));
 
   // Task 56: the rates table and the style come from the server's samples.
@@ -6488,8 +7434,15 @@ await go('Progress');
   const started = page.locator('[data-testid="deeds-getting-started"]');
   const startedTally = await started.locator('.tally').innerText().catch(() => '');
   const quests = await apiGet('/api/v1/quests').catch(() => null);
-  record("the quest line is the Book's Getting started chapter", !!quests && startedTally.trim() === `${quests.Claimed} / ${quests.Total}`,
-    `tally "${startedTally.trim()}", quests ${quests?.Claimed}/${quests?.Total}`);
+  // Audit 2026-12-09: the chapter counts DONE steps, as Home's quest card
+  // does ("12 of 17 done") - it used to count claimed ones and read "0 / 17"
+  // beside it. What is still owed is its own line.
+  const startedWaiting = await started.getByTestId('deeds-started-waiting').innerText().catch(() => '');
+  const owed = quests ? quests.Done - quests.Claimed : -1;
+  record("the quest line is the Book's Getting started chapter", !!quests && startedTally.trim() === `${quests.Done} / ${quests.Total}`,
+    `tally "${startedTally.trim()}", quests ${quests?.Done} done / ${quests?.Total}`);
+  record('the Getting started chapter says what is still to claim', owed > 0 ? startedWaiting.trim() === `${owed} to claim` : startedWaiting === '',
+    `"${startedWaiting.trim()}", owed ${owed}`);
   const snapshot = await apiGet('/api/v1/deeds/snapshot').catch(() => null);
   const closestShown = await page.locator('[data-testid="deeds-closest"] li').count();
   record('Closest to done lists what the server ranked', closestShown === (snapshot?.Closest?.length ?? -1),
@@ -6512,17 +7465,28 @@ await go('Progress');
   const meters = await page.locator('.deeds .count').allInnerTexts();
   record(
     'unfinished deeds carry a live counter',
-    // formatNumber shortens big ones ("49.5 M / 100 M").
-    meters.length > 0 && meters.every((m) => /\d[\d,.\s]*[KMB]?\s*\/\s*\d/.test(m)),
+    // formatNumber shortens big ones ("49.5 M / 100 M", "289 k / 1 M").
+    // Modul: the thousands suffix is a lowercase k (format.ts SUFFIXES); the
+    // class here said [KMB], so every run with a deed between 100 k and 1 M
+    // failed this on a working counter (2026-12-10: "289 k / 1 M").
+    meters.length > 0 && meters.every((m) => /\d[\d,.\s]*[kMBT]?\s*\/\s*\d/.test(m)),
     meters.slice(0, 3).join(', '),
   );
 
-  // The fixture has done chapter I many times over, so its Seal must be real.
-  record(
-    'a finished chapter is sealed',
-    /sealed/i.test(text),
-    (text.match(/(\d+) Seals?/) ?? ['no seals'])[0],
-  );
+  // The fixture has done chapter I many times over in a full run, so its Seal
+  // must be real. Run alone on a fresh database no chapter is finished yet:
+  // the server's own count says so, and the check declares what it needs
+  // instead of failing (skip()). A Seal the server counts but the page does
+  // not show still fails.
+  if ((snapshot?.SealCount ?? 0) > 0) {
+    record(
+      'a finished chapter is sealed',
+      /sealed/i.test(text),
+      (text.match(/(\d+) Seals?/) ?? ['no seals'])[0],
+    );
+  } else {
+    skip('a finished chapter is sealed', 'needs a finished chapter: the deeds the other sections complete (server SealCount 0)');
+  }
 }
 
 // --- the home screen: what everybody is doing, and the closest goal ----------
@@ -6602,7 +7566,20 @@ if (want('ancestors')) {
     // and the row is marked. The toggle is remembered per browser (2026-11-14),
     // so it is switched back off right after, and the bulk trips below go
     // unprovisioned.
+    //
+    // Modul: THE PRICE IS READ FROM THE LEDGER, NOT FROM THE WALLET (2026-12-15).
+    // This compared the wallet before and after a 2 s wait, and the fixture
+    // keeps fighting meanwhile: in 2 of 10 runs a kill's gold (630-705)
+    // landed inside the window, the wallet fell by 107,295 instead of
+    // 108,000, and a correct charge read as a FAIL. The Expedition row of the
+    // spend ledger (GoldLedger.RecordSpendAsync, written in the same
+    // transaction as the debit) moves only by what this send cost, so it is
+    // compared EXACTLY with the quoted price. The wallet is only a sanity
+    // check that it really fell (by more than half the price): live combat
+    // income reaches the ledger at the next checkpoint, not per kill
+    // (GoldLedger.TallyIncome), so the ledger cannot net it out exactly.
     const goldBefore = (await apiGet('/api/v1/player/statistics').catch(() => null))?.Gold ?? 0;
+    const ledgerBeforeSend = await apiGet('/api/v1/dev/gold-ledger').catch(() => null);
     const provisionCost = before.ProvisionCosts?.[before.Durations.indexOf(12)] ?? 0;
     await page.getByTestId('expedition-provision').click().catch(() => {});
     await page.getByTestId('expedition-send').click().catch(() => {});
@@ -6610,9 +7587,13 @@ if (want('ancestors')) {
     const after = await apiGet('/api/v1/expeditions').catch(() => null);
     const away = (after?.Active ?? []).find((e) => e.CharacterId === target.CharacterId) ?? null;
     const goldAfter = (await apiGet('/api/v1/player/statistics').catch(() => null))?.Gold ?? 0;
+    const ledgerAfterSend = await apiGet('/api/v1/dev/gold-ledger').catch(() => null);
+    const sameDay = Boolean(ledgerBeforeSend?.Day) && ledgerBeforeSend?.Day === ledgerAfterSend?.Day;
+    const charged = (ledgerAfterSend?.Spend?.Expedition ?? 0) - (ledgerBeforeSend?.Spend?.Expedition ?? 0);
     record('a provisioned expedition takes its gold and is marked provisioned',
-      provisionCost > 0 && away?.Provisioned === true && goldAfter <= goldBefore - provisionCost,
-      `cost ${provisionCost}, provisioned ${away?.Provisioned}, gold ${goldBefore} -> ${goldAfter}`);
+      provisionCost > 0 && away?.Provisioned === true && sameDay && charged === provisionCost
+        && goldAfter <= goldBefore - provisionCost / 2,
+      `cost ${provisionCost}, ledger charged ${charged}${sameDay ? '' : ' (the ledger day rolled over between reads: rerun)'}, provisioned ${away?.Provisioned}, gold ${goldBefore} -> ${goldAfter}`);
     const toggle = page.getByTestId('expedition-provision');
     if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-pressed')) === 'true') await toggle.click().catch(() => {});
     record('the provisions toggle switches back off after a provisioned send',
@@ -6639,7 +7620,7 @@ if (want('ancestors')) {
       returned === 200 && claimButtons > 0 && !(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId) && free?.IsAway === false,
       `dev return ${returned}, claim buttons ${claimButtons}, still away ${(done?.Active ?? []).some((e) => e.CharacterId === target.CharacterId)}, hall IsAway ${free?.IsAway}`);
   } else {
-    record('expedition round trip (skipped: no free ancestor or slot)', true);
+    skip('expedition round trip', 'no free ancestor or slot', 'the engine side is covered by the server test ExpeditionTests.AnAncestorGoesAway_IsLocked_AndBringsBackOneChest; the screen path is not');
   }
 
   // Bulk (2026-11-13): send the strongest to every free slot, bring them back,
@@ -6662,7 +7643,7 @@ if (want('ancestors')) {
     record('send-all fills every slot and claim-all brings everyone back', sentAll && after !== null && after.Active.length === 0,
       `sent all ${sentAll} (${full?.Active.length}/${full?.Slots}), away after claim-all ${after?.Active.length}`);
   } else {
-    record('expedition bulk round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('expedition bulk round trip', 'fewer than two free slots or ancestors', 'covered NOWHERE else: the screen loops start and claim on the client; proposed: a unit test of that loop and a fixture with two free slots and ancestors');
   }
 
   // Claim-and-resend (2026-11-13): one tap brings everyone back and sends the
@@ -6696,7 +7677,7 @@ if (want('ancestors')) {
     const clean = await apiGet('/api/v1/expeditions').catch(() => null);
     record('the claim-and-resend round trip leaves nobody away', clean !== null && clean.Active.length === 0, `away ${clean?.Active.length}`);
   } else {
-    record('claim-and-resend round trip (skipped: fewer than two free slots or ancestors)', true);
+    skip('claim-and-resend round trip', 'fewer than two free slots or ancestors', 'covered NOWHERE else: the screen loops start and claim on the client; proposed: a unit test of that loop and a fixture with two free slots and ancestors');
   }
 }
 await go('Ancestors');
@@ -6865,13 +7846,9 @@ await go('Ancestors');
   // here with no badge rendered would be exactly the "output side was never
   // wired" shape this project keeps shipping.
   if (bredChildName === null) {
-    record('a bred child with a trait shows it on the Hall', true, 'no child identified this run - skipped');
+    skip('a bred child with a trait shows it on the Hall', 'no child identified this run');
   } else if (bredChildHadTrait === false) {
-    record(
-      'a bred child with a trait shows it on the Hall',
-      true,
-      `${bredChildName} inherited no trait this roll (RNG) - odds were still asserted on the preview above`,
-    );
+    skip('a bred child with a trait shows it on the Hall', `${bredChildName} inherited no trait this roll (RNG); the odds were asserted on the preview above`);
   } else {
     // By id, not name: the fixture had NINE characters called Muirenn and
     // `.first()` matched an older one with no trait - a false FAIL on a
@@ -6957,7 +7934,14 @@ await go('Ancestors');
   {
     const members = await hallNow();
     const benchedMembers = members.filter((m) => m.PlayableSlot < 0);
-    record('benched members can be fielded', benchedMembers.length > 0, `${benchedMembers.length} on the bench`);
+    // Modul: the bench is filled by the breeding section's child ("marrying
+    // the village produces a child" asserts that one). Run without it, a
+    // fresh database has nobody on the bench: declared, not failed.
+    if (benchedMembers.length > 0) {
+      record('benched members can be fielded', true, `${benchedMembers.length} on the bench`);
+    } else {
+      skip('benched members can be fielded', 'needs a member on the bench: the breeding section makes one (0 on the bench)');
+    }
 
     const candidate = benchedMembers.find((m) => m.WouldCarry) ?? benchedMembers[0];
     if (candidate) {
@@ -7234,6 +8218,34 @@ await go('Ancestors');
       /Keeping 0 pieces: 0 of/.test(zeroText) && /Keeping 1 piece: [1-9]/.test(tickedText),
       `${zeroText} -> ${tickedText}`,
     );
+    // Variant A (2026-12-15): Legendary-and-better gear not in the Vault is
+    // named, and one tap keeps it all. The fixture is geared, so the line
+    // must be there; the tap must tick that many pieces, and the line must go.
+    // Round-trips: the shown boxes are unticked again before Cancel.
+    const atRisk = panel.locator('[data-testid="rebirth-at-risk"]');
+    const riskText = (await atRisk.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const named = Number(riskText.match(/^(\d+) piece/)?.[1] ?? 0);
+    let keptText = '';
+    let goneAfter = false;
+    if (named > 0) {
+      await signpostFits(atRisk, 'the Vault at-risk line and its keep-all button');
+      await panel.locator('[data-testid="rebirth-keep-at-risk"]').click();
+      await page.waitForTimeout(300);
+      keptText = await keepTotal.innerText().catch(() => '');
+      goneAfter = (await atRisk.count()) === 0;
+      // Always the FIRST ticked box: `:checked` is re-evaluated after every
+      // uncheck, so the positions of `.all()` shift under the loop and its
+      // last entries point past the end (it timed out at nth(6), 2026-12-15).
+      const ticked = panel.locator('.keep-row input[type="checkbox"]:checked');
+      for (let guard = 0; guard < 50 && (await ticked.count()) > 0; guard++) await ticked.first().uncheck();
+      // A ticked piece past the shown page stays ticked - client state only:
+      // nothing is sent without the typed word, and Cancel follows.
+    }
+    record(
+      'the Vault names Legendary-and-better gear a rebirth would take, and keeps it in one tap',
+      named > 0 && new RegExp(`Keeping ${named} piece`).test(keptText) && goneAfter,
+      `${riskText.slice(0, 90) || 'no at-risk line'} -> ${keptText}`,
+    );
     // 2026-10-08: the confirm stays disabled until the word is typed, and the
     // warning says it cannot be undone. Typed, checked, then cleared - Cancel
     // below is what this check ends on, so nothing is reborn.
@@ -7266,6 +8278,136 @@ await go('Ancestors');
     );
   } else {
     record('step one opens the terms: what you lose, what you keep', false, 'no Rebirth button rendered');
+  }
+}
+
+
+// --- Family tree (F2, 2026-12-11) ------------------------------------------
+// Read-only, so nothing to restore. The fixture's members are founders (F1
+// seeds one Founder birth each) unless the breeding section ran first, so the
+// "move the middle" step goes through the Members list, which works for both.
+{
+  await go('Family');
+  const root = page.getByTestId('family');
+  await root.waitFor({ timeout: 10000 }).catch(() => {});
+  const summary = await apiGet('/api/v1/family/summary').catch(() => null);
+  record('the Family tab reads the family the chronicle recorded', summary !== null && summary.Members > 0 && (await root.count()) > 0,
+    summary ? `${summary.Members} members, deepest generation ${summary.DeepestGeneration}, default focus ${summary.DefaultFocus}` : 'no summary');
+
+  const current = () => page.locator('[data-testid="family-tree"] [data-testid="family-node"][aria-current="true"]').first();
+  await current().waitFor({ timeout: 8000 }).catch(() => {});
+  const focusKey = await current().getAttribute('data-key').catch(() => null);
+  record('the tree stands the newest member of the roster in the middle', summary?.DefaultFocus !== undefined && focusKey === `m:${summary?.DefaultFocus}`,
+    `middle ${focusKey}, server default ${summary?.DefaultFocus}`);
+  const keys = await page.locator('[data-testid="family-tree"] [data-testid="family-node"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')));
+  record('every member of the tree is drawn once', keys.length > 0 && new Set(keys).size === keys.length, `${keys.length} cards, ${new Set(keys).size} distinct`);
+
+  await page.getByTestId('family-view-members').click().catch(() => {});
+  const total = page.getByTestId('family-members-total');
+  await total.waitFor({ timeout: 8000 }).catch(() => {});
+  const totalText = (await total.innerText().catch(() => '')).trim();
+  record('the Members list counts the same family as the summary', summary !== null && totalText.startsWith(`${summary.Members} member`), `"${totalText}" vs ${summary?.Members}`);
+
+  const other = page.locator(`[data-testid="family-members"] [data-testid="family-node"][data-kind="member"]:not([data-key="${focusKey}"])`).first();
+  if ((await other.count()) > 0) {
+    const otherKey = await other.getAttribute('data-key');
+    await other.click();
+    await page.waitForFunction((k) => document.querySelector('[data-testid="family-tree"] [aria-current="true"]')?.getAttribute('data-key') === k, otherKey, { timeout: 8000 }).catch(() => {});
+    const nowKey = await current().getAttribute('data-key').catch(() => null);
+    record('picking a member in the list stands them in the middle of the tree', nowKey === otherKey, `${otherKey} -> ${nowKey}`);
+  } else {
+    record('picking a member in the list stands them in the middle of the tree', false, 'the list offers no other member');
+  }
+
+  // F3 in the tree (family review, 2026-12-12): the household's Head carries
+  // its mark in the tree, and "The Head" stands it in the middle.
+  const hh = await apiGet('/api/v1/family/household').catch(() => null);
+  const showHead = page.getByTestId('family-show-head');
+  await showHead.waitFor({ timeout: 8000 }).catch(() => {});
+  if (hh?.HeadId && (await showHead.count()) > 0) {
+    await showHead.click();
+    const headKey = `m:${hh.HeadId}`;
+    await page.waitForFunction((k) => document.querySelector('[data-testid="family-tree"] [aria-current="true"]')?.getAttribute('data-key')?.toLowerCase() === k.toLowerCase(), headKey, { timeout: 8000 }).catch(() => {});
+    const midKey = (await current().getAttribute('data-key').catch(() => '')) ?? '';
+    const marked = await page.locator('[data-testid="family-tree"] [data-testid="family-node"][aria-current="true"] [data-testid="family-role-head"]').count();
+    const heads = await page.locator('[data-testid="family-tree"] [data-testid="family-role-head"]').count();
+    record('the tree marks the Head, and "The Head" stands it in the middle', midKey.toLowerCase() === headKey.toLowerCase() && marked === 1 && heads === 1,
+      `middle ${midKey}, head ${headKey}, head marks ${heads}`);
+  } else {
+    record('the tree marks the Head, and "The Head" stands it in the middle', false, hh ? 'no "The Head" button' : 'no household');
+  }
+}
+
+// --- The Head of the household and the heir (F3, 2026-12-11) ----------------
+// Names an heir and a new Head THROUGH THE TAB, checks the server moved and
+// the history grew, then puts both back as they were (round trip: the
+// chronicle keeps the rows, which is the point of it, but the household ends
+// as it began). A refusal is checked by the API: a child or a locked race may
+// not exist on the fixture, but the Head as heir always does.
+{
+  await go('Household');
+  const root = page.getByTestId('household');
+  await root.waitFor({ timeout: 10000 }).catch(() => {});
+  const before = await apiGet('/api/v1/family/household').catch(() => null);
+  record('the Household tab names the Head', before !== null && (await page.getByTestId('household-head').getByTestId('household-name').count()) > 0,
+    before ? `head ${before.HeadId}${before.HeadIsFounderByDefault ? ' (founder by default)' : ''}, heir ${before.HeirId ?? 'none'}, ${before.Members.length} members` : 'no household');
+
+  const refused = before ? await apiPostStatus('/api/v1/family/heir', { characterId: before.HeadId }) : 0;
+  record('the Head cannot also be the heir', refused === 409, `HTTP ${refused}`);
+
+  const heirPick = before?.Members.find((m) => !m.HeirRefusal && !m.IsHead && !m.IsHeir);
+  const headPick = before?.Members.find((m) => !m.HeadRefusal && !m.IsHead && m.CharacterId !== heirPick?.CharacterId);
+  if (before && heirPick && headPick) {
+    const historyBefore = before.History.length;
+    await page.locator(`[data-testid="household-member"][data-id="${heirPick.CharacterId}"] [data-testid="household-make-heir"]`).click();
+    await page.getByTestId('household-notice').waitFor({ timeout: 8000 }).catch(() => {});
+    const afterHeir = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make heir names the heir on the server', afterHeir?.HeirId === heirPick.CharacterId, `${heirPick.Name}: heir now ${afterHeir?.HeirId}`);
+    const handoverText = (await page.getByTestId('household-handover').innerText().catch(() => '')).trim();
+    record('the tab says the heir takes over at the rebirth', handoverText.includes(`${heirPick.Name} becomes the Head`), `"${handoverText}"`);
+
+    await page.locator(`[data-testid="household-member"][data-id="${headPick.CharacterId}"] [data-testid="household-make-head"]`).click();
+    await page.waitForFunction((n) => document.querySelector('[data-testid="household-head"] [data-testid="household-name"]')?.textContent?.trim() === n, headPick.Name, { timeout: 8000 }).catch(() => {});
+    const afterHead = await apiGet('/api/v1/family/household').catch(() => null);
+    record('Make Head moves the Head and keeps the heir', afterHead?.HeadId === headPick.CharacterId && afterHead?.HeirId === heirPick.CharacterId,
+      `head ${afterHead?.HeadId}, heir ${afterHead?.HeirId}`);
+    const historyRows = await page.locator('[data-testid="household-history"] li').count();
+    // F4: the tab lists the latest three; the History tab has the rest.
+    record('the history records both changes', (afterHead?.History.length ?? 0) >= Math.min(historyBefore + 2, 100) && historyRows === Math.min(3, afterHead?.History.length ?? 0),
+      `${historyBefore} -> ${afterHead?.History.length} rows, ${historyRows} drawn`);
+
+    // F4: the same changes in the family History tab, reached from the
+    // Household tab's own link, filtered to heads and heirs.
+    await page.getByTestId('household-history-all').click();
+    await page.getByTestId('family-history').waitFor({ timeout: 10000 }).catch(() => {});
+    await page.getByTestId('family-history-filter-household').click().catch(() => {});
+    const heirLine = page.locator('[data-testid="family-history-rows"] li[data-kind="heir"]', { hasText: `${heirPick.Name} was named the heir.` });
+    await heirLine.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const kinds = await page.locator('[data-testid="family-history-rows"] li').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-kind')))]);
+    record('the History tab tells the heir change in words, and the household filter shows only heads, heirs and handovers',
+      (await heirLine.count()) > 0 && kinds.length > 0 && kinds.every((k) => k === 'head' || k === 'heir' || k === 'handover'),
+      `heir lines ${await heirLine.count()}, kinds ${kinds.join(',')}`);
+    const page1 = await apiGet('/api/v1/family/chronicle?kind=all&limit=200').catch(() => null);
+    const births = await page.getByTestId('family-history-filter-births').click().then(() =>
+      page.locator('[data-testid="family-history-rows"] li[data-kind="birth"]').first().waitFor({ timeout: 8000 }).then(() => true, () => false));
+    record('the History tab lists the births the chronicle holds', births === ((page1?.Counts?.Births ?? 0) > 0),
+      `births in chronicle ${page1?.Counts?.Births}, drawn ${births}`);
+
+    await go('Ancestors');
+    const heirBadge = page.locator(`[data-character-id="${heirPick.CharacterId}"] [data-testid="hall-heir"]`);
+    await heirBadge.waitFor({ timeout: 8000 }).catch(() => {});
+    const carries = await page.locator(`[data-character-id="${heirPick.CharacterId}"]`).getAttribute('data-would-carry').catch(() => null);
+    record('the Hall marks the heir, and the heir carries', (await heirBadge.count()) > 0 && carries === 'true', `badge ${await heirBadge.count()}, would-carry ${carries}`);
+
+    // Restore: the Head first (so the old heir can be named again if it was
+    // the old Head's pick), then the heir.
+    await apiPost('/api/v1/family/head', { characterId: before.HeadId });
+    await apiPost('/api/v1/family/heir', { characterId: before.HeirId ?? null });
+    const restored = await apiGet('/api/v1/family/household').catch(() => null);
+    record('the household is put back as it was', restored?.HeadId === before.HeadId && (restored?.HeirId ?? null) === (before.HeirId ?? null),
+      `head ${restored?.HeadId}, heir ${restored?.HeirId ?? 'none'}`);
+  } else {
+    record('Make heir names the heir on the server', false, `needs two grown members besides the Head; household ${before ? before.Members.length : 'unread'}`);
   }
 }
 
@@ -7432,7 +8574,7 @@ if (want('nav')) {
         level === cheapest.Level + 1 && bought.Souls === after.Souls - spentBefore - cheapest.Cost,
         `${cheapest.Key} ${cheapest.Level} -> ${level}, souls ${after.Souls} -> ${bought?.Souls}`);
     } else {
-      record('a Workshop upgrade (skipped: nothing affordable)', true);
+      skip('a Workshop upgrade', 'nothing affordable');
     }
     await apiPostStatus('/api/v1/nav/dev/hurry', {}).catch(() => 0);
   }
@@ -7545,6 +8687,16 @@ if (want('new-player')) {
   if (registered) {
     await fresh.waitForTimeout(2500);
 
+    // P0-3: the session opens on the fight, already running - not on the map.
+    {
+      const status = await fresh.getByTestId('combat-status').innerText({ timeout: 6000 }).catch(() => '');
+      record(
+        'a new account opens on Combat with its founder already fighting',
+        /Fighting Field Mouse/i.test(status),
+        status.replace(/\s+/g, ' ').slice(0, 80) || 'not on Combat',
+      );
+    }
+
     // Task 60: a new account sees the screens that are no use to it yet
     // greyed, with what opens them - and the Market says "Level 10".
     {
@@ -7598,25 +8750,18 @@ if (want('new-player')) {
       first !== null && first.kind === 'step',
       first ? `${first.id} - ${first.text.slice(0, 60)}` : 'no coach panel rendered',
     );
-    // 1b. THE QUEST LINE is on Home from the first minute. Nothing is open to a
-    //     level-1 account, so it must say when it opens rather than offer a
-    //     step, and the server must refuse to pay a locked one.
+    // 1b. THE QUEST LINE waits until the first steps are done (P1-6, D5). It
+    //     used to sit on a level-1 Home as "0 of 17 done", every step locked,
+    //     under the guide. Nothing is open to a level-1 account, and the
+    //     server must still refuse to pay a locked step.
     {
-      // A DOM click only if Home is not already showing: the guided first
-      // minute covers the page with a layer a pointer click cannot get through.
-      if ((await fresh.getByTestId('quest-panel').count()) === 0) {
-        await fresh.evaluate(() => document.querySelector('header [data-nav="hub"]')?.click());
-      }
-      const panel = fresh.getByTestId('quest-panel');
-      await panel.waitFor({ timeout: 8000 }).catch(() => {});
-      // Expanded, whatever a previous fold left behind in this browser.
-      const fold = fresh.getByTestId('quest-fold');
-      if ((await fold.count()) > 0 && (await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
-      const text = (await panel.count()) > 0 ? ((await panel.innerText()).replace(/\s+/g, ' ').trim()) : '';
+      await fresh.evaluate(() => document.querySelector('header [data-nav="hub"]')?.click());
+      await fresh.waitForTimeout(1500);
+      const panels = await fresh.getByTestId('quest-panel').count();
       record(
-        'a new account sees the quest line on Home, waiting behind the first steps',
-        /Quest line/.test(text) && /0 of 17 done/.test(text) && (await fresh.getByTestId('quest-waiting').count()) > 0,
-        text.slice(0, 90) || 'no quest panel',
+        'a new account does not see the locked quest line while its first steps run',
+        panels === 0,
+        panels === 0 ? '' : 'the quest panel is on Home',
       );
       const token = await fresh.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
       const call = async (path, method = 'GET') => {
@@ -7634,23 +8779,28 @@ if (want('new-player')) {
       );
     }
 
-    // Modul: THE LARDER, and this is a regression test for a closed entrance.
+    // Modul: THE FIRST MINUTE IS A FIGHT (masterplan P0-3, 2026-12-11).
     //
-    // The first step used to be "press Fight on Field Mouse", which a new
-    // account cannot do: measured here, an empty larder means death at 29 s
-    // with the monster still on 264 of its 465 HP. Because the steps block
-    // each other in order, the food advice sat in step three behind a step
-    // nobody could finish. If this ever reads "combat" again, the entrance has
-    // been closed a second time - see tutorialSteps.ts.
+    // A new account starts with its forty fish already in the larder and its
+    // founder already fighting the Field Mouse, so the first instruction is no
+    // longer a chore: it is the weapon, because the founder is fighting
+    // bare-handed (measured: bare-handed, forty fish win three Field Mice and
+    // never reach level 2; with the claymore, six and level 2). The larder step
+    // was itself a regression test for a closed entrance - the food advice once
+    // sat behind a fight nobody could win. It still cannot close: the food is
+    // loaded before the player can do anything at all.
     record(
-      'the first thing a new player is told is to stock the larder',
-      first !== null && /larder|Auto-Eat|fish/i.test(first.text),
+      'the first thing a new player is told is to wear the weapon',
+      first !== null && /weapon|claymore|wear/i.test(first.text),
       first ? first.text.slice(0, 90) : '',
     );
+    record(
+      'a new account counts two steps, not three - the larder is already done',
+      first !== null && /Step 1 \/ 2/i.test(first.text),
+      first ? first.text.slice(0, 30) : '',
+    );
 
-    // 2. THE GUIDED FIRST MINUTE (owner, 2026-09-28). A new account starts
-    //    with forty fish and a claymore in the chest, and the first two steps
-    //    are a walk-through: the screen dims, one control is lit, nothing else
+    // 2. THE GUIDED WEAPON. The screen dims, one control is lit, nothing else
     //    can be pressed. Checked the way a player meets it - including that a
     //    press ANYWHERE ELSE really does nothing, because a fence that leaks
     //    teaches nothing and a fence with no way through traps someone.
@@ -7659,6 +8809,8 @@ if (want('new-player')) {
     await fresh.waitForFunction(() => document.querySelector('[data-guided]') !== null, null, { timeout: 8000 }).catch(() => {});
     const layer = await guided();
     record('a new account is walked through its first step, not just told', layer !== null, layer ?? 'no guided layer');
+    const why = await fresh.evaluate(() => document.querySelector('.bubble p')?.textContent?.trim() ?? '');
+    record('the guided step says the founder is fighting bare-handed', /bare-handed/i.test(why), why.slice(0, 90));
 
     // A press on the nav while the layer is up lands on the cover. Pressed by
     // coordinates, because Playwright (rightly) refuses to click a covered
@@ -7676,41 +8828,95 @@ if (want('new-player')) {
 
     await fresh.locator('[data-guided-go]').click({ timeout: 5000 }).catch(() => {});
     await fresh.waitForTimeout(1500);
-    const arrived = await fresh.evaluate(() => /Load up to three foods/i.test(document.body.innerText));
+    const arrived = (await fresh.locator('[data-guide="slot-0"]').count()) > 0;
     const afterNav = await cue();
-    record('the guided step takes you to the screen it is about', arrived, arrived ? 'the larder' : 'did not land on Auto-Eat');
+    record('the guided step takes you to the screen it is about', arrived, arrived ? 'Character' : 'no weapon slot on screen');
     record(
       'being shown a step does not complete it',
       afterNav !== null && afterNav.id === first?.id,
       afterNav ? `still ${afterNav.id}` : 'the panel vanished on navigation',
     );
 
-    // The starter fish, loaded with the one lit button.
-    await fresh.waitForFunction(() => document.querySelector('[data-guided="lit"]') !== null, null, { timeout: 8000 }).catch(() => {});
-    await fresh.locator('[data-guide="larder-load"]').click({ timeout: 5000 }).catch(() => {});
-    const loaded = await fresh
+    // The claymore: the weapon slot, then Wear.
+    // Modul: THE PICKER IS A SHEET ON A PHONE (night review, 2026-12-12).
+    // Below 40rem the picker is a DetailSheet, and the overlay read the
+    // sheet's own backdrop as "a modal is up" and let go: the second half of
+    // the step - "Wear your claymore." on the Wear button - was never shown
+    // on a phone, only on a desktop, where the picker is inline. This block
+    // runs at 1500px, so the step is taken at phone width and put back.
+    await fresh.setViewportSize({ width: 390, height: 844 });
+    await fresh.waitForTimeout(600);
+    await fresh.locator('[data-guide="slot-0"]').first().click({ timeout: 8000 }).catch(() => {});
+    await fresh.waitForTimeout(800);
+    const wearLit = await fresh
+      .waitForFunction(() => {
+        const wear = document.querySelector('[data-guide="wear-first"]')?.getBoundingClientRect();
+        const ring = document.querySelector('.ring')?.getBoundingClientRect();
+        const bubble = document.querySelector('[role="dialog"][aria-label="Tutorial"]');
+        if (!wear || !ring || !bubble) return false;
+        const cx = wear.left + wear.width / 2;
+        const cy = wear.top + wear.height / 2;
+        const top = document.elementFromPoint(cx, cy);
+        return ring.left <= wear.left && ring.right >= wear.right && ring.top <= wear.top && ring.bottom >= wear.bottom
+          && /Wear your claymore/.test(bubble.textContent ?? '')
+          && top !== null && top.closest('[data-guide="wear-first"]') !== null;
+      }, null, { timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    record('with the picker open on a phone, the guided step lights Wear, above the sheet', wearLit,
+      wearLit ? '' : `layer ${await guided()}, ring ${await fresh.locator('.ring').count()}`);
+    await fresh.locator('[data-guide="wear-first"]').click({ timeout: 8000 }).catch(() => {});
+    await fresh.setViewportSize({ width: 1500, height: 1000 });
+    const worn = await fresh
       .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, first?.id, { timeout: 20000 })
       .then(() => true)
       .catch(() => false);
-    const second = await cue();
-    record('loading the starter fish completes the first step', loaded && second !== null, second ? `${first?.id} -> ${second.id}` : 'the step did not move');
-    record('the second step is wearing the weapon', second !== null && /weapon|wear/i.test(second.text), second ? second.text.slice(0, 70) : '');
-
-    // The claymore: the way to Character, the weapon slot, then Wear.
-    await fresh.locator('[data-guided-go]').click({ timeout: 5000 }).catch(() => {});
-    await fresh.waitForTimeout(1500);
-    await fresh.locator('[data-guide="slot-0"]').first().click({ timeout: 8000 }).catch(() => {});
-    await fresh.waitForTimeout(800);
-    await fresh.locator('[data-guide="wear-first"]').click({ timeout: 8000 }).catch(() => {});
-    const worn = await fresh
-      .waitForFunction((was) => document.querySelector('.coach')?.dataset.onboardingCue !== was, second?.id, { timeout: 20000 })
-      .then(() => true)
-      .catch(() => false);
     const third = await cue();
-    record('wearing the starter weapon completes the second step', worn && third !== null, third ? `${second?.id} -> ${third.id}` : 'the step did not move');
-    record('the third step is the fight, now that it can be won', third !== null && /Fight|Combat/i.test(third.text), third ? third.text.slice(0, 70) : '');
+    record('wearing the starter weapon completes the first step', worn && third !== null, third ? `${first?.id} -> ${third.id}` : 'the step did not move');
+    record(
+      'the next step is the fight that is already running',
+      third !== null && /fight/i.test(third.text) && !/press Fight/i.test(third.text),
+      third ? third.text.slice(0, 70) : '',
+    );
     await fresh.waitForTimeout(600);
-    record('the guided layer lets go once both are done', (await guided()) === null);
+    record('the guided layer lets go once the weapon is worn', (await guided()) === null);
+
+    // Modul: A LIVE EVENT INTRODUCES ITSELF FIRST (release sprint 2026-12-10).
+    // DailyLoginWindow waits for the event's one-time introduction
+    // (`introPending`), so while an event is live a new player meets that
+    // window after the guided minute and the login week only after "Got it".
+    // This block used to wait for the daily window alone: on the first day of
+    // the Yule event it found none, and the introduction's scrim then ate the
+    // World Boss click below and aborted the section before the new player's
+    // first fight was ever checked.
+    {
+      const ev = await fetch(`${API_BASE}/api/v1/event`, {
+        headers: {
+          Authorization: `Bearer ${await fresh.evaluate(
+            () => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'),
+          )}`,
+        },
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (ev?.Event?.Phase === 1) {
+        const close = fresh.getByTestId('event-intro-close');
+        const shown = await close.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+        // Modul: WHY NOT, when not (2026-12-10). Failed once on the RC with
+        // "no introduction" while the daily window, which waits for the
+        // introduction, opened at once - so the client did not think one was
+        // pending. Either it had already been closed (the seen key is set:
+        // something earlier dismissed it, over the onboarding) or the event
+        // never reached the state the gate reads. The detail tells them apart.
+        const why = shown ? '' : await fresh.evaluate(() => {
+          const seen = Object.keys(localStorage).filter((k) => k.startsWith('folkidle.eventIntro.')).join(',') || 'none';
+          return `no introduction; seen keys: ${seen}`;
+        }).catch(() => 'no introduction');
+        record('a new account meets the live event after the guided minute, not over it', shown, why);
+        if (shown) {
+          await close.click();
+          await fresh.waitForTimeout(400);
+        }
+      }
+    }
 
     // Modul: THE LOGIN WEEK MEETS A NEW PLAYER (2026-11-15) - after the guided
     // minute, never over it. Claiming day 1 must actually pay (the window lists
@@ -7925,8 +9131,9 @@ if (want('new-player')) {
       reloaded ? reloaded.id : 'no cue after reload',
     );
 
-    // 4. THE WAY TO MORE FOOD. The guided steps used the starter fish; the
-    //    lesson after them is that food is caught, not given. The account
+    // 4. THE WAY TO MORE FOOD. The starter fish start in the larder (P0-3) and
+    //    the chest holds none; the lesson after them is that food is caught,
+    //    not given. The account
     //    fishes with the rod it was granted and the catch must reach the chest.
     //
     //    It does not fight: winning is minutes of real combat, and the claim
@@ -7957,8 +9164,8 @@ if (want('new-player')) {
       // Task 109 replaced the food <select> with "+ Add food", which opens a
       // row of the chest's foods under the slot; this still read the select,
       // found none and called a working catch "0 fish". A disabled "+ Add
-      // food" is the empty state - the guided step loaded every starter fish,
-      // so only a catch can enable it again.
+      // food" is the empty state - a new account's fish are all in the larder
+      // from the start (P0-3), so only a catch can enable it.
       const addFood = fresh.locator('button.add-food:not([disabled])').first();
       let caught = 0;
       if ((await addFood.count()) > 0) {
@@ -8133,6 +9340,132 @@ if (want('new-player')) {
 
 // --- icons actually loaded ---------------------------------------------------
 }
+if (want('guest-claim')) {
+// --- N4: a guest keeps their game (2026-12-10) --------------------------------
+//
+// Modul: A FRESH GUEST, CLAIMED END TO END. "Play now" provisions a guest in
+// its own browser context; Settings > Keep your game asks for the link; the
+// link's page shows what it would attach and binds NOTHING until Confirm; the
+// guest's open tab is signed out; the password then signs in to the SAME
+// account (the JWT's aid), and the guest-era token is refused. The link is
+// read from the development mail sender's console output, so the run needs
+// FOLKIDLE_E2E_SERVER_LOG (the server's stdout file). Without it the section
+// records a skip rather than pretend. The guest page's console is kept apart:
+// a 401 from the revoked session is the feature working.
+{
+  const logPath = process.env.FOLKIDLE_E2E_SERVER_LOG ?? '';
+  if (!logPath) {
+    skip('guest claim', 'FOLKIDLE_E2E_SERVER_LOG is not set');
+  } else {
+    const { readFileSync } = await import('node:fs');
+    const aidOf = (jwt) => {
+      try {
+        return JSON.parse(Buffer.from(String(jwt).split('.')[1], 'base64url').toString('utf8')).aid ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const authed = async (jwt, path) => {
+      const r = await fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${jwt}` } });
+      return { status: r.status, json: r.ok ? await r.json().catch(() => null) : null };
+    };
+
+    const context = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem('folkidle.eventIntro.samhain', '1');
+        localStorage.setItem('folkidle.eventIntro.yule', '1');
+        // The guided first steps cover the menu; the new-player section walks
+        // them. This one is about keeping the game, so it skips them.
+        localStorage.setItem('folkidle.tutorialDismissed', '1');
+      } catch {
+        // storage blocked: the step will meet the window and report it
+      }
+    });
+    const guestPage = await context.newPage();
+    guestPage.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+    await guestPage.goto(BASE, { waitUntil: 'networkidle' });
+    const notNowButton = guestPage.getByRole('button', { name: 'Not now', exact: true });
+    if ((await notNowButton.count()) > 0) await notNowButton.click();
+    await guestPage.getByRole('button', { name: 'Play now', exact: true }).click();
+    const inGame = await guestPage
+      .waitForFunction(() => document.querySelector('header [data-nav="combat"]') !== null, { timeout: 25000 })
+      .then(() => true)
+      .catch(() => false);
+    const guestJwt = await guestPage.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
+    const guestAid = aidOf(guestJwt);
+    const before = await authed(guestJwt, '/api/v1/player/email-consent');
+    record('a guest is told it can keep its game', inGame && before.json?.CanClaimGuest === true,
+      `in game ${inGame}, ${JSON.stringify(before.json)}`);
+
+    const stamp = Date.now();
+    const email = `claim${stamp}@folkidle.local`;
+    const password = 'FolkIdleClaim123!';
+    // A new account's first day opens the Daily reward window by itself.
+    const later = guestPage.getByRole('button', { name: 'Later', exact: true });
+    if (await later.waitFor({ timeout: 5000 }).then(() => true).catch(() => false)) await later.click();
+    await (await navButton(guestPage, 'Settings')).click();
+    await guestPage.waitForTimeout(1000);
+    if ((await later.count()) > 0) await later.click().catch(() => {});
+    const fold = guestPage.locator('[data-fold="keepGame"] .fold-toggle');
+    if ((await fold.getAttribute('aria-expanded').catch(() => null)) !== 'true') await fold.click().catch(() => {});
+    const formShown = await guestPage.getByTestId('guest-claim-email').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+    if (!formShown) await guestPage.screenshot({ path: process.env.FOLKIDLE_E2E_SHOT_DIR ? `${process.env.FOLKIDLE_E2E_SHOT_DIR}/guest-claim-settings.png` : 'guest-claim-settings.png' }).catch(() => {});
+    record('Settings shows a guest "Keep your game"', formShown);
+    await guestPage.getByTestId('guest-claim-email').fill(email, { timeout: 5000 });
+    await guestPage.getByTestId('guest-claim-username').fill(`claim${stamp % 1_000_000}`);
+    await guestPage.getByTestId('guest-claim-password').fill(password);
+    await guestPage.getByTestId('guest-claim-submit').click();
+    const sent = await guestPage.getByTestId('guest-claim-sent').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+
+    let claimToken = null;
+    for (let i = 0; i < 20 && !claimToken; i++) {
+      const log = readFileSync(logPath, 'utf8');
+      const mails = [...log.matchAll(new RegExp(`to:\\s+${email.replace(/[.]/g, '\\.')}[\\s\\S]*?#claim=([A-Za-z0-9_-]+)`, 'g'))];
+      claimToken = mails.length > 0 ? mails[mails.length - 1][1] : null;
+      if (!claimToken) await guestPage.waitForTimeout(500);
+    }
+    record('Settings > Keep your game mails a claim link', sent && Boolean(claimToken), sent ? (claimToken ? 'link found in the mail' : 'no mail in the server log') : 'no "check your mail" state');
+
+    if (claimToken) {
+      const claimPage = await context.newPage();
+      await claimPage.goto(`${BASE}#claim=${claimToken}`, { waitUntil: 'networkidle' });
+      const ready = await claimPage.locator('[data-testid="claim-page"][data-phase="ready"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record('the claim link opens a page that asks before it attaches anything',
+        ready && !claimPage.url().includes('claim='),
+        `ready ${ready}, address bar ${claimPage.url().includes('claim=') ? 'still holds the token' : 'clean'}`);
+      const stillGuest = await authed(guestJwt, '/api/v1/player/email-consent');
+      record('opening the link changed nothing', stillGuest.status === 200 && stillGuest.json?.CanClaimGuest === true, `HTTP ${stillGuest.status}`);
+
+      await claimPage.getByTestId('claim-confirm').click();
+      const done = await claimPage.getByTestId('claim-done').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record('Confirm attaches the address', done, done ? email : await claimPage.locator('[data-testid="claim-page"]').innerText().catch(() => ''));
+
+      const oldTabSignedOut = await guestPage
+        .waitForFunction(() => document.querySelector('header [data-nav="combat"]') === null, { timeout: 20000 })
+        .then(() => true)
+        .catch(() => false);
+      record('the guest tab leaves the game after the claim', oldTabSignedOut);
+
+      const oldToken = await authed(guestJwt, '/api/v1/player/email-consent');
+      record('the guest-era token is refused', oldToken.status === 401, `HTTP ${oldToken.status}`);
+
+      const login = await fetch(`${API_BASE}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const session = login.ok ? await login.json() : null;
+      record('the new password signs in to the same account', aidOf(session?.Token) === guestAid && guestAid !== null,
+        `HTTP ${login.status}, same account ${aidOf(session?.Token) === guestAid}`);
+      const after = session ? await authed(session.Token, '/api/v1/player/email-consent') : null;
+      record('and that account is no longer a guest', after?.json?.HasEmailAddress === true && after?.json?.CanClaimGuest === false,
+        JSON.stringify(after?.json ?? null));
+    }
+    await context.close();
+  }
+}
+}
 {
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0).length,
@@ -8186,5 +9519,15 @@ await page.screenshot({ path: '/tmp/exercise-last.png', fullPage: true });
 await browser.close();
 
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+const notRun = skips.filter((k) => !k.gap);
+const gaps = skips.filter((k) => k.gap);
+if (notRun.length > 0) {
+  console.log(`\nSkipped, not counted (${notRun.length}):`);
+  for (const k of notRun) console.log(`  skip ${k.name} - ${k.reason}`);
+}
+if (gaps.length > 0) {
+  console.log(`\nNOT COVERED on this fixture (${gaps.length}):`);
+  for (const k of gaps) console.log(`  GAP  ${k.name} - ${k.reason}; ${k.gap}`);
+}
+console.log(`\n${results.length - failed.length}/${results.length} checks passed, ${failed.length} failed, ${skips.length} skipped (not counted)`);
 if (failed.length > 0) process.exit(1);

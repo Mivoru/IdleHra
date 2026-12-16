@@ -801,6 +801,123 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("Expeditions");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.FamilyChronicleEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("AptitudeEndurance")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AptitudeFortune")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AptitudeSkill")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AptitudeStrength")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("CharacterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DedupKey")
+                        .IsRequired()
+                        .HasMaxLength(96)
+                        .HasColumnType("character varying(96)");
+
+                    b.Property<int?>("GenerationIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("GeneticVector")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsBackfill")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsEpicMutation")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsFemale")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsInbred")
+                        .HasColumnType("boolean");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint");
+
+                    b.Property<int?>("Life")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("NewcomerAptitudeEndurance")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeFortune")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeSkill")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewcomerAptitudeStrength")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("NewcomerArrivedAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("NewcomerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool?>("NewcomerIsFemale")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("NewcomerRaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("NewcomerTraitMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OccurredAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("Origin")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid?>("ParentMaternalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ParentPaternalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("TraitMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Value")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId", "DedupKey")
+                        .IsUnique();
+
+                    b.HasIndex("PlayerId", "Kind");
+
+                    b.ToTable("family_chronicle_events");
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.FeatureUnlock", b =>
                 {
                     b.Property<string>("FeatureKey")
@@ -879,6 +996,54 @@ namespace FolkIdle.Server.Migrations
                     b.HasKey("PlayerId", "Region");
 
                     b.ToTable("great_works_progress");
+                });
+
+            modelBuilder.Entity("FolkIdle.Server.Models.GuestAccountClaim", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CreatedEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EmailNormalized")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<long>("ExpiresAtEpoch")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("MailsSentInWindow")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("WindowStartedEpoch")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasFilter("\"TokenHash\" <> ''");
+
+                    b.ToTable("guest_account_claims");
                 });
 
             modelBuilder.Entity("FolkIdle.Server.Models.GuildActiveBuff", b =>
@@ -2492,6 +2657,12 @@ namespace FolkIdle.Server.Migrations
                     b.Property<long>("GuildId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("HeadCharacterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("HeirCharacterId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("HerbalismMasteryLevel")
                         .HasColumnType("integer");
 
@@ -2499,6 +2670,9 @@ namespace FolkIdle.Server.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsQuarantined")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTest")
                         .HasColumnType("boolean");
 
                     b.Property<int>("LarderSlot1Count")

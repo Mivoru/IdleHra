@@ -960,6 +960,17 @@ namespace FolkIdle.Server.Engine
         public int VodnikMasteryLevel;
         public int MoosleuteMasteryLevel;
         public long LogicEpochCounter;
+
+        // Modul: F1 (owner, 2026-12-15). The connection whose login loaded
+        // this payload (WebSocketSession.SessionId), carried by every
+        // snapshot taken from it. A decision about the payload - its login
+        // finished after the connection ended, its flush was refused as a
+        // split brain, a checkpoint continuation failed - is applied to this
+        // connection only, never to whichever connection the player has by
+        // then. 0: no connection loaded it (cold recovery, a node migration,
+        // an injected test player), and the older player-wide rules apply.
+        // Carried across a reload by StateReloadMerge.
+        public long OwnerSessionId;
         public int LegacyShardBalance;
         public int CitizenMultiSlotsUnlocked;
         public long GuildLogisticsCurrentStock;

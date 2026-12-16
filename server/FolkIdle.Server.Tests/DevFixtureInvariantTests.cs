@@ -79,6 +79,65 @@ namespace FolkIdle.Server.Tests
 
         private FolkIdleDbContext NewContext() => new(_options);
 
+        // Modul: F9 (release sprint 2026-12-10). THE FIXTURE MAY WEAR WHAT IT
+        // IS GIVEN. Its Sentry set sits behind region 1's boss, and on a
+        // fresh database it had beaten none, so it could not put its own
+        // helmet back on once something took it off. Asked of every worn
+        // piece, so a stronger loadout later needs the matching boss too.
+        [Fact]
+        public async Task Seeder_HasBeatenTheBossesItsGearIsBehind()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+
+            var defeated = await RegionUnlockGate.LoadDefeatedBossesAsync(db, playerId);
+            Assert.True(RegionUnlockGate.HighestUnlockedRegion(defeated) >= 2, "region 1's boss is not down, so region 2 is closed");
+
+            var worn = await db.EquipmentInstances.AsNoTracking()
+                .Where(e => e.PlayerId == playerId)
+                .Select(e => e.BaseItemId)
+                .ToListAsync();
+            Assert.NotEmpty(worn);
+            // Exactly one piece is refused, on purpose: the region 3 spare
+            // weapon that lets the picker's region-lock line be seen
+            // (2026-12-16, DevFixtureSeeder.FixtureSpares). Anything else the
+            // gate refuses is the F9 bug back.
+            var refused = worn.Where(id => !RegionUnlockGate.CanWearItem(id, defeated)).Distinct().ToArray();
+            Assert.True(refused.SequenceEqual(new[] { "eq_obsidian_cleaver_melee_weapon_slot_base" }),
+                "the fixture owns gear the region gate refuses it, other than its one closed-region spare: " + string.Join(", ", refused));
+
+            // And running the seeder again does not count a second kill.
+            await DevFixtureSeeder.SeedAsync(db);
+            int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(RaceUnlockRegistry.FirstRegion);
+            Assert.Equal(1, await db.MonsterCodexEntries.AsNoTracking().Where(e => e.PlayerId == playerId && e.MonsterId == bossId).Select(e => e.KillCount).SingleAsync());
+        }
+
+        // Modul: F9. THE FIXTURE IS IN A GUILD, founded by the guild engine
+        // itself, once.
+        [Fact]
+        public async Task Seeder_FoundsTheFixtureGuildOnce()
+        {
+            long playerId;
+            await using (var db = NewContext())
+            {
+                playerId = await DevFixtureSeeder.SeedAsync(db);
+            }
+
+            var retrying = new RetryingDbContextOptions(_options);
+            long first = await DevFixtureSeeder.EnsureGuildAsync(retrying, playerId);
+            long second = await DevFixtureSeeder.EnsureGuildAsync(retrying, playerId);
+
+            Assert.True(first > 0, "no guild was founded");
+            Assert.Equal(first, second);
+
+            await using var verify = NewContext();
+            var member = await verify.GuildMembers.AsNoTracking().SingleAsync(m => m.PlayerId == playerId);
+            Assert.Equal(first, member.GuildId);
+            Assert.Equal(Domain.Social.GuildManagementEngine.RoleChieftain, member.Role);
+            Assert.Equal(first, (await verify.PlayerRecords.AsNoTracking().SingleAsync(p => p.Id == playerId)).GuildId);
+            Assert.Equal(1, await verify.GuildRecords.AsNoTracking().CountAsync());
+        }
+
         [Fact]
         public async Task Seeder_GivesTheMainCharacterThePlayersGuid()
         {
@@ -98,6 +157,51 @@ namespace FolkIdle.Server.Tests
             // resolve to the same row.
             Assert.All(characters.Skip(1), c => Assert.NotEqual(player.PlayerGuid, c.Id));
             Assert.Equal(3, characters.Select(c => c.Id).Distinct().Count());
+        }
+
+        // Modul: the set-panel pieces (Variant A, 2026-12-15) are created once
+        // and then found again: exercise.mjs asks on every run, and a grant that
+        // added two rows each time would pile them up. The other three linen
+        // pieces must stay unowned, or the set line would have nothing "still
+        // to find" and the check would read a full set.
+        [Fact]
+        public async Task PartialSetPieces_AreCreatedOnce_AndLeaveOneLinenPieceUnowned()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+
+            long[] first = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+            long[] second = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+
+            Assert.Equal(4, first.Length);
+            Assert.Equal(first, second);
+            var linen = await db.EquipmentInstances.AsNoTracking()
+                .Where(e => e.PlayerId == playerId && e.BaseItemId.StartsWith("eq_linen_"))
+                .Select(e => e.BaseItemId)
+                .ToListAsync();
+            Assert.Equal(DevFixtureSeeder.DevPartialSetBaseIds.OrderBy(x => x), linen.OrderBy(x => x));
+            Assert.All(DevFixtureSeeder.DevPartialSetBaseIds,
+                b => Assert.Equal("linen", FolkIdle.Server.Engine.ArmourSetRegistry.FamilyOf(b)));
+            // One linen ARMOUR piece is never handed out, so "still to find" is never empty.
+            var armour = FolkIdle.Server.Engine.SetSourceCatalog.All.Single(s => s.Family == "linen").Pieces.Select(p => p.BaseItemId).ToList();
+            Assert.Single(armour.Except(linen));
+            Assert.Equal("eq_linen_sandals_boots_armor_slot_base", armour.Except(linen).Single());
+        }
+
+        [Fact]
+        public async Task PartialSetPieces_WornByACharacter_AreNotHandedOutAgain_ANewLooseOneIsMade()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            long[] first = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+
+            var second = await db.CharacterRecords.Where(c => c.PlayerId == playerId).OrderBy(c => c.SlotIndex).Skip(1).FirstAsync();
+            second.EquippedHelmetId = first[0];
+            await db.SaveChangesAsync();
+
+            long[] again = await DevFixtureSeeder.EnsurePartialSetPiecesAsync(db, playerId);
+            Assert.NotEqual(first[0], again[0]);
+            Assert.Equal(first[1], again[1]);
         }
 
         // Modul: THE FIXTURE MUST BE ABLE TO PAY INTO THE DEEP, AND KEEP PAYING.
@@ -121,6 +225,59 @@ namespace FolkIdle.Server.Tests
 
             Assert.True(gold >= 10 * DelveRegistry.EntryFeeForRegion(5),
                 $"the fixture holds {gold:N0} gold, under ten region-5 gates ({10 * DelveRegistry.EntryFeeForRegion(5):N0})");
+        }
+
+        // Modul: THE FIXTURE MUST BE ABLE TO DRAFT A HEARTH LEVEL. Craft points
+        // are derived from gathering mastery and never stored, so a fixture
+        // seeded with none had zero and the Hearth half was inert on every
+        // fresh database - a screen that looks empty because of the fixture.
+        [Fact]
+        public async Task Seeder_MarksTheFixtureAsATestAccount()
+        {
+            // P0-4: --seed-dev is one of the trusted paths that set IsTest.
+            // The fixture is level 40 and would otherwise top every board on a
+            // dev box and sit in the funnel cohort.
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            var player = await db.PlayerRecords.AsNoTracking().FirstAsync(p => p.Id == playerId);
+            Assert.True(player.IsTest);
+        }
+
+        [Fact]
+        public async Task Seeder_HasCraftPointsForTheHearthHalf()
+        {
+            await using var db = NewContext();
+            long playerId = await DevFixtureSeeder.SeedAsync(db);
+            var player = await db.PlayerRecords.AsNoTracking().FirstAsync(p => p.Id == playerId);
+
+            int earned = HearthPoints.Earned(player.WoodcuttingMasteryLevel, player.MiningMasteryLevel,
+                player.FishingMasteryLevel, player.HerbalismMasteryLevel);
+            Assert.True(earned >= 1, $"the fixture earns {earned} craft points");
+            int summed = player.WoodcuttingMasteryLevel + player.MiningMasteryLevel
+                       + player.FishingMasteryLevel + player.HerbalismMasteryLevel;
+            Assert.True(summed < 100, $"summed mastery {summed} would finish the gathering deed the deed checks expect open");
+        }
+
+        // Modul: EVERY FIXTURE CHARACTER HAS EXACTLY ONE BIRTH (F1). The
+        // seeder writes characters directly, so it must record their births
+        // itself; and a re-seed must not record them twice.
+        [Fact]
+        public async Task Seeder_RecordsExactlyOneBirthPerCharacter_AcrossReseeds()
+        {
+            long playerId;
+            await using (var db = NewContext()) playerId = await DevFixtureSeeder.SeedAsync(db);
+            await using (var db = NewContext()) await DevFixtureSeeder.SeedAsync(db);
+
+            await using var check = NewContext();
+            var ids = await check.CharacterRecords.AsNoTracking()
+                .Where(c => c.PlayerId == playerId).Select(c => c.Id).ToListAsync();
+            Assert.NotEmpty(ids);
+            foreach (var id in ids)
+            {
+                int births = await check.FamilyChronicleEvents.AsNoTracking()
+                    .CountAsync(e => e.PlayerId == playerId && e.Kind == (short)ChronicleEventKind.Birth && e.CharacterId == id);
+                Assert.True(births == 1, $"character {id} has {births} birth rows");
+            }
         }
 
         // Modul: THE FIXTURE MUST BE ABLE TO BREED.

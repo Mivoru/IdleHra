@@ -198,6 +198,13 @@
           <span class="tiny">{stage.Built ? '✓' : stage.Stage}</span>
           <span class="tiny">{stage.Name}</span>
           <span class="tiny dim">{formatNumber(stage.Cost)}</span>
+          {#if stage.Built}
+            <!-- F5: who led the family when it was raised, from the family chronicle.
+                 U3: the name dates the stage; the whole family is credited with it. -->
+            <span class="tiny dim under" data-testid="work-built-under">
+              {stage.BuiltUnder ? `recorded while ${stage.BuiltUnder} led the family${stage.BuiltInLife ? `, life ${stage.BuiltInLife}` : ''}` : 'raised before the chronicle'}
+            </span>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -376,6 +383,11 @@
     grid-template-columns: 1.2rem 1fr auto;
     gap: 0.4rem;
     color: var(--text-dim);
+  }
+
+  .stages li .under {
+    grid-column: 2 / -1;
+    margin-top: -0.15rem;
   }
 
   .stages li.built {

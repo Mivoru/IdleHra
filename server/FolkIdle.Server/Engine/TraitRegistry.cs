@@ -60,8 +60,8 @@ namespace FolkIdle.Server.Engine
         {
             new(StoutHeart, "stout_heart", "Stout Heart", TraitRarity.Common, TraitEffect.MaxHpPct, 5, "+5% max HP"),
             new(KeenEdge, "keen_edge", "Keen Edge", TraitRarity.Common, TraitEffect.AttackPct, 4, "+4% attack damage"),
-            new(QuickHands, "quick_hands", "Quick Hands", TraitRarity.Common, TraitEffect.GatherSpeedPct, 5, "+5% gathering speed"),
-            new(GreenThumb, "green_thumb", "Green Thumb", TraitRarity.Common, TraitEffect.GatherYieldPct, 5, "+5% gathering yield"),
+            new(QuickHands, "quick_hands", "Nimble Fingers", TraitRarity.Common, TraitEffect.GatherSpeedPct, 5, "+5% gathering speed"),
+            new(GreenThumb, "green_thumb", "Forager's Eye", TraitRarity.Common, TraitEffect.GatherYieldPct, 5, "+5% gathering yield"),
             new(IronBlood, "iron_blood", "Iron Blood", TraitRarity.Rare, TraitEffect.MaxHpPct, 8, "+8% max HP"),
             new(HawkEye, "hawk_eye", "Hawk Eye", TraitRarity.Rare, TraitEffect.CritChancePoints, 3, "+3 crit chance"),
             new(SwiftBlood, "swift_blood", "Swift Blood", TraitRarity.Rare, TraitEffect.AttackSpeedPct, 6, "+6% attack speed"),

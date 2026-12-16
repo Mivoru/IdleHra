@@ -112,17 +112,57 @@
     Modul: OPEN ONCE, THEN FOLDED - ON A DESKTOP TOO (task 138, 2026-11-30).
     A desktop used to start every cue expanded, and the 2026-11-29 audit
     caught it sitting over Home's "Your road" and the quest's Claim button
-    on every visit. A cue now opens by itself only the first time this device
-    shows it (folkidle.coachShown.<id>); after that it is the one-line pill
-    until the player opens it. Tutorial STEPS keep the old rule - they are the
-    fence the first minutes are built on, not a hint.
-  */
-  const SHOWN_PREFIX = 'folkidle.coachShown.';
-  let shownBefore = $state(false);
+    on every visit. Task 138 opened a cue by itself only the first time a
+    device showed it.
 
+    Modul: A HINT IS A PILL ON A DESKTOP TOO (visual audit N1, 2026-12-11).
+    "Only the first time" was still a time: the 2026-12 sweep caught "You have
+    points waiting" open over the Bloodline row of "Your road" at 1366, because
+    a fresh browser is always the first time. A phone has always shown hints
+    as the one-line pill until tapped, and the title line is the hint; a
+    desktop does the same now. Tutorial STEPS keep the old rule - they are the
+    first minutes' instructions, not a hint.
+  */
   const collapsed = $derived(
-    userToggled ?? (viewportWidth < 560 || (cue?.kind !== 'step' && shownBefore)),
+    userToggled ?? (viewportWidth < 560 || cue?.kind !== 'step'),
   );
+
+  /*
+    Modul: ON A DESKTOP THE COACH IS PART OF THE PAGE, NOT OVER IT (sprint 1,
+    2026-12-10, visual audit N1). Fixed at the bottom centre, an expanded
+    tutorial step sat over Home's "Your road" column, and no reserved padding
+    can stop that: content scrolls under anything fixed. From 40rem up the
+    panel is moved into #coach-dock (Game.svelte), a slot in the flow just
+    above the screen, so it pushes the screen down instead of covering it.
+    The phone keeps its docked strip on the tab bar (owner, 2026-12-01).
+    Three options were compared: a reserved band at the bottom (content
+    still scrolls under it), a collapsible dock (same), and the pill after a
+    first view (already the rule for hints; steps are the exception that
+    covered Home). In the flow is the only one that never covers anything.
+  */
+  const DOCK_MIN_WIDTH = 640;
+  const docked = $derived(viewportWidth >= DOCK_MIN_WIDTH);
+
+  function dockInto(node: HTMLElement, wide: boolean) {
+    const marker = document.createComment('coach-home');
+    node.parentNode?.insertBefore(marker, node);
+    function place(w: boolean) {
+      const slot = w ? document.getElementById('coach-dock') : null;
+      if (slot) {
+        if (node.parentNode !== slot) slot.appendChild(node);
+      } else if (marker.parentNode && node.previousSibling !== marker) {
+        marker.parentNode.insertBefore(node, marker.nextSibling);
+      }
+    }
+    place(wide);
+    return {
+      update: place,
+      destroy() {
+        node.remove();
+        marker.remove();
+      },
+    };
+  }
 
   $effect(() => {
     if (typeof window === 'undefined') return;
@@ -141,12 +181,6 @@
       lastCueId = cue.id;
       lastScreen = $currentScreen;
       userToggled = null;
-      try {
-        shownBefore = localStorage.getItem(SHOWN_PREFIX + cue.id) === '1';
-        localStorage.setItem(SHOWN_PREFIX + cue.id, '1');
-      } catch {
-        shownBefore = false;
-      }
     }
   });
 
@@ -176,7 +210,8 @@
     const showing = cue && !$guidedShowing;
     if (typeof document === 'undefined') return;
 
-    if (!showing || !panel) {
+    // Docked in the flow (desktop), it covers nothing, so it reserves nothing.
+    if (!showing || !panel || docked) {
       releaseBottom(BOTTOM_INSET_KEY);
       return;
     }
@@ -221,7 +256,7 @@
      time. Hidden rather than unmounted, so the cue stays in the DOM for
      whatever reads it (exercise.mjs follows the steps through it). -->
 {#if cue}
-  <div class="coach" class:compact={collapsed} class:behind-guide={$guidedShowing} aria-hidden={$guidedShowing} bind:this={panel} role="status" data-onboarding-cue={cue.id} data-onboarding-kind={cue.kind}>
+  <div class="coach" class:compact={collapsed} class:docked use:dockInto={docked} class:behind-guide={$guidedShowing} aria-hidden={$guidedShowing} bind:this={panel} role="status" data-onboarding-cue={cue.id} data-onboarding-kind={cue.kind}>
     <!-- Modul: THE WHOLE HEADER IS THE TOGGLE, and that is the third attempt.
          A separate 19x18 caret button failed check:touch. Growing it to the
          44px floor then failed check:overlap - a 44px box on a panel whose
@@ -381,6 +416,29 @@
       box-shadow: none;
     }
   }
+  /* Desktop: in the page flow (see dockInto). Everything the fixed rules
+     above set for position is undone; the look of the card stays. Declared
+     after them, and only from 40rem, so the phone rules never meet it. */
+  @media (min-width: 40rem) {
+    .coach.docked,
+    .coach.docked.compact {
+      position: static;
+      left: auto;
+      right: auto;
+      bottom: auto;
+      transform: none;
+      width: auto;
+      max-width: 60rem;
+      margin: 0.5rem auto 0;
+      box-shadow: none;
+      z-index: auto;
+    }
+    .coach.docked.compact {
+      width: max-content;
+      max-width: min(38rem, 100%);
+    }
+  }
+
   .coach.compact strong {
     overflow: hidden;
     white-space: nowrap;

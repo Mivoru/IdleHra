@@ -49,21 +49,13 @@ if (args.Length > 0 && args[0] == "--layout-check")
 // non-zero, failing the K8s Job and halting the rollout.
 if (args.Length > 0 && args[0] == "--migrate")
 {
-    var migrationConnectionString = Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN");
-    if (string.IsNullOrEmpty(migrationConnectionString))
-    {
-        throw new InvalidOperationException("FOLKIDLE_DB_CONN must be set to run --migrate.");
-    }
-
-    var migrationOptions = new DbContextOptionsBuilder<FolkIdleDbContext>()
-        .UseNpgsql(migrationConnectionString)
-        .Options;
-    await using (var migrationContext = new FolkIdleDbContext(migrationOptions))
-    {
-        await migrationContext.Database.MigrateAsync();
-        await FolkIdle.Server.Engine.CharacterNameBackfill.RunAsync(migrationContext);
-        await FolkIdle.Server.Engine.CharacterAgeBackfill.RunAsync(migrationContext);
-    }
+    // Modul: the erasure journal is checked BEFORE the migrations - see
+    // MigrationEntrypoint. A production start without it changes nothing.
+    await MigrationEntrypoint.RunAsync(
+        Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN"),
+        Environment.GetEnvironmentVariable(ErasureJournal.PathVariable),
+        Environment.GetEnvironmentVariable(ErasureJournal.RetentionVariable),
+        Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "Production");
     Console.WriteLine("Database migrations applied successfully.");
     return;
 }
@@ -97,7 +89,19 @@ if (args.Length > 0 && args[0] == "--seed-dev")
     {
         await seedContext.Database.MigrateAsync();
         long seededPlayerId = await DevFixtureSeeder.SeedAsync(seedContext);
-        Console.WriteLine($"Dev fixture ready. PlayerId {seededPlayerId}, login {DevFixtureSeeder.Email} / {DevFixtureSeeder.Password}");
+
+        // F9: the fixture's guild, founded through the guild engine (which
+        // opens its own Serializable transactions, so it gets the retrying
+        // options the server uses).
+        var seedRetrying = new RetryingDbContextOptions(new DbContextOptionsBuilder<FolkIdleDbContext>()
+            .UseNpgsql(seedConnectionString, npgsqlOptions => npgsqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 6,
+                maxRetryDelay: TimeSpan.FromSeconds(8),
+                errorCodesToAdd: new[] { Npgsql.PostgresErrorCodes.SerializationFailure, Npgsql.PostgresErrorCodes.DeadlockDetected }))
+            .Options);
+        long fixtureGuildId = await DevFixtureSeeder.EnsureGuildAsync(seedRetrying, seededPlayerId);
+
+        Console.WriteLine($"Dev fixture ready. PlayerId {seededPlayerId}, guild {fixtureGuildId}, login {DevFixtureSeeder.Email} / {DevFixtureSeeder.Password}");
     }
     return;
 }
@@ -234,6 +238,35 @@ if (args.Length > 1 && args[0] == "--lift-quarantine")
 
         await liftContext.SaveChangesAsync();
         Console.WriteLine($"Quarantine lifted for player {quarantinedPlayerId}.");
+    }
+    return;
+}
+
+// Modul: THE OPERATOR'S TEST-ACCOUNT MARK (masterplan P0-4). One of the three
+// trusted paths that set PlayerRecord.IsTest - run on the server, with
+// database access, for an account the owner names explicitly by id or by
+// email. `--clear` takes the mark off. Nothing a client sends can reach this.
+// Usage: --mark-test <playerId|email> [--clear]
+if (args.Length > 1 && args[0] == "--mark-test")
+{
+    bool clear = args.Contains("--clear");
+    string target = args[1].Trim();
+    var markConnectionString = Environment.GetEnvironmentVariable("FOLKIDLE_DB_CONN") ?? ConnectionStringDefaults.LocalDevelopmentFallback;
+    var markOptions = new DbContextOptionsBuilder<FolkIdleDbContext>().UseNpgsql(markConnectionString).Options;
+    await using (var markContext = new FolkIdleDbContext(markOptions))
+    {
+        string lowered = target.ToLowerInvariant();
+        var marked = long.TryParse(target, out long markId)
+            ? await markContext.PlayerRecords.FirstOrDefaultAsync(p => p.Id == markId)
+            : await markContext.PlayerRecords.FirstOrDefaultAsync(p => p.Email == lowered);
+        if (marked == null)
+        {
+            Console.WriteLine($"No player '{target}'. Nothing changed.");
+            return;
+        }
+        marked.IsTest = !clear;
+        await markContext.SaveChangesAsync();
+        Console.WriteLine($"Player {marked.Id} ({marked.Username ?? marked.Email ?? "guest"}): IsTest = {marked.IsTest}.");
     }
     return;
 }
@@ -576,7 +609,12 @@ var pendingGrantDrainEngine = new PendingGrantDrainEngine(serviceProvider, playe
 var redisWriteBehindEngine = new RedisWriteBehindEngine(serviceProvider, redisMultiplexer);
 var pushNotificationTriggerEngine = new PushNotificationTriggerEngine(serviceProvider, redisMultiplexer);
 var liveOpsTickEngine = new LiveOpsTickEngine(serviceProvider, playerRegistry, worldBossEngine, pushNotificationTriggerEngine);
-var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager);
+// Modul: R8. The erasure journal lives outside the database (and its
+// backups): FOLKIDLE_ERASURE_JOURNAL, a mounted volume in production.
+var erasureJournal = ErasureJournal.FromEnvironment(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") == "Production");
+var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager, playerRegistry, erasureJournal);
+compliancePurgeEngine.AccountErased += (_, accountId) => networkSystem.ForgetErasedAccount(accountId);
+var erasureJournalSweeper = new ErasureJournalSweeper(serviceProvider, redisMultiplexer, compliancePurgeEngine, erasureJournal);
 var leaderboardCronEngine = new LeaderboardCronEngine(serviceProvider, redisMultiplexer);
 // Modul: reads the ZSET leaderboardCronEngine publishes, so the payout and the
 // board a player looked at cannot disagree. Idempotent per ISO week off the
@@ -784,6 +822,12 @@ if (isBenchmarking)
 }
 else
 {
+    // Modul: R8. Before cold recovery and before the gateway: an account a
+    // restored backup brought back is erased again before anyone can reach
+    // it, and before its Redis session could be rebuilt.
+    await erasureJournalSweeper.RunAtStartupAsync();
+    erasureJournalSweeper.StartHourly(cts.Token);
+
     // Cold boot recovery: reconstruct sessions before opening gateway.
     var coldRecovery = new ColdRecoveryCoordinator(serviceProvider, playerRegistry, checkpointManager);
     await coldRecovery.StartAsync(CancellationToken.None);

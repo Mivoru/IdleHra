@@ -41,6 +41,11 @@ namespace FolkIdle.Server.Engine
             _redis = redis;
         }
 
+        // Named so the account erasure can find what this writes about a
+        // player (AccountErasurePlan.RedisKeys).
+        internal const string HotCountsKey = "telemetry:hot_counts";
+        internal static RedisKey LastEventKey(long playerId) => $"telemetry:last_event:{playerId}";
+
         public static void TryWrite(TelemetryEvent ev)
         {
             _channel.Writer.TryWrite(ev);
@@ -50,9 +55,9 @@ namespace FolkIdle.Server.Engine
                 try
                 {
                     var db = redis.GetDatabase();
-                    _ = db.HashIncrementAsync("telemetry:hot_counts", $"{ev.PlayerId}:{ev.EventType}", 1L, CommandFlags.FireAndForget);
+                    _ = db.HashIncrementAsync(HotCountsKey, $"{ev.PlayerId}:{ev.EventType}", 1L, CommandFlags.FireAndForget);
                     _ = db.HashSetAsync(
-                        $"telemetry:last_event:{ev.PlayerId}",
+                        LastEventKey(ev.PlayerId),
                         new HashEntry[]
                         {
                             new("event_type", (int)ev.EventType),

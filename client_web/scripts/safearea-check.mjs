@@ -131,6 +131,16 @@ async function intrude(insets, tolerance, { bottomMode }) {
         // and a place - so Nav's two disclosures at the foot of the page were
         // reported under the gesture bar while drawn nowhere.
         if (el.closest('details:not([open])') && !el.closest('summary')) return false;
+        // Modul: DECORATION THE PAGE DECLARES AS DECORATION IS NOT CONTENT
+        // (F17, release sprint 2026-12-10). Yule's snowfall is two fixed,
+        // full-width layers drawn over the whole screen, status bar included,
+        // on purpose - and every portrait screen reported "3 under a system
+        // bar" for it while the event ran, on main as much as anywhere. A
+        // layer the author marked BOTH aria-hidden (nothing to read) and
+        // pointer-events: none (nothing to press) carries nothing a status
+        // bar can hide. Either alone is not enough: hidden-but-pressable is a
+        // control, and unpressable text is still text.
+        if (el.closest('[aria-hidden="true"]') && s.pointerEvents === 'none') return false;
         return true;
       };
 

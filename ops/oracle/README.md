@@ -89,6 +89,36 @@ the box's cron or this task has stopped.
 To restore from a D: copy, `scp` it back to the box first, then follow the
 restore command in `backup-db.sh`.
 
+**A restore must not bring back an erased account (F6/R8).** The app keeps
+an erasure journal at `ops/oracle/erasure/journal.log` on the box (mounted
+into the container; see `docker-compose.yml`). It holds only player ids and
+times, for 40 days, and it is NOT in any dump. When the app starts, before
+the gateway opens, it erases again every journaled account the restored
+dump brought back, and it repeats that pass every hour. So the restore
+procedure is unchanged (stop the app, `pg_restore`, start the app), with
+three rules:
+
+- Never restore, copy over or truncate `journal.log`. Only the app writes it.
+- After the start, the log shows `Erasure journal: N entries, ... M accounts
+  erased again`. M above 0 after a restore is the journal doing its job.
+- A dump older than 40 days may contain accounts the journal has already
+  forgotten. Do not restore one without the owner's decision.
+
+**Where the journal lives.** `ops/oracle/erasure/` on the box's own disk,
+bind-mounted into the container. It is not in the image (a rebuild keeps
+it), not in a Docker volume a `docker compose down -v` would remove, not
+in the database, and not in any dump. In production the app refuses to
+start if `FOLKIDLE_ERASURE_JOURNAL` is unset or cannot be written, so a
+broken mount shows at the deploy, not at the next restore.
+
+**Container logs are rotated** (`x-logging` in `docker-compose.yml`: five
+files of 10 MB per container). The setting applies to a container when it
+is recreated. Check it after the deploy with
+`docker inspect --format '{{.HostConfig.LogConfig}}' $(docker compose ps -q app)`.
+A log written before the change keeps its size until the container is
+recreated. Whether the box's `/etc/docker/daemon.json` sets anything else
+has not been checked: that is a read on production and needs the owner.
+
 ### Where the database time goes
 
 `pg_stat_statements` is preloaded (see the compose `command:`). To look:

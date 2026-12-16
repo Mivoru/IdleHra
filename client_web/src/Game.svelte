@@ -37,6 +37,7 @@
     deathSummary,
     dismissDeath,
   } from './lib/stores/game';
+  import { isFighting } from './lib/stores/guided';
   import { chatDockOpen, setChatOpen } from './lib/stores/chatDock';
   import { topOverlay } from './lib/stores/sheet';
   import {
@@ -231,7 +232,16 @@
       name: 'Bloodline',
       tabs: [
         { key: 'breeding', label: 'Breeding' },
-        { key: 'ancestors', label: 'Ancestors' },
+        // F4: "Hall" in the tab - "ancestor" now means everyone in the
+        // chronicle, and the screen itself is the Hall of Ancestors.
+        { key: 'ancestors', label: 'Hall' },
+        // F2: the family tree, read from the F1 chronicle.
+        { key: 'family', label: 'Family' },
+        // F3: the Head of the household and the heir.
+        { key: 'household', label: 'Household' },
+        // F4: the family chronicle as one timeline, with the family in
+        // numbers. "History", not "Chronicle": that word is the daily pass.
+        { key: 'familyhistory', label: 'History' },
         { key: 'inheritance', label: 'Inheritance' },
       ],
     },
@@ -245,7 +255,7 @@
       ],
     },
   };
-  const TAB_ONLY_KEYS = ['ancestors', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
+  const TAB_ONLY_KEYS = ['ancestors', 'family', 'household', 'familyhistory', 'inheritance', 'market', 'guildops', 'leaderboards'] as const;
 
   // Modul: SCREENS REACHED THROUGH A HEADER CHIP, not a menu entry. The
   // seasonal event's screen exists only while an event runs, and a menu
@@ -366,6 +376,9 @@
     codex: () => import('./routes/Codex.svelte'),
     breeding: () => import('./routes/Breeding.svelte'),
     ancestors: () => import('./routes/Ancestors.svelte'),
+    family: () => import('./routes/Family.svelte'),
+    household: () => import('./routes/Household.svelte'),
+    familyhistory: () => import('./routes/FamilyHistory.svelte'),
     rebirth: () => import('./routes/Rebirth.svelte'),
     inheritance: () => import('./routes/Inheritance.svelte'),
     expeditions: () => import('./routes/Expeditions.svelte'),
@@ -873,6 +886,25 @@
 
   const snap = $derived($playerState);
 
+  // Modul: THE FIRST SCREEN IS A FIGHT (masterplan P0-3, 2026-12-11). A new
+  // account's founder is fighting the Field Mouse from the first second
+  // (StarterEquipmentGrant.StartInTheFight), and the session opened on the
+  // map, one tap away from it. So once per session, a brand-new account - level
+  // 1, no XP yet, in a fight - that would open on the map opens on Combat. Any
+  // other screen the device remembered is left alone, and so is everyone else.
+  let firstSnapshotSeen = false;
+  $effect(() => {
+    if (!snap) {
+      firstSnapshotSeen = false;
+      return;
+    }
+    if (firstSnapshotSeen) return;
+    firstSnapshotSeen = true;
+    if (screen === 'hub' && snap.CurrentLevel === 1 && Number(snap.CurrentXp) === 0 && isFighting(snap)) {
+      goTo('combat');
+    }
+  });
+
   // The seasonal event's theme follows the wire. Only a snapshot can say "no
   // event", so a session that has not had one yet leaves boot.js's guess up.
   const eventTheme = $derived(snap ? eventThemeKey(Number(snap.SeasonalEventId ?? 0)) : undefined);
@@ -1165,6 +1197,11 @@
     <!-- Modul: the page's one main landmark, so a screen reader can jump past
          the header to the screen. display: contents keeps it out of the
          layout - every screen was styled as a direct child of this level. -->
+    <!-- Sprint 1 (visual audit N1): on a desktop the onboarding coach moves
+         in here, in the flow above the screen, so it never covers the
+         screen. Empty, it takes no room. -->
+    <div id="coach-dock" class="coach-dock"></div>
+
     <main class="screen-main">
     {#if screen === 'hub' && ActiveScreen}
       <ActiveScreen onNavigate={(next: ScreenKey) => goTo(next)} />
@@ -1250,6 +1287,13 @@
 <style>
   .screen-main {
     display: contents;
+  }
+
+  .coach-dock {
+    padding: 0 1rem;
+  }
+  .coach-dock:empty {
+    display: none;
   }
 
   /* Task 95: the family's name, then the tab you are on, above the tabs. */
@@ -1839,6 +1883,32 @@
     font-size: 0.85rem;
   }
 
+  /* Modul: A LAPTOP'S PURSE SPEAKS IN ICONS (2026-12-12). From 52rem the
+     header is one wrapping row: name, five menus, the event banner, the
+     purse, Chat and Sign out. At 1366px the dev fixture's own purse filled it
+     to within ~10px, and a wider one ("100 000" gold, diamonds and event
+     currency, all amounts formatNumber can draw) dropped Sign out onto a row
+     of its own - a 102px header over every screen, at 1280 too. Up to 90rem
+     the words "gold" / "diamonds" and the chip's "Event shop" are dropped
+     from sight, as a phone has always done: each amount keeps its icon, the
+     unit stays in the accessible name (visually hidden, not removed), and the
+     chip keeps its tree and its title. check:mobile writes the widest purse
+     into the header at 1280 and 1366 and fails on a second row. */
+  @media (min-width: 52.01rem) and (max-width: 90rem) {
+    .wallet :global(.money .unit) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .wallet :global(.event-chip:not(.sheet) .label) {
+      display: none;
+    }
+  }
+
   /* The chat entry is ChatButton's own element, so the scoped class needs
      :global to reach it. */
   header :global(.chat-head) {
@@ -1875,6 +1945,19 @@
   @keyframes coachpulse {
     0%, 100% { outline-color: var(--accent); }
     50% { outline-color: transparent; }
+  }
+
+  /* Modul: THE SMALLEST PHONES GIVE UP THE MARK (2026-12-11). At 320px the
+     row is mark, purse, Chronicle, chat and menu, and the purse is the one
+     part whose width is data: "5.02 M" gold and "5 100" diamonds made it
+     121px and pushed the menu 9px off the edge on every screen. The fresh
+     dev fixture is poorer, so check:mobile only caught it after an exercise
+     section had paid it. The mark is the one thing in the row that does
+     nothing; dropping it leaves the purse about 40px to grow into. */
+  @media (max-width: 340px) {
+    .brand {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

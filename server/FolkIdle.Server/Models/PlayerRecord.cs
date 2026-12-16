@@ -200,6 +200,17 @@ namespace FolkIdle.Server.Models
         public int EventCurrencyEarnedToday { get; set; }
         public bool Quarantine_Active { get; set; }
         public bool IsQuarantined { get; set; }
+
+        // Modul: A TEST ACCOUNT (masterplan P0-4). Smoke guests, the dev
+        // fixture and the owner's named test accounts were counted in every
+        // funnel number and could sit on a paying leaderboard. True only when
+        // a TRUSTED SERVER-SIDE path says so - `--seed-dev`, the configured
+        // identity allowlist (TestIdentities) at registration and login, or
+        // the operator's `--mark-test`. No packet, request body, header or
+        // query parameter maps onto it: nothing on the wire names it, and a
+        // test proves a registration carrying "IsTest" still gets false.
+        // Gameplay ignores it; the funnel query and the leaderboards skip it.
+        public bool IsTest { get; set; }
         public long LogicEpochCounter { get; set; }
 
         // Modul 16/21: persistent character attribute base values. Never
@@ -561,6 +572,15 @@ namespace FolkIdle.Server.Models
         public long LifeStartedAtEpoch { get; set; }
         public long BestLifeSecondsTo50 { get; set; }
         public long BestLifeSecondsTo100 { get; set; }
+
+        // F3 (2026-12-11): the Head of the household and the heir
+        // (docs/design/F3_HEAD_AND_HEIR_DESIGN_2026_12.md). Null Head = the
+        // founder (PlayerGuid), which is every account's truth until someone
+        // else is named, so the columns need no backfill. No foreign key, like
+        // every character id the chronicle keeps. FamilyHousehold is the only
+        // writer of both, under this row's lock.
+        public Guid? HeadCharacterId { get; set; }
+        public Guid? HeirCharacterId { get; set; }
 
         /// <summary>Expeditions claimed, ever (ExpeditionEngine.ClaimAsync) - for the expedition titles.</summary>
         public int ExpeditionsClaimed { get; set; }

@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { compareCandidate, compareDrop, comparisonLine, isUpgrade, pieceTotals } from '../src/lib/ui/lootCompare';
+import { compareCandidate, compareDrop, comparisonLine, isUpgrade, pieceTotals, toolTierOf } from '../src/lib/ui/lootCompare';
 import { powerMultiplier } from '../src/lib/ui/rarity';
 import type { ContentRegistry, ItemDefinition } from '../src/lib/net/content';
 
 const sword: ItemDefinition = { Id: 1, BaseId: 'eq_r1_iron_melee_weapon_slot_sword', RegionTier: 1, BaseValueGold: 1, FlatAttackPower: 20, FlatDefenseRating: 0 };
 const helm: ItemDefinition = { Id: 2, BaseId: 'eq_r1_iron_helmet_armor_slot_base', RegionTier: 1, BaseValueGold: 1, FlatAttackPower: 0, FlatDefenseRating: 10 };
+const birchAxe: ItemDefinition = { Id: 408, BaseId: 'birch_axe_tool', RegionTier: 1, BaseValueGold: 60, FlatAttackPower: 0, FlatDefenseRating: 0 };
+const voidAxe: ItemDefinition = { Id: 433, BaseId: 'voidbark_axe_tool', RegionTier: 5, BaseValueGold: 15360, FlatAttackPower: 0, FlatDefenseRating: 0 };
 const registry = {
-  items: new Map([[1, sword], [2, helm]]),
-  itemsByBaseId: new Map([[sword.BaseId, sword], [helm.BaseId, helm]]),
+  items: new Map([[1, sword], [2, helm], [408, birchAxe], [433, voidAxe]]),
+  itemsByBaseId: new Map([[sword.BaseId, sword], [helm.BaseId, helm], [birchAxe.BaseId, birchAxe], [voidAxe.BaseId, voidAxe]]),
 } as unknown as ContentRegistry;
 
 describe('powerMultiplier mirrors RarityTier.PowerMultiplier', () => {
@@ -80,3 +82,35 @@ describe('compareCandidate (task 138, the slot picker)', () => {
     expect(isUpgrade(c)).toBe(true);
   });
 });
+
+describe('tools compare by their wood (ContentRegistry.GetToolTier)', () => {
+  const wornVoid = [{ InstanceId: 9, BaseItemId: voidAxe.BaseId, QualityTier: 1, SlotIndex: 8 }];
+  const wornBirch = [{ InstanceId: 9, BaseItemId: birchAxe.BaseId, QualityTier: 6, SlotIndex: 8 }];
+
+  it('reads the tier from the leading wood, longest first', () => {
+    expect(toolTierOf('birch_axe_tool')).toBe(1);
+    expect(toolTierOf('golden_birch_axe_tool')).toBe(2);
+    expect(toolTierOf('whisper_willow_fishing_rod_tool')).toBe(4);
+    expect(toolTierOf('voidbark_pickaxe_tool')).toBe(10);
+    expect(toolTierOf('normal_axe_tool')).toBe(0);
+    expect(toolTierOf(sword.BaseId)).toBeNull();
+  });
+
+  it('a rarer tool of a lower wood is not an upgrade', () => {
+    const c = compareDrop(registry, birchAxe.BaseId, 6, wornVoid)!;
+    expect(c.toolTierStep).toBe(-9);
+    expect(isUpgrade(c)).toBe(false);
+    expect(comparisonLine(c)).toContain('9 tool tiers below yours');
+  });
+
+  it('a common tool of a higher wood is an upgrade', () => {
+    const c = compareDrop(registry, voidAxe.BaseId, 1, wornBirch)!;
+    expect(c.toolTierStep).toBe(9);
+    expect(isUpgrade(c)).toBe(true);
+  });
+
+  it('weapons and armour carry no tool step', () => {
+    expect(compareDrop(registry, sword.BaseId, 2, [])!.toolTierStep).toBeNull();
+  });
+});
+

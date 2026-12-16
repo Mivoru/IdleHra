@@ -32,6 +32,7 @@
   import { locationName, nodeLocation, LOCATION_NAMES } from '../lib/ui/locations';
   import { professionName, EQUIPMENT_SLOTS, HALT_REASONS, AGE_PHASES } from '../lib/ui/slots';
   import { RACE_NAMES } from '../lib/ui/races';
+  import { APTITUDE_LABELS, APTITUDE_NAME_LIST } from '../lib/ui/aptitudes';
   import { RARITY_TIER_NAMES, rarityColor, MAX_QUALITY_TIER } from '../lib/ui/rarity';
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
@@ -393,7 +394,7 @@
                it. -->
           <h3 id="the-loop">The core loop</h3>
           <ol class="steps">
-            <li><strong>Fill the larder and arm yourself first.</strong> You start with forty fish and a claymore in the chest. Load the fish into Auto-Eat - it heals you mid-fight, and without food the very first monster kills you before you can kill it - and wear the claymore. When the fish run out, catch more.</li>
+            <li><strong>Arm yourself, and keep the larder full.</strong> You start already fighting the first monster, with forty fish loaded into Auto-Eat - it heals you mid-fight, and without food the very first monster kills you before you can kill it. Wear the claymore waiting in your chest. When the fish run out, catch more and load them into Auto-Eat.</li>
             <li><strong>Fight.</strong> Kills pay experience, gold and — 15% of the time — a piece of equipment.</li>
             <li><strong>Wear what drops.</strong> Nearly all of your power is gear, not levels. A level gives a Warrior no health at all.</li>
             <li><strong>Gather.</strong> Logs and ore build the village; the village unlocks characters, breeding and offline income.</li>
@@ -1154,7 +1155,7 @@
             <table>
               <thead><tr><th>Word</th><th>What it means</th></tr></thead>
               <tbody>
-                <tr><td><strong>aptitude</strong></td><td>One of the four bred numbers: Strength, Skill, Endurance, Fortune.</td></tr>
+                <tr><td><strong>aptitude</strong></td><td>One of the four bred numbers: {APTITUDE_NAME_LIST}. {APTITUDE_LABELS[3].name} is the luck a character is born with - not the Fortune attribute, which you place points in.</td></tr>
                 <tr><td><strong>bloodline</strong></td><td>The four aptitudes your line carries, collectively.</td></tr>
                 <tr><td><strong>gene</strong></td><td>The race a character carries, as two copies; the child is born as one of its parents' races.</td></tr>
                 <tr><td><strong>copy</strong></td><td>One half of a gene — the dominant copy and the recessive copy.</td></tr>

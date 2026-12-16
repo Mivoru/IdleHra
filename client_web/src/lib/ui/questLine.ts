@@ -36,9 +36,24 @@ export function questLineFinished(line: QuestLine | null | undefined): boolean {
   return !!line && line.Total > 0 && line.Claimed >= line.Total;
 }
 
+/**
+ * The quest line's progress, as every surface shows it.
+ *
+ * Modul: ONE PROGRESS NUMBER (audit 2026-12-09). Home said "12 of 17 done"
+ * (QuestLine.Done) while the Book of Deeds' Getting started chapter said
+ * "0 / 17" (QuestLine.Claimed) for the same account at the same moment. The
+ * server's definitions were never the problem - Done counts a step once it
+ * is done, claimed or not; Claimed counts only the rewards taken - but two
+ * screens each picked a different one and neither said which. Progress is
+ * Done; what is still owed is said separately as "N to claim".
+ */
+export function questProgress(line: QuestLine): { done: number; total: number; waiting: number } {
+  return { done: line.Done, total: line.Total, waiting: claimableSteps(line).length };
+}
+
 export function questSummary(line: QuestLine): string {
-  const waiting = claimableSteps(line).length;
-  const base = `${line.Done} of ${line.Total} done`;
+  const { done, total, waiting } = questProgress(line);
+  const base = `${done} of ${total} done`;
   return waiting > 0 ? `${base} - ${waiting} to claim` : base;
 }
 

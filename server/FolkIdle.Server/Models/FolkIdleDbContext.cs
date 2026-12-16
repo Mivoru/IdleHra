@@ -14,6 +14,7 @@ namespace FolkIdle.Server.Models
         public DbSet<EquipmentInstance> EquipmentInstances { get; set; }
         public DbSet<MailboxInstance> MailboxInstances { get; set; }
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+        public DbSet<GuestAccountClaim> GuestAccountClaims { get; set; }
         public DbSet<MarketOrderRecord> MarketOrderRecords { get; set; }
         public DbSet<HistoricalMarketArchive> HistoricalMarketArchives { get; set; }
         public DbSet<GuildRecord> GuildRecords { get; set; }
@@ -161,6 +162,11 @@ namespace FolkIdle.Server.Models
         // both are written only through Engine.DropRecord.
         public DbSet<LootTierDailyCount> LootTierDailyCounts { get; set; }
         public DbSet<NotableItemEvent> NotableItemEvents { get; set; }
+
+        // F1: the family chronicle, append-only. Written only through
+        // Engine.FamilyChronicle, inside the transaction of the operation it
+        // records.
+        public DbSet<FamilyChronicleEvent> FamilyChronicleEvents { get; set; }
 
         // Task 79: where the gold went. Written only through Engine.GoldLedger.
         public DbSet<GoldSpendDaily> GoldSpendDaily { get; set; }
@@ -434,6 +440,14 @@ namespace FolkIdle.Server.Models
                 .HasIndex(t => t.TokenHash)
                 .IsUnique();
 
+            // Modul: N4 guest claim. The token hash is the confirm's only
+            // lookup key and must be unique; rows whose mail carried no link
+            // hold an empty hash, so the index skips them.
+            modelBuilder.Entity<GuestAccountClaim>()
+                .HasIndex(c => c.TokenHash)
+                .IsUnique()
+                .HasFilter("\"TokenHash\" <> ''");
+
             modelBuilder.Entity<MonsterCodexEntry>()
                 .HasKey(m => new { m.PlayerId, m.MonsterId });
             modelBuilder.Entity<MonsterCodexEntry>()
@@ -673,6 +687,14 @@ namespace FolkIdle.Server.Models
 
             modelBuilder.Entity<NotableItemEvent>()
                 .HasIndex(e => new { e.PlayerId, e.CreatedAtUtc });
+
+            // F1. The unique key is what makes every chronicle event happen
+            // once, and the backfill's ON CONFLICT target.
+            modelBuilder.Entity<FamilyChronicleEvent>()
+                .HasIndex(e => new { e.PlayerId, e.DedupKey })
+                .IsUnique();
+            modelBuilder.Entity<FamilyChronicleEvent>()
+                .HasIndex(e => new { e.PlayerId, e.Kind });
 
             // Task 79. The key IS GoldLedger's ON CONFLICT target.
             modelBuilder.Entity<GoldSpendDaily>()

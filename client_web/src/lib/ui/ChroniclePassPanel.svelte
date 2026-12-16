@@ -83,7 +83,15 @@
     if (!data || !road || scrolled) return;
     scrolled = true;
     const target = Math.max(1, Math.min(data.Levels, data.Level + 1));
-    void tick().then(() => road?.querySelector(`[data-level="${target}"]`)?.scrollIntoView({ block: 'center' }));
+    // Modul: SCROLL THE ROAD ONLY, NOT EVERY ANCESTOR (2026-12-14).
+    // scrollIntoView also scrolled the window's own body, so on a phone the
+    // season's name and the level badge opened half hidden under the tabs.
+    void tick().then(() => {
+      const step = road?.querySelector<HTMLElement>(`[data-level="${target}"]`);
+      const wrap = road?.parentElement;
+      if (!step || !wrap) return;
+      wrap.scrollTop = step.offsetTop - (wrap.clientHeight - step.offsetHeight) / 2;
+    });
   });
 
   function isKeepsake(r: ChronicleReward): boolean {
@@ -172,7 +180,7 @@
       {#each view.Track as level (level.Level)}
         {@const m = main(level)}
         {@const keep = KEEPSAKE_LEVELS.has(level.Level) && isKeepsake(m)}
-        <li class="step {level.State.toLowerCase()}" class:keep data-level={level.Level} data-state={level.State}>
+        <li class="step {level.State.toLowerCase()}" class:keep class:slot={KEEPSAKE_LEVELS.has(level.Level)} data-level={level.Level} data-state={level.State}>
           <span class="node" aria-hidden="true">{level.Level}</span>
           <div class="card">
             <div class="art">{@render rewardArt(m, keep)}</div>
@@ -478,6 +486,31 @@
     flex-shrink: 0;
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* Modul: ON A NARROW PHONE THE KEEPSAKE'S CLAIM GOES UNDER IT (2026-12-14).
+     Beside a 4.6rem portrait, a 320px screen left the name about 60px, and
+     "Avatar: Morana" ran under the Claim button. */
+  /* A short phone (an SE is 568px tall) kept "Claim all" below the fold once the
+     header stopped scrolling away with the road. */
+  @media (max-height: 700px) {
+    .road-wrap {
+      max-height: 42vh;
+    }
+  }
+
+  /* Modul: EVERY KEEPSAKE LEVEL, NOT ONLY ONE WITH ART (2026-12-14). An artless
+     season pays "Legendary wardrobe chest" + diamonds at 25 and 40, and at 320px
+     "wardrobe" ran under Claim just as "Avatar: Morana" had. The release gate
+     measured it in season 3. */
+  @media (max-width: 420px) {
+    .step.slot .card {
+      flex-wrap: wrap;
+    }
+
+    .step.slot .claim {
+      flex: 1 1 100%;
+    }
   }
 
   .tick {

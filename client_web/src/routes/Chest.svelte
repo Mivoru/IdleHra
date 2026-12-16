@@ -53,10 +53,11 @@
   import { isChestMaterial, splitWorn, itemMetaLine } from '../lib/ui/itemRow';
   import { contentRegistry } from '../lib/net/registry.svelte';
   import ContextMenu, { type MenuItem } from '../lib/ui/ContextMenu.svelte';
-  import Hint from '../lib/ui/Hint.svelte';
   import { onDestroy } from 'svelte';
   import LootChestShelf from '../lib/ui/LootChestShelf.svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { notableUpgrades } from '../lib/ui/notable';
+  import { workersOf } from '../lib/ui/workers';
 
   // Modul: TWO NUMBERS FOR ONE CONTRACT, because the row has two shapes.
   //
@@ -109,6 +110,12 @@
   // earlier version read the bank instead, which meant a looted piece could
   // never be worn or upgraded.
   const equipment = $derived(((inventory.data?.Equipment ?? []) as InventoryEquipment[]));
+  // P1-4 part A: the best upgrade per character and slot, from the equip
+  // advice's own comparison (lib/ui/notable.ts). Display only.
+  const notable = $derived(notableUpgrades(contentRegistry.current, equipment, workersOf($playerState).map((w) => w.slot), $playerState ?? {}));
+  function notableTitle(slots: number[]): string {
+    return `The best upgrade in your chest for ${slots.map((n) => `slot ${n}`).join(' and ')} - it beats what that character wears.`;
+  }
   // Modul: GOLD IS NOT A MATERIAL (task 99) - see isChestMaterial. The
   // server would answer Sell all and Bin on it by deleting the gold for 0.
   const materials = $derived(((inventory.data?.Stacks ?? []) as InventoryStack[]).filter(isChestMaterial));
@@ -723,12 +730,24 @@
     >
       {#snippet chips()}
         {#if item.IsEquipped}<span class="chip worn">Worn</span>{/if}
+        {#if notable.has(item.Id)}
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-12). As a Hint trigger
+               this was a 56x16 px button on a phone - under the 44 px touch
+               floor - and growing its hit area overflowed the virtual list's
+               fixed row slot, which clips, so the real target was ~31 px
+               whatever the check measured. The chip is a label; which
+               character and slot it is for is said in the item's detail
+               (Inspect), where there is room. No button, no tabindex, no
+               role: nothing here to press. -->
+          <span class="chip notable" data-testid="chest-notable">Upgrade</span>
+        {/if}
         {#if item.IsAffixLocked}
-          <!-- Modul: a Hint, because what a lock protects against was
-               only this badge's title - nothing on a phone. -->
-          <Hint text="Locked - cannot be sold, binned, swept, rerolled or fused. Unlock it from the row's menu."
-            ><span class="lockbadge">Locked</span></Hint
-          >
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-13, owner decision on
+               the RC13 report) - the same reasoning as the Upgrade chip above:
+               a Hint trigger in a virtual-list row is a control too small for
+               a thumb, and the badge is a label. What a lock protects against
+               is said in the item's detail (Inspect). -->
+          <span class="lockbadge" data-testid="chest-locked">Locked</span>
         {/if}
       {/snippet}
       {#snippet actions()}
@@ -782,6 +801,13 @@
       </div>
       <button class="tiny-btn close" aria-label="Close" title="Close" onclick={() => (inspectedId = null)}>×</button>
     </div>
+
+    {#if item.IsAffixLocked}
+      <p class="tiny dim" data-testid="chest-locked-why">Locked: it cannot be sold, binned, swept, rerolled or fused. Unlock it from the row's menu.</p>
+    {/if}
+    {#if notable.has(item.Id)}
+      <p class="tiny notable-why" data-testid="chest-notable-why">{notableTitle(notable.get(item.Id) ?? [])}</p>
+    {/if}
 
     <Affixes affixes={item.Affixes} baseItemId={item.BaseItemId} qualityTier={item.QualityTier} />
 
@@ -1332,6 +1358,19 @@
 
   .chip.worn {
     color: var(--good);
+  }
+
+  /* P1-4 A: the action colour - this is a piece to act on. */
+  .chip.notable {
+    color: var(--action-primary);
+    font-weight: 700;
+  }
+
+  /* The chip's explanation, in the detail where there is room for it. */
+  .notable-why {
+    margin: 0;
+    color: var(--action-primary);
+    font-weight: 600;
   }
 
   .more svg {

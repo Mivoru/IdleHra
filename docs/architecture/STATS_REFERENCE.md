@@ -167,11 +167,11 @@ actually wears.
 
 | Threshold | Might | Finesse | Vigour | Fortune |
 |---|---|---|---|---|
-| 25 | Heavy Hands: +5% attack power | Quick Step: +3% attack speed | Hardy: +5% max HP | Scavenger: +8% loot luck |
-| 60 | Sunder: +40 armour pen | Keen Eye: +25 accuracy | Thick Skin: +10% armour | Prospector: +5% gathering yield (wood and ore) |
-| 120 | Executioner: +8% attack power | Deadly Precision: +15% crit damage | Second Wind: +2 HP/s regen | Lucky Strike: +2% crit chance |
-| 200 | Titan's Grip: +80 armour pen | Flurry: +4% attack speed | Ironhide: +8% max HP | Golden Touch: +8% gold |
-| 300 | Worldbreaker: +12% attack power | Perfect Form: +25% crit damage | Unbreakable: +25% crit mitigation | Fortune's Favour: 8% off fusion fees |
+| 25 | Strong Arm: +5% attack power | Quick Step: +3% attack speed | Hardy: +5% max HP | Lucky Find: +8% loot luck |
+| 60 | Armour Biter: +40 armour pen | True Aim: +25 accuracy | Thick Skin: +10% armour | Bountiful Hands: +5% gathering yield (wood and ore) |
+| 120 | Bogatyr's Arm: +8% attack power | Deadly Precision: +15% crit damage | Second Wind: +2 HP/s regen | Lucky Strike: +2% crit chance |
+| 200 | Mailrender: +80 armour pen | Swift Hands: +4% attack speed | Oak Heart: +8% max HP | Gilded Purse: +8% gold |
+| 300 | Worldbreaker: +12% attack power | Perfect Form: +25% crit damage | Unbreakable: +25% crit mitigation | Smith's Favour: 8% off fusion fees |
 
 Sum of the tracks: Might +25% attack power and +120 armour pen. Finesse +7%
 speed, +25 accuracy and +40% crit damage.
@@ -265,7 +265,7 @@ a Normal from two regions up.
 2. **Golden Fleece** (Fortune crown): every 100th kill, +2 tiers.
 3. **Rarity elevation:** a chance of +1 tier, capped at 14.
 
-**Loot luck sources** (`LootLuckBreakdown`): the Fortune curve, the Scavenger
+**Loot luck sources** (`LootLuckBreakdown`): the Fortune curve, the Lucky Find
 milestone, completed areas (+1% each), pet Drop Chance, inheritance Loot luck
 (+2%/level), the Fortune root (+1%/level), the guild DropRate buff (+2%/tier) and
 the Fortune aptitude.
@@ -682,8 +682,8 @@ A related pair has a 60% chance of a visible flaw.
 |---|---|---|
 | Stout Heart | Common | +5% max HP |
 | Keen Edge | Common | +4% attack |
-| Quick Hands | Common | +5% gathering speed |
-| Green Thumb | Common | +5% gathering yield |
+| Nimble Fingers | Common | +5% gathering speed |
+| Forager's Eye | Common | +5% gathering yield |
 | Iron Blood | Rare | +8% max HP |
 | Hawk Eye | Rare | +3 crit chance |
 | Swift Blood | Rare | +6% attack speed |
@@ -788,7 +788,12 @@ character.
 
 ### 13.5 Mentorship
 
-Below level 50, each mentor adds +5% XP.
+Removed as a feature. Its commands are drained
+(`MentorshipTickCoordinator.HandleRetiredMentorship`) and the Academy is no
+longer a valid building. `SimulationEngine.CombatMath` still adds
+`CachedMentorCount × 5%` XP below level 50, but nothing writes that count, so
+the term is always 0. The live successor is the Hearth node **Mentor**: +5 /
+10 / 15% XP while a child works in one of your slots (`HearthTreeRegistry`).
 
 ---
 
@@ -816,8 +821,8 @@ Every stat number on the Character screen comes from the server's own
 | Loot luck | 3.4 |
 | Rarity elevation | 3.4 |
 | XP | 1.2 |
-| Gold | Human, Golden Touch, pets, inheritance, guild, legacy, Trophy Hunter (bosses) |
-| Gathering | tool affixes, Skill aptitude, traits, pets, Prospector, Kobold/Moosleute, Harvest, Plenty, codex yield |
+| Gold | Human, Gilded Purse (Fortune 200), Golden Touch (War tree), pets, inheritance, guild, legacy, Trophy Hunter (bosses) |
+| Gathering | tool affixes, Skill aptitude, traits, pets, Bountiful Hands (Fortune 60), Kobold/Moosleute, Harvest, Plenty, codex yield |
 
 ---
 

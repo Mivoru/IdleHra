@@ -53,7 +53,9 @@ namespace FolkIdle.Server.Domain.Progression
             var children = await (
                 from c in db.CharacterRecords.AsNoTracking()
                 join l in db.CharacterLineages.AsNoTracking() on c.Id equals l.CharacterId
+                join p in db.PlayerRecords.AsNoTracking() on c.PlayerId equals p.Id
                 where c.BornAtEpoch >= weekStart && (l.ParentPaternalId != null || l.ParentMaternalId != null)
+                      && !p.IsTest
                 select new { c.PlayerId, c.Name, c.BornAtEpoch, Lineage = l })
                 .ToListAsync();
 

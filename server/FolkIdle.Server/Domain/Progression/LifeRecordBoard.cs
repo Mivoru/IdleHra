@@ -37,7 +37,7 @@ namespace FolkIdle.Server.Domain.Progression
         public static async Task<List<LifeRecordBoardRow>> TopAsync(FolkIdleDbContext db)
         {
             var rows = await db.PlayerRecords.AsNoTracking()
-                .Where(p => p.BestLifeSecondsTo50 > 0)
+                .Where(p => p.BestLifeSecondsTo50 > 0 && !p.IsTest)
                 .OrderBy(p => p.BestLifeSecondsTo50)
                 .ThenBy(p => p.Id)
                 .Take(Size)

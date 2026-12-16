@@ -31,7 +31,12 @@ export type ConnectionPhase =
   | 'reconnecting'
   | 'failed'
   /** The server rejected the token. Reconnecting cannot fix it; signing in can. */
-  | 'signedout';
+  | 'signedout'
+  /**
+   * A newer login of this account took over (another tab, window or device).
+   * Not retried on its own: the player chooses where to play.
+   */
+  | 'superseded';
 
 /**
  * What a socket close MEANS, separated from what the connection does about it.
@@ -52,12 +57,66 @@ export type ConnectionPhase =
 export function interpretClose(
   code: number,
   reason: string,
-): { phase: ConnectionPhase; detail: string; reconnect: boolean } {
+): { phase: ConnectionPhase; detail: string; reconnect: boolean; serverFault?: boolean } {
+  // Modul: A SUPERSEDED SESSION STAYS DOWN (F18 follow-up, release sprint
+  // 2026-12-10). One account plays in one place: a newer login closes the
+  // older one with "Superseded by a new login". This used to read as an
+  // ordinary drop, so the older tab reconnected at once - superseding the
+  // newer one, which reconnected in turn - and two open tabs took the session
+  // from each other until one of them landed on the login screen. Measured on
+  // a two-browser run: ten takeovers in ten seconds, and the simulation
+  // loading a stale row on the way. Checked before the token rule, because a
+  // 'signedout' tab refreshes its token and reconnects too.
+  if (code === 1008 && /superseded/i.test(reason)) {
+    return { phase: 'superseded', detail: '', reconnect: false };
+  }
+
   if (code === 1008 && /token/i.test(reason)) {
     return {
       phase: 'signedout',
       detail: 'Your session expired. Please sign in again.',
       reconnect: false,
+    };
+  }
+
+  // Modul: A REFUSED ACCOUNT RETRIED FOREVER (2026-12-15). The handshake
+  // refuses a token whose account no longer exists ("Unknown account": an
+  // erased or deleted account) and a blacklisted account ("Account
+  // blacklisted") with a 1008 that does not name the token, so both fell to
+  // the generic 1008 retry below and reconnected every 15 s for as long as
+  // the tab stayed open - each round a full handshake the server refuses the
+  // same way. Neither is cured by a retry: the client stops and hands over
+  // the sign-in form, like a rejected token.
+  if (code === 1008 && /^(unknown account|account blacklisted)$/i.test(reason.trim())) {
+    return {
+      phase: 'signedout',
+      detail: 'The server refused this account. Please sign in again.',
+      reconnect: false,
+    };
+  }
+
+  // A client whose files the server does not accept ("Asset Integrity
+  // Failure") is refused on every retry too; only a reload can change that.
+  // It stops with the "Try again" card instead of retrying on a timer.
+  if (code === 1008 && /asset integrity/i.test(reason)) {
+    return {
+      phase: 'failed',
+      detail: 'The server did not accept this version of the game. Reload the page.',
+      reconnect: false,
+    };
+  }
+
+  // Modul: 1011 is the server saying the fault was ITS OWN (a dispatch or a
+  // tick that threw; server DisconnectReasons.ServerFault). A reconnect can cure
+  // it, and a reconnect is a full handshake again, so the token is re-checked.
+  // Capped by the connection (MAX_SERVER_FAULT_RETRIES) and by the server,
+  // which escalates to a token close after five in two minutes.
+  if (code === 1011 && !/token/i.test(reason)) {
+    return {
+      phase: 'reconnecting',
+      detail: `The server hit an error and is reconnecting${reason ? ` (${reason})` : ''}.`,
+      reconnect: true,
+      serverFault: true,
     };
   }
 
@@ -96,6 +155,13 @@ export interface ConnectionHandlers {
 
 const MAX_RECONNECT_DELAY_MS = 15_000;
 const BASE_RECONNECT_DELAY_MS = 500;
+/**
+ * Consecutive server-fault closes (1011) tolerated before the connection stops
+ * and reports 'failed' with its "Try again" button. Ordinary drops (1006, a
+ * phone in a tunnel) keep retrying with backoff as before: only a server that
+ * keeps answering "my fault" is given up on.
+ */
+export const MAX_SERVER_FAULT_RETRIES = 5;
 
 /**
  * How long a socket may hear nothing before a resume treats it as dead.
@@ -161,6 +227,8 @@ export class GameConnection {
 
   private closedByUs = false;
   private attempt = 0;
+  /** Server-fault closes since the socket was last live (see MAX_SERVER_FAULT_RETRIES). */
+  private serverFaults = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Armed while a socket is in CONNECTING - see CONNECT_TIMEOUT_MS. */
@@ -215,6 +283,7 @@ export class GameConnection {
     this.handlers = handlers;
     this.closedByUs = false;
     this.attempt = 0;
+    this.serverFaults = 0;
     this.open();
   }
 
@@ -317,6 +386,13 @@ export class GameConnection {
       }
 
       const outcome = interpretClose(event.code, event.reason ?? '');
+      if (outcome.serverFault) {
+        this.serverFaults += 1;
+        if (this.serverFaults > MAX_SERVER_FAULT_RETRIES) {
+          this.report('failed', `The server failed ${this.serverFaults} times in a row. ${outcome.detail}`);
+          return;
+        }
+      }
       if (!outcome.reconnect) {
         // Nothing to retry - Game.svelte watches for this phase and hands the
         // player the login form instead of a spinner counting attempts.
@@ -412,6 +488,7 @@ export class GameConnection {
 
     // The player is here. Whatever the retry schedule was, it is stale.
     this.attempt = 0;
+    this.serverFaults = 0;
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -501,6 +578,7 @@ export class GameConnection {
   }
 
   private onStateUpdate(packet: StateUpdate): void {
+    this.serverFaults = 0;
     if (this.attempt !== 0 || this.socket) {
       this.attempt = 0;
       this.report('live', '');

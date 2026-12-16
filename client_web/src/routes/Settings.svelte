@@ -39,6 +39,7 @@
   import { runningBundleVersion } from '../lib/net/liveUpdate';
   import ItemIdPicker from '../lib/ui/ItemIdPicker.svelte';
   import SettingsFold from '../lib/ui/SettingsFold.svelte';
+  import GuestClaimForm from '../lib/ui/GuestClaimForm.svelte';
   import { schemeChoice, seasonalLook, setSchemeChoice, setSeasonalLook } from '../lib/ui/appearance';
   import { devThemeOverride, devThemeUnlocked, setDevThemeOverride, type DevThemeOverride } from '../lib/ui/eventTheme';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
@@ -54,7 +55,7 @@
   //
   // Every key is present from the start, because `bind:open` onto an
   // undefined property of a prop with a fallback throws at runtime.
-  const PANEL_KEYS = ['appearance', 'language', 'sound', 'notify', 'gameplay', 'access', 'tutorial', 'support', 'devTheme', 'dev'] as const;
+  const PANEL_KEYS = ['keepGame', 'appearance', 'language', 'sound', 'notify', 'gameplay', 'access', 'tutorial', 'support', 'devTheme', 'dev'] as const;
   type PanelKey = (typeof PANEL_KEYS)[number];
   const OPEN_PANELS_KEY = 'folkidle.settings.openPanels';
 
@@ -104,6 +105,8 @@
   // flag nobody can ask. Off for every account until the player turns it on.
   let emailConsent = $state(false);
   let emailAddressOnAccount = $state(false);
+  // N4: a pure guest is offered "keep your game" (the server decides who is one).
+  let canClaimGuest = $state(false);
   let emailBusy = $state(false);
   let emailError = $state('');
 
@@ -166,6 +169,7 @@
       const state = await fetchEmailConsent();
       emailConsent = state.Consented;
       emailAddressOnAccount = state.HasEmailAddress;
+      canClaimGuest = state.CanClaimGuest === true;
     } catch {
       // A guest has no account row to read; the toggle stays off and says why.
       emailAddressOnAccount = false;
@@ -444,6 +448,14 @@
       <button class="signout" onclick={requestSignOut}>Sign out</button>
     </div>
   </section>
+
+  {#if canClaimGuest}
+    <!-- Modul: N4. First, because a guest who has not seen it can lose the
+         whole game with this browser's storage. -->
+    <SettingsFold id="keepGame" title="Keep your game" summary="Playing as a guest" bind:open={panels.keepGame}>
+      <GuestClaimForm />
+    </SettingsFold>
+  {/if}
 
   <!-- Modul: APPEARANCE (owner, 2026-10-28). Both choices live on this device
        (appearance.ts); the event itself, its shop and its currency do not

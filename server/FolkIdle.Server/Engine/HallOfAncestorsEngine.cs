@@ -310,7 +310,7 @@ namespace FolkIdle.Server.Engine
             }
 
             var players = await roster
-                .Select(p => new { p.Id, p.PlayerGuid, p.AncestorSlotsPurchased })
+                .Select(p => new { p.Id, p.PlayerGuid, p.AncestorSlotsPurchased, p.RebirthCount, p.HeadCharacterId, p.HeirCharacterId })
                 .ToListAsync(cancellationToken);
 
             for (int i = 0; i < players.Count; i++)
@@ -330,7 +330,7 @@ namespace FolkIdle.Server.Engine
                     .Where(l => characterIds.Contains(l.CharacterId))
                     .ToListAsync(cancellationToken);
 
-                var members = BuildMembers(characters, lineages, player.PlayerGuid);
+                var members = BuildMembers(characters, lineages, player.PlayerGuid, player.HeadCharacterId, player.HeirCharacterId);
 
                 var survivors = new HashSet<Guid>(HallOfAncestorsRules.ChooseSurvivors(members, cap));
 
@@ -338,6 +338,16 @@ namespace FolkIdle.Server.Engine
                 if (releasedCharacters.Count == 0) continue;
 
                 var releasedIds = releasedCharacters.Select(c => c.Id).ToHashSet();
+
+                // F1: every released member leaves a Retired row in the
+                // chronicle, in this same transaction, before its rows go.
+                // RebirthEngine has already raised RebirthCount inside this
+                // transaction, so it now names the life that just ended.
+                long retiredAt = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+                foreach (var released in releasedCharacters)
+                {
+                    FamilyChronicle.RecordRetired(db, player.Id, released.Id, player.RebirthCount, retiredAt);
+                }
 
                 db.CharacterLineages.RemoveRange(lineages.Where(l => releasedIds.Contains(l.CharacterId)));
                 db.CharacterRecords.RemoveRange(releasedCharacters);
@@ -373,7 +383,9 @@ namespace FolkIdle.Server.Engine
         internal static List<HallOfAncestorsRules.Member> BuildMembers(
             IReadOnlyList<CharacterRecord> characters,
             IReadOnlyList<CharacterLineageRegistry> lineages,
-            Guid mainCharacterId)
+            Guid mainCharacterId,
+            Guid? headCharacterId = null,
+            Guid? heirCharacterId = null)
         {
             var lineageById = lineages.ToDictionary(l => l.CharacterId);
 
@@ -392,7 +404,8 @@ namespace FolkIdle.Server.Engine
                     // excluding it from the ranking would mean culling it
                     // without ever considering it.
                     lineage is null ? 0 : lineage.AptitudeVector().Sum(),
-                    lineage?.GenerationIndex ?? 0));
+                    lineage?.GenerationIndex ?? 0,
+                    characters[c].Id == headCharacterId || characters[c].Id == heirCharacterId));
             }
             return members;
         }
@@ -405,7 +418,7 @@ namespace FolkIdle.Server.Engine
         {
             var player = await db.PlayerRecords.AsNoTracking()
                 .Where(p => p.Id == playerId)
-                .Select(p => new { p.PlayerGuid, p.AncestorSlotsPurchased })
+                .Select(p => new { p.PlayerGuid, p.AncestorSlotsPurchased, p.HeadCharacterId, p.HeirCharacterId })
                 .FirstOrDefaultAsync(cancellationToken);
             if (player == null) return new List<string>();
 
@@ -422,7 +435,7 @@ namespace FolkIdle.Server.Engine
                 .ToListAsync(cancellationToken);
 
             var survivors = new HashSet<Guid>(HallOfAncestorsRules.ChooseSurvivors(
-                BuildMembers(characters, lineages, player.PlayerGuid), cap));
+                BuildMembers(characters, lineages, player.PlayerGuid, player.HeadCharacterId, player.HeirCharacterId), cap));
             return characters.Where(c => !survivors.Contains(c.Id)).Select(c => c.Name).ToList();
         }
     }

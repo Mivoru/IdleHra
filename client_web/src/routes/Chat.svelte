@@ -8,7 +8,7 @@
   let { docked = false }: { docked?: boolean } = $props();
 
   import { createQuery } from '@tanstack/svelte-query';
-  import { chatLog, type ChatEntry, pushLocalNotice } from '../lib/stores/game';
+  import { chatLog, type ChatEntry, pushLocalNotice, connectionStatus } from '../lib/stores/game';
   import { connection } from '../lib/net/connection';
   import { addFriend, blockPlayer } from '../lib/net/commands';
   import ContextMenu from '../lib/ui/ContextMenu.svelte';
@@ -217,6 +217,9 @@
   }
 
   const visible = $derived($chatLog.filter((m: ChatEntry) => m.channelType === active).slice(0, 200));
+  // P1-6: down means no message CAN arrive - not the second of connecting
+  // at sign-in, which would flash "unavailable" on every visit.
+  const chatDown = $derived(['reconnecting', 'failed', 'signedout', 'superseded'].includes($connectionStatus.phase));
 
   // Modul: THE WIRE CARRIES NO SENDER NAME. ResponseChatMessagePacket has room
   // for a numeric SenderPlayerId and nothing else, so every row would read
@@ -400,9 +403,16 @@
       {/each}
     </ul>
 
-    {#if visible.length === 0}
-      <p class="dim empty">
-        Nothing in this channel yet.
+    {#if visible.length === 0 && chatDown}
+      <!-- Modul: AN EMPTY CHANNEL IS NOT AN UNAVAILABLE ONE (P1-6, N12). Both
+           read "Nothing in this channel yet.", so a dropped socket looked
+           like a quiet server and nobody would think to wait. -->
+      <p class="dim empty" data-testid="chat-unavailable">
+        Chat is unavailable right now. Messages will appear when the connection is back.
+      </p>
+    {:else if visible.length === 0}
+      <p class="dim empty" data-testid="chat-empty">
+        {active === ANNOUNCEMENT ? 'No messages yet.' : 'No messages yet. Say hello.'}
         {#if active === GUILD}Guild messages only arrive if you are in a guild.{/if}
         {#if active === ANNOUNCEMENT}Rare drops, Legendary rerolls, boss clears and world boss results show up here.{/if}
       </p>

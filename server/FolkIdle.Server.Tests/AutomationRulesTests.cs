@@ -151,6 +151,29 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(0, payload.CurrentMonsterId);
         }
 
+        /// <summary>
+        /// Proposal D2 (2026-12-10): the order a new account starts with is a
+        /// legal rule at level 1 and acts on a brand-new character - one at
+        /// level 1 that has reached only location 1 and fights the Field Mouse.
+        /// </summary>
+        [Fact]
+        public void TheStarterOrder_IsLegalAtLevelOne_AndFishesTheFirstSpotForAFreshCharacter()
+        {
+            long starter = StarterEquipmentGrant.StarterOrders();
+            var unpacked = new[] { AutomationRules.Unpack(starter, 0), AutomationRules.Unpack(starter, 1), AutomationRules.Unpack(starter, 2) };
+            Assert.Null(AutomationRules.Validate(unpacked, level: 1));
+            Assert.Equal(AutomationRules.FishWhenLarderDry, unpacked[0].Type);
+            Assert.Equal(AutomationRules.None, unpacked[1].Type);
+            Assert.Equal(AutomationRules.None, unpacked[2].Type);
+
+            var fresh = Fighter(starter, level: 1, monster: 91);
+            fresh.ActivityHaltReason = Network.ActivityHaltReason.OutOfFood;
+            SimulationEngine.RunCombatTick(ref fresh, 100, 100,
+                new ConcurrentQueue<GuildWarPointEvent>(), new ConcurrentDictionary<long, LiveSessionContext>());
+            Assert.Equal(3001, fresh.ActiveActivityId);
+            Assert.Equal(Network.ActivityHaltReason.AutomationFishing, fresh.ActivityHaltReason);
+        }
+
         [Fact]
         public void TheFishingRuleWaitsForTheSpotToBeReached()
         {

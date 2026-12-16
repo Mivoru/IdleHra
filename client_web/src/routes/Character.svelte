@@ -14,6 +14,8 @@
   // place AND a weapon to fight with; before the weapon, gear is the thing to
   // do, and the tutorial's weapon step must find the slot without a tab press
   // (the guided layer fences every other control).
+  import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
+  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, splitOwned } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
@@ -53,7 +55,6 @@
   import Bar from '../lib/ui/Bar.svelte';
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
-  import Hint from '../lib/ui/Hint.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import { pickerRows } from '../lib/ui/equipPicker';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
@@ -77,6 +78,8 @@
   import { onMount } from 'svelte';
   import { play } from '../lib/ui/audio';
   import QueryError from '../lib/ui/QueryError.svelte';
+  import SetPlanner from '../lib/ui/SetPlanner.svelte';
+  import { regionLockReason } from '../lib/ui/regionLock';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
   // Recipes carry no id of their own on the wire - the crafting activity id is
@@ -136,6 +139,26 @@
     };
   }
 
+  // The region gate (regionLock.ts): the server's HighestUnlockedRegion
+  // against the piece's own RegionTier. Null when the piece may be worn.
+  const unlockedRegion = $derived(Number($playerState?.HighestUnlockedRegion) || 1);
+  function regionLock(baseItemId: string): string | null {
+    const definition = registry?.itemsByBaseId.get(baseItemId);
+    return definition ? regionLockReason(Number(definition.RegionTier ?? 0), unlockedRegion) : null;
+  }
+
+  // Modul: WHAT STOPS "MOVE HERE" (2026-12-16). Move here takes the piece off
+  // its wearer first and only then asks the server to put it on this person.
+  // When the server is bound to refuse that second command, the first one
+  // still lands: the other person is undressed and the piece goes to the bag.
+  // So a refusal this screen can see coming disables the button instead.
+  function moveBlock(item: InventoryEquipment): string | null {
+    const locked = regionLock(item.BaseItemId);
+    if (locked) return locked;
+    const req = requirementFor(item.BaseItemId);
+    return req && !req.met ? `needs ${req.minimum} ${req.label}` : null;
+  }
+
   const visual = $derived($visualState);
   // The wire's own maximum, as Combat reads it. Clamped against PlayerHp so a
   // bar can never read over-full while a stat change is still propagating.
@@ -175,6 +198,32 @@
   // Modul: set bonuses are READ from the server (task 63). The numbers below
   // are the server's own SetBonusEngine evaluation of this character's gear.
   const activeSets = $derived(selectedCombatStats?.ActiveSets ?? []);
+
+  // Where the pieces this character lacks are found (setSources.ts). Static
+  // content, so it is asked once an hour at most.
+  const setSources = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000 }));
+  const selectedWornBaseIds = $derived.by(() => {
+    const ids = new Set<string>();
+    if (!selected) return ids;
+    for (const item of inventory.data?.Equipment ?? []) {
+      if (item.EquippedByCharacterSlot === selected.slot - 1) ids.add(item.BaseItemId);
+    }
+    return ids;
+  });
+  // A missing set piece the player already owns is not "still to find":
+  // loose copies are "in your bag", copies worn by another person are named
+  // with who wears them (setSources.splitOwned).
+  const looseBaseIds = $derived(new Set((inventory.data?.Equipment ?? [])
+    .filter((item) => item.EquippedByCharacterSlot < 0).map((item) => item.BaseItemId)));
+  const wornElsewhereBaseIds = $derived.by(() => {
+    const byBase = new Map<string, number>();
+    if (!selected) return byBase;
+    for (const item of inventory.data?.Equipment ?? []) {
+      if (item.EquippedByCharacterSlot < 0 || item.EquippedByCharacterSlot === selected.slot - 1) continue;
+      if (!byBase.has(item.BaseItemId)) byBase.set(item.BaseItemId, item.EquippedByCharacterSlot);
+    }
+    return byBase;
+  });
 
   const candidatesBySlot = $derived.by(() => {
     const bySlot = new Map<number, InventoryEquipment[]>();
@@ -462,19 +511,23 @@
 
   /**
    * Takes a piece off the character who wears it and puts it on this one.
-   * Two commands, spaced past ValidateCommand's 100 ms rule: the server will
-   * not let one item be worn twice, so it must come off first.
+   *
+   * Modul: ONE COMMAND, ONE SERVER TRANSACTION (2026-12-16). This used to
+   * send UnequipItem to the wearer, then EquipItem 400 ms later; when the
+   * equip was refused (region lock, attribute minimum, Vault lock) or lost,
+   * the wearer had already been undressed and the piece sat in the bag.
+   * EquipItem with IsBuy = 1 now means "take it from whoever wears it": the
+   * server clears the wearer's slot inside the equip's own transaction, after
+   * every gate has passed, so a refusal changes nothing. The region / attribute
+   * checks that disable the button stay - they explain the refusal before the
+   * tap - but they are no longer what keeps the wearer dressed.
    */
   function moveHere(item: InventoryEquipment) {
     if (!selected) return;
     const owner = people.find((c) => c.slot - 1 === item.EquippedByCharacterSlot);
     if (!owner) return;
-    const target = selected.id;
-    connection.send({ Command: CommandType.UnequipItem, TargetId: item.EquippedInSlotIndex, TargetGuid: owner.id });
-    setTimeout(() => {
-      connection.send({ Command: CommandType.EquipItem, TargetId: item.Id, TargetGuid: target });
-      play('itemEquipped');
-    }, 400);
+    connection.send({ Command: CommandType.EquipItem, TargetId: item.Id, TargetGuid: selected.id, IsBuy: 1 });
+    play('itemEquipped');
     pickerSlot = -1;
   }
 
@@ -541,6 +594,9 @@
                         {#if vaultLocked(candidate)}
                           <span class="req unmet" data-testid="vault-locked">Vault lock: reach region {candidate.VaultLockRegion} this life</span>
                         {/if}
+                        {#if regionLock(candidate.BaseItemId)}
+                          <span class="req unmet" data-testid="region-locked">{regionLock(candidate.BaseItemId)}</span>
+                        {/if}
                         <!-- Task 138 (audit C-3): what wearing it changes, the
                              loot row's own measure - base ATK/DEF by quality and
                              the rarity step - and its first affixes, so two
@@ -556,7 +612,7 @@
                         class="tiny-btn"
                         data-guide={candidateIndex === 0 ? 'wear-first' : undefined}
                         data-piece-id={candidate.Id}
-                        disabled={vaultLocked(candidate)}
+                        disabled={vaultLocked(candidate) || regionLock(candidate.BaseItemId) !== null}
                         onclick={() => equipInstance(candidate.Id)}
                       >Wear</button>
                     </li>
@@ -574,14 +630,18 @@
                 <ul class="choices elsewhere" data-testid="equip-elsewhere">
                   {#each elsewhere as piece (piece.Id)}
                     {@const owner = people.find((c) => c.slot - 1 === piece.EquippedByCharacterSlot)}
+                    {@const blocked = moveBlock(piece)}
                     <li>
                       <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} qualityTier={piece.QualityTier} size="sm" />
                       <span class="cname">
                         <span style="color: {rarityColor(piece.QualityTier)}">{prettifyBaseId(piece.BaseItemId)}</span>
                         <span class="dim tiny">[{rarityName(piece.QualityTier)}]</span>
                         <span class="dim tiny">worn by {owner ? personName(owner.id, owner.raceId) : 'another character'}</span>
+                        {#if blocked}
+                          <span class="req unmet" data-testid="move-blocked">{blocked}</span>
+                        {/if}
                       </span>
-                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner} onclick={() => moveHere(piece)}>Move here</button>
+                      <button class="tiny-btn" data-piece-id={piece.Id} disabled={!owner || blocked !== null} onclick={() => moveHere(piece)}>Move here</button>
                     </li>
                   {/each}
                 </ul>
@@ -677,11 +737,7 @@
                wire while /inventory is loading. -->
           <dl class="stats" data-testid="combat-rating">
             <div>
-              <dt>
-                {#if dps}
-                  <Hint text={`Damage a second against ${dps.against}: its health divided by the server's projected time to kill it, misses, crits and its armour included.`}>DPS</Hint>
-                {:else}DPS{/if}
-              </dt>
+              <dt>DPS</dt>
               <dd>{dps ? formatNumber(Math.round(dps.value)) : '-'}</dd>
             </div>
             <div>
@@ -701,6 +757,16 @@
               >
             </div>
           </dl>
+          <!-- Modul: PLAIN TEXT, NOT A HINT (2026-12-13, owner decision on the
+               RC13 report). "DPS" was a Hint trigger, a 22x18 px button inside
+               a stat tile on a phone - under the 44 px touch floor, and a
+               label is not a control. What the number means is said here,
+               under the tiles, where it has a full line. -->
+          {#if dps}
+            <p class="tiny dim stat-note" data-testid="dps-why">
+              DPS: damage a second against {dps.against} - its health over the server's projected time to kill it, with misses, crits and its armour counted.
+            </p>
+          {/if}
 
           <!-- Modul: a slot is a thing you tap. One 4-column grid of all eleven
                - it replaced a paper doll whose figure pushed the slots below
@@ -775,27 +841,95 @@
             {/if}
           {/if}
 
-          <!-- The set line: one row per worn set, the detail behind a tap. -->
+          <!-- The set line: one row per worn set. Modul: PLAIN TEXT, NOT A
+               HINT (2026-12-13, owner decision on the RC13 report). The name
+               was a Hint trigger (88x20 px on a phone, under the touch floor);
+               what the set does is now a second line of plain text. -->
           {#if activeSets.length > 0}
             <ul class="sets" data-testid="set-line">
               {#each activeSets as set (set.SetId)}
                 {@const left = set.NextTierPieces > 0 ? set.NextTierPieces - set.Pieces : 0}
+                {@const scaleNote = setScaleNote(set.QualityScale, set.Pieces)}
+                {@const missing = splitOwned(missingPieces(setSources.data ?? [], set.SetId, selectedWornBaseIds), looseBaseIds, wornElsewhereBaseIds)}
                 <li>
-                  <Hint
-                    text={`${set.Offensive ? 'Offence' : 'Defence'} set. ${set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}${set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}${set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}${left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'} Rarity scales it: x${set.QualityScale.toFixed(2)}.`}
-                  >
-                    <span class="set-name">Set: {set.Family} {set.Pieces}/5</span>
-                  </Hint>
+                  <span class="set-name">Set: {set.Family} {set.Pieces}/5</span>
                   {#if set.DamagePct > 0}<span class="good"> · +{set.DamagePct}% damage</span>{/if}
                   {#if set.ArmorPct > 0}<span class="good"> · +{set.ArmorPct}% armour</span>{/if}
                   {#if set.Burn}<span class="accent"> · Burn</span>{/if}
                   {#if set.Thorns}<span class="accent"> · Thorns</span>{/if}
                   {#if set.DamageCap}<span class="accent"> · Bulwark</span>{/if}
+                  <!-- Modul: rarity scale against its cap (setScale.ts): fusing the worn
+                       pieces raises the set as surely as finding the next one. -->
+                  {#if scaleNote.full}
+                    <span class="dim tiny" data-testid="set-scale"> · full rarity x{SET_MAX_SCALE.toFixed(1)}</span>
+                  {:else}
+                    <span class="dim tiny" data-testid="set-scale">
+                      · rarity x{set.QualityScale.toFixed(2)} of x{SET_MAX_SCALE.toFixed(1)}{#if scaleNote.stepsLeft}, {scaleNote.stepsLeft} rarity {scaleNote.stepsLeft === 1 ? 'step' : 'steps'} to full{/if}
+                    </span>
+                  {/if}
+                  <!-- Modul: MERGED 2026-12-16 (candidate set-why + signposts). The
+                       why line keeps what the set does and the pieces to the next
+                       tier; its old "Rarity scales it: xN" sentence is gone because
+                       the scale note above says the same against the cap. -->
+                  <span class="tiny dim set-why" data-testid="set-why"
+                    >{set.Offensive ? 'Offence' : 'Defence'} set. {set.Burn ? 'Burn: each hit adds a quarter again as fire. ' : ''}{set.Thorns ? 'Thorns: a fifth of each hit taken is returned. ' : ''}{set.DamageCap ? 'Bulwark: no single hit takes more than 20% of your health (not from a region boss you have not beaten yet). ' : ''}{left > 0 ? `${left} more piece${left === 1 ? '' : 's'} for the next tier.` : 'Top tier.'}</span
+                  >
+                  <!-- Modul: the ownership notes sit on their own line under the why
+                       line, so the first one carries no leading separator. The
+                       exercise reads them with "label: ... up to the next ·". -->
+                  {#if missing.inBag.length + missing.wornElsewhere.length + missing.toFind.length > 0}
+                    <span class="set-own">
+                      {#if missing.inBag.length > 0}
+                        <span class="dim tiny set-owned" data-testid="set-owned">
+                          in your bag: {missing.inBag.map((p) => prettifyBaseId(p.BaseItemId)).join(', ')}
+                        </span>
+                      {/if}
+                      {#if missing.wornElsewhere.length > 0}
+                        <span class="dim tiny set-worn-elsewhere" data-testid="set-worn-elsewhere">
+                          {missing.inBag.length > 0 ? '· ' : ''}worn by someone else: {missing.wornElsewhere.map(({ piece, characterSlot }) => {
+                            const owner = people.find((c) => c.slot - 1 === characterSlot);
+                            return `${prettifyBaseId(piece.BaseItemId)} (${owner ? personName(owner.id, owner.raceId) : 'another character'})`;
+                          }).join(', ')}
+                        </span>
+                      {/if}
+                      {#if missing.toFind.length > 0}
+                        <span class="dim tiny set-missing" data-testid="set-missing">
+                          {missing.inBag.length + missing.wornElsewhere.length > 0 ? '· ' : ''}still to find: {describeMissing(missing.toFind, prettifyBaseId, (id) => monsterName(registry, id))}
+                        </span>
+                      {/if}
+                    </span>
+                  {/if}
                 </li>
               {/each}
             </ul>
           {:else}
             <p class="dim tiny sets-none">No armour set yet - two pieces of one family start a set bonus.</p>
+          {/if}
+
+          <!-- Modul: the set planner (2026-12-16) - every set, piece by piece, for
+               this person, with Wear / Move here on what is already owned. It
+               reuses the same set catalogue query, the picker's attribute and
+               Vault checks, and the same equip commands, so it cannot disagree
+               with the picker above. -->
+          {#if selected}
+            {@const plannerFor = selected}
+            <SetPlanner
+              sources={setSources}
+              equipment={inventory.data?.Equipment ?? []}
+              characterSlot={plannerFor.slot - 1}
+              characterId={plannerFor.id}
+              ownerName={(slot) => {
+                const owner = people.find((c) => c.slot - 1 === slot);
+                return owner ? personName(owner.id, owner.raceId) : 'another character';
+              }}
+              pieceName={prettifyBaseId}
+              monsterName={(id) => monsterName(registry, id)}
+              {requirementFor}
+              {regionLock}
+              vaultLocked={(item) => vaultLocked(item as InventoryEquipment)}
+              onWear={equipInstance}
+              onMoveHere={(item) => moveHere(item as InventoryEquipment)}
+            />
           {/if}
 
           {#if $unopenedChests > 0}
@@ -1329,6 +1463,13 @@
   }
   .sets-none {
     margin: 0.7rem 0 0;
+  }
+  .set-why,
+  .set-own {
+    display: block;
+  }
+  .stat-note {
+    margin: 0.35rem 0 0;
   }
   .chests {
     margin-top: 0.6rem;

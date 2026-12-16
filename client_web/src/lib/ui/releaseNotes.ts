@@ -35,6 +35,117 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.149.0',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Sets and the Forge',
+        items: [
+          'Character → Gear has a Set planner. It lists all ten sets and, for the set you pick, every piece: worn, in your bag, worn by someone else in your family, or still to find, with the monsters that drop it.',
+          'Pick a set as a person\'s goal and the planner header keeps its progress in view. Wear puts on a piece from your bag, Wear all from bag puts on every one at once, and Move here takes a piece from another family member.',
+          'The set line under your gear shows how far each worn set\'s rarity is from its cap, which pieces you already own, and where the missing ones drop.',
+          'The Forge says how many more copies an item needs to reach the next rarity.',
+          'Before a rebirth, the Vault names the Legendary and better gear you would lose, and one tap keeps all of it at the usual Vault price, with a warning when your gold would not cover it.',
+        ],
+      },
+      {
+        title: 'Your family',
+        items: [
+          'Bloodline has three new tabs. Family draws your family tree, parents and children, across every life.',
+          'Household lets you name the Head of your household and an heir from your living adults. The tree marks both.',
+          'History tells your family\'s story as one timeline: births, departures, new Heads and heirs, the Great Works stages you built and the new bloods that joined the family.',
+        ],
+      },
+      {
+        title: 'A faster start',
+        items: [
+          'A new account starts in its first fight, with forty fish in the larder, instead of on an empty screen.',
+          'The tutorial says "Keep fighting" once the first kill pays, and ends at level 2. On a phone it now points at Wear inside the item picker.',
+          'A guest can keep their game by adding an email in Settings, without starting over.',
+        ],
+      },
+      {
+        title: 'Coming back',
+        items: [
+          'The Welcome back card now also says what happened while you were away: the best find, who came of age, which expedition came home, and time past the away limit that earned nothing.',
+          'The chest marks the best upgrade for each character and slot with an Upgrade label. Inspect the item to see who it is for.',
+          'Attribute presets offer three measured builds to start from. Applying one follows the usual respec rules.',
+        ],
+      },
+      {
+        title: 'Combat',
+        items: [
+          'Your character now stands in the fight scene, lunges at each swing and flinches when hit.',
+          'Fight is drawn in the action colour, and in red when the fight is risky.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'The XP bar no longer slides backwards for a moment at a level-up.',
+          'Axes, pickaxes and rods are compared by their tool tier, so a better tool is no longer ranked below a rarer but weaker one.',
+          'The header fits a 320 px phone and stays on one row on a laptop with a full purse.',
+          'Empty chat, market and guild lists now say why they are empty.',
+          'Error messages no longer show technical request details.',
+          'Deleting your account now removes all of its game data.',
+          'The DPS, set and Locked labels are plain text, with what they mean written next to them or in the item detail.',
+          'Gear from a region you have not opened yet no longer offers Wear. It says which boss opens it instead.',
+          'Move here no longer leaves the other person without their piece when it cannot be worn. A refused move now changes nothing.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.148.0',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Rewards sized by your income',
+        items: [
+          'Rewards and prices worked out as "hours of your income" - world boss milestones, the Gold dungeon, the daily login gift, the Chronicle pass, Nav, loot chest gold, expedition slots and provisions - measured your income a little too high. The game counted the gold you had earned so far today, but not the hours of today that it took to earn it, so the later in the day (UTC), the higher the estimate: up to about 14% just before midnight.',
+          'They now use your real hourly income. Depending on the time of day, these rewards are up to 12.5% lower than before (about 6.5% on average), and the expedition slot and provision prices are lower by the same share.',
+          'Nothing you have already received changes. No gold or reward is taken back.',
+        ],
+      },
+      {
+        title: 'Clearer names',
+        items: [
+          'The fourth bred aptitude is now called Dolya (DOL), after the Slavic spirit of the luck you are born with. It used to be called Fortune, the same name as the Fortune attribute you place points in, and the two are different numbers. Nothing about how it works has changed.',
+          'Eleven attribute milestones shared a name with a skill tree node that does something else, so the stat sheet could show two different bonuses under one name. The milestones are renamed; what they give is unchanged. Might: Strong Arm (25), Armour Biter (60), Bogatyr\'s Arm (120), Mailrender (200). Finesse: True Aim (60), Swift Hands (200). Vigour: Oak Heart (200). Fortune: Lucky Find (25), Bountiful Hands (60), Gilded Purse (200), Smith\'s Favour (300).',
+          'Two inherited traits had the same problem with Hearth tree nodes: Quick Hands is now Nimble Fingers and Green Thumb is now Forager\'s Eye. Characters keep the traits they have.',
+          'Book of Deeds: the Getting started chapter now counts finished steps, the same number the quest card on Home shows, and says how many rewards are still waiting to be claimed.',
+        ],
+      },
+      {
+        title: 'A safer first day',
+        items: [
+          'A new account\'s first character starts with one order already set: go fishing when the larder runs dry. Before, a new player\'s larder ran out during the first night away and the character stood idle until they came back. You can change or clear the order under Orders, like any other.',
+          'When the larder is empty and a fight would kill your character, Fight is no longer the highlighted button on that monster - Stock the larder is. Fight still works if you choose it.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Signing in again while an older connection of the same account was still closing could leave the new one without game state, and the game kept reconnecting. The older connection can no longer close the newer one.',
+          'With the game open in two tabs or on two devices, the two used to take the game from each other over and over. Now the one you opened last plays, and the other says "Playing somewhere else" with a Play here button to bring the game back to it.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.147.1',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Chronicle',
+        items: [
+          "Season 2, Morana's Chronicle, brings its own keepsakes: the Morana portrait at level 25, the frame Morana's Straw Crown at level 40, and the Snow Owl at level 50, a companion that gives +12% combat XP.",
+          'On a phone the Chronicle now opens with the season name in view, and a reward\'s name is no longer hidden behind its Claim button.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.147.0',
     date: '2026-12-09',
     sections: [

@@ -45,6 +45,8 @@ namespace FolkIdle.Server.Engine
         /// the player through wearing one and loading the other - by hand,
         /// because doing it is how they learn where those two things live.
         /// Both go in the CHEST, not on the character, for exactly that reason.
+        /// (P0-3, 2026-12: the fish now start in the larder on a new account -
+        /// see StartInTheFight. The weapon is still in the chest.)
         ///
         /// Forty fish, not a larder's worth: enough to win the first fights AND
         /// the first level, few enough that "fish, then load the larder" is
@@ -98,7 +100,49 @@ namespace FolkIdle.Server.Engine
         /// holding all three - the first thing they saw looked like a missing
         /// grant. Slots 8, 9 and 10 (CLAUDE.md "ELEVEN equipment slots").
         /// </remarks>
-        /// <summary>The starter fish, into the chest. See StarterFishCount.</summary>
+        /// <summary>
+        /// Rule parameter for region 1's first fishing spot (node 3001), the one
+        /// a new account can reach before it has killed anything.
+        /// </summary>
+        public const int StarterFishingSpotParam = 1;
+
+        /// <summary>
+        /// The order a brand-new account's first character starts with: when
+        /// the larder runs dry, fish region 1's first spot instead of fighting
+        /// on unhealed.
+        /// </summary>
+        /// <remarks>
+        /// Modul: PROPOSAL A, APPROVED BY THE OWNER 2026-12-10 (release sprint 2026-12-10,
+        /// audit item D2 / R8). New characters started with no orders at all,
+        /// so the first night away ended the same way for everyone who had not
+        /// found the Orders panel: the larder ran dry, the character died and
+        /// stood idle for the rest of the window (measured 2026-11-21: level
+        /// 7 -> 10 instead of 7 -> 16, every casual and idle bot, every first
+        /// night). Slot 1 opens at level 1 for exactly this reason, but an
+        /// empty slot does nothing. This fills it for NEW accounts only - an
+        /// existing character's orders are never touched, so there is no
+        /// migration and nothing a player chose is overwritten. The player
+        /// can clear or change it in Orders like any other rule.
+        /// </remarks>
+        public static long StarterOrders() => AutomationRules.Pack(new[]
+        {
+            new AutomationRules.Rule { Type = AutomationRules.FishWhenLarderDry, Param = StarterFishingSpotParam },
+        });
+
+        /// <summary>Gives a new account's first character <see cref="StarterOrders"/>. Call before the save.</summary>
+        public static async Task GiveStarterOrdersAsync(FolkIdleDbContext db, Guid characterId)
+        {
+            var character = db.CharacterRecords.Local.FirstOrDefault(c => c.Id == characterId)
+                ?? await db.CharacterRecords.FindAsync(characterId);
+            if (character == null || character.AutomationRules != 0) return;
+            character.AutomationRules = StarterOrders();
+        }
+
+        /// <summary>
+        /// The starter fish, into the chest. See StarterFishCount. A rebirth
+        /// only since P0-3: registration puts them in the larder instead
+        /// (<see cref="StartInTheFight"/>).
+        /// </summary>
         public static async Task SeedStarterFoodAsync(FolkIdleDbContext db, long playerId)
         {
             int fishId = FoodRegistry.FirstRawFishOfTier(1);
@@ -106,6 +150,44 @@ namespace FolkIdle.Server.Engine
             string fishBaseId = ContentRegistry.GetItemBaseId(fishId);
             if (string.IsNullOrEmpty(fishBaseId)) return;
             await CommodityLedger.AddAsync(db, playerId, fishBaseId, StarterFishCount);
+        }
+
+        /// <summary>
+        /// A NEW ACCOUNT'S first minute (masterplan P0-3): the forty starter
+        /// fish go straight into larder slot 1 and the founder is already
+        /// fighting the first monster of the game. Registration only - both
+        /// routes call it. Call before the save.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE FIRST SCREEN IS A FIGHT (P0-3, approved 2026-12-10). The
+        /// first instruction a new player got was a chore - "load your fish
+        /// into the larder" - on a dimmed Home with an idle founder, and
+        /// skipping the tutorial meant dying in 18 seconds. The fish now start
+        /// where they work, and the founder starts where the game is.
+        ///
+        /// The claymore stays in the CHEST, and wearing it stays the guided
+        /// first step: measured with ProgressionRateTests on the live tick,
+        /// forty fish carry a NAKED founder through three Field Mice and never
+        /// to level 2 (first kill at 46-50 s), while the claymore makes it six
+        /// kills and level 2 at 163-173 s. So the fight that is already running
+        /// is the reason to put the weapon on, which is the lesson.
+        ///
+        /// A rebirth does NOT come through here: it still grants the fish into
+        /// the chest (RebirthEngine), because the reset there works on the live
+        /// payload and moving its larder is a separate change.
+        /// </remarks>
+        public static void StartInTheFight(PlayerRecord player, CharacterRecord founder)
+        {
+            int fishId = FoodRegistry.FirstRawFishOfTier(1);
+            if (fishId > 0)
+            {
+                player.LarderSlot1ItemId = fishId;
+                player.LarderSlot1Count = StarterFishCount;
+            }
+            if (founder.ActiveActivityId == 0)
+            {
+                founder.ActiveActivityId = ContentRegistry.FirstCanonicalMonsterId;
+            }
         }
 
         public static async Task EquipOnAsync(FolkIdleDbContext db, Guid characterId, IReadOnlyList<EquipmentInstance> tools)

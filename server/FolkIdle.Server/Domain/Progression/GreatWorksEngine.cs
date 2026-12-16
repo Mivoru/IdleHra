@@ -12,7 +12,9 @@ using FolkIdle.Server.Network;
 
 namespace FolkIdle.Server.Domain.Progression
 {
-    public sealed record GreatWorkStageView(int Stage, string Name, long Cost, bool Built);
+    /// <param name="BuiltUnder">F5: the Head the stage was raised under, from the chronicle; null when built before F5 or not built.</param>
+    /// <param name="BuiltInLife">F5: the life it was raised in, with BuiltUnder.</param>
+    public sealed record GreatWorkStageView(int Stage, string Name, long Cost, bool Built, string? BuiltUnder = null, int? BuiltInLife = null);
 
     public sealed record GreatWorkView(
         int Region, string Name, int Stage, long Progress, long NextCost,
@@ -154,6 +156,14 @@ namespace FolkIdle.Server.Domain.Progression
                 "WHERE \"PlayerId\" = {3} AND \"Region\" = {4}",
                 (short)stage, progress, at, playerId, (short)region);
 
+            // F5: a built stage is signed in the family chronicle with the
+            // Head of this life, in the same commit. It pays nothing.
+            if (built && await FamilyChronicle.SignerAsync(db, playerId) is { } signer)
+            {
+                await FamilyChronicle.RecordGreatWorkStageAsync(db, playerId, signer.Head, signer.Life, region, stage,
+                    new DateTimeOffset(at).ToUnixTimeSeconds());
+            }
+
             // The completion frame, in the SAME commit as the fifth stage - a
             // monument is never complete without it. The Hall slot needs no
             // write: HallOfAncestorsRules reads it off the built stages.
@@ -239,6 +249,28 @@ namespace FolkIdle.Server.Domain.Progression
                 .Where(c => c.PlayerId == playerId && frameIds.Contains(c.DefinitionId))
                 .Select(c => c.DefinitionId).ToListAsync()).ToHashSet();
 
+            // F5: who each built stage was raised under, from the chronicle;
+            // the Head's name from its Birth row, so a culled Head is named too.
+            short workKind = (short)ChronicleEventKind.GreatWorkStage, birthKind = (short)ChronicleEventKind.Birth;
+            var signed = await db.FamilyChronicleEvents.AsNoTracking()
+                .Where(e => e.PlayerId == playerId && e.Kind == workKind && e.Value != null)
+                .Select(e => new { e.Value, e.CharacterId, e.Life })
+                .ToListAsync();
+            var signerIds = signed.Where(e => e.CharacterId != null).Select(e => e.CharacterId!.Value).Distinct().ToList();
+            var signerNames = signerIds.Count == 0
+                ? new Dictionary<Guid, string?>()
+                : (await db.FamilyChronicleEvents.AsNoTracking()
+                        .Where(e => e.PlayerId == playerId && e.Kind == birthKind && e.CharacterId != null && signerIds.Contains(e.CharacterId!.Value))
+                        .Select(e => new { Id = e.CharacterId!.Value, e.Name })
+                        .ToListAsync())
+                    .GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First().Name);
+            var builtUnder = new Dictionary<(int Region, int Stage), (string? Name, int? Life)>();
+            foreach (var e in signed)
+            {
+                var key = FamilyChronicle.SplitGreatWorkValue(e.Value!.Value);
+                builtUnder[key] = (e.CharacterId is { } c && signerNames.TryGetValue(c, out var n) ? n : null, e.Life);
+            }
+
             var works = new List<GreatWorkView>();
             foreach (var m in GreatWorksRegistry.Monuments)
             {
@@ -251,7 +283,10 @@ namespace FolkIdle.Server.Domain.Progression
                 var stages = new List<GreatWorkStageView>();
                 for (int s = 0; s < GreatWorksRegistry.StageCount; s++)
                 {
-                    stages.Add(new GreatWorkStageView(s + 1, GreatWorksRegistry.StageNames[s], GreatWorksRegistry.StageCosts[s], s < stage));
+                    bool isBuilt = s < stage;
+                    builtUnder.TryGetValue((m.Region, s + 1), out var under);
+                    stages.Add(new GreatWorkStageView(s + 1, GreatWorksRegistry.StageNames[s], GreatWorksRegistry.StageCosts[s], isBuilt,
+                        isBuilt ? under.Name : null, isBuilt ? under.Life : null));
                 }
 
                 works.Add(new GreatWorkView(
