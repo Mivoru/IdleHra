@@ -5,6 +5,7 @@ import {
   hiddenByPending,
   piecesFor,
   rarityProgress,
+  copiesShort,
   formatProgressPct,
   unitsOf,
   settlePending,
@@ -185,5 +186,48 @@ describe('formatProgressPct', () => {
     expect(formatProgressPct(0.004)).toBe('<1%');
     expect(formatProgressPct(0)).toBe('0%');
     expect(formatProgressPct(0.62)).toBe('62%');
+  });
+});
+
+describe('copiesShort: the distance as a number of copies (signposts, 2026-12-16)', () => {
+  it('Common spares toward a Rare: the copies of the bulk rarity that close the gap', () => {
+    // 3 Common = 9 of the 27 a Rare costs; 6 more Common make 27.
+    const counts = [{ tier: 2, count: 3 }];
+    const p = rarityProgress(counts, 0, 14)!;
+    expect(p.target).toBe(4);
+    expect(copiesShort(p, counts)).toEqual({ tier: 2, copies: 6 });
+  });
+
+  it('a mixed stack is counted in its lowest rarity, rounded up', () => {
+    // 1 Uncommon (9) + 1 Common (3) = 12 of 27 toward a Rare: 15 short = 5 Common.
+    const counts = [{ tier: 3, count: 1 }, { tier: 2, count: 1 }];
+    const p = rarityProgress(counts, 0, 14)!;
+    expect(p.target).toBe(4);
+    expect(copiesShort(p, counts)).toEqual({ tier: 2, copies: 5 });
+    // 2 Normal toward the next rarity up, a Common (3): 1 more Normal.
+    const normals = [{ tier: 1, count: 2 }];
+    expect(rarityProgress(normals, 0, 14)!.target).toBe(2);
+    expect(copiesShort(rarityProgress(normals, 0, 14), normals)).toEqual({ tier: 1, copies: 1 });
+  });
+
+  it('says nothing when the spares already make the target or there is nothing to count', () => {
+    const atCap = [{ tier: 11, count: 3 }];
+    expect(copiesShort(rarityProgress(atCap, 0, 12), atCap)).toBeNull();
+    expect(copiesShort(null, [])).toBeNull();
+  });
+
+  it('adding the copies it names always reaches the target', () => {
+    for (let tier = 1; tier <= 10; tier++) {
+      for (let count = 1; count < 3; count++) {
+        const counts = [{ tier, count }];
+        const p = rarityProgress(counts, 0, 14)!;
+        const short = copiesShort(p, counts)!;
+        const after = [{ tier, count: count + short.copies }];
+        const q = rarityProgress(after, 0, p.target)!;
+        expect(q.units + q.ready * unitsOf(p.target)).toBeGreaterThanOrEqual(p.needed);
+        const fewer = [{ tier, count: count + short.copies - 1 }];
+        expect(rarityProgress(fewer, 0, p.target)!.units).toBeLessThan(p.needed);
+      }
+    }
   });
 });

@@ -23,6 +23,7 @@
   import RarityPip from '../lib/ui/RarityPip.svelte';
   import {
     buildFusionRows,
+    copiesShort,
     formatProgressPct,
     fusionFeeCeiling,
     piecesFor,
@@ -824,6 +825,7 @@
                 </span>
               {/if}
               {#if row.progress && row.progress.fraction < 1}
+                {@const short = copiesShort(row.progress, row.counts)}
                 <!-- Modul: the distance to the next rarity (Variant A,
                      2026-12-15): every spare counted at its worth in Normal
                      pieces, which is exactly what fusing them all would make.
@@ -835,6 +837,9 @@
                     ><span class="fill" style="width: {Math.round(row.progress.fraction * 100)}%; background: {rarityColor(row.progress.target)}"></span></span>
                   {formatProgressPct(row.progress.fraction)} of the way to
                   <b style="color: {rarityColor(row.progress.target)}">{rarityName(row.progress.target)}</b>
+                  {#if short}<span class="short" data-testid="fusion-row-short"
+                      title="Copies of a higher rarity count for more: one {rarityName(short.tier + 1)} is worth {piecesFor(short.tier)} {rarityName(short.tier)}."
+                      >&middot; {formatNumber(short.copies)} more {rarityName(short.tier)}</span>{/if}
                   {#if row.progress.target > forgeLevel}<span class="dim"> &middot; needs Forge {row.progress.target}</span>{/if}
                 </span>
               {/if}
@@ -1467,8 +1472,9 @@
 
   .towards {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.1rem 0.35rem;
     min-width: 0;
   }
 
@@ -1489,7 +1495,8 @@
      flex row the name is its own item, and the global overflow-wrap let it
      shrink to a letter's width: at 320 px "Rare" broke into "Ra" / "re".
      The sentence before it wraps instead. */
-  .towards b {
+  .towards b,
+  .towards .short {
     white-space: nowrap;
   }
 

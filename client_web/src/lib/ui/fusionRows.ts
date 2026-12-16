@@ -111,6 +111,29 @@ export function rarityProgress(
 }
 
 /**
+ * Modul: THE DISTANCE AS A NUMBER OF COPIES (signposts review, 2026-12-16).
+ *
+ * "33% of the way to Rare" says how far, not what to do. A player collects
+ * copies, so the row also says how many more copies of the rarity they
+ * already hold in bulk would close the gap: the LOWEST rarity among the
+ * spares, because that is what a new drop of this item most often is.
+ * Exact under greedy fusion - each copy of rarity L is worth unitsOf(L)
+ * Normal pieces, the same sum rarityProgress measures - and rounded up, so
+ * "2 more" never leaves the player one short. A higher-rarity copy counts
+ * for more, which the row's tooltip says. Null when the spares already make
+ * the target (fraction 1) or there is nothing below it.
+ */
+export function copiesShort(progress: RarityProgress | null, counts: readonly FusionTierCount[]): { tier: number; copies: number } | null {
+  if (!progress || progress.fraction >= 1 || progress.ready > 0) return null;
+  const below = counts.filter((c) => c.tier < progress.target && c.count > 0);
+  if (below.length === 0) return null;
+  const tier = Math.min(...below.map((c) => c.tier));
+  const missing = progress.needed - progress.units;
+  if (missing <= 0) return null;
+  return { tier, copies: Math.ceil(missing / unitsOf(tier)) };
+}
+
+/**
  * The progress as the row prints it. Floored, so a stack one piece short never
  * reads "100%"; under one percent reads "<1%" rather than a discouraging 0.
  */
