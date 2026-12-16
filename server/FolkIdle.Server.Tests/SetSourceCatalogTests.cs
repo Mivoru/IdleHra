@@ -40,6 +40,20 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void EverySet_CarriesTheEnginesBonusSteps_WithinItsPieces()
+        {
+            // The set planner reads these instead of mirroring SetBonusEngine.
+            foreach (var s in SetSourceCatalog.All)
+            {
+                Assert.Equal(new[] { FolkIdle.Server.Domain.Combat.SetBonusEngine.TierOnePieces,
+                    FolkIdle.Server.Domain.Combat.SetBonusEngine.TierTwoPieces,
+                    FolkIdle.Server.Domain.Combat.SetBonusEngine.TierThreePieces }, s.TierPieces);
+                Assert.True(s.TierPieces.Zip(s.TierPieces.Skip(1), (a, b) => a < b).All(x => x), "ascending");
+                Assert.True(s.TierPieces[^1] <= s.Pieces.Length, $"set {s.SetId}: the top step needs more pieces than the set has");
+            }
+        }
+
+        [Fact]
         public void EveryListedMonster_ReallyDropsThePiece()
         {
             foreach (var s in SetSourceCatalog.All)

@@ -36,6 +36,14 @@ namespace FolkIdle.Server.Engine
             public int Region { get; init; }
             public bool Offensive { get; init; }
             public PieceSource[] Pieces { get; init; } = Array.Empty<PieceSource>();
+
+            /// <summary>
+            /// Modul: THE PIECE COUNTS AT WHICH THE BONUS STEPS UP (set planner,
+            /// 2026-12-16): SetBonusEngine's TierOne/Two/ThreePieces, ascending.
+            /// Sent rather than mirrored, so the planner's "2 for the first
+            /// bonus" cannot drift from the engine that pays it.
+            /// </summary>
+            public int[] TierPieces { get; init; } = Array.Empty<int>();
         }
 
         private static readonly Lazy<SetSources[]> _all =
@@ -103,6 +111,7 @@ namespace FolkIdle.Server.Engine
                     Region = (setId - 1) / ArmourSetRegistry.SetsPerTier + 1,
                     Offensive = ArmourSetRegistry.IsOffensiveFamily(family),
                     Pieces = pieces.ToArray(),
+                    TierPieces = new[] { SetBonusEngine.TierOnePieces, SetBonusEngine.TierTwoPieces, SetBonusEngine.TierThreePieces },
                 });
             }
             return result.ToArray();

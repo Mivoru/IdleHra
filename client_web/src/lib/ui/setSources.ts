@@ -18,6 +18,8 @@ export interface SetSources {
   Region: number;
   Offensive: boolean;
   Pieces: SetPieceSource[];
+  /** SetBonusEngine's piece counts at which the bonus steps up, ascending (set planner). */
+  TierPieces?: number[];
 }
 
 export const setSourceKeys = { all: ['setSources'] as const };
