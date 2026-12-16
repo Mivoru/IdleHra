@@ -988,10 +988,20 @@ namespace FolkIdle.Server.Models
         /// no-op with no outcome to observe. exercise.mjs read that as the
         /// equip path being broken. A fixture that cannot exercise a swap
         /// cannot test one.
+        ///
+        /// Modul: and ONE PIECE FROM A CLOSED REGION (2026-12-16). The fixture
+        /// has beaten region 1's boss only (EnsureRegionOneBossDefeatedAsync),
+        /// so regions 1-2 are open and a region 3 weapon is not wearable yet.
+        /// Without one, the picker's region-lock line ("region 3 locked: beat
+        /// region 2's boss", no Wear) was never drawn on the fixture and
+        /// exercise.mjs could only log a skip for it. The cleaver is the
+        /// lowest-region weapon past the gate; it changes nothing the fixture
+        /// can wear.
         /// </summary>
         private static readonly string[] FixtureSpares =
         {
             "eq_moss_staff_magic_weapon_slot_base",
+            "eq_obsidian_cleaver_melee_weapon_slot_base",
         };
 
         private static async Task EnsureEquipmentAsync(FolkIdleDbContext db, long playerId)

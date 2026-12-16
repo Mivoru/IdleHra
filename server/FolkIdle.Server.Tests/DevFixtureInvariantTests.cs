@@ -98,8 +98,13 @@ namespace FolkIdle.Server.Tests
                 .Select(e => e.BaseItemId)
                 .ToListAsync();
             Assert.NotEmpty(worn);
+            // Exactly one piece is refused, on purpose: the region 3 spare
+            // weapon that lets the picker's region-lock line be seen
+            // (2026-12-16, DevFixtureSeeder.FixtureSpares). Anything else the
+            // gate refuses is the F9 bug back.
             var refused = worn.Where(id => !RegionUnlockGate.CanWearItem(id, defeated)).Distinct().ToArray();
-            Assert.True(refused.Length == 0, "the fixture owns gear the region gate refuses it: " + string.Join(", ", refused));
+            Assert.True(refused.SequenceEqual(new[] { "eq_obsidian_cleaver_melee_weapon_slot_base" }),
+                "the fixture owns gear the region gate refuses it, other than its one closed-region spare: " + string.Join(", ", refused));
 
             // And running the seeder again does not count a second kill.
             await DevFixtureSeeder.SeedAsync(db);

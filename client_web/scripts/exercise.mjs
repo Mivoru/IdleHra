@@ -5985,6 +5985,26 @@ await go('Character');
         record('the set planner counts only what this person wears toward the next bonus step',
           /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\)/.test(stepText), stepText);
 
+        // Every set in the catalogue has a chip, and each chip opens its own
+        // set: five rows (or however many the set has) and a step line. Then
+        // back to linen for the rest of the round trip.
+        {
+          const catalogue = Array.isArray(sources) ? sources : [];
+          const chips = await planner.locator('[data-testid="set-planner-sets"] button[data-set-id]').count().catch(() => 0);
+          const bad = [];
+          for (const set of catalogue) {
+            await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${set.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+            const shownSet = planner.locator(`[data-testid="set-planner-detail"][data-set-id="${set.SetId}"]`);
+            const rowsShown = await shownSet.locator('li.piece').count().catch(() => 0);
+            const step = ((await shownSet.getByTestId('set-planner-step').innerText({ timeout: 2000 }).catch(() => '')) || '');
+            if (rowsShown !== set.Pieces.length || !/worn\./.test(step)) bad.push(`${set.Family} ${rowsShown}/${set.Pieces.length} "${step.slice(0, 40)}"`);
+          }
+          await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+          record('the set planner has a chip for every set, and each chip opens that set piece by piece',
+            catalogue.length >= 10 && chips === catalogue.length && bad.length === 0,
+            `${chips} chips, ${catalogue.length} sets${bad.length ? ' | ' + bad.join('; ') : ''}`);
+        }
+
         // Fit before anything changes: the chips and the five rows.
         await signpostFits(planner.getByTestId('set-planner-sets'), 'the set planner set chips');
         await signpostFits(detail.getByTestId('set-planner-pieces'), 'the set planner pieces (worn, bag, worn elsewhere, missing)');
@@ -6013,6 +6033,21 @@ await go('Character');
           copies.map((e) => `${e.Id}@${e.EquippedByCharacterSlot}/${e.EquippedInSlotIndex}`).join(' ') || 'no trousers');
         const stepAfter = ((await detail.getByTestId('set-planner-step').innerText().catch(() => '')) || '');
         record('the set planner\'s count follows the inventory after Wear and Move here', /4\/5 worn\./.test(stepAfter), stepAfter);
+
+        // Wear all from bag: take the hood and mitts off (into the bag), then
+        // one press puts both back on - the count returns to 4/5. Two equips
+        // in a row, so this is also the 100 ms rule's spacing under test.
+        await undress(secondSlot, 1);
+        await undress(secondSlot, 3);
+        await page.waitForFunction(([h, m]) => [h, m].every((b) => document.querySelector(`[data-testid="set-planner-detail"] li.piece[data-base-id="${b}"]`)?.getAttribute('data-state') === 'bag'),
+          [hoodId, mittsId], { timeout: 8000 }).catch(() => {});
+        await detail.getByTestId('set-planner-wear-all').click({ timeout: 5000 }).catch(() => {});
+        const hoodBack = await waitWorn(secondSlot, 1, true);
+        const mittsBack = await waitWorn(secondSlot, 3, true);
+        await page.waitForFunction(() => /4\/5 worn\./.test(document.querySelector('[data-testid="set-planner-step"]')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+        const stepAll = ((await detail.getByTestId('set-planner-step').innerText().catch(() => '')) || '');
+        record('the set planner\'s Wear all from bag puts every bag piece on, one after another',
+          hoodBack && mittsBack && /4\/5 worn\./.test(stepAll), `hood ${hoodBack}, mitts ${mittsBack}, "${stepAll}"`);
 
         // A goal stays in view on the folded header, and is unset again.
         await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
