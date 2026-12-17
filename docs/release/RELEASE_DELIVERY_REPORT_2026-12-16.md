@@ -1,5 +1,7 @@
 # Release delivery report, 2026-12-16
 
+> **Update 2026-12-17:** this release shipped as 1.149.0 (`main` `6a7f4374`, deployed 00:42 UTC, bundle 1.0.2429). The PR, CI, merge, deployment and verification are in `RELEASE_149_POST_DEPLOYMENT_REPORT.md`.
+
 The sprint's goal was to get one integrated, verified candidate ready for
 deployment. Nothing was pushed, merged, deployed or published, and no
 production database or production configuration was touched. The deployment
