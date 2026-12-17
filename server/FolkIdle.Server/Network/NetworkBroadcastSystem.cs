@@ -1142,10 +1142,27 @@ namespace FolkIdle.Server.Network
             ForceDisconnect(playerId, session, SupersededCloseReason);
         }
 
+        // Modul: STOP MUST NOT THROW (2026-12-17). On Linux HttpListener is the
+        // managed implementation, and Stop() closes every open connection by
+        // writing out its response stream. A connection whose socket the peer
+        // has just closed is already disposed, so Stop() threw
+        // ObjectDisposedException out of a test's finally on CI run
+        // 49905541318 (ErasedAccountTokenTests, attempt 3). In production the
+        // SIGTERM path calls this AFTER the flush, so nothing was lost there,
+        // but a stop that throws leaves the listener half closed and the port
+        // possibly held. Abort() is the no-write fallback that releases it.
         public void Stop()
         {
             _isRunning = false;
-            _httpListener.Stop();
+            try
+            {
+                _httpListener.Stop();
+            }
+            catch (ObjectDisposedException ex)
+            {
+                Console.WriteLine($"Network: listener stop met a closed connection ({ex.ObjectName}); aborting the rest.");
+                try { _httpListener.Abort(); } catch (ObjectDisposedException) { }
+            }
         }
 
         // Modul: THE ACCEPT LOOP ONLY ACCEPTS NOW (task 40, audit item 1).
