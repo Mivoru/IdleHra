@@ -79,6 +79,8 @@
   import { play } from '../lib/ui/audio';
   import QueryError from '../lib/ui/QueryError.svelte';
   import SetPlanner from '../lib/ui/SetPlanner.svelte';
+  import { planSet, goalSummary, goalRest, goalAriaLabel } from '../lib/ui/setPlanner';
+  import { setGoals, goalFor, focusPlanner } from '../lib/ui/setGoal';
   import { regionLockReason } from '../lib/ui/regionLock';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
@@ -417,6 +419,31 @@
     pickerSlot = -1;
   }
 
+  // ---------------------------------------------------------------- set goal
+  // Modul: THE GOAL BADGE (2026-12-17). The set planner's goal was visible
+  // only on the planner's own folded header, at the bottom of the Gear tab.
+  // The badge puts it above the tabs, for the person on screen: the goal set,
+  // how many pieces this person wears, owns but does not wear, and has still
+  // to find. It is the planner's own plan (setPlanner.planSet) of the goal the
+  // planner stores (setGoal.ts) - no count of its own, no second goal. A tap
+  // opens the Gear tab and the planner on that set.
+  const goalSetId = $derived(selected ? goalFor($setGoals, selected.id) : null);
+  const goal = $derived.by(() => {
+    if (!selected || goalSetId === null || inventory.data === undefined) return null;
+    const set = (setSources.data ?? []).find((s) => s.SetId === goalSetId);
+    if (!set) return null;
+    const plan = planSet(set, inventory.data.Equipment ?? [], selected.slot - 1, (item) => !vaultLocked(item as InventoryEquipment));
+    return { setId: set.SetId, summary: goalSummary(plan) };
+  });
+  // No goal: a quiet way into the planner, once the catalogue is known to
+  // have sets at all, so a failed or empty catalogue shows nothing here.
+  const showGoalPrompt = $derived(selected !== null && goal === null && (setSources.data?.length ?? 0) > 0);
+
+  function openGoal(setId: number | null) {
+    chooseTab('gear');
+    focusPlanner(setId);
+  }
+
   // ---------------------------------------------------------------- DPS
   // Modul: "Skill pts" sat in the combat rating and linked nowhere - the tree
   // has its own screen. A rating wants a number for how hard this person hits.
@@ -699,6 +726,36 @@
         </div>
       {/if}
     </section>
+
+    {#if goal}
+      {@const g = goal.summary}
+      <button
+        class="goal-badge"
+        class:complete={g.complete}
+        data-testid="set-goal-badge"
+        data-state={g.complete ? 'complete' : 'goal'}
+        data-set-id={goal.setId}
+        aria-label={goalAriaLabel(g)}
+        onclick={() => openGoal(goal.setId)}
+      >
+        <span class="g-label">Goal</span>
+        <span class="g-name">{g.name}</span>
+        <span class="g-pips" aria-hidden="true">
+          {#each Array.from({ length: g.total }) as _, i (i)}
+            <span class="pip" class:worn={i < g.worn} class:owned={i >= g.worn && i < g.worn + g.owned}></span>
+          {/each}
+        </span>
+        <span class="g-count" data-testid="set-goal-count">{g.worn}/{g.total}</span>
+        <span class="g-rest" data-testid="set-goal-rest">{goalRest(g)}</span>
+        <span class="g-go" aria-hidden="true">›</span>
+      </button>
+    {:else if showGoalPrompt}
+      <button class="goal-badge none" data-testid="set-goal-badge" data-state="none" onclick={() => openGoal(null)}>
+        <span class="g-label">Goal</span>
+        <span class="g-rest">No set goal yet · choose one in the set planner</span>
+        <span class="g-go" aria-hidden="true">›</span>
+      </button>
+    {/if}
 
     <div class="tabs" role="tablist" aria-label="Character">
       <button role="tab" aria-selected={shownTab === 'gear'} class:on={shownTab === 'gear'} data-character-tab="gear" onclick={() => chooseTab('gear')}>Gear</button>
@@ -1203,6 +1260,83 @@
      do not stand apart"). Four buttons in three columns left Work & orders
      alone on a second row. Each tab now carries its own colour as a bar along
      its top; the open one fills with it. */
+  /* The set goal badge (2026-12-17): one slim row between the person and the
+     tabs. Wraps rather than shrinks, so 320 px keeps every number readable;
+     the pips read worn (filled), owned but not worn (outlined in the set
+     colour) and still to find (empty). */
+  .goal-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.35rem 0.7rem;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .goal-badge:hover {
+    border-color: var(--accent);
+  }
+  .goal-badge:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .goal-badge .g-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .goal-badge .g-name {
+    font-weight: 600;
+  }
+  .goal-badge .g-pips {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .goal-badge .pip {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid var(--text-dim);
+    background: transparent;
+  }
+  .goal-badge .pip.owned {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .goal-badge .pip.worn {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .goal-badge .g-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .goal-badge .g-rest {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .goal-badge .g-go {
+    margin-left: auto;
+    color: var(--text-dim);
+  }
+  .goal-badge.complete .g-rest {
+    color: var(--good, var(--accent));
+  }
+  .goal-badge.none {
+    min-height: 44px;
+    background: none;
+    border-style: dashed;
+  }
+
   .tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

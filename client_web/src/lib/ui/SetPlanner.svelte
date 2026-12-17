@@ -8,12 +8,13 @@
   // planner is folded. The plan is setPlanner.ts; this file only draws it and
   // sends the ordinary EquipItem commands through the callbacks the
   // Character screen passes in, so the picker's checks and this one agree.
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import ItemIcon from './ItemIcon.svelte';
   import QueryError from './QueryError.svelte';
   import { rarityColor, rarityName } from './rarity';
   import { EQUIPMENT_SLOTS } from './slots';
   import { readPref, writePref } from '../net/prefs';
+  import { setGoals, goalFor, writeGoal, plannerFocus } from './setGoal';
   import type { SetSources } from './setSources';
   import {
     planAll,
@@ -69,7 +70,6 @@
   }: Props = $props();
 
   const PREF_OPEN = 'folkidle.setPlanner.open';
-  const goalKey = (id: string) => `folkidle.setPlanner.goal.${id}`;
 
   let open = $state(readPref(PREF_OPEN) === '1');
   function toggleOpen() {
@@ -83,18 +83,13 @@
 
   const plans = $derived(planAll(sources.data ?? [], equipment, characterSlot, usable));
 
-  // The goal, per person, on this device (prefs.ts). Read again when the
-  // person changes; a stored set id the catalogue no longer has is ignored.
-  let goalId = $state<number | null>(null);
-  $effect(() => {
-    const raw = readPref(goalKey(characterId));
-    const parsed = raw === null ? NaN : Number(raw);
-    goalId = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-  });
+  // The goal, per person, on this device: setGoal.ts, the store the
+  // Character header's goal badge reads too. A stored set id the catalogue no
+  // longer has is ignored.
+  const goalId = $derived(goalFor($setGoals, characterId));
   const goalPlan = $derived(goalId === null ? null : (plans.find((p) => p.set.SetId === goalId) ?? null));
   function toggleGoal(setId: number) {
-    goalId = goalId === setId ? null : setId;
-    writePref(goalKey(characterId), goalId === null ? '' : String(goalId));
+    writeGoal(characterId, goalId === setId ? null : setId);
   }
 
   // The set on display: the player's pick, else the goal, else the one this
@@ -105,6 +100,26 @@
     picked = null;
   });
   const shownId = $derived(picked ?? goalPlan?.set.SetId ?? defaultSetId(plans));
+
+  // The goal badge's tap (setGoal.focusPlanner): open, show the asked set,
+  // bring the planner into view. The request outlives a tab switch because
+  // this component mounts only on the Gear tab; taking it clears it.
+  let root: HTMLElement | undefined = $state();
+  $effect(() => {
+    const focus = $plannerFocus;
+    if (!focus) return;
+    plannerFocus.set(null);
+    if (!open) toggleOpen();
+    if (focus.setId !== null) picked = focus.setId;
+    void tick().then(() => {
+      if (!root) return;
+      // The Character screen's person switcher is sticky: without a margin
+      // the planner's head would stop underneath it.
+      const sticky = document.querySelector('[data-testid="person-switcher"]');
+      root.style.scrollMarginTop = `${Math.round((sticky?.getBoundingClientRect().bottom ?? 0) + 8)}px`;
+      root.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  });
   const shown = $derived(plans.find((p) => p.set.SetId === shownId) ?? null);
   const fromBag = $derived(shown ? wearableFromBag(shown, wearable) : []);
 
@@ -171,7 +186,7 @@
   }
 </script>
 
-<section class="planner" data-testid="set-planner">
+<section class="planner" data-testid="set-planner" bind:this={root}>
   <button class="head" aria-expanded={open} onclick={toggleOpen} data-testid="set-planner-toggle">
     <span class="title">Set planner</span>
     {#if goalPlan}

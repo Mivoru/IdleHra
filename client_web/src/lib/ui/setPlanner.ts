@@ -157,3 +157,49 @@ export function stepLine(plan: SetPlan): string {
   const which = plan.stepsReached === 0 ? 'the first bonus' : 'the next bonus step';
   return `${more} more ${more === 1 ? 'piece' : 'pieces'} worn for ${which} (${plan.nextStep} of ${plan.set.Pieces.length}).`;
 }
+
+/**
+ * The goal badge on the Character header (2026-12-17): a person's goal set in
+ * one line, read from the same plan the planner draws. `owned` counts the
+ * pieces this person has but does not wear (bag, or worn by someone else);
+ * `toFind` the pieces nobody has.
+ */
+export interface GoalSummary {
+  name: string;
+  worn: number;
+  total: number;
+  owned: number;
+  toFind: number;
+  complete: boolean;
+}
+
+export function goalSummary(plan: SetPlan): GoalSummary {
+  const total = plan.set.Pieces.length;
+  return {
+    name: familyLabel(plan.set.Family),
+    worn: plan.worn,
+    total,
+    owned: plan.bag + plan.elsewhere,
+    toFind: plan.missing,
+    complete: total > 0 && plan.worn === total,
+  };
+}
+
+/** "1 owned · 2 to find", or "complete". One string, so template whitespace cannot glue the parts. */
+export function goalRest(summary: GoalSummary): string {
+  if (summary.complete) return 'complete';
+  const parts: string[] = [];
+  if (summary.owned > 0) parts.push(`${summary.owned} owned`);
+  if (summary.toFind > 0) parts.push(`${summary.toFind} to find`);
+  return parts.join(' · ');
+}
+
+/** The badge's accessible name: everything the pips and numbers show, in words. */
+export function goalAriaLabel(summary: GoalSummary): string {
+  const head = `Set goal ${summary.name}: ${summary.worn} of ${summary.total} pieces worn`;
+  if (summary.complete) return `${head}, complete. Open it in the set planner.`;
+  const rest: string[] = [];
+  if (summary.owned > 0) rest.push(`${summary.owned} owned but not worn`);
+  if (summary.toFind > 0) rest.push(`${summary.toFind} still to find`);
+  return `${head}${rest.length ? `, ${rest.join(', ')}` : ''}. Open it in the set planner.`;
+}
