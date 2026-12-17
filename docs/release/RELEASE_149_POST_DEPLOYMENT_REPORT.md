@@ -14,7 +14,7 @@ local tests and the integration. It is not repeated here.
 | 4 Deployment prepared | Backup, migrations, image, rollback ready | **Done**: Compose 2.40.3 order measured; the pre-deploy backup restored and migrated on the PC |
 | 5 Production updated | 1.149.0 running | **Done** 2026-12-17 00:42 UTC, `6a7f4374`, client 1.149.0, bundle 1.0.2429 |
 | 6 Production verified | Health, smoke, version checks | **Done**: see section 5 |
-| 7 Stabilised | No known critical issue | First window clean (section 6). A day-long look is still owed |
+| 7 Stabilised | No known critical issue | First window clean (section 6); clean again at 06:13 UTC (`POST_149_STABILIZATION_REPORT.md`). A day-long look is still owed |
 
 Only stages 6 and 7 mean that the release has reached players.
 
@@ -394,8 +394,8 @@ Checked again at 01:12 UTC, 30 minutes after the deploy:
 
 | Issue | Severity | State |
 |---|---|---|
-| CI flake: `HttpListener.Stop()` threw `ObjectDisposedException` in a test teardown | low, test only | Fixed on `dev/after-149` (`c90bd91f`, local 13/0). Not pushed. |
-| Docker Hub 429 for `testcontainers/ryuk` on GitHub runners (2 attempts) | low, CI only | Not fixed. Options: log in to Docker Hub in CI, or mirror the image. This is the owner's choice because it needs a secret. |
+| CI flake: `HttpListener.Stop()` threw `ObjectDisposedException` in a test teardown | low, test only | Fixed in PR #536 (`c90bd91f`), with a regression test (`0e8c2d89`). CI green. See `POST_149_STABILIZATION_REPORT.md`. |
+| Docker Hub 429 for `testcontainers/ryuk` on GitHub runners (2 attempts) | low, CI only | Prepared in PR #536 (`6a86c8d6`): a Docker Hub login that runs once the owner adds `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. |
 | A day of real traffic has not been watched yet | needed for stage 7 | Look at the log again after a full day. The same greps apply, plus "Equip moved". |
 | Season 2 claims after 2026-12-27 | release goal | Now safe: season 2 code is live. A rollback in season 2 pauses the claim first (plan above). |
 | F2 compensation (1000 gold per double-login refusal) | owner decision | Unchanged. F1 removes the cause, so the mails should stop. |
