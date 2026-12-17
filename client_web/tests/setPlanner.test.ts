@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSet, planAll, defaultSetId, wearableFromBag, stepLine, familyLabel, type PlannerItem } from '../src/lib/ui/setPlanner';
+import { planSet, planAll, defaultSetId, wearableFromBag, stepLine, familyLabel, goalSummary, goalRest, goalAriaLabel, type PlannerItem } from '../src/lib/ui/setPlanner';
 import type { SetSources } from '../src/lib/ui/setSources';
 
 const LINEN: SetSources = {
@@ -95,5 +95,47 @@ describe('the planner around the plan', () => {
   it('names a family the way the set line does', () => {
     expect(familyLabel('linen')).toBe('Linen');
     expect(familyLabel('')).toBe('');
+  });
+});
+
+describe('goalSummary: the goal badge on the Character header', () => {
+  it('a goal with no piece owned: nothing worn, everything to find', () => {
+    const s = goalSummary(planSet(DOOM, [], 0));
+    expect(s).toEqual({ name: 'Doom', worn: 0, total: 5, owned: 0, toFind: 5, complete: false });
+    expect(goalRest(s)).toBe('5 to find');
+  });
+
+  it('a set partly worn: worn, owned (bag or someone else) and to find add up to the set', () => {
+    const plan = planSet(LINEN, [
+      item('eq_linen_hood', 3, 0, 1),
+      item('eq_linen_shroud', 2, 0, 2),
+      item('eq_linen_mitts', 4),
+      item('eq_linen_trousers', 1, 2, 4),
+    ], 0);
+    const s = goalSummary(plan);
+    expect([s.worn, s.owned, s.toFind]).toEqual([2, 2, 1]);
+    expect(s.worn + s.owned + s.toFind).toBe(s.total);
+    expect(goalRest(s)).toBe('2 owned · 1 to find');
+    expect(goalAriaLabel(s)).toBe('Set goal Linen: 2 of 5 pieces worn, 2 owned but not worn, 1 still to find. Open it in the set planner.');
+  });
+
+  it('every piece owned but not all worn: no "to find" part', () => {
+    const plan = planSet(LINEN, LINEN.Pieces.map((p, i) => item(p.BaseItemId, 2, i < 3 ? 0 : -1, p.Slot)), 0);
+    expect(goalRest(goalSummary(plan))).toBe('2 owned');
+  });
+
+  it('the full set worn reads complete', () => {
+    const plan = planSet(LINEN, LINEN.Pieces.map((p) => item(p.BaseItemId, 2, 0, p.Slot)), 0);
+    const s = goalSummary(plan);
+    expect(s.complete).toBe(true);
+    expect(goalRest(s)).toBe('complete');
+    expect(goalAriaLabel(s)).toContain('5 of 5 pieces worn, complete');
+  });
+
+  it('counts for the person on screen only: the same gear is "owned" for another person', () => {
+    const gear = LINEN.Pieces.map((p) => item(p.BaseItemId, 2, 0, p.Slot));
+    expect(goalSummary(planSet(LINEN, gear, 0)).complete).toBe(true);
+    const other = goalSummary(planSet(LINEN, gear, 1));
+    expect([other.worn, other.owned, other.toFind, other.complete]).toEqual([0, 5, 0, false]);
   });
 });

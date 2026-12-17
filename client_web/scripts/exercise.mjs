@@ -6055,6 +6055,19 @@ await go('Character');
         const goalText = ((await planner.getByTestId('set-planner-goal').innerText({ timeout: 3000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
         record('a set made the goal stays on the folded planner with what is left',
           /Goal: Linen 4\/5/.test(goalText) && /1 to find/.test(goalText), goalText || 'no goal summary');
+        // The goal badge above the Character tabs (2026-12-17) reads the same
+        // goal and the same plan, and a tap opens the planner on that set.
+        const goalBadge = page.getByTestId('set-goal-badge');
+        const badgeSet = await goalBadge.getAttribute('data-set-id', { timeout: 3000 }).catch(() => null);
+        const badgeCount = ((await goalBadge.getByTestId('set-goal-count').innerText().catch(() => '')) || '').trim();
+        const badgeRest = ((await goalBadge.getByTestId('set-goal-rest').innerText().catch(() => '')) || '').trim();
+        await goalBadge.click().catch(() => {});
+        await page.waitForTimeout(600);
+        const openedOn = await planner.locator('[data-testid="set-planner-detail"]').getAttribute('data-set-id', { timeout: 3000 }).catch(() => null);
+        record('the goal badge above the tabs shows the planner\'s goal and count, and opens the planner on it',
+          badgeSet === String(linen.SetId) && badgeCount === '4/5' && /1 to find/.test(badgeRest) && openedOn === String(linen.SetId),
+          `set ${badgeSet}, ${badgeCount}, "${badgeRest}", opened on ${openedOn}`);
+        if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
         await toggle.click().catch(() => {});
         await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});
         await detail.getByTestId('set-planner-goal-toggle').click().catch(() => {});
