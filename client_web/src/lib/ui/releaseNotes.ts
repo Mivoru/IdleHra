@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.150.0',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Sets',
+        items: [
+          'A set you pick as a person\'s goal now shows at the top of the Character screen, above the tabs, on every tab: how many pieces they wear, how many they own but do not wear, and how many are still to find.',
+          'Tap it to open the Set planner on that set.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.149.0',
     date: '2026-12-16',
     sections: [
