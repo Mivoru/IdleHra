@@ -13,7 +13,7 @@ made in this sprint. Nothing was pushed to main.
 | Item | State |
 |---|---|
 | Production 1.149.0 | Healthy at 06:13 UTC: 0 restarts, 0 exceptions, smoke 36/36 |
-| Day-long check (24 h) | **Not done yet**: due 2026-12-18 00:42 UTC |
+| Day-long check (24 h) | **PASS** on 2026-12-18 at 00:45 UTC: 0 restarts, 0 exceptions, smoke 36/36. See section 2 |
 | Forge | Verified on an isolated fixture of the shipped code (30/0). Not verified on a production account |
 | `NetworkBroadcastSystem.Stop()` | Fixed, regression test added, CI green: PR #536 |
 | Docker Hub sign-in in CI | Prepared in PR #536. It takes effect once the owner adds two secrets |
@@ -47,11 +47,32 @@ request reported as a page error. No separate asset audit was made.
 
 ## 2. Day-long stability
 
-**Not done.** The deployment finished on 2026-12-17 at 00:42 UTC, so the
-24-hour mark is 2026-12-18 at 00:42 UTC (01:42 Czech time). The check above
-was made after 5.5 hours. The day-long check should run the same commands:
-restarts, the exception, `42703`, split-brain and `Equip moved` counts, the
-non-zero `failed` counters, memory, and the next nightly backup.
+**PASS.** The deployment finished on 2026-12-17 at 00:42 UTC. The check ran
+on 2026-12-18 at 00:45:03 UTC, 24 hours and 3 minutes later, with the same
+read-only commands as section 1. No log line was printed: only counts, and
+the shapes of the "fail" lines with every number masked.
+
+| Check | Result |
+|---|---|
+| `/healthz`, both hostnames | 200; `/` answers 200 `text/html` on both |
+| `/version.json` | 1.149.0, build `20261217T004114Z` |
+| Phone bundle manifest | 1.0.2429, the zip of the deployment |
+| Box HEAD | `6a7f4374`, no change to a tracked file |
+| Containers | all four running since 2026-12-17 00:42:23-00:42:29 UTC, `RestartCount` 0; postgres and redis healthy |
+| App log, whole run | 5,882 lines; 0 `Exception`, 0 `ObjectDisposedException`, 0 `42703`, 0 split-brain, 0 `Equip moved` |
+| Lines with "fail" | 4,330. None carries a non-zero count. They are the Missions, Funnel and Loot counters (about 1,440 each) and one erasure journal line |
+| One send fault | `State broadcast send failed for player N: A task was canceled.` once in 24 hours: a state send cancelled while a player's socket closed. The handler only logs it, by design, and the code is older than 1.149.0. Not a defect |
+| Caddy | 70 log lines, 0 at error level. **Caddy keeps no access log**, so the number of HTTP 500 answers over the day cannot be counted; the app log and the browser runs stand in for it |
+| Resources | app 273 MiB / 6.7% CPU, postgres 78 MiB, redis 7 MiB, caddy 22 MiB; disk 13% |
+| Nightly backup | `folkidle-20261217T031701Z.dump`, 1,287,794 B; `pg_restore -l` lists 491 entries; 7 kept on the box; the owner's PC holds 30 copies (pull task OK on 2026-12-17) |
+| Chronicle claim without a token | 401 |
+| `smoke:screens` against production | 36/36 |
+| Set planner, production guest, 390 and 1440 px | 10/10 sets open with pieces and a step; back after a reload; 0 page errors |
+| Chronicle season | Season 2 "Morana's Chronicle", 50 levels, keepsakes at 25, 40 and 50 |
+| Forge | Not checked: the production guest is level 1, so the Forge is locked for it (2 of 18 probe checks, the same as at 06:13) |
+
+A test run of the same script at 22:41 UTC, before the 24-hour mark, gave the
+same picture; it is not counted as the day-long check.
 
 ## 3. Forge verification
 
@@ -259,7 +280,7 @@ one run.
 
 | Issue | Owner action |
 |---|---|
-| The day-long production check | Due 2026-12-18 00:42 UTC |
+| The day-long production check | Done: PASS at 2026-12-18 00:45 UTC (section 2) |
 | Forge on a production account | Option 1 or 2 in section 3 |
 | Docker Hub secrets | Section 6, steps 1-3 |
 | Merge of #536 and of the badge PR | Approval. The badge ships to players with the next deployment |
