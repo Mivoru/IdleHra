@@ -6067,6 +6067,46 @@ await go('Character');
         record('the goal badge above the tabs shows the planner\'s goal and count, and opens the planner on it',
           badgeSet === String(linen.SetId) && badgeCount === '4/5' && /1 to find/.test(badgeRest) && openedOn === String(linen.SetId),
           `set ${badgeSet}, ${badgeCount}, "${badgeRest}", opened on ${openedOn}`);
+        // Hunt this piece (2026-12-18): the piece still to find names its
+        // monsters as links. One opens Combat on that monster's card - its
+        // region unfolded, its drops open - and fights nothing; "Back to the
+        // set" returns to the planner on Linen. Navigation only, so nothing
+        // here needs restoring beyond the screen.
+        {
+          const missingRow = detail.locator('li.piece[data-state="missing"]').first();
+          const missingBase = await missingRow.getAttribute('data-base-id', { timeout: 3000 }).catch(() => null);
+          const expected = linen.Pieces.find((p) => p.BaseItemId === missingBase)?.MonsterIds ?? [];
+          const hunts = missingRow.getByTestId('set-planner-hunt');
+          const shownIds = [];
+          for (let i = 0; i < await hunts.count().catch(() => 0); i++) shownIds.push(Number(await hunts.nth(i).getAttribute('data-monster-id')));
+          const huntId = shownIds[0];
+          await hunts.first().click({ timeout: 3000 }).catch(() => {});
+          const card = page.locator(`[data-testid="combat-monster"][data-monster-id="${huntId}"]`);
+          await card.waitFor({ timeout: 10000 }).catch(() => {});
+          await page.getByTestId(`monster-drops-${huntId}`).waitFor({ timeout: 8000 }).catch(() => {});
+          // Focus and the scroll land a couple of frames after the screen swap.
+          await page.waitForFunction((id) => document.querySelector(`[data-testid="combat-monster"][data-monster-id="${id}"]`)?.contains(document.activeElement),
+            huntId, { timeout: 3000 }).catch(() => {});
+          const onCard = await card.evaluate((li) => {
+            const r = li.getBoundingClientRect();
+            return {
+              hunted: li.classList.contains('hunted'),
+              inView: r.top < innerHeight && r.bottom > 0,
+              focused: li.contains(document.activeElement),
+            };
+          }).catch(() => ({ hunted: false, inView: false, focused: false }));
+          const dropsOpen = await page.getByTestId(`monster-drops-${huntId}`).isVisible().catch(() => false);
+          record('hunt this piece: a monster named by the planner opens Combat on its card, drops open, nothing fought',
+            missingBase !== null && shownIds.length === expected.length && shownIds.every((id) => expected.includes(id))
+              && onCard.hunted && onCard.inView && onCard.focused && dropsOpen,
+            `piece ${missingBase}: links ${shownIds.join(',')} of ${expected.join(',')}; card ${JSON.stringify(onCard)}, drops ${dropsOpen}`);
+          await card.getByTestId('hunt-back').click({ timeout: 3000 }).catch(() => {});
+          await planner.locator(`[data-testid="set-planner-detail"][data-set-id="${linen.SetId}"]`).waitFor({ timeout: 10000 }).catch(() => {});
+          const backTab = await page.locator('[data-character-tab="gear"]').getAttribute('aria-selected').catch(() => null);
+          const backOn = await planner.locator('[data-testid="set-planner-detail"]').getAttribute('data-set-id').catch(() => null);
+          record('hunt this piece: "Back to the set" returns to Gear with the planner open on the same set',
+            backTab === 'true' && backOn === String(linen.SetId), `gear ${backTab}, planner on ${backOn}`);
+        }
         if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
         await toggle.click().catch(() => {});
         await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});
