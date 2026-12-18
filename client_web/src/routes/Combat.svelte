@@ -34,7 +34,9 @@
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground, raceIcon } from '../lib/ui/sprites';
   import { beatFor, createBeatGate, unplayedLine, type HeroMotion } from '../lib/ui/heroScene';
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { huntNotice, huntPlace, takeHuntRequest } from '../lib/ui/hunt';
+  import { focusPlanner } from '../lib/ui/setGoal';
   import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
   import {
     loadContent,
@@ -47,7 +49,7 @@
   } from '../lib/net/content';
   import { authedGet } from '../lib/net/auth';
   import { HALT_REASONS } from '../lib/ui/slots';
-  import { requestScreen } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest } from '../lib/stores/navigation';
   import Bar from '../lib/ui/Bar.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import FloatingDamage from '../lib/ui/FloatingDamage.svelte';
@@ -507,6 +509,98 @@
     Array.from({ length: lastListedRegion }, (_, i) => i + 1).every((r) => shownRegions.includes(r)),
   );
 
+  // Modul: HUNT THIS PIECE - the set planner sent the player here for one
+  // monster (lib/ui/hunt.ts). Its region unfolds, its card opens its drop
+  // table, and the card scrolls into view with focus on Fight. Nothing is
+  // fought. The request waits for the registry AND the player state: before
+  // the state arrives unlockedRegion reads 1, and a region-3 monster would be
+  // called locked for the moment it took to load.
+  let pendingHunt = $state(0);
+  let huntedId = $state(0);
+  let huntReturnSet = $state(0);
+  $effect(() => {
+    const wanted = takeHuntRequest($screenRequest);
+    if (!wanted) return;
+    pendingHunt = wanted.monsterId;
+    huntReturnSet = wanted.returnToSet;
+  });
+  $effect(() => {
+    const id = pendingHunt;
+    if (!id || !registry || !$playerState) return;
+    untrack(() => {
+      pendingHunt = 0;
+      showHunted(id, registry!);
+    });
+  });
+
+  function showHunted(id: number, content: ContentRegistry) {
+    const place = huntPlace(content.regions, id, unlockedRegion);
+    const notice = huntNotice(place, monsterName(content, id), unlockedRegion);
+    if (place.kind === 'unknown' || place.kind === 'unlisted') {
+      // Not on this screen: say where it is instead of a scroll to nothing.
+      huntedId = 0;
+      if (notice) pushLocalNotice(notice, 'info');
+      return;
+    }
+    const monster = content.regions[place.region - 1].find((m) => m.Id === id);
+    if (!monster) return;
+    if (!shownRegions.includes(place.region)) setOpenRegions([...shownRegions, place.region]);
+    huntedId = id;
+    if (selectedMonsterId !== id) void selectMonster(monster);
+    if (notice) pushLocalNotice(notice, 'info');
+    // Modul: AFTER THE SCREEN HAS LANDED, NOT ON MOUNT. Game's screen swap puts
+    // a new screen at the top (scrollTo(0, 0) after its render, inside a view
+    // transition when there is one), and that ran AFTER a scroll made on the
+    // first tick here: measured at 320px, the card was focused and opened and
+    // then scrolled out of view again. Two frames clear the swap; the second
+    // look half a second later covers a slow transition, and only scrolls
+    // when the card is still off the glass.
+    //
+    // The card's HEAD goes to the top, under the pinned strip, not its middle
+    // to the centre: with its drop table open the card is taller than a
+    // phone, and centring it hid the name, Fight and "Back to the set" under
+    // the strip (seen at 320px).
+    const card = () => document.querySelector<HTMLElement>(`[data-testid="combat-monster"][data-monster-id="${id}"]`);
+    const stripBottom = () => {
+      const strip = document.querySelector<HTMLElement>('[data-testid="combat-status"]');
+      if (!strip) return 0;
+      return (parseFloat(getComputedStyle(strip).top) || 0) + strip.offsetHeight;
+    };
+    const landOn = (el: HTMLElement) => {
+      el.style.scrollMarginTop = `${Math.round(stripBottom() + 8)}px`;
+      el.scrollIntoView({ block: 'start' });
+    };
+    const offGlass = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      return r.top < stripBottom() - 1 || r.top >= window.innerHeight;
+    };
+    void tick()
+      .then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      .then(() => {
+        const el = card();
+        if (!el) return;
+        landOn(el);
+        // Fight when it can be pressed; the card's own row when it cannot (a
+        // locked region, or the connection down) - focus on a disabled button
+        // goes nowhere and a keyboard player would start from the top.
+        const target = el.querySelector<HTMLButtonElement>('button.fight:not(:disabled)') ?? el.querySelector<HTMLButtonElement>('button.row');
+        target?.focus({ preventScroll: true });
+        setTimeout(() => {
+          const again = card();
+          if (again && offGlass(again)) landOn(again);
+        }, 500);
+      });
+  }
+
+  // Back to the planner set the hunt came from. App has no back stack on the
+  // web (only Android's hardware back walks one), so this is the way back.
+  function backToPlanner() {
+    const setId = huntReturnSet;
+    huntReturnSet = 0;
+    requestScreen('character');
+    focusPlanner(setId);
+  }
+
   // Task 72: what the next region's boss asks for, against what the main
   // character wears. Read from /player/worn (at most eleven rows), refreshed
   // while the screen is open so wearing a piece moves the count.
@@ -918,7 +1012,7 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
-                <li class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
+                <li data-testid="combat-monster" data-monster-id={monster.Id} class:hunted={huntedId === monster.Id} class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
                        One flex-wrapped line left the verdict ("you would die")
                        as an orphaned last token, and Fight was styled like the
@@ -979,6 +1073,14 @@
                       Fight
                     </button>
                   </div>
+                  {#if huntedId === monster.Id && huntReturnSet > 0}
+                    <!-- Hunt this piece: the way back to the planner set the
+                         player came from, on the card their eyes are on. -->
+                    <div class="hunt-back">
+                      <span class="dim tiny">From the set planner</span>
+                      <button class="tiny-btn" data-testid="hunt-back" onclick={backToPlanner}>‹ Back to the set</button>
+                    </div>
+                  {/if}
                   {#if open}
                     <!-- Modul: THE DROP TABLE OPENS WHERE THE TAP WAS. It used
                          to render in its own panel ABOVE the monster list, so on
@@ -1583,6 +1685,27 @@
 
   .monsters li.selected {
     border-color: var(--accent);
+  }
+
+  /* Hunt this piece: the card the set planner sent the player to. A ring
+     inside the border, so nothing around it moves. */
+  .monsters li.hunted {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .hunt-back {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.6rem;
+    padding: 0 0.6rem 0.5rem;
+  }
+
+  .hunt-back .tiny-btn {
+    min-height: 2.75rem;
   }
 
   /* Modul: FIGHT IS THE ACTION, SO IT LOOKS LIKE ONE. It was styled like the

@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.151.0',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Sets',
+        items: [
+          'In the Set planner, the monsters that drop a missing piece are now links. Tap one to open Combat on that monster, with its drops shown. Nothing starts until you press Fight.',
+          'A "Back to the set" button on that monster takes you straight back to the planner.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.150.0',
     date: '2026-12-17',
     sections: [

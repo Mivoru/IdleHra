@@ -15,6 +15,7 @@
   import { EQUIPMENT_SLOTS } from './slots';
   import { readPref, writePref } from '../net/prefs';
   import { setGoals, goalFor, writeGoal, plannerFocus } from './setGoal';
+  import { huntMonster } from './hunt';
   import type { SetSources } from './setSources';
   import {
     planAll,
@@ -111,14 +112,29 @@
     plannerFocus.set(null);
     if (!open) toggleOpen();
     if (focus.setId !== null) picked = focus.setId;
-    void tick().then(() => {
+    // Modul: two frames first, and a second look. A focus from ANOTHER screen
+    // (Combat's "Back to the set") mounts this planner inside Game's screen
+    // swap, and the swap's scrollTo(0, 0) ran after a scroll made on the
+    // first tick: measured at 320-390px, the way back opened Gear on the right
+    // set with the planner 930-960px down, under the fold. Same cure as
+    // Combat's hunted card.
+    const bring = (behavior: ScrollBehavior) => {
       if (!root) return;
       // The Character screen's person switcher is sticky: without a margin
       // the planner's head would stop underneath it.
       const sticky = document.querySelector('[data-testid="person-switcher"]');
       root.style.scrollMarginTop = `${Math.round((sticky?.getBoundingClientRect().bottom ?? 0) + 8)}px`;
-      root.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
+      root.scrollIntoView({ block: 'start', behavior });
+    };
+    void tick()
+      .then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      .then(() => {
+        bring('smooth');
+        setTimeout(() => {
+          const top = root?.getBoundingClientRect().top;
+          if (top !== undefined && (top >= window.innerHeight || top < -window.innerHeight)) bring('auto');
+        }, 600);
+      });
   });
   const shown = $derived(plans.find((p) => p.set.SetId === shownId) ?? null);
   const fromBag = $derived(shown ? wearableFromBag(shown, wearable) : []);
@@ -272,14 +288,24 @@
                       Worn by {ownerName(planned.ownerSlot ?? -1)} · {rarityName(planned.item.QualityTier)}
                     </span>
                     {#if reason}<span class="req tiny">{reason}</span>{/if}
-                  {:else}
-                    <span class="state missing tiny">
-                      {#if planned.piece.MonsterIds.length > 0}
-                        Drops from {planned.piece.MonsterIds.map(monsterName).join(', ')}
-                      {:else}
-                        No monster drops it
-                      {/if}
+                  {:else if planned.piece.MonsterIds.length > 0}
+                    <!-- Hunt this piece (lib/ui/hunt.ts): each monster that
+                         drops it opens Combat on its card. Nothing is fought
+                         until the player presses Fight there. -->
+                    <span class="state missing tiny">Drops from</span>
+                    <span class="hunts" data-testid="set-planner-hunts">
+                      {#each planned.piece.MonsterIds as monsterId (monsterId)}
+                        <button
+                          class="hunt"
+                          data-testid="set-planner-hunt"
+                          data-monster-id={monsterId}
+                          aria-label="Hunt {monsterName(monsterId)} for {pieceName(planned.piece.BaseItemId)}: open it in Combat"
+                          onclick={() => huntMonster(monsterId, shown.set.SetId)}
+                        >{monsterName(monsterId)}<span class="go" aria-hidden="true">›</span></button>
+                      {/each}
                     </span>
+                  {:else}
+                    <span class="state missing tiny">No monster drops it</span>
                   {/if}
                 </span>
                 {#if planned.state === 'bag' && planned.item}
@@ -506,6 +532,48 @@
   .piece .tiny-btn {
     flex: 0 0 auto;
     min-height: 44px;
+  }
+
+  /* Hunt this piece: one compact link per monster, wrapping under the piece.
+     44px tall for a thumb, but drawn as a link (accent text, a chevron), not
+     as a card, so a set with five missing pieces stays a short list. */
+  .hunts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.25rem;
+    margin-left: -0.4rem;
+  }
+
+  .hunt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0 0.4rem;
+    border: 0;
+    background: none;
+    /* app.css gives every button a brass bevel and a drop shadow; a link has
+       neither. */
+    box-shadow: none;
+    color: var(--accent);
+    font-size: 0.8rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .hunt:hover .go,
+  .hunt:focus-visible .go {
+    transform: translateX(2px);
+  }
+
+  .hunt:hover {
+    text-decoration: underline;
+  }
+
+  .hunt .go {
+    transition: transform 120ms ease;
   }
 
   [data-testid='set-planner-wear-all'] {
