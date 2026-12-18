@@ -25,6 +25,12 @@ export interface ScreenRequest {
   /** Set when the destination should open on one of its own tabs (task 109:
    *  a deed card opens Progress on the Book of Deeds). */
   tab?: string;
+  /** Set when Combat should open on one monster (the set planner's "hunt this
+   *  piece": see lib/ui/hunt.ts). */
+  focusMonsterId?: number;
+  /** The set planner's set the hunt came from, so Combat can offer the way
+   *  back to it. Only read together with focusMonsterId. */
+  returnToSet?: number;
   /** Bumped per request so identical destinations still fire. */
   nonce: number;
 }
@@ -35,7 +41,10 @@ let nonce = 0;
 
 export const screenRequest = { subscribe: requests.subscribe };
 
-export function requestScreen(screen: string, options: { focusEquipmentId?: number; tab?: string } = {}): void {
+export function requestScreen(
+  screen: string,
+  options: { focusEquipmentId?: number; tab?: string; focusMonsterId?: number; returnToSet?: number } = {},
+): void {
   nonce += 1;
   requests.set({ screen, nonce, ...options });
 }

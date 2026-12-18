@@ -75,12 +75,13 @@
   import { raceName } from '../lib/ui/races';
   import { writePref } from '../lib/net/prefs';
   import { lastActivityKey } from '../lib/ui/homeNow';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import { play } from '../lib/ui/audio';
   import QueryError from '../lib/ui/QueryError.svelte';
   import SetPlanner from '../lib/ui/SetPlanner.svelte';
   import { planSet, goalSummary, goalRest, goalAriaLabel } from '../lib/ui/setPlanner';
-  import { setGoals, goalFor, focusPlanner } from '../lib/ui/setGoal';
+  import { setGoals, goalFor, focusPlanner, plannerFocus } from '../lib/ui/setGoal';
   import { regionLockReason } from '../lib/ui/regionLock';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
@@ -443,6 +444,20 @@
     chooseTab('gear');
     focusPlanner(setId);
   }
+
+  // A planner focus that arrives from another screen (Combat's "Back to the
+  // set", after hunt this piece) arrives while this screen mounts. The planner
+  // lives on Gear and takes the focus (clearing it) as soon as it mounts -
+  // which, with `tab` still null, is on the very first render. The
+  // first-snapshot default above then moved a fixture with points to spend
+  // onto Attributes, unmounting the planner it had just opened, and the focus
+  // was already gone (measured: the way back landed on Attributes). So the
+  // tab is fixed here, before anything renders: a focus waiting at mount means
+  // Gear, chosen, which the default leaves alone.
+  if (get(plannerFocus)) tab = 'gear';
+  $effect(() => {
+    if ($plannerFocus && shownTab !== 'gear') untrack(() => chooseTab('gear'));
+  });
 
   // ---------------------------------------------------------------- DPS
   // Modul: "Skill pts" sat in the combat rating and linked nowhere - the tree
