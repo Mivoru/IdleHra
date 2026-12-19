@@ -6005,6 +6005,21 @@ await go('Character');
             `${chips} chips, ${catalogue.length} sets${bad.length ? ' | ' + bad.join('; ') : ''}`);
         }
 
+        // A picked set STAYS picked while snapshots arrive (2026-12-19). The
+        // pick used to be reset by an effect that re-ran on every snapshot
+        // with the same person, so a tapped chip jumped back to the default
+        // set about 0.3 s later. Linen is this person's default; another set
+        // is picked, and read again after several snapshots.
+        {
+          const other = (Array.isArray(sources) ? sources : []).find((s) => s.SetId !== linen.SetId) ?? null;
+          if (other) await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${other.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+          await page.waitForTimeout(3000);
+          const stillOn = await planner.locator('[data-testid="set-planner-detail"]').getAttribute('data-set-id', { timeout: 2000 }).catch(() => null);
+          record('a set picked in the planner stays on screen while the game updates',
+            other !== null && stillOn === String(other.SetId), `picked ${other?.SetId}, shown after 3 s ${stillOn}`);
+          await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+        }
+
         // Fit before anything changes: the chips and the five rows.
         await signpostFits(planner.getByTestId('set-planner-sets'), 'the set planner set chips');
         await signpostFits(detail.getByTestId('set-planner-pieces'), 'the set planner pieces (worn, bag, worn elsewhere, missing)');

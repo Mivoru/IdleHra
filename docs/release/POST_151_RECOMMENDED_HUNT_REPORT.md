@@ -284,6 +284,14 @@ in the first. With diagnostics added, the next 7 runs in a row all passed
 explanation above does not cover them, and the cause is unknown. It is
 recorded here rather than called flaky and forgotten.
 
+**Update 2026-12-19, explained and fixed.** The Goal Drop Labels probe's
+diagnostics caught it at every width: the planner's detail went back to the
+default set about 0.3 s after a chip was tapped, with no remount and no change
+of person. `SetPlanner` reset its pick in an effect that re-ran on every
+snapshot carrying the same person. This is a product bug, live since 1.149.0,
+not a probe fault. The fix and an `exercise` check that fails on the old code
+are in the Goal Drop Labels PR (client 1.153.0).
+
 ## D. Git and CI
 
 | Item | Value |
