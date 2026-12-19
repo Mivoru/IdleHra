@@ -115,6 +115,31 @@ export interface HuntPick {
 }
 
 /**
+ * The goal's missing pieces, and for each monster the distinct missing
+ * pieces it drops (base ids, plan order). The one reading of "which monster
+ * helps this goal": Recommended Hunt picks from it and Combat's goal labels
+ * show it, so the two can never disagree about a card.
+ */
+export function missingDrops(pieces: readonly HuntablePiece[]): { toFind: number; drops: Map<number, string[]> } {
+  const missing: HuntablePiece['piece'][] = [];
+  const seen = new Set<string>();
+  for (const p of pieces) {
+    if (p.state !== 'missing' || seen.has(p.piece.BaseItemId)) continue;
+    seen.add(p.piece.BaseItemId);
+    missing.push(p.piece);
+  }
+  const drops = new Map<number, string[]>();
+  for (const piece of missing) {
+    for (const id of new Set(piece.MonsterIds)) {
+      const list = drops.get(id) ?? [];
+      list.push(piece.BaseItemId);
+      drops.set(id, list);
+    }
+  }
+  return { toFind: missing.length, drops };
+}
+
+/**
  * The one monster to hunt for a goal's missing pieces, or null when nothing
  * is to be found by hunting (complete, owned, or no listed monster drops it).
  * Monsters off the Combat map are left out: the badge could not open them.
@@ -124,24 +149,8 @@ export function recommendHunt(
   regions: readonly (readonly { Id: number }[])[],
   unlockedRegion: number,
 ): HuntPick | null {
-  const missing: HuntablePiece['piece'][] = [];
-  const seen = new Set<string>();
-  for (const p of pieces) {
-    if (p.state !== 'missing' || seen.has(p.piece.BaseItemId)) continue;
-    seen.add(p.piece.BaseItemId);
-    missing.push(p.piece);
-  }
-  if (missing.length === 0) return null;
-
-  // monster -> the distinct missing pieces it drops, in plan order.
-  const drops = new Map<number, string[]>();
-  for (const piece of missing) {
-    for (const id of new Set(piece.MonsterIds)) {
-      const list = drops.get(id) ?? [];
-      list.push(piece.BaseItemId);
-      drops.set(id, list);
-    }
-  }
+  const { toFind, drops } = missingDrops(pieces);
+  if (toFind === 0) return null;
 
   const candidates: { id: number; pieces: string[]; place: HuntPick['place']; order: number }[] = [];
   for (const [id, list] of drops) {
@@ -157,7 +166,7 @@ export function recommendHunt(
   return {
     monsterId: best.id,
     pieces: best.pieces,
-    toFind: missing.length,
+    toFind,
     place: best.place,
     tiedCount: candidates.filter((c) => c.pieces.length === best.pieces.length).length,
   };
@@ -173,4 +182,16 @@ export function huntReason(pick: HuntPick): string {
 /** Why this one among equals, or null when it is the only monster with that count. */
 export function huntTieNote(pick: HuntPick): string | null {
   return pick.tiedCount > 1 ? `First on the Combat map of ${pick.tiedCount} that drop as many` : null;
+}
+
+// Modul: GOAL DROP LABELS (2026-12-19). Combat marks each card whose monster
+// drops a piece of the person's goal set that nobody owns, by name. A card is
+// narrow on a phone and a monster drops up to three of a set's pieces, so the
+// label names at most two and counts the rest ("+1") - the full list is in
+// the card's accessible name and in its drop table.
+export const GOAL_LABEL_NAMES = 2;
+
+/** The names a card's goal label shows, and how many more it only counts. */
+export function goalDropLabel(baseIds: readonly string[], name: (baseId: string) => string): { names: string[]; more: number } {
+  return { names: baseIds.slice(0, GOAL_LABEL_NAMES).map(name), more: Math.max(0, baseIds.length - GOAL_LABEL_NAMES) };
 }

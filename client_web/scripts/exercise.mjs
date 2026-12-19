@@ -6005,6 +6005,21 @@ await go('Character');
             `${chips} chips, ${catalogue.length} sets${bad.length ? ' | ' + bad.join('; ') : ''}`);
         }
 
+        // A picked set STAYS picked while snapshots arrive (2026-12-19). The
+        // pick used to be reset by an effect that re-ran on every snapshot
+        // with the same person, so a tapped chip jumped back to the default
+        // set about 0.3 s later. Linen is this person's default; another set
+        // is picked, and read again after several snapshots.
+        {
+          const other = (Array.isArray(sources) ? sources : []).find((s) => s.SetId !== linen.SetId) ?? null;
+          if (other) await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${other.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+          await page.waitForTimeout(3000);
+          const stillOn = await planner.locator('[data-testid="set-planner-detail"]').getAttribute('data-set-id', { timeout: 2000 }).catch(() => null);
+          record('a set picked in the planner stays on screen while the game updates',
+            other !== null && stillOn === String(other.SetId), `picked ${other?.SetId}, shown after 3 s ${stillOn}`);
+          await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click({ timeout: 3000 }).catch(() => {});
+        }
+
         // Fit before anything changes: the chips and the five rows.
         await signpostFits(planner.getByTestId('set-planner-sets'), 'the set planner set chips');
         await signpostFits(detail.getByTestId('set-planner-pieces'), 'the set planner pieces (worn, bag, worn elsewhere, missing)');
@@ -6143,6 +6158,31 @@ await go('Character');
           const actAfter = await actNow();
           record('recommended hunt: the way back lands on the planner with the goal set, and the person still does what they did',
             backOn === String(linen.SetId) && actAfter === actBefore && actBefore !== '(unread)', `planner on ${backOn}; "${actBefore}" -> "${actAfter}"`);
+        }
+        // Goal drop labels (2026-12-19): on Combat, for the same person and
+        // goal, exactly the monsters that drop the piece still to find carry a
+        // label naming it - not the ones whose pieces sit in the bag or on
+        // person 3. Reading only; the region folded open here is folded back.
+        {
+          const missingBase = await detail.locator('li.piece[data-state="missing"]').first().getAttribute('data-base-id', { timeout: 3000 }).catch(() => null);
+          const sources = linen.Pieces.find((p) => p.BaseItemId === missingBase)?.MonsterIds ?? [];
+          await go('Combat');
+          await page.getByTestId('combat-monster').first().waitFor({ timeout: 10000 }).catch(() => {});
+          const region1 = page.getByTestId('region-toggle-1');
+          const opened = (await region1.getAttribute('aria-expanded').catch(() => null)) !== 'true';
+          if (opened) await region1.click().catch(() => {});
+          await page.waitForTimeout(800);
+          const labelled = await page.locator('[data-testid="combat-monster"]').evaluateAll((lis) => lis
+            .filter((li) => li.querySelector('[data-testid="goal-drop"]'))
+            .map((li) => ({ id: Number(li.getAttribute('data-monster-id')), pieces: li.getAttribute('data-goal-pieces'), text: li.querySelector('[data-testid="goal-drop"]').textContent.replace(/\s+/g, ' ').trim() })));
+          const ids = labelled.map((l) => l.id).sort((a, b) => a - b);
+          record('goal drop labels: Combat marks exactly the monsters that drop the goal\'s missing piece, by name',
+            missingBase !== null && JSON.stringify(ids) === JSON.stringify([...sources].sort((a, b) => a - b))
+              && labelled.every((l) => l.pieces === missingBase && new RegExp(pretty(missingBase), 'i').test(l.text)),
+            `piece ${missingBase} from ${sources.join(',')}: ${JSON.stringify(labelled)}`);
+          if (opened) await region1.click().catch(() => {});
+          await go('Character');
+          await characterTab('gear');
         }
         if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
         await toggle.click().catch(() => {});

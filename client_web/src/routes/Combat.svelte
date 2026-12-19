@@ -21,7 +21,7 @@
   import { AFFIX_RARITY_NAMES } from '../lib/ui/affixes';
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
-  import { queryKeys, fetchWorn, fetchCombatProjection, type HuntingEstimate } from '../lib/net/rest';
+  import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
   import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
@@ -35,8 +35,9 @@
   import { locationBackground, raceIcon } from '../lib/ui/sprites';
   import { beatFor, createBeatGate, unplayedLine, type HeroMotion } from '../lib/ui/heroScene';
   import { onMount, tick, untrack } from 'svelte';
-  import { huntNotice, huntPlace, takeHuntRequest } from '../lib/ui/hunt';
-  import { focusPlanner } from '../lib/ui/setGoal';
+  import { goalDropLabel, huntNotice, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
+  import { focusPlanner, goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
+  import { setSourceKeys, fetchSetSources } from '../lib/ui/setSources';
   import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
   import {
     loadContent,
@@ -95,6 +96,28 @@
   const workers = $derived(workersOf(snap));
   const chosen = $derived<Worker | null>(workers.find((w) => w.slot === $selectedCharacterSlot) ?? workers[0] ?? null);
   const chosenSlot = $derived(chosen?.slot ?? 1);
+
+  // Modul: GOAL DROP LABELS (2026-12-19). The cards of the monsters that drop
+  // a piece of the picked person's goal set that nobody owns say so, by name.
+  // It is the goal badge's own plan (setGoal.goalPlan) read through Recommended
+  // Hunt's own map (hunt.missingDrops) - no third count of "missing". The
+  // inventory is fetched only while there is a goal; an equipment drop
+  // invalidates it (stores/dropRefresh), so a piece that drops leaves the
+  // labels on the next refetch, and a switch of person re-plans for them.
+  const goalSetId = $derived(chosen ? goalFor($setGoals, chosen.id) : null);
+  const goalInventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory, enabled: goalSetId !== null }));
+  const goalSources = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000, enabled: goalSetId !== null }));
+  const goalDrops = $derived.by(() => {
+    const equipment = goalInventory.data === undefined ? undefined : (goalInventory.data.Equipment ?? []);
+    const plan = chosen ? goalPlan(goalSetId, goalSources.data, equipment, chosenSlot - 1) : null;
+    return plan ? missingDrops(plan.pieces).drops : new Map<number, string[]>();
+  });
+  /** The card's accessible name: the monster, every goal piece it drops, the action. */
+  function monsterRowLabel(name: string, goalIds: readonly string[] | undefined): string {
+    if (!goalIds || goalIds.length === 0) return `${name}: show drops`;
+    const pieces = goalIds.map(prettifyBaseId).join(', ');
+    return `${name}: drops ${goalIds.length === 1 ? 'a missing piece' : `${goalIds.length} missing pieces`} of your goal set (${pieces}). Show drops`;
+  }
   const bars = $derived(slotBars(snap, chosenSlot));
   const jobOf = (w: Worker) => describeJob(w.activity, w.halt, { monsterName: (id) => registry?.monsters.get(id)?.Name ?? 'a monster' });
   const shownPlayerHp = $derived(chosenSlot === 1 ? ($visualState?.PlayerHp ?? bars.playerHp) : bars.playerHp);
@@ -939,6 +962,7 @@
             {@const regionOpen = shownRegions.includes(regionNo)}
             {@const holdsBest = bestMonster !== null && regionOfMonster(bestMonster.Id) === regionNo}
             {@const holdsFight = activeMonster !== null && regionOfMonster(activeMonster.Id) === regionNo}
+            {@const holdsGoal = region.some((m) => goalDrops.has(m.Id))}
             <div
               class="place"
               class:folded={!regionOpen}
@@ -963,6 +987,7 @@
                   <span class="place-tags">
                     {#if holdsFight}<span class="chip fighting-tag">fighting</span>{/if}
                     {#if holdsBest}<span class="chip bestpick">best XP/h</span>{/if}
+                    {#if holdsGoal}<span class="chip goal-tag" data-testid="region-goal-{regionNo}">goal set</span>{/if}
                   </span>
                 {/if}
               </button>
@@ -1012,7 +1037,8 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
-                <li data-testid="combat-monster" data-monster-id={monster.Id} class:hunted={huntedId === monster.Id} class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
+                {@const goalIds = goalDrops.get(monster.Id)}
+                <li data-testid="combat-monster" data-monster-id={monster.Id} data-goal-pieces={goalIds?.join(' ')} class:hunted={huntedId === monster.Id} class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
                        One flex-wrapped line left the verdict ("you would die")
                        as an orphaned last token, and Fight was styled like the
@@ -1022,7 +1048,7 @@
                   <button
                     class="row"
                     aria-expanded={open}
-                    aria-label="{monster.Name}: show drops"
+                    aria-label={monsterRowLabel(monster.Name, goalIds)}
                     onclick={() => toggleMonster(monster)}
                   >
                     <span class="rowtext">
@@ -1057,6 +1083,13 @@
                           </span>
                         {/if}
                       </span>
+                      {#if goalIds}
+                        {@const label = goalDropLabel(goalIds, prettifyBaseId)}
+                        <span class="goal-drop" data-testid="goal-drop">
+                          <span class="goal-label">Goal</span>
+                          <span class="goal-names">{label.names.join(', ')}</span>{#if label.more > 0}<span class="goal-more"> +{label.more}</span>{/if}
+                        </span>
+                      {/if}
                     </span>
                   </button>
                   <!-- Modul: THE PICTURE STANDS OVER ITS FIGHT BUTTON (owner,
@@ -1879,6 +1912,37 @@
 
   :global(:where(:root[data-scheme='light'])) .xph {
     color: #1f6fa6;
+  }
+
+  /* Goal drop labels: the set colour of the planner's goal badge, quiet
+     beside "best XP/h" - it says what a card is FOR, not that it is the pick. */
+  .chip.goal-tag {
+    color: var(--accent);
+  }
+
+  .goal-drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.35rem;
+    font-size: var(--fs-note);
+    color: var(--text);
+    overflow-wrap: anywhere;
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+
+  /* The goal badge's own "GOAL" label (Character), so the two read as one thing. */
+  .goal-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .goal-more {
+    color: var(--text-dim);
   }
 
   .chip.bestpick {

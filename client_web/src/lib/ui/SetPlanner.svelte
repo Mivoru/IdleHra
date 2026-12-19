@@ -95,11 +95,19 @@
 
   // The set on display: the player's pick, else the goal, else the one this
   // person is furthest into.
-  let picked = $state<number | null>(null);
-  $effect(() => {
-    void characterId;
-    picked = null;
-  });
+  // Modul: THE PICK BELONGS TO ONE PERSON (2026-12-19). It was reset by an
+  // effect that read `characterId`, meant to run when the person changed. But
+  // the prop is `selected.id` off a roster rebuilt from every snapshot, so the
+  // effect re-ran on a snapshot with the SAME person and threw the player's
+  // pick away: measured, a tapped set chip jumped back to the default set
+  // ~0.3 s later, every time, at every width (it was the "unexplained" 390 px
+  // probe failure of 2026-12-19). The pick now carries whose it is, and a
+  // different person simply does not see it - no effect, nothing to re-run.
+  let pick = $state<{ characterId: string; setId: number } | null>(null);
+  const picked = $derived(pick !== null && pick.characterId === characterId ? pick.setId : null);
+  function choose(setId: number) {
+    pick = { characterId, setId };
+  }
   const shownId = $derived(picked ?? goalPlan?.set.SetId ?? defaultSetId(plans));
 
   // The goal badge's tap (setGoal.focusPlanner): open, show the asked set,
@@ -111,7 +119,7 @@
     if (!focus) return;
     plannerFocus.set(null);
     if (!open) toggleOpen();
-    if (focus.setId !== null) picked = focus.setId;
+    if (focus.setId !== null) choose(focus.setId);
     // Modul: two frames first, and a second look. A focus from ANOTHER screen
     // (Combat's "Back to the set") mounts this planner inside Game's screen
     // swap, and the swap's scrollTo(0, 0) ran after a scroll made on the
@@ -229,7 +237,7 @@
             class:goal={plan.set.SetId === goalId}
             aria-pressed={plan.set.SetId === shownId}
             data-set-id={plan.set.SetId}
-            onclick={() => (picked = plan.set.SetId)}
+            onclick={() => choose(plan.set.SetId)}
           >
             <span class="fam">{familyLabel(plan.set.Family)}</span>
             <span class="cnt">{plan.worn}/{plan.set.Pieces.length}</span>

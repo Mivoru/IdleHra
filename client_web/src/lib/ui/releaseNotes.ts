@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.153.0',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Sets',
+        items: [
+          'Combat now marks the monsters that can drop a piece of your goal set that you do not own yet. The card names the pieces, up to two, with a count for the rest. A folded region says "goal set" when it holds one of them.',
+          'The marks follow the person you have picked, and a piece that lands in your bag drops off them. With no goal set, Combat looks as it did.',
+          'Fixed: a set you picked in the set planner could jump back to another set a moment later, while the game updated.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.152.0',
     date: '2026-12-19',
     sections: [
