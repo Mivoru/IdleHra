@@ -6159,6 +6159,31 @@ await go('Character');
           record('recommended hunt: the way back lands on the planner with the goal set, and the person still does what they did',
             backOn === String(linen.SetId) && actAfter === actBefore && actBefore !== '(unread)', `planner on ${backOn}; "${actBefore}" -> "${actAfter}"`);
         }
+        // Goal drop labels (2026-12-19): on Combat, for the same person and
+        // goal, exactly the monsters that drop the piece still to find carry a
+        // label naming it - not the ones whose pieces sit in the bag or on
+        // person 3. Reading only; the region folded open here is folded back.
+        {
+          const missingBase = await detail.locator('li.piece[data-state="missing"]').first().getAttribute('data-base-id', { timeout: 3000 }).catch(() => null);
+          const sources = linen.Pieces.find((p) => p.BaseItemId === missingBase)?.MonsterIds ?? [];
+          await go('Combat');
+          await page.getByTestId('combat-monster').first().waitFor({ timeout: 10000 }).catch(() => {});
+          const region1 = page.getByTestId('region-toggle-1');
+          const opened = (await region1.getAttribute('aria-expanded').catch(() => null)) !== 'true';
+          if (opened) await region1.click().catch(() => {});
+          await page.waitForTimeout(800);
+          const labelled = await page.locator('[data-testid="combat-monster"]').evaluateAll((lis) => lis
+            .filter((li) => li.querySelector('[data-testid="goal-drop"]'))
+            .map((li) => ({ id: Number(li.getAttribute('data-monster-id')), pieces: li.getAttribute('data-goal-pieces'), text: li.querySelector('[data-testid="goal-drop"]').textContent.replace(/\s+/g, ' ').trim() })));
+          const ids = labelled.map((l) => l.id).sort((a, b) => a - b);
+          record('goal drop labels: Combat marks exactly the monsters that drop the goal\'s missing piece, by name',
+            missingBase !== null && JSON.stringify(ids) === JSON.stringify([...sources].sort((a, b) => a - b))
+              && labelled.every((l) => l.pieces === missingBase && new RegExp(pretty(missingBase), 'i').test(l.text)),
+            `piece ${missingBase} from ${sources.join(',')}: ${JSON.stringify(labelled)}`);
+          if (opened) await region1.click().catch(() => {});
+          await go('Character');
+          await characterTab('gear');
+        }
         if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
         await toggle.click().catch(() => {});
         await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});

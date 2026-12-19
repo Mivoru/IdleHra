@@ -80,8 +80,8 @@
   import { play } from '../lib/ui/audio';
   import QueryError from '../lib/ui/QueryError.svelte';
   import SetPlanner from '../lib/ui/SetPlanner.svelte';
-  import { planSet, goalSummary, goalRest, goalAriaLabel } from '../lib/ui/setPlanner';
-  import { setGoals, goalFor, focusPlanner, plannerFocus } from '../lib/ui/setGoal';
+  import { goalSummary, goalRest, goalAriaLabel } from '../lib/ui/setPlanner';
+  import { setGoals, goalFor, goalPlan, focusPlanner, plannerFocus } from '../lib/ui/setGoal';
   import { huntMonster, huntReason, huntTieNote, recommendHunt, type HuntPick } from '../lib/ui/hunt';
   import { regionLockReason } from '../lib/ui/regionLock';
 
@@ -431,17 +431,17 @@
   // opens the Gear tab and the planner on that set.
   const goalSetId = $derived(selected ? goalFor($setGoals, selected.id) : null);
   const goal = $derived.by(() => {
-    if (!selected || goalSetId === null || inventory.data === undefined) return null;
-    const set = (setSources.data ?? []).find((s) => s.SetId === goalSetId);
-    if (!set) return null;
-    const plan = planSet(set, inventory.data.Equipment ?? [], selected.slot - 1, (item) => !vaultLocked(item as InventoryEquipment));
+    if (!selected) return null;
+    const equipment = inventory.data === undefined ? undefined : (inventory.data.Equipment ?? []);
+    const plan = goalPlan(goalSetId, setSources.data, equipment, selected.slot - 1, (item) => !vaultLocked(item as InventoryEquipment));
+    if (!plan) return null;
     const summary = goalSummary(plan);
     // Recommended Hunt (hunt.ts): read off the same plan, so a piece in the
     // bag or on another person never sends anyone hunting. No registry yet
     // means no line rather than a guess; it is derived per person, so a
     // switch never shows the previous person's pick.
     const hunt = registry && !summary.complete ? recommendHunt(plan.pieces, registry.regions, unlockedRegion) : null;
-    return { setId: set.SetId, summary, hunt };
+    return { setId: plan.set.SetId, summary, hunt };
   });
   /** The hunt line's words, as one string so template whitespace cannot glue them. */
   function huntWhy(hunt: HuntPick): string {

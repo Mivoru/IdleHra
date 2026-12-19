@@ -14,6 +14,8 @@
 
 import { writable } from 'svelte/store';
 import { readPref, writePref } from '../net/prefs';
+import { planSet, type PlannerItem, type SetPlan } from './setPlanner';
+import type { SetSources } from './setSources';
 
 export const goalKey = (characterId: string) => `folkidle.setPlanner.goal.${characterId}`;
 
@@ -47,4 +49,22 @@ export const plannerFocus = writable<PlannerFocus | null>(null);
 
 export function focusPlanner(setId: number | null): void {
   plannerFocus.set({ setId, at: Date.now() });
+}
+
+/**
+ * The planner's plan of one person's goal set, or null when there is no goal,
+ * the inventory has not answered, or the catalogue does not know the set.
+ * The goal badge, Recommended Hunt and Combat's goal labels all read this one
+ * plan, so a piece in the bag or on another person counts as owned everywhere.
+ */
+export function goalPlan(
+  setId: number | null,
+  sources: readonly SetSources[] | undefined,
+  equipment: readonly PlannerItem[] | undefined,
+  characterSlot: number,
+  usable?: (item: PlannerItem) => boolean,
+): SetPlan | null {
+  if (setId === null || equipment === undefined) return null;
+  const set = (sources ?? []).find((s) => s.SetId === setId);
+  return set ? planSet(set, equipment, characterSlot, usable) : null;
 }
