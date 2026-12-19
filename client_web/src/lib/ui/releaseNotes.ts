@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.152.0',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Sets',
+        items: [
+          'A set goal now says where to go next. Under the goal on the Character screen, "Hunt next" names one monster that can drop the pieces you are still missing, and how many of them it can drop. Tap it to open that monster in Combat. Nothing starts fighting until you press Fight.',
+          'When several monsters can drop as many of your missing pieces, the one listed first on the Combat map is shown, and the line says so. The set planner still lists every monster for every piece.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.151.0',
     date: '2026-12-18',
     sections: [

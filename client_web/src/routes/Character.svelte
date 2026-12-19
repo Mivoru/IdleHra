@@ -82,6 +82,7 @@
   import SetPlanner from '../lib/ui/SetPlanner.svelte';
   import { planSet, goalSummary, goalRest, goalAriaLabel } from '../lib/ui/setPlanner';
   import { setGoals, goalFor, focusPlanner, plannerFocus } from '../lib/ui/setGoal';
+  import { huntMonster, huntReason, huntTieNote, recommendHunt, type HuntPick } from '../lib/ui/hunt';
   import { regionLockReason } from '../lib/ui/regionLock';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
@@ -434,8 +435,23 @@
     const set = (setSources.data ?? []).find((s) => s.SetId === goalSetId);
     if (!set) return null;
     const plan = planSet(set, inventory.data.Equipment ?? [], selected.slot - 1, (item) => !vaultLocked(item as InventoryEquipment));
-    return { setId: set.SetId, summary: goalSummary(plan) };
+    const summary = goalSummary(plan);
+    // Recommended Hunt (hunt.ts): read off the same plan, so a piece in the
+    // bag or on another person never sends anyone hunting. No registry yet
+    // means no line rather than a guess; it is derived per person, so a
+    // switch never shows the previous person's pick.
+    const hunt = registry && !summary.complete ? recommendHunt(plan.pieces, registry.regions, unlockedRegion) : null;
+    return { setId: set.SetId, summary, hunt };
   });
+  /** The hunt line's words, as one string so template whitespace cannot glue them. */
+  function huntWhy(hunt: HuntPick): string {
+    const reason = huntReason(hunt);
+    return hunt.place.kind === 'locked' ? `${reason} · opens after the ${locationName(hunt.place.region - 1)} boss` : reason;
+  }
+  function huntAria(hunt: HuntPick): string {
+    const tie = huntTieNote(hunt);
+    return `Hunt next: ${monsterName(registry, hunt.monsterId)}, ${huntWhy(hunt)}.${tie ? ` ${tie}.` : ''} Opens its card in Combat without starting a fight.`;
+  }
   // No goal: a quiet way into the planner, once the catalogue is known to
   // have sets at all, so a failed or empty catalogue shows nothing here.
   const showGoalPrompt = $derived(selected !== null && goal === null && (setSources.data?.length ?? 0) > 0);
@@ -744,9 +760,12 @@
 
     {#if goal}
       {@const g = goal.summary}
+      {@const hunt = goal.hunt}
+      <div class="goal-wrap">
       <button
         class="goal-badge"
         class:complete={g.complete}
+        class:joined={hunt !== null}
         data-testid="set-goal-badge"
         data-state={g.complete ? 'complete' : 'goal'}
         data-set-id={goal.setId}
@@ -764,6 +783,32 @@
         <span class="g-rest" data-testid="set-goal-rest">{goalRest(g)}</span>
         <span class="g-go" aria-hidden="true">›</span>
       </button>
+      {#if hunt}
+        {@const tie = huntTieNote(hunt)}
+        {#if hunt.place.kind === 'unlisted'}
+          <p class="goal-hunt still" data-testid="set-goal-hunt" data-state="unlisted" data-monster-id={hunt.monsterId}>
+            <span class="g-label">Hunt next</span>
+            <span class="h-why" data-testid="set-goal-hunt-why">{`Its pieces drop in ${locationName(hunt.place.region)}, still locked.`}</span>
+          </p>
+        {:else}
+          <button
+            class="goal-hunt"
+            data-testid="set-goal-hunt"
+            data-state={hunt.place.kind}
+            data-monster-id={hunt.monsterId}
+            data-tied={hunt.tiedCount}
+            aria-label={huntAria(hunt)}
+            onclick={() => huntMonster(hunt.monsterId, goal.setId)}
+          >
+            <span class="g-label">Hunt next</span>
+            <span class="h-name">{monsterName(registry, hunt.monsterId)}</span>
+            <span class="h-why" data-testid="set-goal-hunt-why">{huntWhy(hunt)}</span>
+            <span class="g-go" aria-hidden="true">›</span>
+            {#if tie}<span class="h-tie" data-testid="set-goal-hunt-tie">{tie}</span>{/if}
+          </button>
+        {/if}
+      {/if}
+      </div>
     {:else if showGoalPrompt}
       <button class="goal-badge none" data-testid="set-goal-badge" data-state="none" onclick={() => openGoal(null)}>
         <span class="g-label">Goal</span>
@@ -1297,6 +1342,73 @@
   }
   .goal-badge:hover {
     border-color: var(--accent);
+  }
+  /* Recommended Hunt (2026-12-19): the badge's second row, joined to it so
+     it reads as "this goal: go here next". Its own button (a button cannot
+     sit inside the badge button), a full touch target, wrapping at 320 px. */
+  .goal-wrap {
+    display: grid;
+  }
+  .goal-badge.joined {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .goal-hunt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    /* Shares the badge's bottom border. The two sit in .goal-wrap, one grid
+       item of .page, because .page's gap differs on a phone (measured: a
+       negative margin sized to the desktop gap overlapped the badge by
+       3.4 px at 320-390). */
+    margin: -1px 0 0;
+    padding: 0.35rem 0.7rem;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-top-style: dashed;
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  button.goal-hunt:hover {
+    border-color: var(--accent);
+  }
+  button.goal-hunt:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .goal-hunt .g-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .goal-hunt .h-name {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .goal-hunt .h-why {
+    font-size: 0.8rem;
+  }
+  .goal-hunt .h-tie {
+    flex-basis: 100%;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .goal-hunt .g-go {
+    margin-left: auto;
+    color: var(--accent);
+  }
+  .goal-hunt.still {
+    cursor: default;
+    color: var(--text-dim);
   }
   .goal-badge:focus-visible {
     outline: 2px solid var(--accent);

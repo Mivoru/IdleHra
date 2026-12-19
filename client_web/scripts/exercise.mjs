@@ -6107,6 +6107,43 @@ await go('Character');
           record('hunt this piece: "Back to the set" returns to Gear with the planner open on the same set',
             backTab === 'true' && backOn === String(linen.SetId), `gear ${backTab}, planner on ${backOn}`);
         }
+        // Recommended Hunt (2026-12-19): the badge's second row names ONE
+        // monster for the goal's missing piece - the first on the Combat map
+        // of those that drop it (canonical ids run in map order) - says why,
+        // and opens that card through Hunt this piece without fighting.
+        {
+          const missingBase = await detail.locator('li.piece[data-state="missing"]').first().getAttribute('data-base-id', { timeout: 3000 }).catch(() => null);
+          const sources = linen.Pieces.find((p) => p.BaseItemId === missingBase)?.MonsterIds ?? [];
+          const expectedId = sources.length ? Math.min(...sources) : null;
+          const row = page.getByTestId('set-goal-hunt');
+          await row.waitFor({ timeout: 5000 }).catch(() => {});
+          const rowId = Number(await row.getAttribute('data-monster-id').catch(() => NaN));
+          const why = ((await row.getByTestId('set-goal-hunt-why').innerText().catch(() => '')) || '').trim();
+          const tie = ((await row.getByTestId('set-goal-hunt-tie').innerText().catch(() => '')) || '').trim();
+          const tieOk = sources.length > 1 ? tie === `First on the Combat map of ${sources.length} that drop as many` : tie === '';
+          const box = await row.boundingBox().catch(() => null);
+          record('recommended hunt: the goal badge names the first monster on the map that drops the missing piece, and why',
+            expectedId !== null && rowId === expectedId && why === 'can drop the missing piece' && tieOk && !!box && box.height >= 44,
+            `piece ${missingBase} from ${sources.join(',')}: row ${rowId}, "${why}", "${tie}", h ${box?.height}`);
+          // What the person does, read on this screen before and after the trip.
+          const actNow = () => page.locator('[data-testid="person-current"] .act').innerText({ timeout: 1500 }).catch(() => '(unread)');
+          const actBefore = await actNow();
+          await row.click({ timeout: 3000 }).catch(() => {});
+          const card = page.locator(`[data-testid="combat-monster"][data-monster-id="${rowId}"]`);
+          await card.waitFor({ timeout: 10000 }).catch(() => {});
+          await page.waitForFunction((id) => document.querySelector(`[data-testid="combat-monster"][data-monster-id="${id}"]`)?.contains(document.activeElement),
+            rowId, { timeout: 3000 }).catch(() => {});
+          const onCard = await card.evaluate((li) => ({ hunted: li.classList.contains('hunted'), focused: li.contains(document.activeElement) }))
+            .catch(() => ({ hunted: false, focused: false }));
+          record('recommended hunt: a tap opens that card in Combat, highlighted and focused',
+            onCard.hunted && onCard.focused, JSON.stringify(onCard));
+          await card.getByTestId('hunt-back').click({ timeout: 3000 }).catch(() => {});
+          await planner.locator(`[data-testid="set-planner-detail"][data-set-id="${linen.SetId}"]`).waitFor({ timeout: 10000 }).catch(() => {});
+          const backOn = await planner.locator('[data-testid="set-planner-detail"]').getAttribute('data-set-id').catch(() => null);
+          const actAfter = await actNow();
+          record('recommended hunt: the way back lands on the planner with the goal set, and the person still does what they did',
+            backOn === String(linen.SetId) && actAfter === actBefore && actBefore !== '(unread)', `planner on ${backOn}; "${actBefore}" -> "${actAfter}"`);
+        }
         if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'true') await toggle.click().catch(() => {});
         await toggle.click().catch(() => {});
         await planner.locator(`[data-testid="set-planner-sets"] button[data-set-id="${linen.SetId}"]`).click().catch(() => {});
