@@ -222,8 +222,11 @@ Pure function `recommendHunt(plan, regions, unlockedRegion)` in
 5. Return the winner, the pieces it drops, its place, and the monsters it
    tied with on (1) and (2).
 
-The reason line says only what is known. There are no odds on the wire, so
-it never says "best" or "fastest":
+The reason line says only what is known, so it never says "best" or
+"fastest". (Correction, 2026-12-19: the set catalogue the badge reads carries
+no odds, but Combat's per-monster drop table does show a chance per item,
+fetched one monster at a time. The rule leaves it out on purpose; see the
+post-1.151.0 report.)
 
 | Case | Line |
 |---|---|
@@ -308,7 +311,7 @@ no server change, no wire change.
 
 - The goal lives in the browser (per device), as in 1.150.0.
 - The rule knows which monsters drop a piece, not how often. That is
-  deliberate: no drop-rate claim without drop-rate data on the wire.
+  deliberate: the rule makes no drop-rate claim.
 
 ## E. Next work
 
