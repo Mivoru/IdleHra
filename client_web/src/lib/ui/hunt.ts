@@ -80,3 +80,97 @@ export function takeHuntRequest(request: ScreenRequest | null): HuntRequest | nu
   takenNonce = request.nonce;
   return { monsterId: request.focusMonsterId, returnToSet: request.returnToSet ?? 0 };
 }
+
+// Modul: RECOMMENDED HUNT (2026-12-19). The goal badge says how far a set is;
+// this picks the ONE monster to hunt next for it, so the player does not have
+// to weigh five names in the planner. It decides nothing about drops: it
+// reads the planner's own plan (which pieces nobody owns - no second
+// ownership rule here) and the set catalogue's MonsterIds, and counts.
+//
+// Measured on the live catalogue (2026-12-19): every set is dropped by the
+// five monsters of one region, each drops 2 or 3 of its 5 pieces, and over
+// all 310 combinations of missing pieces the highest count is NEVER held by
+// one monster alone. So the tie-break always decides, and the badge must say
+// so rather than present the pick as "the best". The order, as the owner set
+// it: most distinct missing pieces, then the earliest card on the Combat map
+// (region, then position - inside a region the cards climb in MaxHp, so this
+// is the easiest kill that does the job), then the lower id. Nothing here
+// claims odds or speed: the drop chance is not part of the rule.
+
+/** The parts of a planned piece the pick reads (setPlanner.PlannedPiece). */
+export interface HuntablePiece {
+  state: string;
+  piece: { BaseItemId: string; MonsterIds: readonly number[] };
+}
+
+export interface HuntPick {
+  monsterId: number;
+  /** The distinct missing pieces (base ids) this monster drops, in plan order. */
+  pieces: string[];
+  /** Distinct pieces nobody owns, whether or not a monster drops them. */
+  toFind: number;
+  place: Exclude<HuntPlace, { kind: 'unknown' }>;
+  /** How many monsters on the map drop as many missing pieces (the pick included). */
+  tiedCount: number;
+}
+
+/**
+ * The one monster to hunt for a goal's missing pieces, or null when nothing
+ * is to be found by hunting (complete, owned, or no listed monster drops it).
+ * Monsters off the Combat map are left out: the badge could not open them.
+ */
+export function recommendHunt(
+  pieces: readonly HuntablePiece[],
+  regions: readonly (readonly { Id: number }[])[],
+  unlockedRegion: number,
+): HuntPick | null {
+  const missing: HuntablePiece['piece'][] = [];
+  const seen = new Set<string>();
+  for (const p of pieces) {
+    if (p.state !== 'missing' || seen.has(p.piece.BaseItemId)) continue;
+    seen.add(p.piece.BaseItemId);
+    missing.push(p.piece);
+  }
+  if (missing.length === 0) return null;
+
+  // monster -> the distinct missing pieces it drops, in plan order.
+  const drops = new Map<number, string[]>();
+  for (const piece of missing) {
+    for (const id of new Set(piece.MonsterIds)) {
+      const list = drops.get(id) ?? [];
+      list.push(piece.BaseItemId);
+      drops.set(id, list);
+    }
+  }
+
+  const candidates: { id: number; pieces: string[]; place: HuntPick['place']; order: number }[] = [];
+  for (const [id, list] of drops) {
+    const place = huntPlace(regions, id, unlockedRegion);
+    if (place.kind === 'unknown') continue;
+    const order = place.region * 1000 + regions[place.region - 1].findIndex((m) => m.Id === id);
+    candidates.push({ id, pieces: list, place, order });
+  }
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => b.pieces.length - a.pieces.length || a.order - b.order || a.id - b.id);
+  const best = candidates[0];
+  return {
+    monsterId: best.id,
+    pieces: best.pieces,
+    toFind: missing.length,
+    place: best.place,
+    tiedCount: candidates.filter((c) => c.pieces.length === best.pieces.length).length,
+  };
+}
+
+/** "can drop 2 of 3 missing pieces" - counts only, never a chance or a speed. */
+export function huntReason(pick: HuntPick): string {
+  const n = pick.pieces.length;
+  if (n === pick.toFind) return n === 1 ? 'can drop the missing piece' : `can drop all ${n} missing pieces`;
+  return `can drop ${n} of ${pick.toFind} missing pieces`;
+}
+
+/** Why this one among equals, or null when it is the only monster with that count. */
+export function huntTieNote(pick: HuntPick): string | null {
+  return pick.tiedCount > 1 ? `First on the Combat map of ${pick.tiedCount} that drop as many` : null;
+}
