@@ -11224,6 +11224,210 @@
       "estimatedUsd": 0.134,
       "seconds": 14,
       "at": "2026-12-14T11:37:21.625Z"
+    },
+    {
+      "id": "mon_rock_giant_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Draw a DIFFERENT creature that clearly belongs to the same frozen region set: a Rock Giant - a hulking giant made of grey and brown granite boulders and cracked stone slabs, moss and patches of snow on its shoulders, glowing amber cracks for eyes, huge boulder fists, standing heavily. It must NOT be made of ice and must NOT look like the ice titan in the reference - only the drawing style is shared. The whole creature fits inside the frame with a clear empty margin on every side - nothing is cut off by the edge of the image. Keep EXACTLY the art style of the reference: bold black ink outlines, hand-inked comic illustration with crisp cel shading, the same palette, line weight and level of detail, so it sits in the same set as the reference. No text, no watermark, no border, no ground shadow. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/mon_rock_giant_v1.jpg",
+      "bytes": 605086,
+      "usage": {
+        "promptTokenCount": 465,
+        "candidatesTokenCount": 1537,
+        "totalTokenCount": 2002,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 207
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 16,
+      "at": "2026-12-20T17:46:52.870Z"
+    },
+    {
+      "id": "mon_rock_giant_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Draw a DIFFERENT creature that clearly belongs to the same frozen region set: a Rock Giant - a hulking giant made of grey and brown granite boulders and cracked stone slabs, moss and patches of snow on its shoulders, glowing amber cracks for eyes, huge boulder fists, standing heavily. It must NOT be made of ice and must NOT look like the ice titan in the reference - only the drawing style is shared. The whole creature fits inside the frame with a clear empty margin on every side - nothing is cut off by the edge of the image. Keep EXACTLY the art style of the reference: bold black ink outlines, hand-inked comic illustration with crisp cel shading, the same palette, line weight and level of detail, so it sits in the same set as the reference. No text, no watermark, no border, no ground shadow. Background: one perfectly flat solid pure magenta (#FF00FF) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/mon_rock_giant_v2.jpg",
+      "bytes": 728470,
+      "usage": {
+        "promptTokenCount": 465,
+        "candidatesTokenCount": 1559,
+        "totalTokenCount": 2024,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 207
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 14,
+      "at": "2026-12-20T17:47:07.332Z"
+    },
+    {
+      "id": "mon_ember_elemental_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Draw a DIFFERENT creature that clearly belongs to the same volcanic desert set: an Ember Elemental - a humanoid being of living fire and glowing embers, a body of cracked black basalt shell with molten orange-red fire bursting through the cracks, flames streaming from its head and shoulders, sparks floating around it. It must NOT be a golden crystal golem like the reference - only the drawing style is shared. The whole creature fits inside the frame with a clear empty margin on every side - nothing is cut off by the edge of the image. Keep EXACTLY the art style of the reference: bold black ink outlines, hand-inked comic illustration with crisp cel shading, the same palette, line weight and level of detail, so it sits in the same set as the reference. No text, no watermark, no border, no ground shadow. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/mon_ember_elemental_v1.jpg",
+      "bytes": 664680,
+      "usage": {
+        "promptTokenCount": 463,
+        "candidatesTokenCount": 1538,
+        "totalTokenCount": 2001,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 205
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 17,
+      "at": "2026-12-20T17:47:24.458Z"
+    },
+    {
+      "id": "mon_ember_elemental_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Draw a DIFFERENT creature that clearly belongs to the same volcanic desert set: an Ember Elemental - a humanoid being of living fire and glowing embers, a body of cracked black basalt shell with molten orange-red fire bursting through the cracks, flames streaming from its head and shoulders, sparks floating around it. It must NOT be a golden crystal golem like the reference - only the drawing style is shared. The whole creature fits inside the frame with a clear empty margin on every side - nothing is cut off by the edge of the image. Keep EXACTLY the art style of the reference: bold black ink outlines, hand-inked comic illustration with crisp cel shading, the same palette, line weight and level of detail, so it sits in the same set as the reference. No text, no watermark, no border, no ground shadow. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/mon_ember_elemental_v2.jpg",
+      "bytes": 703939,
+      "usage": {
+        "promptTokenCount": 463,
+        "candidatesTokenCount": 1513,
+        "totalTokenCount": 1976,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 205
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 15,
+      "at": "2026-12-20T17:47:39.962Z"
+    },
+    {
+      "id": "void_shadow_longbow_fix_v1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Edit this image. Keep exactly the same bow - the same black-violet carved limbs, the glowing violet orb in the grip, the same ink outlines, colours, proportions, angle and size in frame. Fix one thing: the area between the bow limbs and the bowstring is currently filled with solid white; that area must be the plain flat background colour like everything else around the bow. The bowstring stays a single thin pale-violet glowing string from tip to tip. No white fill anywhere, no new objects, no text. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/void_shadow_longbow_fix_v1.jpg",
+      "bytes": 361896,
+      "usage": {
+        "promptTokenCount": 403,
+        "candidatesTokenCount": 1382,
+        "totalTokenCount": 1785,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 145
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 8,
+      "at": "2026-12-20T17:47:48.103Z"
+    },
+    {
+      "id": "void_shadow_longbow_fix_v2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-image",
+      "prompt": "Edit this image. Keep exactly the same bow - the same black-violet carved limbs, the glowing violet orb in the grip, the same ink outlines, colours, proportions, angle and size in frame. Fix one thing: the area between the bow limbs and the bowstring is currently filled with solid white; that area must be the plain flat background colour like everything else around the bow. The bowstring stays a single thin pale-violet glowing string from tip to tip. No white fill anywhere, no new objects, no text. Background: one perfectly flat solid pure green (#00FF00) colour filling the whole image, no gradient, no floor, no shadow, no glow spilling onto the background.",
+      "file": "tools/assets/staging/void_shadow_longbow_fix_v2.jpg",
+      "bytes": 382985,
+      "usage": {
+        "promptTokenCount": 403,
+        "candidatesTokenCount": 1369,
+        "totalTokenCount": 1772,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 145
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.067,
+      "seconds": 7,
+      "at": "2026-12-20T17:47:54.782Z"
     }
   ]
 }
