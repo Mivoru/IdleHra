@@ -37,9 +37,13 @@ client/Assets/Images/Sprites and would undo these; re-apply them after it:
                            axes/Ebon axe, Ironwood axe; pickaxes/Ebon pickaxe;
                            Melee weapons/obsidian cleaver;
                            Locations/03/Materials&rest/Absidian
+  rim --radius 5           Ranged Weapons/Void Shadow longbow (after the
+                           redraw: a thin black-violet bow vanished on the
+                           dark tile at 32-48 px; radius 2 does not survive
+                           the ~10x downscale of a 512 px sprite, 8 blurs)
 
 Run:  python tools/fix_sprites.py dehalo [--reach N] [--sat X] [--enclosed] <file.webp>...
-      python tools/fix_sprites.py rim <file.webp>...
+      python tools/fix_sprites.py rim [--radius N] <file.webp>...
 """
 
 from __future__ import annotations
@@ -120,7 +124,12 @@ def main() -> int:
     op = sys.argv[1]
     args = sys.argv[2:]
     opts = {"reach": 3, "sat_max": 0.30}
-    while args and args[0] in ("--reach", "--sat", "--enclosed"):
+    rim_radius = 2
+    while args and args[0] in ("--reach", "--sat", "--enclosed", "--radius"):
+        if args[0] == "--radius":
+            rim_radius = int(args[1])
+            args = args[2:]
+            continue
         if args[0] == "--enclosed":
             opts["enclosed"] = True
             args = args[1:]
@@ -136,8 +145,8 @@ def main() -> int:
             save(fixed, path)
             print(f"dehalo {path.name}: {dropped} px dropped")
         else:
-            save(rim(img), path)
-            print(f"rim {path.name}")
+            save(rim(img, radius=rim_radius), path)
+            print(f"rim r{rim_radius} {path.name}")
     return 0
 
 
