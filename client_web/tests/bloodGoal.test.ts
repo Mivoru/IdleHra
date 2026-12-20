@@ -233,8 +233,12 @@ describe('races in the Blood view', () => {
       'Marry one and choose this race for the child in Breeding.',
     ]);
     const [, unlocked] = raceCollection(summary, races, 1 + 2);
-    expect(raceRouteLines(unlocked)).toHaveLength(2);
-    expect(raceRouteLines(unlocked)[0]).toMatch(/Inn/);
+    expect(raceRouteLines(unlocked)).toEqual([
+      'Unlocked: newcomers of this race can arrive at the Inn.',
+      'Marry one and choose this race for the child in Breeding.',
+    ]);
+    const [, unknown] = raceCollection(summary, races, null);
+    expect(raceRouteLines(unknown)[1]).toBe('Once unlocked, newcomers of this race can arrive at the Inn.');
   });
 
   it('says "not known yet" rather than "none" when the summary or the mask is missing', () => {

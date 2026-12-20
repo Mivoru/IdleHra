@@ -223,8 +223,12 @@ export function raceRouteLines(entry: RaceEntry): string[] {
   // not tell a player who may have unlocked it to go and do it.
   if (entry.unlock === 'locked') lines.push(`Defeat ${boss} for the first time to unlock it.`);
   else if (entry.unlock === 'unknown') lines.push(`It is unlocked by defeating ${boss} for the first time.`);
+  // Modul: production 2026-12-20 had accounts that unlocked a race and hold
+  // nobody of it; "Once unlocked" read to them as if the unlock were still
+  // ahead, so an unlocked race states it and goes straight to the next step.
+  if (entry.unlock === 'unlocked') lines.push('Unlocked: newcomers of this race can arrive at the Inn.');
+  else if (entry.unlock !== 'default') lines.push('Once unlocked, newcomers of this race can arrive at the Inn.');
   if (entry.unlock !== 'default') {
-    lines.push('Once unlocked, newcomers of this race can arrive at the Inn.');
     lines.push('Marry one and choose this race for the child in Breeding.');
   }
   return lines;
