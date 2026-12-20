@@ -8468,6 +8468,117 @@ await go('Ancestors');
   }
 }
 
+// --- Blood goals (1.154.0, 2026-12-20) ---------------------------------------
+// The Family tab's Blood view: which traits the family tree carried (the
+// server's CarriedTraitMask), how a missing one arrives (TraitSources), and one
+// blood goal per account that Breeding marks. ROUND TRIP: the goal is this
+// device's pref; whatever was stored before is put back at the end, so a second
+// run starts where the first did.
+{
+  const bitsOf = (mask) => { const out = []; for (let b = 0; b < 53; b++) if (Math.floor(mask / 2 ** b) % 2 === 1) out.push(b); return out; };
+  const savedGoals = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('folkidle.bloodGoal.')).map((k) => [k, localStorage.getItem(k)])));
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('folkidle.bloodGoal.')).forEach((k) => localStorage.removeItem(k)));
+  await page.reload({ waitUntil: 'networkidle' }).catch(() => {});
+  await page.waitForTimeout(1500);
+
+  const summary = await apiGet('/api/v1/family/summary').catch(() => null);
+  const catalogue = (await apiGet('/api/v1/breeding/traits').catch(() => null)) ?? [];
+  record('the family summary carries the blood fields: a carried mask, the epic form, a source per trait',
+    summary !== null && typeof summary.CarriedTraitMask === 'number' && typeof summary.CarriedEpic === 'boolean'
+      && Array.isArray(summary.TraitSources) && summary.TraitSources.length === catalogue.length && catalogue.length === 14,
+    summary ? `mask ${summary.CarriedTraitMask}, epic ${summary.CarriedEpic}, ${summary.TraitSources?.length} sources, ${catalogue.length} traits` : 'no summary');
+
+  await go('Family');
+  await page.getByTestId('family-view-blood').click().catch(() => {});
+  const blood = page.getByTestId('blood');
+  await blood.waitFor({ timeout: 10000 }).catch(() => {});
+  const shown = await page.locator('[data-testid="blood-trait"]').evaluateAll((lis) => lis.map((li) => ({
+    id: Number(li.getAttribute('data-trait-id')),
+    state: li.getAttribute('data-state'),
+    toggle: !!li.querySelector('[data-testid="blood-goal-toggle"]'),
+    sources: li.querySelectorAll('[data-testid="blood-trait-sources"] li').length,
+  })));
+  const carried = new Set(bitsOf(summary?.CarriedTraitMask ?? 0));
+  const flawIds = new Set(catalogue.filter((t) => t.Rarity === 'Flaw').map((t) => t.Id));
+  record('Blood shows all fourteen traits, carried exactly as the server folded them',
+    shown.length === 14 && shown.every((e) => e.state === (carried.has(e.id) ? 'carried' : 'missing')),
+    `${shown.filter((e) => e.state === 'carried').map((e) => e.id).join(',') || 'none'} carried of ${shown.length}; server ${[...carried].join(',') || 'none'}`);
+  record('every missing trait says how it can arrive; no flaw can be a goal',
+    shown.filter((e) => e.state === 'missing').every((e) => e.sources > 0)
+      && shown.filter((e) => flawIds.has(e.id)).every((e) => !e.toggle)
+      && shown.filter((e) => !flawIds.has(e.id)).every((e) => e.toggle),
+    `${shown.filter((e) => e.state === 'missing' && e.sources === 0).length} missing without a source`);
+  const legendary = catalogue.find((t) => t.Rarity === 'Legendary');
+  // The sources list only: the trait's own description ("+10% attack") is the catalogue's.
+  const legendaryText = legendary ? await page.locator(`[data-testid="blood-trait"][data-trait-id="${legendary.Id}"] [data-testid="blood-trait-sources"]`).innerText().catch(() => '') : '';
+  const minInn = summary?.TraitSources?.find((x) => x.TraitId === legendary?.Id)?.NewcomerMinInnLevel;
+  record('a legendary trait names the Inn level the server sets for a newcomer, and no percentage',
+    carried.has(legendary?.Id) || (minInn > 0 && legendaryText.includes(`Inn level ${minInn}+`) && !/%/.test(legendaryText)),
+    carried.has(legendary?.Id) ? 'carried already' : `"${legendaryText.replace(/\s+/g, ' ').slice(0, 160)}"`);
+
+  // The goal: a trait somebody in the roster carries, so Breeding has marks to show.
+  const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
+  const goalTrait = catalogue.filter((t) => t.Rarity !== 'Flaw')
+    .map((t) => ({ t, n: roster.filter((c) => bitsOf(c.TraitMask ?? 0).includes(t.Id)).length }))
+    .sort((a, b) => b.n - a.n || a.t.Id - b.t.Id)[0]?.t;
+  const toggle = page.locator(`[data-testid="blood-trait"][data-trait-id="${goalTrait?.Id}"] [data-testid="blood-goal-toggle"]`);
+  await toggle.click().catch(() => {});
+  await page.waitForTimeout(400);
+  const pressed = await toggle.getAttribute('aria-pressed').catch(() => null);
+  const goalPanel = await page.getByTestId('blood-goal').getAttribute('data-trait-id').catch(() => null);
+  record('a trait becomes the blood goal', pressed === 'true' && goalPanel === String(goalTrait?.Id), `${goalTrait?.Name}: pressed ${pressed}, panel ${goalPanel}`);
+
+  await page.reload({ waitUntil: 'networkidle' }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await go('Family');
+  await page.getByTestId('family-view-blood').click().catch(() => {});
+  await page.getByTestId('blood-goal').waitFor({ timeout: 8000 }).catch(() => {});
+  record('the goal survives a reload', (await page.getByTestId('blood-goal').getAttribute('data-trait-id').catch(() => null)) === String(goalTrait?.Id));
+
+  // Breeding marks exactly the roster people who carry it.
+  await page.getByTestId('blood-open-breeding').click().catch(() => {});
+  await page.getByTestId('breeding-blood-goal').waitFor({ timeout: 10000 }).catch(() => {});
+  const goalLine = await page.getByTestId('breeding-blood-goal').getAttribute('data-trait-id').catch(() => null);
+  await page.locator('[data-testid="hero-picker"] button.trigger').click().catch(() => {});
+  const sheet = page.locator('[data-picker="hero-picker"]');
+  await sheet.waitFor({ timeout: 5000 }).catch(() => {});
+  const marked = await sheet.locator('[role="option"]').evaluateAll((os) => os.filter((o) => o.querySelector('[data-testid="picker-goal-carrier"]')).map((o) => o.getAttribute('data-key')));
+  const expected = roster.filter((c) => bitsOf(c.TraitMask ?? 0).includes(goalTrait?.Id)).map((c) => `c:${c.CharacterId}`);
+  record('Breeding names the goal and marks exactly the people who carry it',
+    goalLine === String(goalTrait?.Id) && expected.length > 0 && JSON.stringify([...marked].sort()) === JSON.stringify([...expected].sort()),
+    `marked ${marked.length}, carriers ${expected.length}`);
+  await sheet.getByRole('button', { name: 'Close' }).click().catch(() => {});
+  await page.waitForTimeout(300);
+
+  // A pair: the goal's row in the server's preview is highlighted, or one line
+  // says neither parent carries it. The odds themselves are the preview's.
+  const match = page.locator('[data-testid="breeding-match"]').first();
+  if ((await match.count()) > 0) {
+    await match.click().catch(() => {});
+    await page.waitForTimeout(1500);
+    const rows = await page.locator('li[data-trait-id]').evaluateAll((lis) => lis.map((li) => Number(li.getAttribute('data-trait-id'))));
+    const goalRows = await page.getByTestId('child-preview-goal').count();
+    const missLine = await page.getByTestId('child-preview-goal-missing').count();
+    record('the child preview highlights the goal row, or says neither parent carries it',
+      rows.includes(goalTrait?.Id) ? goalRows === 1 && missLine === 0 : goalRows === 0 && missLine === 1,
+      `odds rows ${rows.join(',') || 'none'}, highlighted ${goalRows}, missing line ${missLine}`);
+  } else {
+    record('the child preview highlights the goal row, or says neither parent carries it', false, 'no best match to pick');
+  }
+
+  // Clear it: nothing marked any more, then put back what was stored before.
+  await go('Family');
+  await page.getByTestId('family-view-blood').click().catch(() => {});
+  await page.getByTestId('blood-goal-clear').click().catch(() => {});
+  await page.waitForTimeout(300);
+  const cleared = (await page.getByTestId('blood-goal').getAttribute('data-trait-id').catch(() => 'x')) === '';
+  await go('Breeding');
+  await page.waitForTimeout(800);
+  record('clearing the goal takes it off Breeding', cleared && (await page.getByTestId('breeding-blood-goal').count()) === 0
+    && (await page.locator('[data-testid="picker-goal-carrier"]').count()) === 0);
+  await page.evaluate((saved) => { for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v); }, savedGoals);
+}
+
 // --- The Head of the household and the heir (F3, 2026-12-11) ----------------
 // Names an heir and a new Head THROUGH THE TAB, checks the server moved and
 // the history grew, then puts both back as they were (round trip: the

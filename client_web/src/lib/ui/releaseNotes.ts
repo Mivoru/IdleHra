@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.154.0',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Bloodline',
+        items: [
+          'Family has a new Blood view: every heritable trait and the epic form, lit up when someone in your family tree has carried it, and as a silhouette when nobody has yet.',
+          'Each missing trait says how it can arrive: from a parent who carries it, a mutation, an epic child, or a newcomer at the Inn, and the Inn level a legendary newcomer needs.',
+          'Pick one trait as your blood goal. Breeding then marks everyone who carries it, and highlights it in the child preview of the pair you choose. Flaws cannot be a goal.',
+          'Nothing about breeding itself has changed: the odds, mutations and newcomers are exactly as before.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.153.0',
     date: '2026-12-19',
     sections: [

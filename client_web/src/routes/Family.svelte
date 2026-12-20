@@ -1,3 +1,10 @@
+<script module lang="ts">
+  // The last screen request whose "open on Blood" was applied: the request
+  // store keeps its value, so without this every later visit would be pulled
+  // back to Blood.
+  let appliedBloodRequest = 0;
+</script>
+
 <script lang="ts">
   // Modul: F2, THE FAMILY TAB (docs/design/F2_FAMILY_TREE_DESIGN_2026_12.md).
   // Read-only: it shows the family the F1 chronicle recorded and decides
@@ -32,13 +39,22 @@
   import TraitBadge from '../lib/ui/TraitBadge.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
+  import BloodCollection from '../lib/ui/BloodCollection.svelte';
+  import { screenRequest } from '../lib/stores/navigation';
 
   const UP = 3;
   const DOWN = 2;
   /** A row with more cards than this starts folded; the focus's own row never does. */
   const FOLD_OVER = 12;
 
-  let view = $state<'tree' | 'members'>('tree');
+  // Blood (1.154.0): the blood collection and goal, lib/ui/BloodCollection.svelte.
+  let view = $state<'tree' | 'members' | 'blood'>('tree');
+  $effect(() => {
+    const request = $screenRequest;
+    if (!request || request.screen !== 'family' || request.tab !== 'blood' || request.nonce === appliedBloodRequest) return;
+    appliedBloodRequest = request.nonce;
+    view = 'blood';
+  });
   let chosen = $state<string | null>(null);
   let placeholder = $state<FamilyNode | null>(null);
   let unfolded = $state<Set<number>>(new Set());
@@ -196,12 +212,23 @@
     <div class="seg" role="tablist" aria-label="Family view">
       <button type="button" role="tab" aria-selected={view === 'tree'} class:on={view === 'tree'} data-testid="family-view-tree" onclick={() => (view = 'tree')}>Tree</button>
       <button type="button" role="tab" aria-selected={view === 'members'} class:on={view === 'members'} data-testid="family-view-members" onclick={() => (view = 'members')}>Members</button>
+      <button type="button" role="tab" aria-selected={view === 'blood'} class:on={view === 'blood'} data-testid="family-view-blood" onclick={() => (view = 'blood')}>Blood</button>
     </div>
 
     {#if summary.isPending}
       <Skeleton rows={4} variant="row" />
     {:else if summary.isError}
       <p class="dim">The family could not be read. Try again in a moment.</p>
+    {:else if view === 'blood'}
+      <!-- Before the empty check: a family with no recorded births still has
+           a collection to aim at, all silhouettes. -->
+      {#if traitCatalogue.isPending}
+        <Skeleton rows={4} variant="row" />
+      {:else if traitCatalogue.isError}
+        <p class="dim">The trait catalogue could not be read. Try again in a moment.</p>
+      {:else}
+        <BloodCollection summary={summary.data} catalogue={traitCatalogue.data ?? []} />
+      {/if}
     {:else if (summary.data?.Members ?? 0) === 0}
       <p class="dim" data-testid="family-empty">No births are recorded yet. A child bred from now on starts the chronicle.</p>
     {:else if view === 'tree'}

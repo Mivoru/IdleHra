@@ -6,6 +6,26 @@ namespace FolkIdle.Server.Engine
 {
     public readonly record struct TraitOdds(int Bit, int ChancePct, string Source);
 
+    /// <summary>A rarity draw's weights: common, rare, legendary.</summary>
+    public readonly record struct RarityWeights(int Common, int Rare, int Legendary)
+    {
+        public int For(TraitRarity rarity) => rarity switch
+        {
+            TraitRarity.Common => Common,
+            TraitRarity.Rare => Rare,
+            TraitRarity.Legendary => Legendary,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Where one trait can come from, read off the same constants the rolls use.
+    /// NewcomerMinInnLevel is 0 when any Inn can bring it, and meaningless when
+    /// Newcomer is false.
+    /// </summary>
+    public sealed record TraitSource(
+        int TraitId, bool Parent, bool Mutation, bool EpicChild, bool Newcomer, int NewcomerMinInnLevel, bool RelatedPair);
+
     /// <summary>
     /// How traits pass from parents to a child, and what a newcomer brings.
     /// See docs/superpowers/specs/2026-09-13-breeding-traits-design.md section 4.
@@ -25,6 +45,17 @@ namespace FolkIdle.Server.Engine
         public const int NewcomerCapPercent = 50;
         public const int NewcomerFlawPercent = 15;
         public const int LegendaryInnLevel = 6;
+
+        // Modul: BLOOD GOALS (2026-12-20). The rarity weights used to be inline
+        // literals in Inherit and RollNewcomerTrait. They are named here so that
+        // SourcesOf (the "how to get it" line on the Family tab) reads the very
+        // numbers the rolls use: a client table saying "a Legendary needs Inn 6"
+        // would be a second copy of this file. Values unchanged;
+        // BloodGoalsTests pins every roll against the pre-refactor code.
+        public static readonly RarityWeights MutationWeights = new(70, 25, 5);
+        public static readonly RarityWeights EpicChildWeights = new(0, 80, 20);
+        public static readonly RarityWeights NewcomerWeights = new(75, 25, 0);
+        public static readonly RarityWeights NewcomerWeightsFromLegendaryInn = new(60, 32, 8);
 
         public static int MutationPercentFor(int groundsLevel)
             => BaseMutationPercent + Math.Max(0, groundsLevel) * MutationPercentPerGroundsLevel;
@@ -58,12 +89,12 @@ namespace FolkIdle.Server.Engine
 
             if (rng.Next(100) < MutationPercentFor(groundsLevel))
             {
-                AddRandom(candidates, PoolByWeight(rng, common: 70, rare: 25, legendary: 5), rng);
+                AddRandom(candidates, PoolByWeight(rng, MutationWeights), rng);
             }
 
             if (isEpic)
             {
-                AddRandom(candidates, PoolByWeight(rng, common: 0, rare: 80, legendary: 20), rng);
+                AddRandom(candidates, PoolByWeight(rng, EpicChildWeights), rng);
             }
 
             return Cap(candidates, rng);
@@ -77,8 +108,8 @@ namespace FolkIdle.Server.Engine
             IReadOnlyList<TraitDefinition> pool = rng.Next(100) < NewcomerFlawPercent
                 ? TraitRegistry.OfRarity(TraitRarity.Flaw)
                 : innLevel >= LegendaryInnLevel
-                    ? PoolByWeight(rng, common: 60, rare: 32, legendary: 8)
-                    : PoolByWeight(rng, common: 75, rare: 25, legendary: 0);
+                    ? PoolByWeight(rng, NewcomerWeightsFromLegendaryInn)
+                    : PoolByWeight(rng, NewcomerWeights);
 
             return 1L << pool[rng.Next(pool.Count)].Bit;
         }
@@ -98,11 +129,38 @@ namespace FolkIdle.Server.Engine
             return odds;
         }
 
-        private static IReadOnlyList<TraitDefinition> PoolByWeight(Random rng, int common, int rare, int legendary)
+        /// <summary>
+        /// Where a trait can come from. A parent passes any trait they carry
+        /// (Inherit walks every bit, flaws included); a mutation, an epic child
+        /// and a newcomer draw by rarity, so a rarity with weight 0 never comes
+        /// that way; a flaw also comes from a related pair or a newcomer's flaw
+        /// roll. No percentages: the exact odds of a chosen pair are
+        /// PreviewOdds' answer.
+        /// </summary>
+        public static TraitSource SourcesOf(TraitDefinition trait)
         {
-            int roll = rng.Next(common + rare + legendary);
-            TraitRarity rarity = roll < common ? TraitRarity.Common
-                : roll < common + rare ? TraitRarity.Rare
+            bool flaw = trait.Rarity == TraitRarity.Flaw;
+            bool newcomerAnyInn = flaw ? NewcomerFlawPercent > 0 : NewcomerWeights.For(trait.Rarity) > 0;
+            bool newcomerFromInn = !flaw && NewcomerWeightsFromLegendaryInn.For(trait.Rarity) > 0;
+            return new TraitSource(
+                TraitId: trait.Bit,
+                Parent: true,
+                Mutation: !flaw && MutationWeights.For(trait.Rarity) > 0,
+                EpicChild: !flaw && EpicChildWeights.For(trait.Rarity) > 0,
+                Newcomer: newcomerAnyInn || newcomerFromInn,
+                NewcomerMinInnLevel: newcomerAnyInn ? 0 : newcomerFromInn ? LegendaryInnLevel : 0,
+                RelatedPair: flaw && RelatedFlawPercent > 0);
+        }
+
+        /// <summary>SourcesOf for every trait in the registry, in bit order.</summary>
+        public static IReadOnlyList<TraitSource> AllSources()
+            => TraitRegistry.All.OrderBy(t => t.Bit).Select(SourcesOf).ToList();
+
+        private static IReadOnlyList<TraitDefinition> PoolByWeight(Random rng, RarityWeights w)
+        {
+            int roll = rng.Next(w.Common + w.Rare + w.Legendary);
+            TraitRarity rarity = roll < w.Common ? TraitRarity.Common
+                : roll < w.Common + w.Rare ? TraitRarity.Rare
                 : TraitRarity.Legendary;
             return TraitRegistry.OfRarity(rarity);
         }

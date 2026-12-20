@@ -17,7 +17,9 @@
     fetchAncestorsHall,
     fetchRebirthPreview,
     fetchBreedingSuggestions,
+    fetchFamilySummary,
   } from '../lib/net/rest';
+  import { bloodGoalFor, bloodGoals, currentAccountId } from '../lib/ui/bloodGoal';
   import {
     executeBreeding,
     executeVillagerBreeding,
@@ -63,6 +65,19 @@
   // carries come from the Hall, the bloodline ceiling from the rebirth preview.
   const hall = createQuery(() => ({ queryKey: queryKeys.ancestorsHall, queryFn: fetchAncestorsHall }));
   const rebirth = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
+
+  // Blood goals (1.154.0): the account's goal trait marks its carriers in both
+  // pickers and its row in ChildPreview. The sources (for "neither parent
+  // carries it") come from the family summary; the odds stay the preview's.
+  const bloodAccount = currentAccountId();
+  const bloodGoalId = $derived(bloodGoalFor($bloodGoals, bloodAccount));
+  const familySummary = createQuery(() => ({
+    queryKey: queryKeys.familySummary,
+    queryFn: fetchFamilySummary,
+    enabled: bloodGoalId !== null,
+  }));
+  const bloodGoalSource = $derived(familySummary.data?.TraitSources?.find((s) => s.TraitId === bloodGoalId) ?? null);
+  const bloodGoalTrait = $derived(bloodGoalId === null ? null : (catalogue.find((t) => t.Id === bloodGoalId) ?? null));
 
   const snap = $derived($playerState);
   const breedingLevel = $derived(snap?.BreedingLevel ?? 0);
@@ -434,6 +449,7 @@
           selectedKey={heroId ? 'c:' + heroId : ''}
           onSelect={selectHero}
           emptyText="You have no characters with a bloodline yet."
+          goalTraitId={bloodGoalId}
         />
         <span class="times" aria-hidden="true">&times;</span>
         <PersonPicker
@@ -445,8 +461,15 @@
           onSelect={(key) => (partnerKey = key)}
           disabled={heroId === ''}
           emptyText="Nobody to choose from here."
+          goalTraitId={bloodGoalId}
         />
       </div>
+      {#if bloodGoalTrait}
+        <p class="blood-goal-line dim tiny" data-testid="breeding-blood-goal" data-trait-id={bloodGoalTrait.Id}>
+          Blood goal: <strong>{bloodGoalTrait.Name}</strong>. People who carry it are marked <span class="goal-chip">goal</span>.
+          <button type="button" class="inline-go" onclick={() => requestScreen('family', { tab: 'blood' })}>Family · Blood</button>
+        </p>
+      {/if}
 
       {#if heroId !== '' && suggestions.data && suggestions.data.length > 0}
         <div class="matches" data-testid="breeding-matches">
@@ -585,7 +608,7 @@
           <button class="breed" data-guide="breeding-start" onclick={breed} disabled={!canBreed}>Breed</button>
         </div>
 
-        <ChildPreview preview={p} mode={partnerIsVillager ? 'village' : 'roster'} {generation} {catalogue} />
+        <ChildPreview preview={p} mode={partnerIsVillager ? 'village' : 'roster'} {generation} {catalogue} goalTraitId={bloodGoalId} goalSource={bloodGoalSource} />
       {:else}
         {#if partnerKey !== '' && (partnerIsVillager ? villagePreview : rosterPreview).isError}
           <QueryError query={partnerIsVillager ? villagePreview : rosterPreview} what="the child preview" />
@@ -929,5 +952,21 @@
     justify-self: start;
     min-height: 44px;
     margin-top: 0.3rem;
+  }
+  /* Blood goals (1.154.0): the goal line under the pair, and its chip, which
+     matches PersonPicker's "goal" mark. */
+  .blood-goal-line {
+    margin: 0.3rem 0 0;
+  }
+
+  .goal-chip {
+    padding: 0 0.3rem;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border: 1px solid var(--brass-lit, var(--border));
+    border-radius: 3px;
+    color: var(--brass-lit, inherit);
   }
 </style>
