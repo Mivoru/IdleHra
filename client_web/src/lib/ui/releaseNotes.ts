@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.155.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Bloodline',
+        items: [
+          'The Blood view now shows the six races too: which ones your family tree has had, and how many members of each.',
+          'A race your family lacks says how it joins: the region boss whose first defeat unlocks it, then a newcomer of that race at the Inn, and a child you choose to be born as that race.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.154.0',
     date: '2026-12-21',
     sections: [

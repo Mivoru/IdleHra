@@ -14,6 +14,8 @@ import {
   carriersOf,
   newTraitRoutes,
   parseBloodGoal,
+  raceCollection,
+  raceRouteLines,
   sourceLines,
   writeBloodGoal,
 } from '../src/lib/ui/bloodGoal';
@@ -201,5 +203,62 @@ describe('carriers: who in a list carries the goal', () => {
     expect(carriersOf(people, 4).map((p) => p.Name)).toEqual(['A', 'C']);
     expect(carriersOf(people, 16).map((p) => p.Name)).toEqual(['C']);
     expect(carriersOf(people, null)).toEqual([]);
+  });
+});
+
+describe('races in the Blood view', () => {
+  // Fake names and bosses: the test must not become a copy of RaceUnlockRegistry.
+  const races = [
+    { RaceId: 1, Name: 'Race A', UnlockMonsterId: 0, UnlockMonsterName: null, UnlockRegion: 0 },
+    { RaceId: 2, Name: 'Race B', UnlockMonsterId: 901, UnlockMonsterName: 'Boss B', UnlockRegion: 1 },
+    { RaceId: 6, Name: 'Race F', UnlockMonsterId: 905, UnlockMonsterName: 'Boss F', UnlockRegion: 5 },
+  ];
+  const summary = { ByRace: [{ RaceId: 1, Count: 3 }, { RaceId: 6, Count: 1 }] };
+
+  it('reads members from ByRace and unlocks from the mask, in the server order', () => {
+    const mask = 2 ** 0 + 2 ** 5; // races 1 and 6
+    const out = raceCollection(summary, races, mask);
+    expect(out.map((r) => [r.raceId, r.members, r.state, r.unlock])).toEqual([
+      [1, 3, 'carried', 'default'],
+      [2, 0, 'missing', 'locked'],
+      [6, 1, 'carried', 'unlocked'],
+    ]);
+  });
+
+  it('names the unlocking boss for a locked race, then the Inn and the child', () => {
+    const [, locked] = raceCollection(summary, races, 1);
+    expect(raceRouteLines(locked)).toEqual([
+      'Defeat Boss B (region 1) for the first time to unlock it.',
+      'Once unlocked, newcomers of this race can arrive at the Inn.',
+      'Marry one and choose this race for the child in Breeding.',
+    ]);
+    const [, unlocked] = raceCollection(summary, races, 1 + 2);
+    expect(raceRouteLines(unlocked)).toHaveLength(2);
+    expect(raceRouteLines(unlocked)[0]).toMatch(/Inn/);
+  });
+
+  it('says "not known yet" rather than "none" when the summary or the mask is missing', () => {
+    const noSummary = raceCollection(undefined, races, 1);
+    expect(noSummary.every((r) => r.state === 'unknown' && r.members === null)).toBe(true);
+    const noMask = raceCollection(summary, races, null);
+    expect(noMask.map((r) => r.unlock)).toEqual(['default', 'unknown', 'unknown']);
+  });
+
+  it('treats an older server without unlock fields as an unknown route, not a free race', () => {
+    const old = raceCollection(summary, [{ RaceId: 2, Name: 'Race B' }], 1);
+    expect(old[0].routeKnown).toBe(false);
+    expect(old[0].unlock).toBe('locked');
+    expect(raceRouteLines(old[0])).toEqual([]);
+  });
+
+  it('reads the mask arithmetically, so a high bit never turns negative', () => {
+    const out = raceCollection(summary, races, 2 ** 31 + 2 ** 5);
+    expect(out[2].unlock).toBe('unlocked');
+  });
+
+  it('keeps no boss of its own: no monster id or name in the client code', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'lib', 'ui', 'bloodGoal.ts'), 'utf8')
+      .split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+    expect(src).not.toMatch(/Alpha Wolf|Shadow Lynx|Magma Wyrm|Frost Titan|Malakor|\b(95|100|105|110|115)\b/);
   });
 });

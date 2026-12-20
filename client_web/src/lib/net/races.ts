@@ -20,6 +20,16 @@ export interface RaceDescription {
   Mastery: RaceMasteryLine[];
   /** True: the mastery lines pay the whole account. False: only a character of this race. */
   MasteryAccountWide: boolean;
+  /**
+   * The region boss whose first kill unlocks the race; 0 for Human. Absent
+   * from a server older than the Blood view's races (1.155.0), which the
+   * collection shows as "not known yet".
+   */
+  UnlockMonsterId?: number;
+  /** That boss's name; null for Human. */
+  UnlockMonsterName?: string | null;
+  /** That boss's region, 1-5; 0 for Human. */
+  UnlockRegion?: number;
 }
 
 export const raceKeys = {

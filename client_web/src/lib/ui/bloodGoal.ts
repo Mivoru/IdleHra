@@ -147,3 +147,85 @@ export function newTraitRoutes(source: TraitSource | null): string[] {
 export function carriersOf<T extends { TraitMask: number }>(people: readonly T[], traitId: number | null): T[] {
   return traitId === null ? [] : people.filter((p) => carries(p.TraitMask, traitId));
 }
+
+// Modul: RACES IN THE BLOOD VIEW (2026-12-20, owner: "začni se sběrem ras").
+//
+// Display only, no goal: which of the six races the family tree has had
+// (FamilySummary.ByRace, members only, a field every server has sent), whether
+// the account has unlocked each one (UnlockedRaceBitmask on the state stream),
+// and how a missing one is reached (the unlocking boss, from GET /api/v1/races,
+// which reads RaceUnlockRegistry). Nothing here knows a boss or a rule of its
+// own: a server that does not name the boss gets "not known yet", and so does
+// a session whose state stream has not arrived.
+
+export type RaceUnlockState = 'default' | 'unlocked' | 'locked' | 'unknown';
+
+export interface RaceEntry {
+  raceId: number;
+  name: string;
+  /** Members of the family tree of this race; null when the summary is not known. */
+  members: number | null;
+  state: CarriedState;
+  unlock: RaceUnlockState;
+  /** The boss that unlocks it; null for Human, or when the server did not say. */
+  boss: { name: string; region: number } | null;
+  /** False when the server sent no unlock fields (an older server). */
+  routeKnown: boolean;
+}
+
+export interface RaceDescriptionLike {
+  RaceId: number;
+  Name: string;
+  UnlockMonsterId?: number;
+  UnlockMonsterName?: string | null;
+  UnlockRegion?: number;
+}
+
+/** The six races, in the server's order, with what the family and the account have of each. */
+export function raceCollection(
+  summary: Pick<FamilySummary, 'ByRace'> | undefined,
+  races: readonly RaceDescriptionLike[],
+  unlockedMask: number | null,
+): RaceEntry[] {
+  const counts = new Map((summary?.ByRace ?? []).map((r) => [r.RaceId, r.Count] as const));
+  return races.map((race) => {
+    const members = summary ? (counts.get(race.RaceId) ?? 0) : null;
+    const routeKnown = typeof race.UnlockMonsterId === 'number';
+    const needsUnlock = routeKnown && (race.UnlockMonsterId ?? 0) > 0;
+    let unlock: RaceUnlockState;
+    if (routeKnown && !needsUnlock) unlock = 'default';
+    else if (unlockedMask === null) unlock = 'unknown';
+    // Bit (raceId - 1); a power of two, so plain arithmetic, no 32-bit `&`.
+    else unlock = Math.floor(unlockedMask / 2 ** (race.RaceId - 1)) % 2 === 1 ? 'unlocked' : 'locked';
+    return {
+      raceId: race.RaceId,
+      name: race.Name,
+      members,
+      state: members === null ? 'unknown' : members > 0 ? 'carried' : 'missing',
+      unlock,
+      boss:
+        needsUnlock && race.UnlockMonsterName
+          ? { name: race.UnlockMonsterName, region: race.UnlockRegion ?? 0 }
+          : null,
+      routeKnown,
+    };
+  });
+}
+
+/** How a race the family tree lacks can join it, in the order a player does it. */
+export function raceRouteLines(entry: RaceEntry): string[] {
+  if (!entry.routeKnown) return [];
+  const lines: string[] = [];
+  const boss = entry.boss
+    ? `${entry.boss.name}${entry.boss.region > 0 ? ` (region ${entry.boss.region})` : ''}`
+    : 'its region boss';
+  // "unknown" is a session without the unlock mask yet: state the rule, do
+  // not tell a player who may have unlocked it to go and do it.
+  if (entry.unlock === 'locked') lines.push(`Defeat ${boss} for the first time to unlock it.`);
+  else if (entry.unlock === 'unknown') lines.push(`It is unlocked by defeating ${boss} for the first time.`);
+  if (entry.unlock !== 'default') {
+    lines.push('Once unlocked, newcomers of this race can arrive at the Inn.');
+    lines.push('Marry one and choose this race for the child in Breeding.');
+  }
+  return lines;
+}

@@ -2,8 +2,8 @@
   // Modul: BLOOD GOALS, the collection (1.154.0). See lib/ui/bloodGoal.ts for
   // the rules: everything shown here is read from the server (the carried mask,
   // the sources, the catalogue); this component only lays it out and stores
-  // the goal. Races are deliberately absent (owner, 2026-12-20: their rules
-  // need their own measurement first).
+  // the goal. Races are shown (which ones the family tree has had and how a
+  // missing one is unlocked) but are not a goal: see raceCollection.
   import { createQuery } from '@tanstack/svelte-query';
   import { fetchBreedingRoster, queryKeys, type FamilySummary, type TraitDefinition } from '../net/rest';
   import { requestScreen } from '../stores/navigation';
@@ -14,11 +14,17 @@
     canBeGoal,
     carriersOf,
     currentAccountId,
+    raceCollection,
+    raceRouteLines,
     sourceLines,
     writeBloodGoal,
     type BloodEntry,
+    type RaceEntry,
   } from './bloodGoal';
   import { rarityClass } from './traits';
+  import { loadRaceDescriptions, raceKeys } from '../net/races';
+  import { playerState } from '../stores/game';
+  import RaceIcon from './RaceIcon.svelte';
 
   interface Props {
     summary: FamilySummary | undefined;
@@ -41,6 +47,26 @@
       .map((rarity) => ({ rarity, entries: collection.entries.filter((e) => e.trait.Rarity === rarity) }))
       .filter((g) => g.entries.length > 0),
   );
+
+  // Races: content (fetched once per page) plus the live unlock mask. A
+  // session whose state stream has not arrived yet has no mask: "not known yet".
+  const raceDescriptions = createQuery(() => ({ queryKey: raceKeys.descriptions, queryFn: loadRaceDescriptions, staleTime: Infinity }));
+  const unlockedMask = $derived($playerState ? $playerState.UnlockedRaceBitmask : null);
+  const races = $derived(raceCollection(summary, raceDescriptions.data ?? [], unlockedMask));
+  const racesCarried = $derived(races.filter((r) => r.state === 'carried').length);
+
+  function raceStateLine(entry: RaceEntry): string {
+    if (entry.state === 'unknown') return 'Not known yet';
+    if (entry.state === 'missing') return 'Not yet in your family tree';
+    return `Known to your family tree · ${entry.members} ${entry.members === 1 ? 'member' : 'members'}`;
+  }
+
+  const UNLOCK_WORD: Record<string, string> = {
+    default: 'every account has it',
+    unlocked: 'unlocked',
+    locked: 'locked',
+    unknown: 'unlock not known yet',
+  };
 
   const GROUP_TITLE: Record<string, string> = { Common: 'Common', Rare: 'Rare', Legendary: 'Legendary', Flaw: 'Flaws' };
 
@@ -115,6 +141,52 @@
         {/if}
       </span>
     </span>
+  </section>
+
+  <section class="group races" data-testid="blood-races">
+    <h3>Races</h3>
+    {#if raceDescriptions.isPending}
+      <p class="dim small">Loading the races...</p>
+    {:else if raceDescriptions.isError && raceDescriptions.data === undefined}
+      <p class="dim small" data-testid="blood-races-error">The races could not be read. Try again in a moment.</p>
+    {:else}
+      {#if collection.known && summary}
+        <p class="dim small" data-testid="blood-races-count">
+          <strong>{racesCarried}</strong> of {races.length} races known to your family tree
+        </p>
+      {/if}
+      <ul>
+        {#each races as race (race.raceId)}
+          {@const lines = race.state === 'carried' ? [] : raceRouteLines(race)}
+          <li
+            class="entry race"
+            class:silhouette={race.state !== 'carried'}
+            data-testid="blood-race"
+            data-race-id={race.raceId}
+            data-state={race.state}
+            data-unlock={race.unlock}
+          >
+            <div class="head">
+              <span class="race-name">
+                <span class:faded={race.state !== 'carried'}><RaceIcon raceId={race.raceId} /></span>
+                <strong>{race.name}</strong>
+              </span>
+              <span class="state small" data-testid="blood-race-state">{raceStateLine(race)}</span>
+            </div>
+            <p class="small dim unlock" data-testid="blood-race-unlock">Race: {UNLOCK_WORD[race.unlock]}</p>
+            {#if race.state !== 'carried'}
+              {#if lines.length > 0}
+                <ul class="sources small" data-testid="blood-race-route" aria-label="How it can join your family">
+                  {#each lines as line (line)}<li>{line}</li>{/each}
+                </ul>
+              {:else if !race.routeKnown}
+                <p class="sources small dim" data-testid="blood-race-route-unknown">How it joins: not known yet.</p>
+              {/if}
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 
   {#each groups as group (group.rarity)}
@@ -333,6 +405,22 @@
 
   .small {
     font-size: 0.85rem;
+  }
+
+  .race-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .faded {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  .unlock {
+    margin: 0;
   }
 
   .dim {

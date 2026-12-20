@@ -73,5 +73,37 @@ namespace FolkIdle.Server.Tests
             Assert.True(scopes[RaceIds.Vodnik]);
             Assert.True(scopes[RaceIds.Moosleute]);
         }
+
+        // The Blood view's race routes (2026-12-20) name the boss that unlocks
+        // each race from these fields; they must be RaceUnlockRegistry's pairs,
+        // read back through the registry, never a second table.
+        [Fact]
+        public void Every_race_names_the_boss_whose_first_kill_unlocks_it()
+        {
+            var races = RaceBonusRegistry.Describe();
+            var human = races.Single(r => r.RaceId == RaceIds.Human);
+            Assert.Equal(0, human.UnlockMonsterId);
+            Assert.Equal(0, human.UnlockRegion);
+            Assert.Null(human.UnlockMonsterName);
+
+            var others = races.Where(r => r.RaceId != RaceIds.Human).ToList();
+            Assert.Equal(5, others.Count);
+            Assert.All(others, r =>
+            {
+                Assert.True(r.UnlockMonsterId > 0, $"race {r.RaceId} names no boss");
+                Assert.Equal((byte)r.RaceId, RaceUnlockRegistry.GetRaceUnlockedByBoss(r.UnlockMonsterId));
+                Assert.Equal(RaceUnlockRegistry.GetRegionBossMonsterId(r.UnlockRegion), r.UnlockMonsterId);
+            });
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, others.Select(r => r.UnlockRegion).OrderBy(x => x).ToArray());
+        }
+
+        [Fact]
+        public void The_races_json_carries_the_unlock_fields_by_name()
+        {
+            string json = System.Text.Json.JsonSerializer.Serialize(RaceBonusRegistry.Describe());
+            Assert.Contains("\"UnlockMonsterId\"", json);
+            Assert.Contains("\"UnlockMonsterName\"", json);
+            Assert.Contains("\"UnlockRegion\"", json);
+        }
     }
 }
