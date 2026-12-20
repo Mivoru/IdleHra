@@ -2965,6 +2965,16 @@
       ],
       "prompt": "A game pet creature in EXACTLY the same art style as this reference image: the same inked comic linework, the same painted texture detail, the same three-quarter view, a single whole creature on a small patch of ground, nothing else. The creature is a different one: the Snow Owl of Morana, a young white winter owl perched on a small mound of snow and dry straw, plumage white with ash-grey bars, frost-blue glowing eyes, a faded red ribbon tied around one leg, a few red rowan berries and a black thorn twig in the snow beside it, faint pale frost mist curling around its talons. Whole creature fully inside the frame with margin on every side.",
       "note": "2026-12-14: Chronicle season 2 (Morana). Painted on MAGENTA: a white owl on green would keep a green fringe less cleanly than on magenta, and nothing in it is magenta."
+    },
+    {
+      "id": "void_shadow_longbow_fix",
+      "key": "pure green (#00FF00)",
+      "model": "gemini-3.1-flash-image",
+      "noStyle": true,
+      "prompt": "Edit this image. Keep exactly the same bow - the same black-violet carved limbs, the glowing violet orb in the grip, the same ink outlines, colours, proportions, angle and size in frame. Fix one thing: the area between the bow limbs and the bowstring is currently filled with solid white; that area must be the plain flat background colour like everything else around the bow. The bowstring stays a single thin pale-violet glowing string from tip to tip. No white fill anywhere, no new objects, no text.",
+      "references": [
+        "tools/assets/staging/ref_void_longbow.png"
+      ]
     }
   ]
 }
