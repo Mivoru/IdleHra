@@ -11,17 +11,21 @@ it. Picked variants: direwolf v2, bear v1, dryad v1, alpha wolf v2, malakor v1.
 The new masters are the keyed PNGs; the web copies went through the same
 `trim`, `downscale` and `polish` as every other sprite.
 
-**Still open** (the run hit the Gemini project's monthly spend cap; the
-prompts are already in the manifest):
+**Done 2026-12-20** (the spend cap had stopped them in November):
 
-- `mon_rock_giant` - Rock Giant (region 4) is nearly the same drawing as
-  Frost Titan. Needs its own design: a granite giant, not ice.
-- `mon_ember_elemental` - Ember Elemental (region 3) is a recoloured
-  Sandstone Golem (a gold crystal golem). Needs to be fire.
+- `mon_rock_giant` v1 - Rock Giant (region 4), a granite giant, no longer a
+  near copy of Frost Titan. v2 painted a ground shadow, so v1.
+- `mon_ember_elemental` v2 - Ember Elemental (region 3), basalt and living
+  fire, no longer a recoloured Sandstone Golem. v1 read as another golem.
+- `void_shadow_longbow_fix` v2 - Void Shadow longbow without the white fill
+  between limbs and string (the 2026-12-20 sprite audit's one tool-unfixable
+  item).
 
-Run with `node tools/assets/gemini.mjs --only mon_rock_giant,mon_ember_elemental --variants 2`
-once the cap is raised, then key out, review on both floors and process as
-above.
+References were the old sprites (Frost Titan, Sandstone Golem, the old bow)
+copied into `tools/assets/staging/`. Keyed with `keyout.py key`, checked on
+both floors, then ONLY these three files went through the `clean_sprites`
+and `polish_sprites` functions: a full `clean_sprites.py` run would undo the
+`tools/fix_sprites.py` repairs recorded in that file.
 
 ---
 

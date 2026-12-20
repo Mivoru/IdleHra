@@ -63,10 +63,9 @@ play, and the tutorial. What shipped and what waits:
 - #461 quest line from 13 to 17 steps (missions, dungeon, builds, Nav), each
   on a durable server fact; Delve opens at level 5 or the fee.
 - #462 five monsters redrawn (Gray Direwolf, Mountain Bear, Forest Dryad,
-  Alpha Wolf, Malakor). **Rock Giant and Ember Elemental are still copies of
-  other monsters**: the Gemini monthly spend cap stopped the batch. Their
-  prompts are `mon_rock_giant` and `mon_ember_elemental` in
-  `tools/assets/gemini.json`; run them when the cap is raised.
+  Alpha Wolf, Malakor). Rock Giant and Ember Elemental, left as copies of
+  other monsters when the Gemini spend cap stopped that batch, got their own
+  drawings on 2026-12-20 (`mon_rock_giant` v1, `mon_ember_elemental` v2).
 - #463 #466 bots: duel world boss, free Delve run, daily missions, Chronicle,
   Nav; no logout in the middle of a gathering or fishing trip.
 - #464 #465 `NetworkBroadcastSystem` (13.9k lines) and `SimulationEngine`

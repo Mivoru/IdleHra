@@ -29,9 +29,10 @@ client/Assets/Images/Sprites and would undo these; re-apply them after it:
   dehalo (defaults)        Tools&Equipment/TIER 3 .../magus_trousers, magus_slippers,
                            magus_wraps, obsidian_greaves, runic_talisman
   dehalo --reach 2 --sat 0.45            TIER 5 .../doom_chausses
-  dehalo --enclosed --reach 0 --sat 0.40 Ranged Weapons/Void Shadow longbow
-                           (interim: a Gemini redraw is queued in
-                           tools/assets/gemini.json as void_shadow_longbow_fix)
+  (Ranged Weapons/Void Shadow longbow had an interim
+                           dehalo --enclosed --reach 0 --sat 0.40; superseded the
+                           same day by the Gemini redraw void_shadow_longbow_fix
+                           v2, now the master - nothing to re-apply)
   rim                      fishing rods/Ironwood, Ebon, Voidbark fishing rod;
                            axes/Ebon axe, Ironwood axe; pickaxes/Ebon pickaxe;
                            Melee weapons/obsidian cleaver;
