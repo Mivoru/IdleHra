@@ -36,7 +36,7 @@ export interface Release {
 export const RELEASE_NOTES: readonly Release[] = [
   {
     version: '1.155.0',
-    date: '2026-12-22',
+    date: '2026-12-21',
     sections: [
       {
         title: 'Bloodline',
