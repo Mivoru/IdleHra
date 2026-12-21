@@ -293,7 +293,12 @@ export const HALT_REASONS: Record<number, string> = {
   // account, so the screen said "nothing is happening" and had nothing to add.
   5: 'This account is quarantined by the anti-cheat, so nothing will run. Contact support if you believe this is a mistake.',
   // Task 85: an automation rule ("Orders", on the Character screen) acted.
-  6: 'The larder ran dry, so your order sent this character fishing.',
+  // Modul: SAY WHAT BRINGS IT BACK (Další krok, 2026-12-21). Nothing returns
+  // the character to the fight on its own: no rule restocks the larder from
+  // the chest and none redeploys it. A fresh guest who skipped the tutorial
+  // was still fishing six minutes later with no idea why, because this line
+  // said what happened and not what to do next.
+  6: 'The larder ran dry, so your order sent this character fishing. It keeps fishing until you bring it back: load the catch into the larder, then pick a fight on Combat.',
   7: 'Died - your order sent this character one monster down the ladder.',
 };
 

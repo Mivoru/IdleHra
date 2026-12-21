@@ -32,6 +32,22 @@ describe('huntingEstimate', () => {
     expect(safety({ ...base, SurvivesWithoutFood: false, SurvivesWithFood: false }).tone).toBe('danger');
   });
 
+  it('says when a losing fight ends, not only that it does', () => {
+    const losing = { ...base, SurvivesWithoutFood: false, SurvivesWithFood: false };
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 0 }, true).text).toBe('dies in the first fight');
+    // With fish in the larder the unfed count is not what happens.
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 0 }).text).toBe('dies within the hour');
+    // An empty larder: the server's unfed kill count is what will happen.
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }, true).text).toBe('dies after ~3 kills');
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 1 }, true).text).toBe('dies after ~1 kill');
+    // Food in it: a larder that runs out and a crit that out-hits a bite look
+    // the same from here, so only the projection's horizon is named.
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }).text).toBe('dies within the hour');
+    expect(estimateLine({ ...losing, KillsBeforeDeathWithoutFood: 3 }, true).endsWith('dies after ~3 kills')).toBe(true);
+    // Wording only: the tone that colours the button does not move.
+    for (const larder of [true, false]) expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }, larder).tone).toBe('danger');
+  });
+
   it('reads "Estimate" - it is a projection, not a promise', () => {
     expect(estimateLine(base).startsWith('Estimate: ')).toBe(true);
     expect(estimateLine({ ...base, CanDamage: false })).toBe('Estimate: you cannot hurt it yet');

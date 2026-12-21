@@ -277,6 +277,14 @@
     snap ? Number(snap.Food1_Count) + Number(snap.Food2_Count) + Number(snap.Food3_Count) === 0 : false,
   );
 
+  // Modul: THE WEAPON STEP OUTLIVES THE TUTORIAL (Další krok, 2026-12-21).
+  // "Wear your weapon" is a tutorial step, and Skip tutorial - or reaching
+  // level 2, which ends it - takes the step away whether or not the claymore
+  // was ever worn. A new player who skipped kept fighting bare-handed with the
+  // starter claymore still in the chest. Same advice-not-a-gate as the larder
+  // note. Slot 1 only: the snapshot carries slot 1's equipment and no other's.
+  const unarmed = $derived(snap ? chosenSlot === 1 && Number(snap.EquippedWeaponId) === 0 : false);
+
 
   let registry = $state<ContentRegistry | null>(null);
   let contentError = $state('');
@@ -943,6 +951,12 @@
           {allRegionsOpen ? 'Close all' : 'Open all'}
         </button>
       </div>
+      {#if unarmed}
+        <div class="larder-warning" role="note" data-testid="unarmed-warning">
+          <p>You are fighting bare-handed. Nearly all of your power comes from gear, so wear a weapon first.</p>
+          <button class="primary" data-testid="unarmed-warning-wear" onclick={() => requestScreen('character')}>Wear a weapon</button>
+        </div>
+      {/if}
       {#if larderEmpty}
         <div class="larder-warning" role="note">
           <p>Your larder is empty. Without food a fight is usually lost.</p>
@@ -1034,7 +1048,7 @@
                 {@const bossRegion = bossRegionOf(monster.Id)}
                 {@const firstClear = isFirstClearPending(monster.Id)}
                 {@const est = regionNo <= unlockedRegion ? estimates.get(monster.Id) : undefined}
-                {@const verdict = est ? (est.CanDamage ? safety(est) : { tone: 'danger', text: 'cannot hurt it' }) : null}
+                {@const verdict = est ? (est.CanDamage ? safety(est, larderEmpty) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
                 {@const goalIds = goalDrops.get(monster.Id)}
@@ -1067,7 +1081,7 @@
                            XP a kill, time a kill) stays quiet beside them. -->
                       <span class="line2">
                         {#if est && est.CanDamage}
-                          <span class="estimate yield" data-testid="hunting-estimate" title={estimateLine(est)}>
+                          <span class="estimate yield" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty)}>
                             <span class="xph">{formatNumber(est.XpPerHour)} <span class="per">XP/h</span></span>
                             · <span class="goldph"><Money amount={est.GoldPerHour} /><span class="per">/h</span></span>
                           </span>
@@ -1078,7 +1092,7 @@
                             · {killTimeText(est)} a kill{/if}
                         </span>
                         {#if est && !est.CanDamage}
-                          <span class="estimate dim" data-testid="hunting-estimate" title={estimateLine(est)}>
+                          <span class="estimate dim" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty)}>
                             you cannot hurt it yet
                           </span>
                         {/if}
