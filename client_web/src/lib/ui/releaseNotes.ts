@@ -41,23 +41,19 @@ export const RELEASE_NOTES: readonly Release[] = [
       {
         title: 'Bloodline',
         items: [
-          'The Blood view now shows the six races too: which ones your family tree has had, and how many members of each.',
-          'A race your family lacks says how it joins: the region boss whose first defeat unlocks it, then a newcomer of that race at the Inn, and a child you choose to be born as that race.',
-        ],
-      },
-    ],
-  },
-  {
-    version: '1.154.0',
-    date: '2026-12-21',
-    sections: [
-      {
-        title: 'Bloodline',
-        items: [
           'Family has a new Blood view: every heritable trait and the epic form, lit up when someone in your family tree has carried it, and as a silhouette when nobody has yet.',
           'Each missing trait says how it can arrive: from a parent who carries it, a mutation, an epic child, or a newcomer at the Inn, and the Inn level a legendary newcomer needs.',
           'Pick one trait as your blood goal. Breeding then marks everyone who carries it, and highlights it in the child preview of the pair you choose. Flaws cannot be a goal.',
+          'The Blood view shows the six races too: which ones your family tree has had, and how many members of each.',
+          'A race your family lacks says how it joins: the region boss whose first defeat unlocks it, then a newcomer of that race at the Inn, and a child you choose to be born as that race.',
           'Nothing about breeding itself has changed: the odds, mutations and newcomers are exactly as before.',
+        ],
+      },
+      {
+        title: 'Art',
+        items: [
+          'The Rock Giant and the Ember Elemental are redrawn, and so is the Void Shadow longbow.',
+          'Six older equipment pictures lost their pale fringes, and eight dark ones - tools, the obsidian cleaver and obsidian itself - now stand out on a dark background.',
         ],
       },
     ],
