@@ -42,6 +42,15 @@ client/Assets/Images/Sprites and would undo these; re-apply them after it:
                            dark tile at 32-48 px; radius 2 does not survive
                            the ~10x downscale of a 512 px sprite, 8 blurs)
 
+RECORD (2026-12-21, docs/art_audit.md):
+
+  rim                      TIER 2 .../hunter_breeches, hunter_cowl,
+                           hunter_treads, hunter_vest, hunter_bracers;
+                           fishing rods/Acatia fishing rod;
+                           Potions/ironbark_brew_defensive_potion_consumable
+  rim --radius 3           Locations/01/Monsters/Wild Boar (the darkest
+                           sprite on the dark tile; a region-1 monster)
+
 Run:  python tools/fix_sprites.py dehalo [--reach N] [--sat X] [--enclosed] <file.webp>...
       python tools/fix_sprites.py rim [--radius N] <file.webp>...
 """
