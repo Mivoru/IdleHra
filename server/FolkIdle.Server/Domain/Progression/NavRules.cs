@@ -215,7 +215,7 @@ namespace FolkIdle.Server.Domain.Progression
         {
             (2, "nav_circle2", "Walker of Nav", "#5fb8a8"),
             (3, "nav_circle3", "Root-King", "#7f9fe0"),
-            (5, "nav_circle5", "Lord of the Underworld", "#c084fc"),
+            (5, "nav_circle5", "Underworld Lord", "#c084fc"),
         };
 
         public static Guardian? GuardianByKey(string key)

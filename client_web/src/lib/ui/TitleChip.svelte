@@ -93,10 +93,13 @@
   .title-chip {
     --ink: var(--tc);
     display: inline-block;
-    max-width: 12em;
+    /* Modul: A TITLE IS NEVER CUT (owner, 2026-12-22: "what is a long title
+       for, when it ends in three dots"). The server keeps every title within
+       TitleRegistry.MaxNameLength, the chip never shrinks, and the rows that
+       hold one wrap it under the name instead. */
+    max-width: 100%;
     margin-left: 0.35em;
-    flex-shrink: 1;
-    min-width: 0;
+    flex: none;
     padding: 0.05em 0.5em;
     border: 1px solid var(--tc);
     border-radius: 4px;
@@ -107,8 +110,6 @@
     line-height: 1.4;
     letter-spacing: 0.02em;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     vertical-align: middle;
     text-shadow: 0 0 6px color-mix(in srgb, var(--tc) 35%, transparent);
   }
@@ -150,9 +151,8 @@
      prefers-reduced-motion, where the chip keeps its colours.
 
      The chip itself lets its effect spill a little past the border (a flame
-     licks above it, the snake rides the bottom edge), so the ellipsis moves
-     from the chip to the label; anything that travels sideways runs inside
-     a clipped lane and never leaves the chip's width. */
+     licks above it, the snake rides the bottom edge); anything that travels
+     sideways runs inside a clipped lane and never leaves the chip's width. */
   .fx {
     position: relative;
     isolation: isolate;
@@ -165,9 +165,6 @@
   }
   .fx .label {
     display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
     vertical-align: top;
     background: linear-gradient(100deg, var(--fx-a), var(--fx-b) 45%, var(--fx-c) 80%, var(--fx-a));
     -webkit-background-clip: text;

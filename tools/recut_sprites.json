@@ -1,0 +1,395 @@
+{
+ "Characters/Bes_Female": {
+  "src": "WithWhiteBackground/Characters/Bes.png",
+  "half": "right"
+ },
+ "Characters/Bes_Male": {
+  "src": "WithWhiteBackground/Characters/Bes.png",
+  "half": "left"
+ },
+ "Characters/Draugr_Female": {
+  "src": "WithWhiteBackground/Characters/Draugr.png",
+  "half": "right"
+ },
+ "Characters/Draugr_Male": {
+  "src": "WithWhiteBackground/Characters/Draugr.png",
+  "half": "left"
+ },
+ "Characters/Human_Female": {
+  "src": "WithWhiteBackground/Characters/Human.png",
+  "half": "right"
+ },
+ "Characters/Human_Male": {
+  "src": "WithWhiteBackground/Characters/Human.png",
+  "half": "left"
+ },
+ "Characters/Leshy_Female": {
+  "src": "WithWhiteBackground/Characters/Leshy.png",
+  "half": "right"
+ },
+ "Characters/Leshy_Male": {
+  "src": "WithWhiteBackground/Characters/Leshy.png",
+  "half": "left"
+ },
+ "Characters/Vila_Female": {
+  "src": "WithWhiteBackground/Characters/Vila.png",
+  "half": "right"
+ },
+ "Characters/Vila_Male": {
+  "src": "WithWhiteBackground/Characters/Vila.png",
+  "half": "left"
+ },
+ "Characters/Vodnik_Female": {
+  "src": "WithWhiteBackground/Characters/Vodnik.png",
+  "half": "right"
+ },
+ "Characters/Vodnik_Male": {
+  "src": "WithWhiteBackground/Characters/Vodnik.png",
+  "half": "left"
+ },
+ "Events/samhain/boss/cailleach": {
+  "src": "WithWhiteBackground/Halloween/boss/The Cailleach.jpg"
+ },
+ "Events/samhain/currency/pumpkin": {
+  "src": "WithWhiteBackground/Halloween/currency/PumpkinCurrency.jpg"
+ },
+ "Events/samhain/pets/black_cat": {
+  "src": "WithWhiteBackground/Halloween/pets/Black cat.jpg"
+ },
+ "Events/samhain/pets/ghostie": {
+  "src": "WithWhiteBackground/Halloween/pets/ghostie.jpg"
+ },
+ "Events/samhain/pets/mini_vampire": {
+  "src": "WithWhiteBackground/Halloween/pets/mini vampire.jpg"
+ },
+ "Events/samhain/pets/pixie": {
+  "src": "WithWhiteBackground/Halloween/pets/Pixie.jpg"
+ },
+ "Events/samhain/pets/skeleton_dog": {
+  "src": "WithWhiteBackground/Halloween/pets/skeleton dog.jpg"
+ },
+ "Events/samhain/pets/witch": {
+  "src": "WithWhiteBackground/Halloween/pets/Witch.jpg"
+ },
+ "Events/samhain/pets/wolf_pup": {
+  "src": "WithWhiteBackground/Halloween/pets/wolf pup.jpg"
+ },
+ "Locations/01/Materials&rest/Birch Log": {
+  "neck": 22
+ },
+ "Locations/01/Materials&rest/Birch Tree": {},
+ "Locations/01/Materials&rest/Birch Twig": {},
+ "Locations/01/Materials&rest/Copper": {},
+ "Locations/01/Materials&rest/CopperMalachiteOre": {},
+ "Locations/01/Materials&rest/Golden Birch Log": {},
+ "Locations/01/Materials&rest/Golden Birch Twig": {},
+ "Locations/01/Materials&rest/Malachite": {},
+ "Locations/01/Materials&rest/Roasted Perch": {},
+ "Locations/01/Materials&rest/Shimmering Trout": {},
+ "Locations/01/Materials&rest/Sunlit Perch": {},
+ "Locations/01/Materials&rest/Viper Venom Elixir": {},
+ "Locations/01/Monsters/Field Mouse": {},
+ "Locations/01/Monsters/Horned Rabbit": {},
+ "Locations/01/Monsters/Meadow Viper": {},
+ "Locations/01/Monsters/Wild Boar": {
+  "lift_gamma": 0.8
+ },
+ "Locations/02/Materials&rest/Ancient Eel": {},
+ "Locations/02/Materials&rest/Defensive Shield Potion": {},
+ "Locations/02/Materials&rest/Golden Willow log": {},
+ "Locations/02/Materials&rest/Golden Willow twig": {},
+ "Locations/02/Materials&rest/Hematite": {},
+ "Locations/02/Materials&rest/Iron bar": {},
+ "Locations/02/Materials&rest/IronHematitOre": {},
+ "Locations/02/Materials&rest/Moss Bass": {},
+ "Locations/02/Materials&rest/Viper Stew": {},
+ "Locations/02/Materials&rest/Willow log": {},
+ "Locations/02/Materials&rest/Willow tree": {},
+ "Locations/02/Materials&rest/Willow twig": {},
+ "Locations/02/Monsters/Shadow Lynx": {},
+ "Locations/02/Monsters/Thorny Vine": {},
+ "Locations/03/Materials&rest/Absidian": {
+  "lift_gamma": 0.68
+ },
+ "Locations/03/Materials&rest/Acacia": {},
+ "Locations/03/Materials&rest/Acatia log": {},
+ "Locations/03/Materials&rest/Acatia twig": {},
+ "Locations/03/Materials&rest/Bear stew": {},
+ "Locations/03/Materials&rest/Golden Acatia log": {},
+ "Locations/03/Materials&rest/Golden Acatia twig": {},
+ "Locations/03/Materials&rest/Hellfire Salmon": {},
+ "Locations/03/Materials&rest/Lava Carp": {},
+ "Locations/03/Materials&rest/Sulfur": {},
+ "Locations/03/Materials&rest/vampiric lifesteal potion": {},
+ "Locations/03/Materials&rest/volcanic sulfur": {},
+ "Locations/03/Monsters/Ashen Basilisk": {},
+ "Locations/03/Monsters/Desert Crab": {},
+ "Locations/03/Monsters/Magma Wyrm": {},
+ "Locations/03/Monsters/Sandstone Golem": {},
+ "Locations/04/Materials&rest/Cobalt bar": {},
+ "Locations/04/Materials&rest/Cobalt&Silver ore": {
+  "neck": 22
+ },
+ "Locations/04/Materials&rest/Frost Cod": {},
+ "Locations/04/Materials&rest/Frostpine": {},
+ "Locations/04/Materials&rest/Frostpine log": {
+  "neck": 22
+ },
+ "Locations/04/Materials&rest/Frostpine twig": {
+  "neck": 22
+ },
+ "Locations/04/Materials&rest/Glacier Halibut": {},
+ "Locations/04/Materials&rest/Golden Frostpine log": {},
+ "Locations/04/Materials&rest/Golden Frostpine twig": {},
+ "Locations/04/Materials&rest/Silver bar": {
+  "glow_ink": 30
+ },
+ "Locations/04/Materials&rest/resistance potion": {
+  "neck": 22,
+  "hole_min": 300,
+  "hole_mean": 2.5
+ },
+ "Locations/04/Materials&rest/yeti meat platter": {},
+ "Locations/04/Monsters/Frost Titan": {},
+ "Locations/04/Monsters/Glacial Wraith": {},
+ "Locations/04/Monsters/Ice Bat": {},
+ "Locations/04/Monsters/Snowy Yeti": {},
+ "Locations/05/Materials&rest/Astralite crystals": {},
+ "Locations/05/Materials&rest/Darksteel bar": {},
+ "Locations/05/Materials&rest/DarksteelAstralite": {},
+ "Locations/05/Materials&rest/Ebon log": {
+  "lift_gamma": 0.72
+ },
+ "Locations/05/Materials&rest/Ebon tree": {
+  "lift_gamma": 0.72
+ },
+ "Locations/05/Materials&rest/Ebon twig": {
+  "lift_gamma": 0.68
+ },
+ "Locations/05/Materials&rest/Emergency Revive": {},
+ "Locations/05/Materials&rest/Golden Ebon log": {},
+ "Locations/05/Materials&rest/Golden Ebon twig": {},
+ "Locations/05/Materials&rest/Spectral Lanternfish": {
+  "neck": 22
+ },
+ "Locations/05/Materials&rest/Void Ray": {},
+ "Locations/05/Monsters/Dark Necromancer": {},
+ "Locations/05/Monsters/Death Knight": {},
+ "Locations/05/Monsters/Fortress Gargoyle": {},
+ "Locations/05/Monsters/Grave Ghoul": {},
+ "Others/Gem": {},
+ "Others/Gold": {},
+ "Pets/backahast": {
+  "src": "Sprites/pets/Bäckahäst.jpg",
+  "glow_ink": 30
+ },
+ "Pets/black_serpent": {
+  "src": "WithWhiteBackground/Others/Black Serpent.jpg"
+ },
+ "Pets/cait_sidhe": {
+  "src": "Sprites/pets/Cait Sídhe.jpg"
+ },
+ "Pets/cu_sidhe": {
+  "src": "Sprites/pets/Cú Sídhe.jpg",
+  "glow_ink": 30
+ },
+ "Pets/dagdas_cauldron": {
+  "src": "Sprites/pets/Dagda's Cauldron.jpg"
+ },
+ "Pets/hugin": {
+  "src": "Sprites/pets/Hugin.jpg"
+ },
+ "Pets/ignis_fatuus": {
+  "src": "Sprites/pets/Ignis Fatuus.jpg"
+ },
+ "Pets/kikimora": {
+  "src": "Sprites/pets/Kikimora.jpg"
+ },
+ "Pets/llamhigyn_y_dwr": {
+  "src": "Sprites/pets/Llamhigyn y Dŵr.jpg"
+ },
+ "Pets/nisse": {
+  "src": "Sprites/pets/Nisse.jpg",
+  "glow_ink": 30
+ },
+ "Pets/ogham_monolith": {
+  "src": "Sprites/pets/Ogham Monolith.jpg"
+ },
+ "Pets/phoenix": {
+  "src": "Sprites/pets/Phoenix.jpg"
+ },
+ "Tools&Equipment/Magic Weapons/abyssal dark scepter": {
+  "lift_gamma": 0.65
+ },
+ "Tools&Equipment/Magic Weapons/birch wand": {},
+ "Tools&Equipment/Magic Weapons/frost staff": {},
+ "Tools&Equipment/Magic Weapons/magus scepter": {},
+ "Tools&Equipment/Magic Weapons/moss staff": {
+  "lift_gamma": 0.78
+ },
+ "Tools&Equipment/Melee weapons/Doom Edge": {},
+ "Tools&Equipment/Melee weapons/brawler battleaxe": {},
+ "Tools&Equipment/Melee weapons/broadsword claymore": {},
+ "Tools&Equipment/Melee weapons/hunter dagger": {},
+ "Tools&Equipment/Melee weapons/obsidian cleaver": {
+  "lift_gamma": 0.65
+ },
+ "Tools&Equipment/Ranged Weapons/Void Shadow longbow": {
+  "lift_gamma": 0.6
+ },
+ "Tools&Equipment/Ranged Weapons/ashwood shortbow": {},
+ "Tools&Equipment/Ranged Weapons/glacial crossbow": {},
+ "Tools&Equipment/Ranged Weapons/recurve bow": {},
+ "Tools&Equipment/Ranged Weapons/willow longbow": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/copper_band": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_boots": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_hood": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_pendant": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_shroud": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_trousers": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/linen_wraps": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/steel_cuirass": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/steel_gauntlets": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/steel_greaves": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/steel_helm": {},
+ "Tools&Equipment/TIER 1 Chiming Steel Set & Linen Bound Set/steel_sabatons": {
+  "glow_ink": 30
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_amulet": {
+  "lift_gamma": 0.75,
+  "glow_ink": 30
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_bracers": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_breeches": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_cowl": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_treads": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/hunter_vest": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/iron_signet": {
+  "glow_ink": 30
+ },
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/sentry_boots": {},
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/sentry_gloves": {},
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/sentry_hauberk": {},
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/sentry_helm": {},
+ "Tools&Equipment/TIER 2 Shadow Hunter & Grizzled Sentry Set/sentry_leggings": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/magus_circlet": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/magus_robe": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/magus_slippers": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/magus_trousers": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/magus_wraps": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_claws": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_greathelm": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_greaves": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_loop": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_plate": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/obsidian_stompers": {},
+ "Tools&Equipment/TIER 3 Searing Magus & Obsidian Bastion Set/runic_talisman": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/brawler_grips": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/brawler_harness": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/brawler_pants": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/brawler_pelt": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/brawler_striders": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/frost_band": {
+  "neck": 22,
+  "hole_min": 9000
+ },
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/glacial_pendant": {
+  "neck": 22
+ },
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/monolith_carapace": {
+  "neck": 22
+ },
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/monolith_fists": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/monolith_glacier_treads": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/monolith_guards": {},
+ "Tools&Equipment/TIER 4 Frost Brawler & Glacial Monolith Set/monolith_visor": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_chausses": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_claws": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_crown": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_cuirass": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_gorget": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/doom_walkers": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_bulwark_chest": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_gauntlets": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_helm": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_sabatons": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_signet": {},
+ "Tools&Equipment/TIER 5 Doom Herald & Eternal Dreadnought Set/dread_tassets": {},
+ "Tools&Equipment/axes/Acatia axe": {
+  "lift_gamma": 0.8
+ },
+ "Tools&Equipment/axes/Birch axe": {},
+ "Tools&Equipment/axes/Ebon axe": {
+  "lift_gamma": 0.6
+ },
+ "Tools&Equipment/axes/Frostpine axe": {},
+ "Tools&Equipment/axes/Glacier pine axe": {},
+ "Tools&Equipment/axes/Golden Birch axe": {},
+ "Tools&Equipment/axes/Ironwood axe": {
+  "lift_gamma": 0.68
+ },
+ "Tools&Equipment/axes/Normal axe": {},
+ "Tools&Equipment/axes/Voidbark axe": {
+  "lift_gamma": 0.65
+ },
+ "Tools&Equipment/axes/Whisper Willow axe": {},
+ "Tools&Equipment/axes/Willow axe": {},
+ "Tools&Equipment/fishing rods/Acatia fishing rod": {
+  "lift_gamma": 0.7
+ },
+ "Tools&Equipment/fishing rods/Birch fishing rod": {},
+ "Tools&Equipment/fishing rods/Ebon fishing rod": {
+  "lift_gamma": 0.58
+ },
+ "Tools&Equipment/fishing rods/Frostpine fishing rod": {},
+ "Tools&Equipment/fishing rods/Glacier pine fishing rod": {},
+ "Tools&Equipment/fishing rods/Golden Birch fishing rod": {},
+ "Tools&Equipment/fishing rods/Ironwood fishing rod": {
+  "lift_gamma": 0.55
+ },
+ "Tools&Equipment/fishing rods/Normal fishing rod": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/fishing rods/Voidbark fishing rod": {
+  "lift_gamma": 0.6
+ },
+ "Tools&Equipment/fishing rods/Whisper Willow fishing rod": {},
+ "Tools&Equipment/fishing rods/Willow fishing rod": {},
+ "Tools&Equipment/pickaxes/Acatia pickaxe": {
+  "lift_gamma": 0.75
+ },
+ "Tools&Equipment/pickaxes/Birch pickaxe": {},
+ "Tools&Equipment/pickaxes/Ebon pickaxe": {
+  "lift_gamma": 0.6
+ },
+ "Tools&Equipment/pickaxes/Frostpine pickaxe": {},
+ "Tools&Equipment/pickaxes/Glacier pine pickaxe": {},
+ "Tools&Equipment/pickaxes/Golden Birch pickaxe": {
+  "neck": 22
+ },
+ "Tools&Equipment/pickaxes/Ironwood pickaxe": {
+  "lift_gamma": 0.7
+ },
+ "Tools&Equipment/pickaxes/Normal pickaxe": {},
+ "Tools&Equipment/pickaxes/Voidbark pickaxe": {
+  "lift_gamma": 0.68
+ },
+ "Tools&Equipment/pickaxes/Whisper Willow pickaxe": {},
+ "Tools&Equipment/pickaxes/Willow pickaxe": {},
+ "WorldBoss/black_serpent": {
+  "src": "WithWhiteBackground/Others/Black Serpent.jpg"
+ },
+ "WorldBoss/chernobog": {
+  "src": "WithWhiteBackground/Others/Chernobog.jpg"
+ }
+}

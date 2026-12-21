@@ -115,7 +115,7 @@ export const COMMAND_RESULT_MESSAGES: Record<number, string> = {
   // the attempt is still on) and 50 (the reward could not be saved yet).
   46: 'Beat this boss once before you climb its Ascension.',
   47: 'That step is locked - clear the one below it first.',
-  48: 'Ascension step cleared! Its reward is on the ladder - titles under Delve, frames in the Wardrobe.',
+  48: 'Ascension step cleared! Its reward is on the ladder - wear the title or frame from the Wardrobe.',
   49: "Too slow - that kill missed the step's time limit. The boss is back; the attempt is still on.",
   50: 'Step cleared, but saving its reward failed. It is paid with your next cleared step.',
   // Modul: the Great Works (task 84). 60 and 61 are good news; a short stock

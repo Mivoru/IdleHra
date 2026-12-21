@@ -5,11 +5,11 @@
   // amulets, one of them worn, indistinguishable, which is no help with five
   // thousand of them.
   //
-  // Modul: ALWAYS TWO LINES, NEVER A WRAP. The Chest renders this inside a
+  // Modul: NEVER MORE THAN TWO LINES EACH. The Chest renders this inside a
   // VirtualList, whose rowHeight is a contract: a row taller than the number it
-  // was given overlaps the next one instead of pushing it down. Both lines are
-  // single-line with an ellipsis, so the height is fixed by the font and the
-  // caller's buttons, and `height: 100%` takes whatever the list hands it.
+  // was given overlaps the next one instead of pushing it down. The name and
+  // the stats are clamped at two lines, so the caller's number has to hold four
+  // on a phone and three on a desktop (Chest's ROW_H_*).
   //
   // The caller owns the controls (`actions`) and any badges (`chips`, drawn at
   // the start of the second line). Nothing here knows what a Chest is.
@@ -124,13 +124,6 @@
     display: contents;
   }
 
-  /* The lit well behind the art. No shadow of its own any more (task 138):
-     a scoped box-shadow here out-ranked the frame band's, so a top-tier
-     piece lost its rings and sheen in every list. */
-  .tiered .iconframe :global(.icon:not(.prism)) {
-    background: radial-gradient(circle, color-mix(in srgb, var(--rar) 28%, var(--bg)), var(--bg) 80%);
-  }
-
   .item-row.selectable {
     cursor: pointer;
   }
@@ -139,7 +132,7 @@
     border-color: var(--accent);
   }
 
-  /* The only child allowed to shrink. It ellipsises rather than collapsing:
+  /* The only child allowed to shrink. It wraps rather than collapsing:
      a bare `min-width: 0` on a flex child is what once measured a Chest name
      0 wide (client_web/CLAUDE.md). */
   .label {
@@ -158,9 +151,14 @@
   .name,
   .metatext {
     min-width: 0;
+    /* Two lines, then dots: a name or its stats are read, not guessed. The
+       clamp keeps the VirtualList's height contract (see the top). */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   .meta {

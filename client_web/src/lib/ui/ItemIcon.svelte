@@ -71,7 +71,9 @@
     <span class="qty" data-exact={quantity} title={numberTitle(quantity, 9_999)}>{formatNumber(quantity, 9_999)}</span>
   {/if}
 
-  {#if regionTier > 0}
+  <!-- Not on the small tile: the badge covered a third of the picture, and the
+       rows that use it name the tier in words. -->
+  {#if regionTier > 0 && size !== 'sm'}
     <span class="tier" aria-hidden="true">T{regionTier}</span>
   {/if}
 </span>
@@ -96,7 +98,15 @@
        .rarity-band-* classes and pin every tier to 1px. The band draws it;
        an item with no tier gets a plain edge below. */
     border-radius: var(--radius);
-    background: var(--bg);
+    /* Modul: A LIT WELL, NOT A BLACK HOLE (owner, 2026-12-22: "the tools can
+       hardly be seen on the dark background"). Half the gear is dark wood and
+       black iron, and the tile was the page's own near-black. The tile is lit
+       from the middle in its rarity's tint, so a dark silhouette reads. */
+    background: radial-gradient(
+      circle at 50% 42%,
+      color-mix(in srgb, var(--rarity) 26%, color-mix(in srgb, var(--bg) 52%, var(--tile-light))),
+      color-mix(in srgb, var(--bg) 84%, var(--tile-light)) 92%
+    );
     overflow: hidden;
     line-height: 0;
   }
@@ -106,12 +116,12 @@
   }
 
   /* Task 138 (audit C-18): 1.6rem / 2.6rem read as form icons, and the item
-     is the reward in this game. 2rem fits every row that hosts a small icon -
+     is the reward in this game. 2.25rem fits every row that hosts a small icon -
      Chest 46/56px, ItemBrowser 52px, the VirtualList contracts - with the
      row's own padding to spare. */
   .icon[data-size='sm'] {
-    width: 2rem;
-    height: 2rem;
+    width: 2.25rem;
+    height: 2.25rem;
   }
   .icon[data-size='md'] {
     width: 3rem;

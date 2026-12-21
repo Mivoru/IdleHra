@@ -1316,9 +1316,7 @@
   }
   .wornrow .name,
   .wornrow .meta {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: break-word;
   }
   .slots {
     list-style: none;
@@ -1433,9 +1431,7 @@
 
   .fusename .nm {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
     font-weight: 600;
   }
 

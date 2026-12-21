@@ -35,6 +35,34 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.156.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Art',
+        items: [
+          'More than two hundred pictures - monsters, gear, tools, materials, pets and characters - are cut out again from their original paintings. The white patches in smoke, vines and horns are gone, edges are smooth, and auras glow instead of standing in a white cloud.',
+          'Dark tools and weapons are lighter, and every item tile is now lit from the middle, so ebon, ironwood and obsidian gear can be seen.',
+        ],
+      },
+      {
+        title: 'Titles',
+        items: [
+          'Titles moved from the Delve to the Wardrobe. The one you wear is a single row; the rest open in a sheet, with lower ranks of the same ladder folded away.',
+          'A title is never cut off with dots any more: beside a long name it goes on its own line. To make that possible no title is longer than 20 characters, so some were shortened: Winterbreaker, Underworld Lord, Malakorbane, and the three dungeon legends, now Eternal Witch-bane, Eternal Deathless and Eternal Dragonbane.',
+          'Item and material names in the Chest, the Forge and Crafting wrap instead of ending in dots.',
+        ],
+      },
+      {
+        title: 'Next step',
+        items: [
+          'When your food runs out, the game says why the fight stopped and leads you to the larder and back to Combat.',
+          'It tells you when your weapon slot is empty while a weapon waits in your chest, and its danger warning is more exact than "you would die".',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.155.0',
     date: '2026-12-21',
     sections: [

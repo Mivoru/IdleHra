@@ -202,9 +202,7 @@
     text-shadow:
       0 0 2px rgba(0, 0, 0, 0.9),
       0 1px 2px rgba(0, 0, 0, 0.8);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   .cmp {

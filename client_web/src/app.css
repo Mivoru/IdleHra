@@ -51,6 +51,8 @@
      one colour in this UI carrying information no word repeats, and hue-
      shifting it to match a theme would trade meaning for mood. */
   --bg: #100d0a;
+  /* What an item tile is lit with (ItemIcon): dark gear needs light behind it. */
+  --tile-light: #b9c2d6;
   --bg-panel: #1c1712;
   --bg-raised: #2a221a;
   --border: #4a3a26;
@@ -352,6 +354,7 @@
      layout. Contrast is unchanged where it matters: ink on parchment is
      darker against its background than the old near-black on white. */
   --bg: #e8dcc0;
+  --tile-light: #ffffff;
   --bg-panel: #f6edd8;
   --bg-raised: #eee1c6;
   --border: #c4ab7f;

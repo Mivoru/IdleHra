@@ -610,7 +610,7 @@
             {#if reward.Chest}<li>A {reward.Chest} loot chest</li>{/if}
           {/if}
           {#if reward.Diamonds > 0}<li>+{reward.Diamonds} diamonds for the first clear</li>{/if}
-          {#if reward.Title}<li class="title-earned" data-testid="dungeon-title-earned">A new title: <strong>{reward.Title}</strong> - wear it from the title picker in The Delve</li>{/if}
+          {#if reward.Title}<li class="title-earned" data-testid="dungeon-title-earned">A new title: <strong>{reward.Title}</strong> - wear it from the Wardrobe</li>{/if}
         </ul>
       {:else if !result.Won}
         <p class="dim small">Nothing this time - a lost run here pays a Bronze chest one time in four.</p>

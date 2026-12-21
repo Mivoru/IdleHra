@@ -1511,9 +1511,11 @@
   .board .who {
     flex: 1 1 auto;
     min-width: 4rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.35rem;
+    overflow-wrap: anywhere;
   }
 
   .board .dmg {
