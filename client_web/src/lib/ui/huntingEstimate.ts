@@ -20,14 +20,32 @@ export function killTimeText(e: HuntingEstimate): string {
 
 export type SafetyTone = 'safe' | 'food' | 'danger';
 
-/** Whether farming it holds, in the player's terms. */
-export function safety(e: HuntingEstimate): { tone: SafetyTone; text: string } {
+/**
+ * Whether farming it holds, in the player's terms.
+ *
+ * Modul: SAY WHEN, NOT ONLY THAT (Další krok, 2026-12-21). The projection is
+ * an hour of back-to-back fights, so "you would die" was true of a Field Mouse
+ * a new player was beating at that moment: forty fish last a few minutes, not
+ * an hour. The verdict now names its horizon. With an empty larder the server's
+ * own KillsBeforeDeathWithoutFood is what will happen; with food in it
+ * the client cannot tell a larder that runs out from a crit that out-hits a
+ * bite (HuntingProjection.CritBeatsAutoEat), so it says only "within the hour",
+ * which is true of both. Wording only: the tone, and with it the button
+ * colour and the best pick, are unchanged.
+ */
+export function safety(e: HuntingEstimate, larderEmpty = false): { tone: SafetyTone; text: string } {
   if (e.SurvivesWithoutFood) return { tone: 'safe', text: 'safe' };
   if (e.SurvivesWithFood) {
     const bites = Math.ceil(e.FoodPerHour);
     return { tone: 'food', text: `needs food (~${formatNumber(bites)}/h)` };
   }
-  return { tone: 'danger', text: 'you would die' };
+  // The unfed count describes what happens only when the larder IS empty.
+  // Read with fish in it, it told a fresh guest "dies in the first fight"
+  // about the Field Mouse it was beating on that fish (measured 2026-12-21).
+  if (!larderEmpty) return { tone: 'danger', text: 'dies within the hour' };
+  const kills = e.KillsBeforeDeathWithoutFood;
+  if (kills <= 0) return { tone: 'danger', text: 'dies in the first fight' };
+  return { tone: 'danger', text: `dies after ~${formatNumber(kills)} ${kills === 1 ? 'kill' : 'kills'}` };
 }
 
 /**
@@ -68,9 +86,9 @@ export function riskyFight(tone: SafetyTone | string | null, larderEmpty: boolea
 }
 
 /** The whole line, for a title attribute and for tests. */
-export function estimateLine(e: HuntingEstimate): string {
+export function estimateLine(e: HuntingEstimate, larderEmpty = false): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';
-  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${safety(e).text}`;
+  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${safety(e, larderEmpty).text}`;
 }
 
 /**

@@ -15,7 +15,7 @@
   import { prettifyBaseId, monsterName } from '../lib/net/content';
   import { workersOf, workerName, describeJob, kindTakenBy, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
-  import { screenRequest } from '../lib/stores/navigation';
+  import { screenRequest, requestScreen } from '../lib/stores/navigation';
   import { nodeYieldBaseId, nodeRareBaseId, masteryXpForLevel } from '../lib/ui/gatheringNodes';
 
   let registry = $state<ContentRegistry | null>(null);
@@ -321,6 +321,13 @@
       {/if}
       {#if chosen && chosen.halt !== 0 && HALT_REASONS[chosen.halt]}
         <p class="halt">{HALT_REASONS[chosen.halt]}</p>
+        {#if chosen.halt === 6}
+          <!-- Modul: the two presses that line names, beside it. -->
+          <div class="halt-actions">
+            <button class="primary" data-testid="gathering-halt-larder" onclick={() => requestScreen('larder')}>Stock the larder</button>
+            <button data-testid="gathering-halt-combat" onclick={() => requestScreen('combat')}>Back to Combat</button>
+          </div>
+        {/if}
       {/if}
     </section>
   {/if}
@@ -509,6 +516,13 @@
     border-left: 3px solid var(--danger);
     border-radius: 4px;
     font-size: 0.85rem;
+  }
+
+  .halt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
   }
 
   .mastery {
