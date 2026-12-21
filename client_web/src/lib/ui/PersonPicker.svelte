@@ -38,6 +38,11 @@
     testId: string;
     disabled?: boolean;
     emptyText?: string;
+    /**
+     * Blood goals (1.154.0): the account's goal trait. A person who carries it
+     * gets a "goal" mark, in the list and on the closed picker. Null: no goal.
+     */
+    goalTraitId?: number | null;
   }
 
   const {
@@ -49,7 +54,10 @@
     testId,
     disabled = false,
     emptyText = 'Nobody here yet.',
+    goalTraitId = null,
   }: Props = $props();
+
+  const carriesGoal = (person: PickerPerson) => goalTraitId !== null && person.traits.some((t) => t.Id === goalTraitId);
 
   let open = $state(false);
 
@@ -101,6 +109,7 @@
       <span class="name">
         {person.name}
         {#each person.marks as mark (mark)}<span class="mark">{mark}</span>{/each}
+        {#if carriesGoal(person)}<span class="mark goal" data-testid="picker-goal-carrier" title="Carries your blood goal">goal</span>{/if}
       </span>
       <span class="detail">{person.detail}</span>
       {#if person.traits.length > 0}
@@ -266,6 +275,11 @@
     font-weight: 600;
     font-size: 0.9rem;
     overflow-wrap: anywhere;
+  }
+
+  .mark.goal {
+    border-color: var(--brass-lit, var(--border));
+    background: color-mix(in srgb, var(--brass, #b08d57) 22%, transparent);
   }
 
   .mark {

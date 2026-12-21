@@ -120,6 +120,22 @@ namespace FolkIdle.Server.Engine
             public List<GenerationCount> ByGeneration { get; set; } = new();
             public List<RaceCount> ByRace { get; set; } = new();
             public List<FamilyNode> Founders { get; set; } = new();
+
+            // Modul: BLOOD GOALS (2026-12-20). The Family tab's blood collection
+            // needs "which traits has this family carried", and the members
+            // route pages at 50 (max 100): a veteran family would take a dozen
+            // requests for one OR. So the summary folds it here, read-only.
+            // MEMBERS only: an Inn newcomer stands in the tree as a child's
+            // parent but never joined the family. "Carried" is "known to the
+            // family tree": births before the chronicle began are not in it.
+            // An older server sends none of these, and the client shows
+            // "not known yet" rather than an empty collection.
+            /// <summary>OR of every member's TraitMask.</summary>
+            public long CarriedTraitMask { get; set; }
+            /// <summary>Whether any member was born an epic mutation.</summary>
+            public bool CarriedEpic { get; set; }
+            /// <summary>Where each trait can come from: BreedingTraits.SourcesOf, so the client keeps no copy of the rules.</summary>
+            public List<TraitSource> TraitSources { get; set; } = new();
         }
 
         public sealed class MembersQuery
@@ -481,6 +497,9 @@ namespace FolkIdle.Server.Engine
                     .Select(g => new RaceCount { RaceId = g.Key, Count = g.Count() }).ToList(),
                 // A founder has no parent of any kind in the chronicle.
                 Founders = members.Where(m => graph.Parents(m.Key).Count == 0).Take(50).Select(Copy).ToList(),
+                CarriedTraitMask = members.Aggregate(0L, (mask, m) => mask | (m.TraitMask ?? 0L)),
+                CarriedEpic = members.Any(m => m.IsEpicMutation == true),
+                TraitSources = BreedingTraits.AllSources().ToList(),
             };
             // Owner decision 3 (recommended): the newest member of the roster,
             // or the newest member at all when nobody is in the roster.

@@ -26,7 +26,8 @@
   // Vocabulary is docs/breeding_model.md section 0: APTITUDE, BLOODLINE, GENE
   // (never "locus", and there is only one gene left - Race), COPY (never
   // "allele"), TRAIT (never "gene" or "stat"), NEWCOMER then ELDER.
-  import type { BreedingPreview, TraitDefinition } from '../net/rest';
+  import type { BreedingPreview, TraitDefinition, TraitSource } from '../net/rest';
+  import { newTraitRoutes } from './bloodGoal';
   import { breedingCostFor, driftOdds, epicChancePercent } from './breeding';
   import { oddsSourceLabel } from './traits';
   import TraitBadge from './TraitBadge.svelte';
@@ -44,9 +45,21 @@
      */
     generation: number | null;
     catalogue: readonly TraitDefinition[];
+    /**
+     * Blood goals (1.154.0): the account's goal trait, and its sources from the
+     * family summary. The goal's row in TraitOdds is highlighted; when neither
+     * parent carries it, one line says so and names the routes it can still
+     * arrive by. No odds are computed here: every number is the server's.
+     */
+    goalTraitId?: number | null;
+    goalSource?: TraitSource | null;
   }
 
-  const { preview, mode, generation, catalogue }: Props = $props();
+  const { preview, mode, generation, catalogue, goalTraitId = null, goalSource = null }: Props = $props();
+
+  const goalTrait = $derived(goalTraitId === null ? null : (catalogue.find((t) => t.Id === goalTraitId) ?? null));
+  const goalInOdds = $derived(goalTraitId !== null && preview.TraitOdds.some((o) => o.TraitId === goalTraitId));
+  const goalRoutes = $derived(newTraitRoutes(goalSource));
 
   const inbred = $derived(preview.IsInbredRisk);
   const drift = $derived(driftOdds(inbred));
@@ -115,15 +128,23 @@
   <ul class="apts">
     {#each preview.TraitOdds as odds (odds.TraitId)}
       {@const trait = catalogue.find((t) => t.Id === odds.TraitId)}
-      <li>
+      {@const isGoal = goalTraitId !== null && odds.TraitId === goalTraitId}
+      <li class:goal-row={isGoal} data-testid={isGoal ? 'child-preview-goal' : undefined} data-trait-id={odds.TraitId}>
         <div class="head">
           {#if trait}<TraitBadge {trait} />{:else}<span class="name">Trait {odds.TraitId}</span>{/if}
+          {#if isGoal}<span class="goal-tag">your blood goal</span>{/if}
           <span class="band">{odds.ChancePct}%</span>
         </div>
         <p class="why dim tiny">from {oddsSourceLabel(odds.Source, mode)}</p>
       </li>
     {/each}
   </ul>
+{/if}
+{#if goalTrait && !goalInOdds}
+  <p class="goal-miss tiny" data-testid="child-preview-goal-missing">
+    Neither parent carries your blood goal, <strong>{goalTrait.Name}</strong>.{#if goalRoutes.length > 0}
+      It can still arrive as a new trait: {goalRoutes.join(' or ')}.{/if}
+  </p>
 {/if}
 <p class="dim tiny arrival">
   <strong>{preview.MutationChancePct}%</strong> chance of a new trait from the Breeding Grounds.
@@ -252,5 +273,27 @@
     margin: 0;
     line-height: 1.4;
     color: var(--danger);
+  }
+  .goal-row {
+    border: 1px solid var(--brass-lit);
+    border-radius: var(--radius);
+    padding: 0.25rem 0.4rem;
+  }
+
+  .goal-row .head {
+    flex-wrap: wrap;
+  }
+
+  .goal-tag {
+    font-size: var(--fs-xs, 0.7rem);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--brass-lit);
+  }
+
+  .goal-miss {
+    margin: 0.3rem 0 0;
+    color: var(--brass-lit);
   }
 </style>

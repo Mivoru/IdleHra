@@ -1939,6 +1939,28 @@ export interface FamilySummary {
   ByGeneration: { Generation: number; Count: number }[];
   ByRace: { RaceId: number; Count: number }[];
   Founders: FamilyNode[];
+  /**
+   * Blood goals (1.154.0): OR of every family member's TraitMask, read with
+   * traitBitsOf (never `&`). Absent on an older server: "not known yet",
+   * never "none".
+   */
+  CarriedTraitMask?: number;
+  /** Whether any member was born an epic mutation. Absent on an older server. */
+  CarriedEpic?: boolean;
+  /** Where each trait can come from, as the server's breeding rules say. Absent on an older server. */
+  TraitSources?: TraitSource[];
+}
+
+/** BreedingTraits.SourcesOf: the routes a trait can arrive by. No percentages by design. */
+export interface TraitSource {
+  TraitId: number;
+  Parent: boolean;
+  Mutation: boolean;
+  EpicChild: boolean;
+  Newcomer: boolean;
+  /** 0 when any Inn can bring it; otherwise the Inn level a newcomer needs. */
+  NewcomerMinInnLevel: number;
+  RelatedPair: boolean;
 }
 
 export interface FamilyMembersPage {

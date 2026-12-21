@@ -68,6 +68,7 @@ export const SCREENS = [
   'Market · cosmetics',
   'Bloodline · Ancestors',
   'Bloodline · Family',
+  'Bloodline · Family · Blood',
   'Bloodline · Household',
   'Bloodline · History',
   'Bloodline · Inheritance',
@@ -115,6 +116,21 @@ function subTab(screen, key) {
 export const OVERLAYS = {
   'Bloodline · Ancestors': subTab('Bloodline', 'ancestors'),
   'Bloodline · Family': subTab('Bloodline', 'family'),
+  // Blood goals (1.154.0): the Family tab's Blood view, a view inside the tab
+  // the walk above never opens. A guest has no family; Blood still renders.
+  'Bloodline · Family · Blood': {
+    screen: 'Bloodline',
+    open: async (page) => {
+      const opened = await subTab('Bloodline', 'family').open(page);
+      if (opened !== true) return opened;
+      const view = page.getByTestId('family-view-blood');
+      if ((await view.count()) === 0) return false;
+      await view.click();
+      await page.getByTestId('blood').waitFor({ timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      return true;
+    },
+  },
   'Bloodline · Household': subTab('Bloodline', 'household'),
   'Bloodline · History': subTab('Bloodline', 'familyhistory'),
   'Bloodline · Inheritance': subTab('Bloodline', 'inheritance'),
