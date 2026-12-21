@@ -18,6 +18,7 @@
 // Every target was checked to exist before being written here.
 
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname, basename, extname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -510,6 +511,31 @@ lines.push(`/** Skill tree icons by slug; the tree definition names the slug. */
 lines.push(`export const SKILL_ICONS: Readonly<Record<string, string>> = ${JSON.stringify(skillIcons, null, 2)};
 `);
 lines.push(`export const CURRENCY_ICONS: Readonly<{ gold?: string; diamond?: string }> = ${JSON.stringify(misc, null, 2)};\n`);
+
+// Modul: A CONTENT VERSION FOR EVERY PATH ABOVE (2026-12-21). Caddy serves
+// /sprites/* as `immutable` for a year, and these file names carry no hash,
+// so a picture fixed in place (PR #542: the Rock Giant, the Ember Elemental,
+// 14 cut-out repairs) never reached a browser that had cached the old one.
+// The convention until now was "a new quality is a new file name", which the
+// hand-placed art (backgrounds, event avatars) still follows; for the tables
+// generated here the URL carries the file's own hash instead, so an in-place
+// fix is a new URL by construction and `check:sprites` fails if the hash is
+// stale. Kept beside the tables rather than inside their paths, because
+// callers match on the path (avatarIcon's `endsWith('/<name>.webp')`).
+const referenced = new Set([
+  ...Object.values(monsterIcons),
+  ...Object.values(itemIcons),
+  ...Object.values(raceIcons).flatMap((r) => [r.male, r.female]),
+  ...Object.values(toolIcons).flat(),
+  ...Object.values(skillIcons),
+  ...Object.values(misc),
+].filter(Boolean));
+const spriteVersions = {};
+for (const path of [...referenced].sort()) {
+  spriteVersions[path] = createHash('sha256').update(readFileSync(join(spriteRoot, path))).digest('hex').slice(0, 8);
+}
+lines.push(`/** The first 8 hex of each file's SHA-256, appended to its URL as ?v= (see sprites.ts). */`);
+lines.push(`export const SPRITE_VERSIONS: Readonly<Record<string, string>> = ${JSON.stringify(spriteVersions, null, 2)};\n`);
 
 // ---------------------------------------------------------------------------
 // The coverage report

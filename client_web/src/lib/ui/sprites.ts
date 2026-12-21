@@ -12,7 +12,22 @@ import {
   TOOL_ICONS,
   CURRENCY_ICONS,
   SKILL_ICONS,
+  SPRITE_VERSIONS,
 } from './sprites.generated';
+
+/**
+ * The URL of a generated-table sprite, with its content version.
+ *
+ * Modul: /sprites/* is cached as immutable for a year under a name with no
+ * hash in it, so a picture changed in place stayed old in every browser that
+ * had seen it. `?v=<hash>` makes a changed file a new URL; Caddy matches the
+ * path, so the long cache still applies. A path the table does not know
+ * (an event avatar's server-given path) is left as it was.
+ */
+function versioned(path: string): string {
+  const version = SPRITE_VERSIONS[path];
+  return version ? `${spriteUrl(path)}?v=${version}` : spriteUrl(path);
+}
 
 // Modul: spriteUrl and backgroundUrl live in spriteUrl.ts so the login form
 // can name its painting without importing the generated tables above, which
@@ -39,7 +54,7 @@ export function locationBackground(locationIndex: number): string | null {
 
 export function monsterIcon(monsterId: number): string | null {
   const path = MONSTER_ICONS[monsterId];
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
 
 /**
@@ -52,14 +67,14 @@ export function monsterIcon(monsterId: number): string | null {
  */
 export function itemIcon(baseItemId: string): string | null {
   const path = ITEM_ICONS[baseItemId];
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
 
 export function raceIcon(raceId: number, female: boolean): string | null {
   const entry = RACE_ICONS[raceId];
   if (!entry) return null;
   const path = female ? entry.female : entry.male;
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
 
 /**
@@ -74,12 +89,12 @@ export function toolIcon(kind: 'axe' | 'pickaxe' | 'rod', tier: number): string 
   if (!ladder || ladder.length === 0) return null;
   const index = Math.max(0, Math.min(ladder.length - 1, Math.trunc(tier)));
   const path = ladder[index];
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
 
 export function currencyIcon(kind: 'gold' | 'diamond'): string | null {
   const path = CURRENCY_ICONS[kind];
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
 
 /**
@@ -108,10 +123,10 @@ export function avatarIcon(art: string | null | undefined): string | null {
   if (!art) return null;
   // A seasonal event's avatar carries its sprite PATH (it has a slash; a
   // monster's name never does) - CosmeticRegistry builds it from the shop.
-  if (art.includes('/')) return spriteUrl(art);
+  if (art.includes('/')) return versioned(art);
   const suffix = `/${art}.webp`;
   for (const path of Object.values(MONSTER_ICONS)) {
-    if (path.endsWith(suffix)) return spriteUrl(path);
+    if (path.endsWith(suffix)) return versioned(path);
   }
   return null;
 }
@@ -119,5 +134,5 @@ export function avatarIcon(art: string | null | undefined): string | null {
 /** A skill tree icon by the slug the server's tree definition gives, or null. */
 export function skillIcon(slug: string | null | undefined): string | null {
   const path = slug ? SKILL_ICONS[slug] : undefined;
-  return path ? spriteUrl(path) : null;
+  return path ? versioned(path) : null;
 }
