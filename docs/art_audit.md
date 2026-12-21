@@ -68,16 +68,10 @@ They render as two initials in every loot list. This is the largest visible
 gap that is left. Drawing them needs Gemini, which needs the owner's approval
 of the spend. `docs/art_backlog.md` tiers A-C rank them.
 
-**Theme (owner decision, nothing changed):**
-- Ten pets carry Celtic or Norse names: backahast, cait_sidhe, cu_sidhe,
-  dagdas_cauldron, hugin, ignis_fatuus, llamhigyn_y_dwr, nisse,
-  ogham_monolith, phoenix.
-- The region-5 monsters are generic western fantasy: Dark Necromancer,
-  Death Knight, Fortress Gargoyle, Grave Ghoul.
-- The Samhain event masks are Celtic by the event's own theme.
-
-A Slavic-folklore pass would mean new names and, for some, new art. That is
-a content decision, not a fix.
+**Theme (owner, 2026-12-21): not a defect.** FolkIdle draws on the folklore
+of the peoples and communities of Europe, not on Slavic myth alone. Celtic
+and Norse names (cait_sidhe, cu_sidhe, hugin, nisse, the Samhain masks) are
+there on purpose. Do not flag folklore-origin names in later audits.
 
 **Backgrounds (37) and frames (24)** were checked on contact sheets, not by
 metric. They are painted scenes and rings, not cut-outs.
@@ -248,18 +242,18 @@ Contrast is the mean luminance gap between the outline and the tile at 48 px
 | Locations/05 | Void Ray | ok |  | 79.8 | 88.3 |
 | Others | Gem | ok |  | 27.5 | 147.3 |
 | Others | Gold | ok |  | 39.8 | 136.3 |
-| Pets | backahast | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 58.4 | 102.7 |
+| Pets | backahast | ok | folklore name (Celtic/Norse) - intentional | 58.4 | 102.7 |
 | Pets | black_serpent | ok |  | 54.0 | 111.9 |
-| Pets | cait_sidhe | ok | dark by design (black animal); readable at pet sizes; theme: name is Celtic/Norse, not Slavic (owner decision) | 33.4 | 135.9 |
-| Pets | cu_sidhe | ok | dark by design (black animal); readable at pet sizes; theme: name is Celtic/Norse, not Slavic (owner decision) | 29.3 | 136.6 |
-| Pets | dagdas_cauldron | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 58.5 | 111.4 |
-| Pets | hugin | ok | dark by design (black animal); readable at pet sizes; theme: name is Celtic/Norse, not Slavic (owner decision) | 27.9 | 143.4 |
-| Pets | ignis_fatuus | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 75.1 | 92.3 |
+| Pets | cait_sidhe | ok | dark by design (black animal); readable at pet sizes; folklore name (Celtic/Norse) - intentional | 33.4 | 135.9 |
+| Pets | cu_sidhe | ok | dark by design (black animal); readable at pet sizes; folklore name (Celtic/Norse) - intentional | 29.3 | 136.6 |
+| Pets | dagdas_cauldron | ok | folklore name (Celtic/Norse) - intentional | 58.5 | 111.4 |
+| Pets | hugin | ok | dark by design (black animal); readable at pet sizes; folklore name (Celtic/Norse) - intentional | 27.9 | 143.4 |
+| Pets | ignis_fatuus | ok | folklore name (Celtic/Norse) - intentional | 75.1 | 92.3 |
 | Pets | kikimora | ok |  | 32.1 | 131.8 |
-| Pets | llamhigyn_y_dwr | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 40.1 | 127.4 |
-| Pets | nisse | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 45.2 | 123.9 |
-| Pets | ogham_monolith | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 42.7 | 124.9 |
-| Pets | phoenix | ok | theme: name is Celtic/Norse, not Slavic (owner decision) | 53.1 | 110.6 |
+| Pets | llamhigyn_y_dwr | ok | folklore name (Celtic/Norse) - intentional | 40.1 | 127.4 |
+| Pets | nisse | ok | folklore name (Celtic/Norse) - intentional | 45.2 | 123.9 |
+| Pets | ogham_monolith | ok | folklore name (Celtic/Norse) - intentional | 42.7 | 124.9 |
+| Pets | phoenix | ok | folklore name (Celtic/Norse) - intentional | 53.1 | 110.6 |
 | Potions | bossbane_philtre_defensive_potion_consumable | ok |  | 89.3 | 85.1 |
 | Potions | fortune_draught_offensive_potion_consumable | ok |  | 101.9 | 75.6 |
 | Potions | gatherers_draught_gathering_potion_consumable | ok |  | 69.1 | 103.6 |
