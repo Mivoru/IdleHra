@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { monsterIcon, itemIcon, raceIcon, toolIcon, currencyIcon, initialsFor } from '../src/lib/ui/sprites';
-import { MONSTER_ICONS, ITEM_ICONS, TOOL_ICONS } from '../src/lib/ui/sprites.generated';
+import { MONSTER_ICONS, ITEM_ICONS, TOOL_ICONS, SPRITE_VERSIONS } from '../src/lib/ui/sprites.generated';
 import { RACE_NAMES, ALL_RACE_IDS, isRaceUnlocked, raceName } from '../src/lib/ui/races';
 import { FIRST_CANONICAL_MONSTER_ID, LAST_CANONICAL_MONSTER_ID } from '../src/lib/net/content';
 
@@ -29,7 +29,19 @@ describe('URL encoding', () => {
   it('produces a webp path, matching what the server serves', () => {
     const url = monsterIcon(FIRST_CANONICAL_MONSTER_ID);
     expect(url).not.toBeNull();
-    expect(url!.endsWith('.webp')).toBe(true);
+    expect(new URL(url!, 'http://x').pathname.endsWith('.webp')).toBe(true);
+  });
+
+  // /sprites/* is cached immutable for a year: a picture fixed in place must
+  // reach the browser under a new URL, so the content hash rides along.
+  it('carries the file content version, so an in-place art fix is a new URL', () => {
+    const path = MONSTER_ICONS[FIRST_CANONICAL_MONSTER_ID];
+    const url = monsterIcon(FIRST_CANONICAL_MONSTER_ID)!;
+    expect(SPRITE_VERSIONS[path]).toMatch(/^[0-9a-f]{8}$/);
+    expect(url.endsWith(`.webp?v=${SPRITE_VERSIONS[path]}`)).toBe(true);
+    for (const p of [...Object.values(MONSTER_ICONS), ...Object.values(ITEM_ICONS), ...TOOL_ICONS.axe]) {
+      expect(SPRITE_VERSIONS[p], p).toMatch(/^[0-9a-f]{8}$/);
+    }
   });
 });
 
