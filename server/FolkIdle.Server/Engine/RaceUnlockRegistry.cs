@@ -67,6 +67,23 @@ namespace FolkIdle.Server.Engine
             };
         }
 
+        // The region boss whose first kill unlocks a race, or 0 for Human and
+        // for an id that is no race. Written as a search over
+        // GetRaceUnlockedByBoss so the five pairs stay written down once.
+        public static int GetUnlockBossFor(byte raceId)
+        {
+            for (int region = FirstRegion; region <= LastRegion; region++)
+            {
+                int boss = GetRegionBossMonsterId(region);
+                if (GetRaceUnlockedByBoss(boss) == raceId)
+                {
+                    return boss;
+                }
+            }
+
+            return 0;
+        }
+
         // Human needs no unlock - every account starts with it.
         public static bool IsUnlockedByDefault(byte raceId) => raceId == RaceIds.Human;
 

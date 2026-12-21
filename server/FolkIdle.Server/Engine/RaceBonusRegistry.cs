@@ -91,6 +91,24 @@ namespace FolkIdle.Server.Engine
             /// off the account's mastery level wherever they apply.
             /// </summary>
             public bool MasteryAccountWide { get; init; }
+
+            // Modul: HOW A RACE IS UNLOCKED, for the Family -> Blood view
+            // (2026-12-20). Read from RaceUnlockRegistry, the one authority on
+            // which region boss opens which race, so the client never keeps
+            // its own copy of the five pairs. 0 / null for Human, which every
+            // account starts with.
+
+            /// <summary>The region boss whose first kill unlocks this race; 0 when no unlock is needed.</summary>
+            public int UnlockMonsterId => RaceUnlockRegistry.GetUnlockBossFor((byte)RaceId);
+
+            /// <summary>That boss's name; null for Human, or before the content catalogue is loaded.</summary>
+            public string? UnlockMonsterName =>
+                UnlockMonsterId > 0 && UnlockMonsterId <= ContentRegistry.Monsters.Length
+                    ? ContentRegistry.GetMonsterName(UnlockMonsterId)
+                    : null;
+
+            /// <summary>The boss's region (1-5); 0 when no unlock is needed.</summary>
+            public int UnlockRegion => RaceUnlockRegistry.GetRegionForBossMonsterId(UnlockMonsterId);
         }
 
         /// <summary>A monster crit's multiplier before Vodyanoy - SimulationEngine.MonsterCritMultiplier.</summary>

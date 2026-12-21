@@ -8516,6 +8516,31 @@ await go('Ancestors');
     carried.has(legendary?.Id) || (minInn > 0 && legendaryText.includes(`Inn level ${minInn}+`) && !/%/.test(legendaryText)),
     carried.has(legendary?.Id) ? 'carried already' : `"${legendaryText.replace(/\s+/g, ' ').slice(0, 160)}"`);
 
+  // Races (2026-12-20): members from ByRace, the unlock from the state stream,
+  // the unlocking boss from /api/v1/races. Display only - no race goal.
+  const raceDescs = (await apiGet('/api/v1/races').catch(() => null)) ?? [];
+  const byRace = new Map((summary?.ByRace ?? []).map((r) => [r.RaceId, r.Count]));
+  const raceShown = await page.locator('[data-testid="blood-race"]').evaluateAll((lis) => lis.map((li) => ({
+    id: Number(li.getAttribute('data-race-id')),
+    state: li.getAttribute('data-state'),
+    unlock: li.getAttribute('data-unlock'),
+    route: li.querySelector('[data-testid="blood-race-route"]')?.textContent ?? '',
+  })));
+  record('the races page names the boss that unlocks each race',
+    raceDescs.length === 6 && raceDescs.filter((r) => r.RaceId !== 1).every((r) => r.UnlockMonsterId > 0 && r.UnlockMonsterName),
+    raceDescs.map((r) => `${r.Name}:${r.UnlockMonsterName ?? '-'}`).join(', '));
+  record('Blood shows the six races, carried exactly as the family summary counts them',
+    raceShown.length === 6 && raceShown.every((r) => r.state === ((byRace.get(r.id) ?? 0) > 0 ? 'carried' : 'missing')),
+    raceShown.map((r) => `${r.id}:${r.state}/${r.unlock}`).join(' '));
+  record('a race the family lacks says how it joins: the boss when locked, the Inn once unlocked',
+    raceShown.find((r) => r.id === 1)?.unlock === 'default'
+      && raceShown.filter((r) => r.id !== 1).every((r) => r.unlock === 'locked' || r.unlock === 'unlocked')
+      && raceShown.filter((r) => r.state === 'missing').every((r) => {
+        const boss = raceDescs.find((d) => d.RaceId === r.id)?.UnlockMonsterName ?? '\u0000';
+        return /Inn/.test(r.route) && (r.unlock === 'locked' ? r.route.includes(boss) : !r.route.includes('Defeat'));
+      }),
+    raceShown.filter((r) => r.state === 'missing').map((r) => `${r.id} ${r.unlock}: ${r.route.replace(/\s+/g, ' ').slice(0, 70)}`).join(' | ') || 'no race missing');
+
   // The goal: a trait somebody in the roster carries, so Breeding has marks to show.
   const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
   const goalTrait = catalogue.filter((t) => t.Rarity !== 'Flaw')
