@@ -79,8 +79,16 @@ of the spend. `docs/art_backlog.md` tiers A-C rank them.
 A Slavic-folklore pass would mean new names and, for some, new art. That is
 a content decision, not a fix.
 
-Not reviewed in detail: Backgrounds (37) and Frames (24). They are painted
-scenes and frames, not cut-outs.
+**Backgrounds (37) and frames (24)** were checked on contact sheets, not by
+metric. They are painted scenes and rings, not cut-outs.
+- Backgrounds: no defects. `login_valley.webp` is the uncompressed twin of
+  `login_valley_q55.webp`. Only q55 is referenced (Login.svelte,
+  index.html preload), so the twin is unused, like the 12 files above.
+- Frames: `frame_ember_rune`, `frame_iron_band` and `frame_knotwork` are
+  dim on the bare dark tile. In the game a frame always rings a portrait,
+  which gives its inner edge the contrast. They are recorded as minor and
+  are not fixed. Look again only if a player reports a frame that does not
+  show.
 
 ## Every cut-out
 
