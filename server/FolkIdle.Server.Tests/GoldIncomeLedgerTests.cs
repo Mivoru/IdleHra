@@ -105,7 +105,9 @@ namespace FolkIdle.Server.Tests
             string Read(params string[] parts) => File.ReadAllText(Path.Combine(new[] { ServerRoot() }.Concat(parts).ToArray()));
 
             string checkpoint = Read("Domain", "Shared", "StateCheckpointManager.cs");
-            Assert.True(Regex.Matches(checkpoint, @"GoldLedger\.RecordIncomeTallyAsync\(dbContext, state\.PlayerId, state\.PendingGoldIncome\)").Count >= 2,
+            // One list of what a checkpoint writes, and both flushes use it.
+            Assert.Single(Regex.Matches(checkpoint, @"GoldLedger\.RecordIncomeTallyAsync\(dbContext, state\.PlayerId, state\.PendingGoldIncome\)"));
+            Assert.True(Regex.Matches(checkpoint, @"await ApplyCheckpointAsync\(dbContext, player, state\);").Count >= 2,
                 "FlushState and FlushBatch must both write the tally");
             Assert.Contains("state.PendingGoldIncome = default;", checkpoint); // RequestFlush moves it onto the job
             Assert.Contains("state.PendingGoldIncome.Subtract(snapshot.PendingGoldIncome);", checkpoint); // login's sync flush
