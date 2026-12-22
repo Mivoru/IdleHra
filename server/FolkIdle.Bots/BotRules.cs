@@ -113,7 +113,7 @@ namespace FolkIdle.Bots
         /// Region 1 pays 0.200 XP for each point of health and region 2 0.147,
         /// so a bot that picks by XP never left region 1: level 26 and not one
         /// region 2 fight. The region 2 boss needs region 2 gear
-        /// (BossWallTests), and that gear drops only there. A player who stands
+        /// (BossWallTests), and chests aside it drops there. A player who stands
         /// before that boss goes and gets it, unless the XP is a pittance.
         /// </remarks>
         public static bool HuntForGear(int region, bool bossWaits, double regionXpPerHour, double bestXpPerHour)

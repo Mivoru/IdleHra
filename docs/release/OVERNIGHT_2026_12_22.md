@@ -25,7 +25,7 @@ region 2 never fought because region 1 pays more XP.
 pays the same XP for each point of health (0.200), so a stronger one is hardly
 faster XP. **Region 2 pays less than region 1** (0.147), so the "best" badge on
 Combat, which reads XP alone, points a level 26 character back at region 1,
-while the region 2 boss needs gear that drops only in region 2. Measured live
+while the region 2 boss needs region 2 gear, which comes mostly from there. Measured live
 at level 25: Horned Rabbit 382k XP/h, best region 2 monster 264k. The bots
 followed that advice for 3.5 hours without one region 2 fight. Before a first boss win the Combat screen says only "food lasts
 ~20 min, then it dies"; it does not say that this is enough to win once.
