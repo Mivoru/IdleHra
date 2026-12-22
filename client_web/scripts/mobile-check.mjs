@@ -148,6 +148,37 @@ for (const width of WIDTHS) {
   await page.close();
 }
 
+// Modul: THE FRAME OF A PHONE IS THE HEADER AND THE TAB BAR (2026-12-23). The
+// event row and the hint strip stood on every screen too, 105 of 844px saying
+// what Home had already said. Away from Home the frame may not grow back:
+// running potions are the one row that belongs there.
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await signIn(page);
+  for (const tab of ['combat', 'gathering', 'character']) {
+    await page.locator(`.tabbar [data-tab="${tab}"]`).click();
+    await page.waitForTimeout(800);
+    const frame = await page.evaluate(() => {
+      const height = (q) => Math.round(document.querySelector(q)?.getBoundingClientRect().height ?? 0);
+      const potions = document.querySelector('.event-strip .potion-timers') !== null;
+      const step = document.querySelector('.coach')?.getAttribute('data-onboarding-kind') === 'step';
+      return height('header') + height('.tabbar') + (potions ? 0 : height('.event-strip')) + (step ? 0 : height('.coach'));
+    });
+    if (frame > 130) {
+      console.log(`FAIL 390px ${tab}: the frame takes ${frame}px of the screen (130 at most)`);
+      failures++;
+    }
+  }
+  await page.locator('.tabbar [data-tab="more"]').click();
+  await page.waitForTimeout(500);
+  const eventOnHome = await page.evaluate(() => document.querySelector('header .event-chip') !== null);
+  if (eventOnHome && !(await page.locator('#more-sheet .event-chip').isVisible())) {
+    console.log('FAIL 390px: an event runs and the More sheet has no door to it');
+    failures++;
+  }
+  await page.close();
+}
+
 // Modul: THE DESKTOP HEADER IS ONE ROW, AT ITS WIDEST PURSE (2026-12-12).
 // Above 52rem the header is a single wrapping flex row: the name, the five
 // menus, the event banner, the purse, Chat and Sign out. At 1366 the dev

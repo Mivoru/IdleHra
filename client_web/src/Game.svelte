@@ -1137,8 +1137,11 @@
     <div class="yule-snow far" aria-hidden="true"></div>
     <div class="yule-snow near" aria-hidden="true"></div>
 
-    <!-- A phone's event row (see .event-strip): empty, and hidden, out of season. -->
-    <div class="event-strip"><EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled sheet /><PotionTimers onOpen={() => goTo('larder')} /></div>
+    <!-- A phone's event row (see .event-strip): empty, and hidden, out of season.
+         Modul: THE EVENT'S DOOR STANDS ON HOME AND IN THE MORE SHEET
+         (2026-12-23). It took 50px of every screen, on 26 of them to repeat
+         what Home had said; a present waiting dots the More tab instead. -->
+    <div class="event-strip">{#if screen === 'hub' || screen === 'event'}<EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled sheet />{/if}<PotionTimers onOpen={() => goTo('larder')} /></div>
 
     <!-- Modul: RUNNING POTIONS UNDER THE HEADER, NOT IN IT (2026-10-31). Measured:
          the desktop header has 50-60 px free at 1280-1366 px (and none at
@@ -1246,7 +1249,7 @@
           <h2 class="sheet-title">More</h2>
           <button class="sheet-close" onclick={() => setNavOpen(false)}>Close</button>
         </div>
-        <div class="sheet-event"><EventBanner /></div>
+        <div class="sheet-event"><EventBanner /><EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled sheet /></div>
         {#each GROUPS as group}
           {@const items = group.screens.filter((s) => !MENU_HIDDEN.has(s.key) && !TAB_BAR_KEYS.has(s.key))}
           {#if items.length > 0 || group.name === CHAT_GROUP}
@@ -1784,6 +1787,12 @@
     .sheet-close {
       min-height: 44px;
       min-width: 44px;
+    }
+
+    .sheet-event {
+      display: grid;
+      justify-items: start;
+      gap: 0.5rem;
     }
 
     .sheet-event:empty {

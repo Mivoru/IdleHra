@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.162.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'More room on a phone',
+        items: [
+          'The event shop button stands on Home and in the More menu instead of on every screen. A waiting present puts a dot on More.',
+          'A hint you have seen stays on Home and no longer covers the bottom of every other screen.',
+          'With nobody fighting, the top of Combat scrolls away with the list, so more monsters fit on the screen.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.161.0',
     date: '2026-12-23',
     sections: [

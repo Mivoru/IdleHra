@@ -732,7 +732,7 @@
        because the number is small and the moment is not. -->
   {#key levelPulse}
   <aside class="side" aria-label="Your fight">
-    <section class="strip" class:level-flare={levelPulse > 0} data-testid="combat-status">
+    <section class="strip" class:at-rest={!activeMonster && !stalled} class:level-flare={levelPulse > 0} data-testid="combat-status">
       <h2 class="sr-only">Combat</h2>
 
       {#if contentError}
@@ -1592,6 +1592,13 @@
     box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
   }
 
+  /* Pinned while there is a fight to watch. With nobody fighting it held 200
+     of a phone's 844px over the very list the player was choosing from. */
+  .strip.at-rest {
+    position: static;
+    box-shadow: none;
+  }
+
   .strip p {
     margin: 0;
   }
@@ -1680,7 +1687,8 @@
       top: calc(var(--sa-top) + var(--sticky-header-h, 0px) + 0.5rem);
     }
 
-    .strip {
+    .strip,
+    .strip.at-rest {
       position: static;
       box-shadow: none;
     }

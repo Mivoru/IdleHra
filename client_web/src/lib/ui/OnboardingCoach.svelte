@@ -202,8 +202,24 @@
     const screen = $currentScreen;
     if (!cue || screen === lastScreen) return;
     lastScreen = screen;
-    if (cue.kind !== 'step') userToggled = true;
+    if (cue.kind !== 'step') {
+      userToggled = true;
+      seenCueId = cue.id;
+    }
   });
+
+  /*
+    Modul: ON A PHONE A HINT THAT HAS BEEN SEEN STAYS ON HOME (2026-12-23).
+    Folded, it was still a 55px strip over the tab bar on every screen, saying
+    one sentence for as long as the objective stood. Once the player has moved
+    to another screen it shows on Home only, where the quest line is. Steps
+    are exempt, as above: a new player is never left without the next one.
+    Hidden, not unmounted, for whatever follows the cue through the DOM.
+  */
+  let seenCueId = $state('');
+  const resting = $derived(
+    !docked && !!cue && cue.kind !== 'step' && seenCueId === cue.id && $currentScreen !== 'hub',
+  );
 
   $effect(() => {
     // Read cue so this re-runs when the panel's content (and height) changes.
@@ -211,7 +227,7 @@
     if (typeof document === 'undefined') return;
 
     // Docked in the flow (desktop), it covers nothing, so it reserves nothing.
-    if (!showing || !panel || docked) {
+    if (!showing || !panel || docked || resting) {
       releaseBottom(BOTTOM_INSET_KEY);
       return;
     }
@@ -256,7 +272,7 @@
      time. Hidden rather than unmounted, so the cue stays in the DOM for
      whatever reads it (exercise.mjs follows the steps through it). -->
 {#if cue}
-  <div class="coach" class:compact={collapsed} class:docked use:dockInto={docked} class:behind-guide={$guidedShowing} aria-hidden={$guidedShowing} bind:this={panel} role="status" data-onboarding-cue={cue.id} data-onboarding-kind={cue.kind}>
+  <div class="coach" class:compact={collapsed} class:docked use:dockInto={docked} class:behind-guide={$guidedShowing} class:resting aria-hidden={$guidedShowing || resting} bind:this={panel} role="status" data-onboarding-cue={cue.id} data-onboarding-kind={cue.kind}>
     <!-- Modul: THE WHOLE HEADER IS THE TOGGLE, and that is the third attempt.
          A separate 19x18 caret button failed check:touch. Growing it to the
          44px floor then failed check:overlap - a 44px box on a panel whose
@@ -519,7 +535,8 @@
     min-height: 2rem;
   }
 
-  .coach.behind-guide {
+  .coach.behind-guide,
+  .coach.resting {
     display: none;
   }
 </style>
