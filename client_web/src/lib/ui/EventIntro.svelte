@@ -20,6 +20,7 @@
   import { chancePct, eventThemeKey } from '../net/seasonalEvent';
   import { loreFor, currencyWord, currencyUnit } from './eventContent';
   import { formatExact } from './format';
+  import { dateLocale, language } from './i18n';
   import { spriteUrl } from './spriteUrl';
   import Modal from './Modal.svelte';
 
@@ -37,7 +38,11 @@
       // A brand-new player's guided first minute comes first: the window would
       // sit over its fence and its Skip button (found by the production smoke
       // run, which plays a fresh guest). It shows once the guide is done.
-      && guidedStage($playerState, $onboardingDismissed) === null,
+      && guidedStage($playerState, $onboardingDismissed) === null
+      // Nor in the first fight (2026-12-22): the guide ends when the claymore is
+      // worn, so a fresh guest got this full-screen text two seconds later, over
+      // the weapon sheet. Level 2 is where the tutorial ends (tutorialSteps).
+      && Number($playerState.CurrentLevel) >= 2,
   );
 
   const event = createQuery(() => ({
@@ -49,7 +54,7 @@
   const avatarPrice = $derived(ev?.Shop.find((i) => i.Kind === EVENT_SHOP_KIND.Avatar)?.Price ?? 0);
   const petPrice = $derived(ev?.Shop.find((i) => i.Kind === EVENT_SHOP_KIND.Pet)?.Price ?? 0);
   const ends = $derived(
-    ev ? new Date(ev.EndUtc * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : '',
+    ev ? new Date(ev.EndUtc * 1000).toLocaleDateString(dateLocale($language), { day: 'numeric', month: 'long' }) : '',
   );
 
   function close() {

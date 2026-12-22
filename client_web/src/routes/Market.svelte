@@ -31,6 +31,9 @@
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from '../lib/ui/slots';
   import { locationName } from '../lib/ui/locations';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
+  import { compareCandidate, comparisonLine, dropRequirement, isUpgrade } from '../lib/ui/lootCompare';
+  import { regionLockReason } from '../lib/ui/regionLock';
+  import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import PriceChart from '../lib/ui/PriceChart.svelte';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
@@ -226,6 +229,27 @@
   // content fetch left "Item wanted" an empty dropdown with nothing saying why.
   const content = contentQuery;
   const registry = $derived(content.data ?? null);
+
+  /**
+   * What a listing is to THIS buyer: against the worn piece of the character
+   * picked everywhere else, and whether it can be bought at all. The server
+   * refuses a piece from an unopened region (MarketEscrowEngine) and used to be
+   * the first to say so, after the press.
+   */
+  function forBuyer(listing: { BaseItemId: string; QualityTier: number }) {
+    const slotIndex = resolveSlotIndex(listing.BaseItemId);
+    const worn =
+      (inventory.data?.Equipment ?? []).find(
+        (e) => e.EquippedByCharacterSlot === $selectedCharacterSlot - 1 && resolveSlotIndex(e.BaseItemId) === slotIndex,
+      ) ?? null;
+    const region = Number(registry?.itemsByBaseId.get(listing.BaseItemId)?.RegionTier ?? 0);
+    return {
+      region,
+      versus: inventory.data ? compareCandidate(registry, listing, worn, slotIndex) : null,
+      need: dropRequirement(registry, listing.BaseItemId, $playerState ?? {}),
+      locked: regionLockReason(region, Number($playerState?.HighestUnlockedRegion) || 1),
+    };
+  }
 
   const itemDefinitionCount = $derived(registry?.items.size ?? 0);
 
@@ -436,6 +460,7 @@
     {:else}
       <ul class="cards">
         {#each rows as listing (listing.OrderId)}
+          {@const mine = forBuyer(listing)}
           <li>
             <ItemIcon
               baseItemId={listing.BaseItemId}
@@ -449,8 +474,16 @@
               </span>
               <span class="dim tiny metaline">
                 <RarityPip tier={listing.QualityTier} />
-                {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}
+                {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}{mine.region > 0 ? ` · T${mine.region}` : ''}
               </span>
+              {#if mine.versus}
+                <span class="tiny versus" class:better={isUpgrade(mine.versus)} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
+              {/if}
+              {#if mine.locked}
+                <span class="tiny warn-line" data-testid="listing-locked">{mine.locked}</span>
+              {:else if mine.need && !mine.need.met}
+                <span class="tiny warn-line">{mine.need.text}</span>
+              {/if}
             </div>
             <span class="price"><Money amount={listing.Price} /></span>
             {#if isBigBuy(listing.Price)}
@@ -459,13 +492,13 @@
                 danger={false}
                 label="Buy"
                 confirmLabel="Really buy?"
-                disabled={!hasGuildLicense || $commandInFlight.has(buyKey(listing.OrderId))}
+                disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
                 onConfirm={() => buy(listing.OrderId)}
               />
             {:else}
               <button
                 class="tiny-btn"
-                disabled={!hasGuildLicense || $commandInFlight.has(buyKey(listing.OrderId))}
+                disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
                 onclick={() => buy(listing.OrderId)}
               >
                 Buy
@@ -994,6 +1027,14 @@
     align-items: center;
     gap: 0.5rem;
     margin-top: 0.6rem;
+  }
+
+  .versus.better {
+    color: var(--good);
+  }
+
+  .warn-line {
+    color: var(--danger);
   }
 
   .metaline {

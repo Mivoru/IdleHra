@@ -25,6 +25,9 @@ describe('huntingEstimate', () => {
 
   it('says what keeps the character alive', () => {
     expect(safety(base).tone).toBe('safe');
+    expect(safety(base, true, 1).text).toBe('safe');
+    expect(safety(base, true, 2).text).toBe('safe, but hungry: half pay');
+    expect(safety(base, false, 2).text).toBe('safe');
     expect(safety({ ...base, SurvivesWithoutFood: false, FoodPerHour: 41.2 })).toEqual({
       tone: 'food',
       text: 'needs food (~42/h)',
@@ -36,15 +39,20 @@ describe('huntingEstimate', () => {
     const losing = { ...base, SurvivesWithoutFood: false, SurvivesWithFood: false };
     expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 0 }, true).text).toBe('dies in the first fight');
     // With fish in the larder the unfed count is not what happens.
-    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 0 }).text).toBe('dies within the hour');
+    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 0 }).text).toBe('can die even with food');
     // An empty larder: the server's unfed kill count is what will happen.
     expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }, true).text).toBe('dies after ~3 kills');
     expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 1 }, true).text).toBe('dies after ~1 kill');
-    // Food in it: a larder that runs out and a crit that out-hits a bite look
-    // the same from here, so only the projection's horizon is named.
-    expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }).text).toBe('dies within the hour');
+    // Food in it: the server says when it runs out, and what happens then.
+    const short = { ...losing, FoodLastsSeconds: 180 };
+    expect(safety(short).text).toBe('food lasts ~3 min, then it dies');
+    expect(safety({ ...short, FishesWhenFoodRunsOut: true })).toEqual({
+      tone: 'food',
+      text: 'food lasts ~3 min, then goes fishing',
+    });
+    expect(safety({ ...short, FishesWhenFoodRunsOut: true }, true).tone).toBe('danger');
     expect(estimateLine({ ...losing, KillsBeforeDeathWithoutFood: 3 }, true).endsWith('dies after ~3 kills')).toBe(true);
-    // Wording only: the tone that colours the button does not move.
+    // A fight that ends in death stays red.
     for (const larder of [true, false]) expect(safety({ ...losing, KillsBeforeDeathWithoutFood: 3 }, larder).tone).toBe('danger');
   });
 

@@ -23,6 +23,8 @@ import { SKILL_PROC, SKILL_CALLOUTS } from '../src/lib/ui/skillProcs';
 import { LANGUAGES } from '../src/lib/ui/i18n';
 import {
   FIRST_CLEAR_HP_MULTIPLIERS,
+  FIRST_CLEAR_TROPHY_TIER,
+  firstClearChest,
   FIRST_CLEAR_ATTACK_MULTIPLIERS,
   BOSS_REQUIRED_QUALITY_TIER,
 } from '../src/lib/ui/victories';
@@ -505,6 +507,15 @@ describe('the numbers the client mirrors still match the server', () => {
     expect(FIRST_CLEAR_HP_MULTIPLIERS).toEqual(serverHp);
     expect(FIRST_CLEAR_ATTACK_MULTIPLIERS).toEqual(serverAttack);
     expect(BOSS_REQUIRED_QUALITY_TIER).toEqual(serverRequired);
+  });
+
+  it('combat: what the first boss win pays', () => {
+    const trophy = read(serverRoot, 'Domain', 'Combat', 'BossFirstClearTrophy.cs');
+    expect(trophy).toMatch(/const int QualityTier = RarityTier\.Demonic;/);
+    expect(RARITY_TIER_NAMES[FIRST_CLEAR_TROPHY_TIER]).toBe('Demonic');
+    const chests = read(serverRoot, 'Domain', 'Economy', 'LootChestEngine.cs');
+    expect(chests).toMatch(/region >= 5 \? LootChestTier\.Gold : LootChestTier\.Silver/);
+    expect([1, 4, 5].map(firstClearChest)).toEqual(['Silver', 'Silver', 'Gold']);
   });
 
   // Modul: the world boss rework of 2026-09-05 added SIX hand-mirrored numbers

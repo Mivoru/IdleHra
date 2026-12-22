@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLocale, language } from './i18n';
   // Modul: THE ONE PROFILE HOST. Mounted once in App; any name in the game
   // calls `openProfile` (stores/profile.ts, usually through the `profileLink`
   // action) and this draws whatever is on top of the stack - a player, or a
@@ -96,7 +97,7 @@
   function lastSeen(epoch: number, online: boolean): string {
     if (online) return 'Online now';
     if (!epoch) return 'Never seen';
-    return `Last seen ${new Date(epoch * 1000).toLocaleString()}`;
+    return `Last seen ${new Date(epoch * 1000).toLocaleString(dateLocale($language))}`;
   }
 
   function timeLeft(epoch: number): string {

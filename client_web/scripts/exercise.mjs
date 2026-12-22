@@ -6490,6 +6490,24 @@ await go('Chest');
       record('Inspect is the first item in the chest menu and opens that piece', false, 'no equipment row');
     }
 
+    // A loose piece says what wearing it changes, and when it cannot be worn it
+    // says why and the button is off (2026-12-22): the two must agree.
+    const loose = page.locator('.row[data-equipment-id]:not(:has(.chip.worn))').first();
+    if ((await loose.count()) > 0) {
+      const id = await loose.getAttribute('data-equipment-id');
+      await loose.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+      const pane = page.locator(`[data-inspected-id="${id}"]`);
+      const line = ((await pane.getByTestId('chest-versus').textContent({ timeout: 5000 }).catch(() => '')) ?? '').trim();
+      const blocked = (await pane.getByTestId('chest-wear-blocked').count()) > 0;
+      const off = await pane.getByRole('button', { name: /^Wear on character/ }).isDisabled().catch(() => null);
+      record('an inspected chest piece says what wearing it changes, and Wear is off exactly when it says why',
+        /On character \d: \S/.test(line) && off === blocked, `${line} | blocked ${blocked}, Wear off ${off}`);
+      await pane.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
+    } else {
+      skip('an inspected chest piece says what wearing it changes', 'no loose equipment in the chest', true);
+    }
+
     // Worn pieces are one group on top: in DOM order no worn row may follow a
     // loose one. The loose half is windowed, so only what is rendered is read -
     // which is the top of the list, where the boundary is.

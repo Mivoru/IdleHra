@@ -35,6 +35,14 @@ export const LANGUAGES = [
 
 export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 
+/**
+ * The locale a date is written in: the UI's language, not the device's. An
+ * English screen on a Czech phone read "Until 4. ledna".
+ */
+export function dateLocale(code: LanguageCode): string {
+  return code === 'En' ? 'en-GB' : code.toLowerCase();
+}
+
 // Exported so `scripts/screens.mjs` (a plain .mjs the geometry checkers run
 // with `node`, not through Vite) can set the SAME localStorage key it reads,
 // rather than a hand-typed literal drifting the way STORAGE_KEY once did.

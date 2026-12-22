@@ -3276,6 +3276,10 @@ export interface HuntingEstimate {
   SurvivesWithoutFood: boolean;
   KillsBeforeDeathWithoutFood: number;
   FoodPerHour: number;
+  /** Seconds until this larder is empty, when that ends the hour; else 0. Absent on an older server. */
+  FoodLastsSeconds?: number;
+  /** An empty larder sends the character fishing instead of on to its death. */
+  FishesWhenFoodRunsOut?: boolean;
 }
 
 export interface CombatProjection {
