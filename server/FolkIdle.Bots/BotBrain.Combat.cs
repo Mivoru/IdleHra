@@ -524,6 +524,13 @@ namespace FolkIdle.Bots
                 return newRiver;
             }
 
+            // The gear hunt eats too, whatever its XP is worth.
+            if (!LeavingSoon && newRiver > 0 && GearFight(hasFood: true) is { Safe: false } hunt && larder + carried < hunt.FoodPerHour * 0.5)
+            {
+                StartTrip(new Trip(newRiver, $"fishing (larder low: {larder + carried} for {MonsterName(hunt.Id)})", 0, FishingTarget(), Now, 90));
+                return newRiver;
+            }
+
             // The region boss would fall to a fuller larder: stock an hour of it.
             if (!LeavingSoon && newRiver > 0 && PlanForBoss(larder + carried) is { Plan: BotRules.BossPlan.FishFirst } boss)
             {
@@ -603,6 +610,24 @@ namespace FolkIdle.Bots
             return 0;
         }
 
+        /// <summary>The fight for the newest region's gear while its boss waits (BotRules.HuntForGear), or null.</summary>
+        private (long Id, bool Safe, double FoodPerHour)? GearFight(bool hasFood)
+        {
+            if (_projection is not { } proj) return null;
+            int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
+            int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(region);
+            if (bossId <= 0 || BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, bossId)) return null;
+            var holds = proj.Arr("Monsters")
+                .Select(e => (Id: (long)e.Int("MonsterId"), Can: e.Bool("CanDamage"), Safe: e.Bool("SurvivesWithoutFood"), Fed: e.Bool("SurvivesWithFood"),
+                    Xp: e.Num("XpPerHour"), Food: e.Num("FoodPerHour")))
+                .Where(e => e.Can && (e.Safe || (hasFood && e.Fed)) && e.Id != bossId && !IsRefused(e.Id) && !Avoided(e.Id)
+                         && MonsterRegion(e.Id) is > 0 and var r && r <= region)
+                .OrderByDescending(e => e.Xp).ThenBy(e => e.Id).ToList();
+            var here = holds.Where(e => MonsterRegion(e.Id) == region).ToList();
+            if (here.Count == 0 || !BotRules.HuntForGear(region, bossWaits: true, here[0].Xp, holds[0].Xp)) return null;
+            return (here[0].Id, here[0].Safe, here[0].Food);
+        }
+
         private int _bossWaitLoggedAtLevel = -1;
 
         /// <summary>What to do about the boss of the highest open region; Id 0 when it is beaten, set aside or out of reach.</summary>
@@ -625,6 +650,10 @@ namespace FolkIdle.Bots
                     ? FormattableString.Invariant($"food lasts {raw.Num("FoodLastsSeconds"):0} s with {foodHeld} held")
                     : "dies with food left";
                 Event(FormattableString.Invariant($"boss {MonsterName(id)} waits at level {_state.CurrentLevel}: {why}, {raw.Num("SecondsPerKill"):0.#} s a farmed kill, first win x{firstClear:0.#} health, food {raw.Num("FoodPerHour"):0.#}/h"));
+                // The region's own monsters: do they hold, and what do they pay?
+                Event("region offer: " + string.Join(", ", proj.Arr("Monsters")
+                    .Where(e => MonsterRegion(e.Int("MonsterId")) >= region - 1 && MonsterRegion(e.Int("MonsterId")) <= region)
+                    .Select(e => FormattableString.Invariant($"{MonsterName(e.Int("MonsterId"))} {e.Num("XpPerHour") / 1000:0.#}k {(e.Bool("SurvivesWithoutFood") ? "safe" : e.Bool("SurvivesWithFood") ? "fed" : "dies")}"))));
             }
             return (id, plan, raw.Num("FoodPerHour"));
         }
@@ -670,6 +699,8 @@ namespace FolkIdle.Bots
                 var safe = estimates.Where(e => e.CanDamage && e.Safe).OrderByDescending(e => e.XpPerHour).ThenBy(e => e.Id).FirstOrDefault();
                 if (safe != null) return safe.Id;
             }
+
+            if (GearFight(hasFood) is { } gear) return gear.Id;
 
             // huntingEstimate.ts bestPick: most XP/h among fights that hold;
             // ties keep the earlier (easier) monster.

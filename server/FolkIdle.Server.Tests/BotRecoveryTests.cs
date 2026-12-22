@@ -63,6 +63,16 @@ namespace FolkIdle.Server.Tests
             => Assert.Equal(plan, BotRules.PlanBoss(holds, lasts, secondsPerKill, 3, held, perHour));
 
         [Theory]
+        // Region 2 pays about 0.147/0.200 of region 1's XP: still worth its gear.
+        [InlineData(2, true, 70, 100, true)]
+        [InlineData(2, false, 70, 100, false)]
+        [InlineData(1, true, 100, 100, false)]
+        [InlineData(3, true, 10, 100, false)]
+        [InlineData(2, true, 0, 0, false)]
+        public void AWaitingBossSendsTheBotAfterItsRegionsGear(int region, bool bossWaits, double regionXp, double bestXp, bool hunt)
+            => Assert.Equal(hunt, BotRules.HuntForGear(region, bossWaits, regionXp, bestXp));
+
+        [Theory]
         [InlineData(1, 1)]
         [InlineData(9, 1)]
         [InlineData(10, 3)]

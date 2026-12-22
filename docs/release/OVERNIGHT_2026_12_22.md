@@ -18,11 +18,16 @@ a core, disk 13% used.
 `D:\FolkIdleLiveBots` (`pid.txt`, newest `run-*` folder). They do not count in
 "N online" or on the boards. To stop them, end the process. Faults found by
 watching them, all fixed: three hours of food fished at level 1; a trip that
-did not see its own catch; a boss never tried because the larder was small.
+did not see its own catch; a boss never tried because the larder was small;
+region 2 never fought because region 1 pays more XP.
 
 **What the bots say about the game, for the owner:** every region 1 monster
 pays the same XP for each point of health (0.200), so a stronger one is hardly
-faster XP. Before a first boss win the Combat screen says only "food lasts
+faster XP. **Region 2 pays less than region 1** (0.147), so the "best" badge on
+Combat, which reads XP alone, points a level 26 character back at region 1,
+while the region 2 boss needs gear that drops only in region 2. Measured live
+at level 25: Horned Rabbit 382k XP/h, best region 2 monster 264k. The bots
+followed that advice for 3.5 hours without one region 2 fight. Before a first boss win the Combat screen says only "food lasts
 ~20 min, then it dies"; it does not say that this is enough to win once.
 
 ## Waiting for the owner

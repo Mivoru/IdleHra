@@ -105,6 +105,21 @@ namespace FolkIdle.Bots
         }
 
         /// <summary>
+        /// Whether to fight in the newest region for its gear although an older
+        /// one pays more XP.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE BEST XP CAN BE THE WRONG REGION (live bots, 2026-12-22).
+        /// Region 1 pays 0.200 XP for each point of health and region 2 0.147,
+        /// so a bot that picks by XP never left region 1: level 26 and not one
+        /// region 2 fight. The region 2 boss needs region 2 gear
+        /// (BossWallTests), and that gear drops only there. A player who stands
+        /// before that boss goes and gets it, unless the XP is a pittance.
+        /// </remarks>
+        public static bool HuntForGear(int region, bool bossWaits, double regionXpPerHour, double bestXpPerHour)
+            => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
+
+        /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held
         /// covers less than half an hour of that fight.
