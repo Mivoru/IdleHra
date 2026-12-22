@@ -105,9 +105,15 @@ namespace FolkIdle.Server.Tests
             // every table it keeps - and one of another player's beside it.
             foreach (string table in AccountErasurePlan.DeletedByPlayerId.Concat(AccountErasurePlan.KeptWithoutThePlayer.Keys))
             {
+                if (table == "masterwork_offers") continue;
                 await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = playerId });
                 await InsertRowAsync(table, new Dictionary<string, object> { ["PlayerId"] = otherId });
             }
+
+            // One offer per piece: its key IS the piece, so each player's offer
+            // stands on that player's own.
+            await ExecAsync("INSERT INTO masterwork_offers (\"EquipmentInstanceId\", \"PlayerId\", \"OptionsJson\") " +
+                "SELECT \"Id\", \"PlayerId\", '{}' FROM \"EquipmentInstances\" WHERE \"PlayerId\" IN (@p0, @p1)", playerId, otherId);
 
             await ExecAsync("UPDATE characters SET \"Id\" = @p0 WHERE \"PlayerId\" = @p1", characterId, playerId);
             await InsertRowAsync("character_lineage_registry", new Dictionary<string, object> { ["CharacterId"] = characterId });

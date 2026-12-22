@@ -25,6 +25,10 @@ dotnet run --project server/FolkIdle.Server/FolkIdle.Server.csproj
 dotnet run --project server/FolkIdle.Bots/FolkIdle.Bots.csproj -- --mix optimal:2,casual:2,idle:2 --hours 72 --speed 100
 ```
 
+`--stable-ids` uses the same accounts every run (`PREFIX-1`, `PREFIX-2`, ...), so
+`FOLKIDLE_TEST_IDENTITIES` can list them. `--no-world-boss` leaves the shared
+boss alone. Both are for the plan in `docs/design/LIVE_BOTS_PLAN.md`.
+
 `--hours` is GAME time. At `--speed 10`, 24 game hours take 2.4 wall hours.
 Results go to `bot-runs/<timestamp>/` (or `--out DIR`):
 

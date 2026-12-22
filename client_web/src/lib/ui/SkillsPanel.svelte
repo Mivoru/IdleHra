@@ -457,7 +457,7 @@
           It is paid with <strong>craft points</strong>,
           one for every {def?.MasteryLevelsPerPoint ?? 10} levels of gathering mastery, never with skill
           points, and it survives a rebirth. Toolwright, the Workshop's <strong>affinity</strong>, makes your tools'
-          affixes stronger. Runes marked "coming soon" are drawn but cannot be learned yet.
+          affixes stronger.
         </ScreenIntro>
       {/if}
     </div>

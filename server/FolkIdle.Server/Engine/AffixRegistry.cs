@@ -920,7 +920,29 @@ namespace FolkIdle.Server.Engine
                 chosen = legal[Random.Shared.Next(legalCount)];
             }
 
-            var definition = _definitions[chosen];
+            RollOnto(_definitions[chosen], regionTier, itemRarityTier, keys, out payloadKey, out magnitude);
+            return true;
+        }
+
+        /// <summary>
+        /// Rolls one NAMED affix as an addition to an item carrying
+        /// <paramref name="existingKeys"/> - rarity and magnitude as a drop's,
+        /// under a key that stacks rather than collides. The Masterwork
+        /// keystone's options. False when the id is unknown.
+        /// </summary>
+        public static bool TryRollAdditional(string affixId, int regionTier, int itemRarityTier,
+            IEnumerable<string> existingKeys, out string payloadKey, out int magnitude)
+        {
+            payloadKey = string.Empty;
+            magnitude = 0;
+            if (!TryGetDefinition(affixId, out var definition)) return false;
+            RollOnto(definition, regionTier, itemRarityTier, new HashSet<string>(existingKeys, StringComparer.Ordinal), out payloadKey, out magnitude);
+            return true;
+        }
+
+        private static void RollOnto(in AffixDefinition definition, int regionTier, int itemRarityTier,
+            HashSet<string> keys, out string payloadKey, out int magnitude)
+        {
             AffixRarity rarity = RollAffixRarity(itemRarityTier);
 
             // The next stack index free for this id, whatever rarity the
@@ -931,7 +953,6 @@ namespace FolkIdle.Server.Engine
 
             payloadKey = BuildPayloadKey(definition.Id, stackIndex, rarity);
             magnitude = RollMagnitude(definition, regionTier, rarity);
-            return true;
         }
 
         private static bool StackIndexTaken(HashSet<string> keys, string affixId, int stackIndex)

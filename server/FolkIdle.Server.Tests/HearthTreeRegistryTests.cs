@@ -124,8 +124,9 @@ namespace FolkIdle.Server.Tests
                 HearthTreeRegistry.QuickHands, HearthTreeRegistry.BatchWork, HearthTreeRegistry.Salvager,
                 HearthTreeRegistry.Matchmaker, HearthTreeRegistry.StrongBlood, HearthTreeRegistry.Patron, HearthTreeRegistry.Nursery,
                 HearthTreeRegistry.Mentor, HearthTreeRegistry.BloodlineMemory, HearthTreeRegistry.Ledger,
-                HearthTreeRegistry.CraftAffinity,
+                HearthTreeRegistry.CraftAffinity, HearthTreeRegistry.FineWork, HearthTreeRegistry.Masterwork,
             };
+            Assert.Equal(HearthTreeRegistry.All().Count(), wired.Length); // nothing says "coming soon" any more
             foreach (var n in HearthTreeRegistry.All())
                 Assert.Equal(!wired.Contains(n.Id), HearthTreeRegistry.IsPending(n.Id));
         }

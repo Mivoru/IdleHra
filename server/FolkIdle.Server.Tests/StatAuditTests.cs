@@ -183,6 +183,8 @@ namespace FolkIdle.Server.Tests
             ["hearth:matchmaker"] = "breeding price, BreedingEngine.CostFor(gen, discount) - the breed and its preview",
             ["hearth:strong_blood"] = "the up-mutation chance, BreedingAptitudes.Mutate",
             ["hearth:patron"] = "Great Works progress per material, GreatWorksEngine contribute (GreatWorksPatron)",
+            ["hearth:fine_work"] = "a crafted piece's rarity, MasterworkEngine.RaiseTier (MasterworkTests)",
+            ["hearth:masterwork"] = "three affixes to choose from, MasterworkEngine.BuildOptions (MasterworkTests)",
             ["hearth:ledger"] = "commission materials, WorkshopCommissionRules.Quote (WorkshopCommissionTests)",
             ["hearth:nursery"] = "the breeding cooldown, BreedingEngine.CooldownSecondsFor",
             ["hearth:mentor"] = "XP while a child works in a slot; the probe's baseline has no child (HearthTreeRegistryTests)",

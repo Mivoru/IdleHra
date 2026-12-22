@@ -56,7 +56,7 @@ namespace FolkIdle.Bots
             {
                 int i = index + 1;
                 string name = $"{persona.Name}{i}";
-                string deviceId = $"{o.Prefix}-{runId}-{i}";
+                string deviceId = o.StableIds ? $"{o.Prefix}-{i}" : $"{o.Prefix}-{runId}-{i}";
                 var brain = new BotBrain(async t =>
                 {
                     var client = new BotClient(o.Server, deviceId);
@@ -107,7 +107,7 @@ namespace FolkIdle.Bots
             {
                 int i = index + 1;
                 string name = $"{persona.Name}{i}";
-                string deviceId = $"{o.Prefix}-{runId}-{i}";
+                string deviceId = o.StableIds ? $"{o.Prefix}-{i}" : $"{o.Prefix}-{runId}-{i}";
                 var time = driver.Join(name, reactionMinTicks: 4, reactionMaxTicks: 12);
                 var brain = new BotBrain(async t =>
                 {
@@ -205,6 +205,8 @@ namespace FolkIdle.Bots
             public int Speed = 10;
             public string? Out;
             public string Prefix = "bot";
+            /// <summary>The same accounts every run, named PREFIX-1 up: what FOLKIDLE_TEST_IDENTITIES can list.</summary>
+            public bool StableIds;
             public bool AllowRemote;
             /// <summary>--mix optimal:2,casual:1,idle:1; without it, --bots N optimal bots.</summary>
             public string? Mix;
@@ -239,7 +241,7 @@ namespace FolkIdle.Bots
                     string[] kv = part.Split(':');
                     var persona = Persona.Parse(kv[0]) ?? throw new ArgumentException($"unknown persona '{kv[0]}' (optimal, patient, patientbare, eagerkit, casual, idle)");
                     int count = kv.Length > 1 ? int.Parse(kv[1], CultureInfo.InvariantCulture) : 1;
-                    roster.AddRange(Enumerable.Repeat(persona, Math.Clamp(count, 1, 50)));
+                    roster.AddRange(Enumerable.Repeat(persona, Math.Clamp(count, 1, 100)));
                 }
                 return roster;
             }
@@ -253,11 +255,13 @@ namespace FolkIdle.Bots
                     switch (args[i])
                     {
                         case "--server": o.Server = next().TrimEnd('/'); break;
-                        case "--bots": o.Bots = Math.Clamp(int.Parse(next(), CultureInfo.InvariantCulture), 1, 50); break;
+                        case "--bots": o.Bots = Math.Clamp(int.Parse(next(), CultureInfo.InvariantCulture), 1, 100); break;
                         case "--hours": o.Hours = double.Parse(next(), CultureInfo.InvariantCulture); break;
                         case "--speed": o.Speed = Math.Clamp(int.Parse(next(), CultureInfo.InvariantCulture), 1, FolkIdle.Server.Domain.Shared.TickPacer.MaxTickSpeed); break;
                         case "--out": o.Out = next(); break;
                         case "--prefix": o.Prefix = next(); break;
+                        case "--stable-ids": o.StableIds = true; break;
+                        case "--no-world-boss": BotBrain.SkipWorldBoss = true; break;
                         case "--allow-remote": o.AllowRemote = true; break;
                         case "--mix": o.Mix = next(); break;
                         case "--seed": o.Seed = int.Parse(next(), CultureInfo.InvariantCulture); break;
@@ -267,7 +271,7 @@ namespace FolkIdle.Bots
                         case "--start-utc": WallBotTime.GameStartUtc = DateTime.Parse(next(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal); break;
                         default:
                             Console.Error.WriteLine($"unknown argument {args[i]}");
-                            Console.Error.WriteLine("usage: (--bots N | --mix optimal:1,casual:1,idle:1) --hours GAME_HOURS --speed N [--server URL] [--out DIR] [--prefix ID] [--seed N] [--lockstep] [--no-sleep] [--start-utc ISO_UTC]");
+                            Console.Error.WriteLine("usage: (--bots N | --mix optimal:1,casual:1,idle:1) --hours GAME_HOURS --speed N [--server URL] [--out DIR] [--prefix ID] [--stable-ids] [--no-world-boss] [--seed N] [--lockstep] [--no-sleep] [--start-utc ISO_UTC]");
                             return null;
                     }
                 }

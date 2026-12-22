@@ -408,7 +408,9 @@ namespace FolkIdle.Server.Network
         {
             try
             {
-                int count = _connectedClients.Count;
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                int count = await TestIdentities.CountRealAsync(db, _connectedClients.Keys.ToArray());
                 string json = "{\"OnlineCount\":" + count + "}";
                 var bytes = System.Text.Encoding.UTF8.GetBytes(json);
 
