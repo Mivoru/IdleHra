@@ -50,6 +50,7 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'Clearer',
         items: [
           'The chest and the market compare a piece with the one you wear, and say why a piece cannot be worn. The chest and the gear picker also warn when a swap would weaken or end a set bonus.',
+          'Expeditions offer "claim and send again" also when every ancestor is out.',
           'Market listings show the affixes of the piece. Tap the line to see them all before you buy.',
           'Combat tells you how long your food lasts and what your character does when it runs out.',
           'Boss and victory cards name the prize for the first win.',
