@@ -358,7 +358,7 @@
   }
 
   .mats .short {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .commission,

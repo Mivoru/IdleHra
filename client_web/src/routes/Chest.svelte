@@ -1348,7 +1348,7 @@
   }
 
   .filters .count {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
   }
@@ -1395,7 +1395,7 @@
     padding: 0 0.3rem;
     border: 1px solid currentColor;
     border-radius: var(--radius-pill);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     line-height: 1.25;
   }
 
@@ -1404,7 +1404,7 @@
   }
 
   .wear-blocked {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .chip.worn {

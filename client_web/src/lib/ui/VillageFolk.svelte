@@ -539,7 +539,7 @@
   }
 
   .traits :global(.trait) {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     padding: 0 0.35rem;
     line-height: 1.35;
   }

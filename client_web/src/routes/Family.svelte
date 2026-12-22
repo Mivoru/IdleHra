@@ -565,7 +565,7 @@
   }
 
   .mark {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     border-radius: var(--radius);
     padding: 0 0.25rem;
     margin-left: 0.2rem;
@@ -593,7 +593,7 @@
   .more {
     position: absolute;
     right: 0.35rem;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

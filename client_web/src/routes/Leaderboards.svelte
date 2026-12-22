@@ -426,7 +426,7 @@
 
 
   .warn {
-    color: var(--danger);
+    color: var(--danger-text);
     margin: 0 0 0.5rem;
   }
 

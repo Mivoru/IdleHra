@@ -1952,7 +1952,7 @@
 
   /* The goal badge's own "GOAL" label (Character), so the two read as one thing. */
   .goal-label {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -2034,7 +2034,7 @@
   }
 
   .verdict.danger {
-    color: var(--danger);
+    color: var(--danger-text);
   }
   /* The portrait sits beside the health bar rather than above it, so the
      fight reads as one thing at a glance. */
@@ -2260,7 +2260,7 @@
   }
 
   .fightlog li.incoming {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .fightlog li.heal {
@@ -2316,7 +2316,7 @@
   }
 
   .error {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .status {

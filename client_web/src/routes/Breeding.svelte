@@ -739,11 +739,11 @@
   }
 
   .cost.short {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .risk {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .spent-note {

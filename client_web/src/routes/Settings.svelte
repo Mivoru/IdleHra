@@ -1030,7 +1030,7 @@
   }
 
   .error {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .active {
@@ -1221,13 +1221,13 @@
 
   .warn {
     font-size: 0.85rem;
-    color: var(--danger);
+    color: var(--danger-text);
     margin: 0 0 0.6rem;
   }
 
   .destructive:not(:disabled) {
     border-color: var(--danger);
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   textarea,
@@ -1254,7 +1254,7 @@
     padding: 0.5rem;
     background: var(--bg-raised);
     border-radius: var(--radius);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     max-height: 12rem;
     overflow: auto;
     white-space: pre-wrap;

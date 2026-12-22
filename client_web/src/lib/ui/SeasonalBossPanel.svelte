@@ -179,7 +179,7 @@
   }
 
   .winter {
-    font-family: Georgia, serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
     color: var(--event-accent, var(--accent));
   }

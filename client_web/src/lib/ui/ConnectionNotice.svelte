@@ -188,7 +188,7 @@
   }
 
   .notice[data-tone='stuck'] .mark {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .spin {

@@ -501,7 +501,7 @@
     padding: 1rem;
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .active {

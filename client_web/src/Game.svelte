@@ -1869,7 +1869,7 @@
 
   .halt {
     font-size: 0.75rem;
-    color: var(--danger);
+    color: var(--danger-text);
     border: 1px solid var(--danger);
     border-radius: 999px;
     padding: 0.1rem 0.5rem;
@@ -1927,7 +1927,7 @@
 
   .phase[data-phase='reconnecting'],
   .phase[data-phase='failed'] {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   /* Modul: the coach-mark on the real control. Outline rather than a border

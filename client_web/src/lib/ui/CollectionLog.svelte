@@ -147,7 +147,7 @@
     position: absolute;
     right: 0;
     bottom: -0.1rem;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     text-shadow: 0 0 2px var(--bg-panel), 0 0 2px var(--bg-panel);
   }

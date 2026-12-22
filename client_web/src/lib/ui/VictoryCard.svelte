@@ -214,7 +214,7 @@
     position: absolute;
     left: 0;
     color: var(--brass);
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     top: 0.25rem;
   }
 

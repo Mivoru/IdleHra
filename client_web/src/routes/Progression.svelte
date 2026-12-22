@@ -390,7 +390,7 @@
   }
 
   .race-state {
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     opacity: 0.8;
   }
 

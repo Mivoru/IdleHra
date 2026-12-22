@@ -893,6 +893,6 @@
   /* The words carry it too (the shortfall sentence beside it), so this is
      never colour-only. */
   .cost .line.short {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

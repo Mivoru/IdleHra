@@ -422,7 +422,7 @@
 
   .error {
     margin: 0.25rem 0 0;
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .hint {

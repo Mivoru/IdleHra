@@ -257,7 +257,7 @@
   }
 
   .eyebrow {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     /* --brass-lit and not --brass: the light theme already redefines

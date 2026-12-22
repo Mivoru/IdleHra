@@ -177,7 +177,7 @@
     margin-left: 0.25rem;
     padding: 0 0.35rem;
     border-radius: 999px;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     vertical-align: middle;
     color: var(--bg, #1b130c);

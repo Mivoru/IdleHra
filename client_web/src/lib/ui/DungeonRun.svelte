@@ -706,7 +706,7 @@
   }
   .pips .skull.now {
     box-shadow: none;
-    color: var(--danger);
+    color: var(--danger-text);
     opacity: 1;
     text-shadow: 0 0 10px var(--danger);
   }
@@ -907,7 +907,7 @@
     font-size: 2.2rem;
     font-weight: 900;
     letter-spacing: 0.06em;
-    color: var(--danger);
+    color: var(--danger-text);
     text-shadow: 0 2px 12px #000;
     animation: verdict 0.4s ease-out;
     pointer-events: none;
@@ -1011,7 +1011,7 @@
     pointer-events: none;
   }
   .taken li {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     padding: 0.1rem 0.4rem;
     border-radius: 999px;
@@ -1182,7 +1182,7 @@
     background: linear-gradient(to bottom, rgb(60 15 15 / 0.95), rgb(20 5 5 / 0.95));
   }
   .card .school {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1190,7 +1190,7 @@
     opacity: 0.9;
   }
   .card .unlocks {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-style: normal;
     line-height: 1.3;
     color: #ffe08a;

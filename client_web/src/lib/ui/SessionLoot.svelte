@@ -521,7 +521,7 @@
   }
 
   .unmet {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .name {

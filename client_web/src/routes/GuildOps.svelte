@@ -1314,7 +1314,7 @@
   }
 
   .mat-ok { color: var(--good); }
-  .mat-low { color: var(--danger); }
+  .mat-low { color: var(--danger-text); }
 
   .rare-btn {
     background: color-mix(in srgb, var(--accent) 20%, transparent);
@@ -1423,7 +1423,7 @@
 
   /* A rank is a small coloured pill, not "[Member]" in brackets. */
   .rank {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -1524,7 +1524,7 @@
   }
 
   .bad-text {
-    color: var(--danger);
+    color: var(--danger-text);
     font-variant-numeric: tabular-nums;
   }
 

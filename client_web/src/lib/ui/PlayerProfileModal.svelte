@@ -374,7 +374,7 @@
     min-height: 44px;
   }
   .close-btn:hover {
-    color: var(--danger);
+    color: var(--danger-text);
   }
   .content {
     padding: 0.75rem;
@@ -454,7 +454,7 @@
     cursor: pointer;
   }
   .item-name {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     line-height: 1.2;
     color: var(--text-dim);
     max-width: 100%;
@@ -534,6 +534,6 @@
     margin-bottom: 0.5rem;
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

@@ -1,3 +1,46 @@
+/* Modul: THE GAME BRINGS ITS OWN TYPE (2026-12-22). Headings were Georgia and
+   text was system-ui, so every device drew a different game: Android has no
+   Georgia, and a phone fell back to its reading serif. Alegreya for headings,
+   Nunito Sans for text and numbers, both OFL (licences beside the files), both
+   with Czech letters, which load only when a page prints one. `swap` keeps the
+   old stack on screen until a file arrives, so a failed request costs the look
+   and nothing else. Alegreya draws small for its size: at 112% a heading
+   stands as tall as Georgia's did. */
+@font-face {
+  font-family: 'Alegreya';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  size-adjust: 112%;
+  src: url('./assets/fonts/alegreya-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  size-adjust: 112%;
+  src: url('./assets/fonts/alegreya-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('./assets/fonts/nunito-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('./assets/fonts/nunito-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 /* Modul: the rarity palette as CSS custom properties, replacing UiRarityPalette,
    and the glow as a keyframe animation replacing UiRarityGlow's TMP shader.
 
@@ -60,6 +103,11 @@
   --text-dim: #a4937c;
   --accent: #c9a227;
   --danger: #d1503c;
+  /* Danger as TEXT: --danger itself reads 3.5:1 on a button, under the 4.5:1 a
+     small word needs. Mixed towards the theme's own text colour, so it
+     brightens on dark and deepens on light. Redeclared wherever --danger is,
+     because a var() resolves where it is written. */
+  --danger-text: color-mix(in srgb, var(--danger) 68%, var(--text));
   --good: #86b556;
   --warn: #fdaa39;
 
@@ -177,8 +225,8 @@
   --lh-body: 1.5;
   --tracking-caps: 0.06em;
   --tracking-wide: 0.12em;
-  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --font-ui: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Alegreya', Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
   --font-mono: ui-monospace, monospace;
 
   /* Spacing. */
@@ -384,6 +432,7 @@
 
   --accent: #8a6a1f;
   --danger: #a5361f;
+  --danger-text: color-mix(in srgb, var(--danger) 68%, var(--text));
   --good: #4a7a24;
   --warn: #8a6212;
 
@@ -1113,9 +1162,6 @@ body::before {
 h1,
 h2,
 h3 {
-  /* A serif, from the stack every machine already has - a webfont for four
-     headings is 30-80 kB and a request that can fail. Georgia and its
-     relatives carry the period well enough at these sizes. */
   font-family: var(--font-display);
   letter-spacing: 0.02em;
   color: var(--text);
@@ -1253,7 +1299,7 @@ button.primary:disabled {
 
 button.danger {
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 button.ghost {
@@ -1291,6 +1337,8 @@ nav button.active {
 input,
 select,
 textarea {
+  /* A select does not inherit type: the filters were Arial beside the game's text. */
+  font-family: inherit;
   background-color: rgba(0, 0, 0, 0.28);
   border-color: var(--border);
   color: var(--text);
@@ -1377,7 +1425,7 @@ summary:focus-visible,
 
 
 #app > header > strong {
-  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-family: var(--font-display);
   font-size: 1.15rem;
   color: var(--brass-lit);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
@@ -2131,6 +2179,7 @@ input[type='radio']:disabled {
   --on-accent: var(--ug-on-lamp);
   --good: var(--ug-good);
   --danger: var(--ug-error);
+  --danger-text: color-mix(in srgb, var(--danger) 68%, var(--text));
   --gold: var(--ug-gold);
   --diamond: var(--ug-diamond);
   color: var(--ug-text);

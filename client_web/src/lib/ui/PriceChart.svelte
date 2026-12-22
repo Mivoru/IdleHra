@@ -105,7 +105,7 @@
   }
 
   .falling {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .empty {

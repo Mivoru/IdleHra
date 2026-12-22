@@ -297,7 +297,7 @@
     margin: 0 0 0.6rem;
   }
   .tiny {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
   }
   .locked {
     font-weight: 600;
@@ -368,13 +368,13 @@
   .gate-name {
     padding: 0.45rem 0.3rem 0;
     font-weight: 800;
-    font-size: clamp(0.72rem, 2.6vw, 0.95rem);
+    font-size: clamp(0.8rem, 2.6vw, 0.95rem);
     line-height: 1.15;
     text-shadow: 0 1px 3px #000;
   }
   .gate-pays {
     grid-row: 3;
-    font-size: clamp(0.62rem, 2.2vw, 0.78rem);
+    font-size: clamp(0.75rem, 2.2vw, 0.78rem);
     color: var(--tone);
     font-weight: 700;
     text-shadow: 0 1px 3px #000;
@@ -414,7 +414,7 @@
   .ticket-count {
     margin-left: 4px;
     white-space: nowrap;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     line-height: 8px;
     color: #fff;
     text-shadow: 0 1px 2px #000;
@@ -459,7 +459,7 @@
     color: var(--accent);
   }
   .stage-num[data-band='Beyond'] strong {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .detail {
@@ -525,7 +525,7 @@
   .seat em {
     font-style: normal;
     font-weight: 400;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     opacity: 0.8;
   }
   .seat.on {
@@ -533,16 +533,16 @@
     box-shadow: inset 0 0 0 1px var(--tone);
   }
   .power {
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
     opacity: 0.85;
   }
   .power.bare {
-    color: var(--danger);
+    color: var(--danger-text);
   }
   .warn {
-    color: var(--danger);
+    color: var(--danger-text);
     margin: 0 0 0.4rem;
   }
   .seat.locked {

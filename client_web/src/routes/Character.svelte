@@ -1388,7 +1388,7 @@
     outline-offset: 2px;
   }
   .goal-hunt .g-label {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1403,7 +1403,7 @@
   }
   .goal-hunt .h-tie {
     flex-basis: 100%;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
   .goal-hunt .g-go {
@@ -1419,7 +1419,7 @@
     outline-offset: 2px;
   }
   .goal-badge .g-label {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1583,7 +1583,7 @@
   }
 
   .slotname {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
     line-height: 1.1;
   }
@@ -1678,7 +1678,7 @@
   }
 
   .versus.worse {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .versus.better {
@@ -1708,7 +1708,7 @@
   }
   .req.unmet {
     opacity: 1;
-    color: var(--danger);
+    color: var(--danger-text);
     font-weight: 600;
   }
 

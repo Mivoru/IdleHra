@@ -328,7 +328,7 @@
 
   /* Was 0.55rem, 8.8 px: the aptitude names under each number (task 109). */
   .apt small {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--text-dim);
     letter-spacing: 0.04em;

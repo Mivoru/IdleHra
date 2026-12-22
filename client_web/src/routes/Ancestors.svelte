@@ -774,7 +774,7 @@
 
   .gen,
   .badge {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     line-height: 1.3;
     padding: 0 0.3rem;
     border-radius: 3px;
@@ -813,7 +813,7 @@
   }
 
   .risk {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   /* Fixed-width numeric columns, so the header above lines up with every row. */
@@ -842,7 +842,7 @@
     align-items: center;
     gap: 0.3rem;
     margin: 0.4rem 0 0.15rem;
-    font-size: 0.66rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -944,7 +944,7 @@
   }
 
   .sheet-apts small {
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

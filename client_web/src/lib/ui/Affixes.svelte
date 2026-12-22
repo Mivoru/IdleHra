@@ -144,7 +144,7 @@
 
   /* A small tag in the family's tree-column colour. */
   .fam {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;

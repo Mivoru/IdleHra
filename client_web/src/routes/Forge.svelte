@@ -1062,7 +1062,7 @@
                           <span class="meta dim tiny">
                             <span style="color: {rarityColor(item.QualityTier)}">{rarityName(item.QualityTier)}</span>
                             &middot; {slotNameOf(item.EquippedInSlotIndex)}{#if summarizeAffixes(item.Affixes, 1)}
-                              &middot; {summarizeAffixes(item.Affixes, 1)}{/if}
+                              {' '}&middot; {summarizeAffixes(item.Affixes, 1)}{/if}
                           </span>
                         </span>
                       </button>
@@ -1358,7 +1358,7 @@
   }
 
   .price .blocked {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .explainer {
@@ -1437,7 +1437,7 @@
 
   .wornchip {
     flex-shrink: 0;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     padding: 0 0.3rem;
@@ -1583,7 +1583,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .affixpanel .wornrow .meta {
-      font-size: 0.68rem;
+      font-size: var(--fs-xs);
     }
   }
   /* An empty right half read as a broken screen on a wide monitor. */
@@ -1696,7 +1696,7 @@
   }
   .verdict.worse,
   .verdict.down {
-    color: var(--danger);
+    color: var(--danger-text);
     background: color-mix(in srgb, var(--danger) 12%, transparent);
   }
   .verdict.changed,
@@ -1764,7 +1764,7 @@
     border-radius: 0.3rem;
   }
   .famchip {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -1812,10 +1812,10 @@
     margin: -0.3rem 0 0.6rem;
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
   .blocked {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .warn {

@@ -47,7 +47,7 @@
     align-items: center;
     flex-shrink: 0;
     font: inherit;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     line-height: 1.2;
     padding: 0.1rem 0.4rem;
@@ -77,7 +77,7 @@
   }
   .trait-flaw {
     border-color: var(--danger);
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .desc {

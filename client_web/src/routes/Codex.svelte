@@ -224,7 +224,7 @@
     margin: 0 0 0.4rem;
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .entries {

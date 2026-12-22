@@ -84,6 +84,6 @@
     min-height: 44px;
   }
   .error {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

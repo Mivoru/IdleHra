@@ -2147,7 +2147,7 @@
 
   .group {
     margin: 0.75rem 0 0.25rem 0.5rem;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-dim);

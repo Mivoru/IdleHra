@@ -1056,7 +1056,7 @@
   }
 
   .warn-line {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .metaline {
@@ -1293,7 +1293,7 @@
   }
 
   .change.down strong {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   /* The payout breakdown, with the total ruled off so the number the player
@@ -1317,7 +1317,7 @@
   }
 
   .payout .minus {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .payout .total {

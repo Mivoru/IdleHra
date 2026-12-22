@@ -191,7 +191,7 @@
 
   .kicker {
     font-weight: 700;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
@@ -216,7 +216,7 @@
   }
 
   .unmet {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .actions {

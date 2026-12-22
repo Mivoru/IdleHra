@@ -166,7 +166,7 @@
     align-items: baseline;
     gap: 0.35rem;
     min-width: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 
