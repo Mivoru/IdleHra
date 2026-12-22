@@ -54,6 +54,21 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void TheItemListNamesEveryDropOfEveryMonster_AndNothingElse()
+        {
+            // The Wiki's item database reads this one: weapons and jewellery too.
+            var expected = new HashSet<(string, int)>();
+            foreach (var monster in ContentRegistry.Monsters.ToArray())
+                foreach (int itemId in EquipmentDropTable.GetDrops(monster.Id).ToArray())
+                    expected.Add((ContentRegistry.GetItemBaseId(itemId), monster.Id));
+
+            var listed = SetSourceCatalog.MonstersByBaseId.SelectMany(p => p.Value.Select(m => (p.Key, m))).ToHashSet();
+            Assert.NotEmpty(expected);
+            Assert.True(expected.SetEquals(listed));
+            Assert.Contains(listed, x => ArmourSetRegistry.SetIdOf(x.Key) == 0);
+        }
+
+        [Fact]
         public void EveryListedMonster_ReallyDropsThePiece()
         {
             foreach (var s in SetSourceCatalog.All)

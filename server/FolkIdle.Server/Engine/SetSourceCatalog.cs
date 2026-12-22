@@ -52,27 +52,38 @@ namespace FolkIdle.Server.Engine
         /// <summary>Every set, ordered by SetId; each piece ordered by slot.</summary>
         public static IReadOnlyList<SetSources> All => _all.Value;
 
-        private static SetSources[] Build()
+        private static readonly Lazy<Dictionary<string, int[]>> _monstersByBaseId =
+            new(BuildMonstersByBaseId, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+
+        /// <summary>
+        /// Every droppable piece of equipment - weapons and jewellery too - with
+        /// the monsters that drop it, ascending. The Wiki's item database shows
+        /// it; the set lists below are built from it.
+        /// </summary>
+        public static IReadOnlyDictionary<string, int[]> MonstersByBaseId => _monstersByBaseId.Value;
+
+        private static Dictionary<string, int[]> BuildMonstersByBaseId()
         {
-            // base id -> monsters that drop it, over every monster with a table.
-            var monstersByBaseId = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
+            var found = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
             ReadOnlySpan<MonsterDefinition> monsters = ContentRegistry.Monsters;
             for (int i = 0; i < monsters.Length; i++)
             {
-                int monsterId = monsters[i].Id;
-                ReadOnlySpan<int> drops = EquipmentDropTable.GetDrops(monsterId);
-                for (int d = 0; d < drops.Length; d++)
+                foreach (int itemId in EquipmentDropTable.GetDrops(monsters[i].Id))
                 {
-                    string baseId = ContentRegistry.GetItemBaseId(drops[d]);
-                    if (ArmourSetRegistry.SetIdOf(baseId) == 0) continue;
-                    if (!monstersByBaseId.TryGetValue(baseId, out var set))
-                    {
-                        set = new SortedSet<int>();
-                        monstersByBaseId[baseId] = set;
-                    }
-                    set.Add(monsterId);
+                    string baseId = ContentRegistry.GetItemBaseId(itemId);
+                    if (!found.TryGetValue(baseId, out var set)) found[baseId] = set = new SortedSet<int>();
+                    set.Add(monsters[i].Id);
                 }
             }
+
+            var result = new Dictionary<string, int[]>(found.Count, StringComparer.Ordinal);
+            foreach (var (baseId, set) in found) result[baseId] = new List<int>(set).ToArray();
+            return result;
+        }
+
+        private static SetSources[] Build()
+        {
+            var monstersByBaseId = MonstersByBaseId;
 
             // Every authored armour piece, grouped by set - including a piece
             // no monster drops, which is listed with no monsters rather than
@@ -94,7 +105,7 @@ namespace FolkIdle.Server.Engine
                 {
                     BaseItemId = baseId,
                     Slot = EquipmentSlotEngine.ResolveSlotIndex(baseId),
-                    MonsterIds = monstersByBaseId.TryGetValue(baseId, out var ids) ? new List<int>(ids).ToArray() : Array.Empty<int>(),
+                    MonsterIds = monstersByBaseId.TryGetValue(baseId, out var ids) ? ids : Array.Empty<int>(),
                 });
             }
 

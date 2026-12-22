@@ -3295,6 +3295,17 @@ await go('Wiki');
     /Your odds:.*1 in [\d,\s ]+ is Ancient or better/.test(text),
     text.slice(0, 160),
   );
+
+  // The item database says where each piece comes from (2026-12-22).
+  const sourceLines = page.getByTestId('wiki-item-source');
+  await sourceLines.first().waitFor({ timeout: 10000 }).catch(() => {});
+  const saidSources = await sourceLines.allInnerTexts();
+  const dropped = saidSources.filter((t) => /^Drops from /.test(t));
+  record(
+    'the item database says which monsters drop a piece, and which are crafted',
+    dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
+    `${dropped.length} dropped, ${saidSources.length - dropped.length} tools, e.g. ${dropped[0]}`,
+  );
 }
 
 // --- world boss --------------------------------------------------------------
