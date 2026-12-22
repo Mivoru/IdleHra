@@ -10,7 +10,7 @@ namespace FolkIdle.Server.Engine
         public static volatile int GlobalDropMultiplier = 100;
         public static volatile int ActiveEventType = 0;
         public static volatile int NotificationQueueStateLength = 0;
-        // Cold boot gate: set to true only after ColdRecoveryCoordinator completes reconstruction.
+        // Boot gate: the gateway answers 503 until Program sets this, after the startup sweeps.
         public static volatile bool IsColdBootRecoveryComplete = false;
         public static volatile bool IsEraTransitionActive = false;
         public static readonly object EraTransitionLock = new object();

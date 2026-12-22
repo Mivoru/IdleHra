@@ -160,7 +160,7 @@ namespace FolkIdle.Server.Engine
             }
         }
 
-        private static async Task UpsertPlayerRecordAsync(FolkIdleDbContext db, long playerId, HashEntry[] entries, CancellationToken cancellationToken)
+        internal static async Task UpsertPlayerRecordAsync(FolkIdleDbContext db, long playerId, HashEntry[] entries, CancellationToken cancellationToken)
         {
             var player = await db.PlayerRecords
                 .FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId)
@@ -179,12 +179,10 @@ namespace FolkIdle.Server.Engine
             // frame is older than what that flush wrote.
             player.LastLogoutTimestamp = Math.Max(player.LastLogoutTimestamp, ReadLong(entries, "last_logout_ts", player.LastLogoutTimestamp));
             player.LogicEpochCounter = Math.Max(player.LogicEpochCounter, ReadLong(entries, "logic_epoch_counter", player.LogicEpochCounter));
-            bool isQuarantined = ReadInt(entries, "is_quarantined", player.IsQuarantined ? 1 : 0) != 0;
-            player.IsQuarantined = isQuarantined;
-            if (isQuarantined)
-            {
-                player.Quarantine_Active = true;
-            }
+            // Modul: NOT THE QUARANTINE FLAG (2026-12-22). The frame is up to five
+            // minutes old, so copying it back undid a ban or an unban. The row is
+            // written where the decision is made: the anti-cheat, the billing
+            // check and the two admin routes.
         }
 
         private static async Task<long> ApplyGoldDeltaAsync(FolkIdleDbContext db, IDatabase redisDb, long playerId, CancellationToken cancellationToken)

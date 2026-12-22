@@ -1625,7 +1625,9 @@ namespace FolkIdle.Server.Network
                 // full PBKDF2 cost, with no email enumeration even
                 // needed since the bearer token already identifies
                 // the account.
-                || requestPath == "/api/v1/billing/verify")
+                || requestPath == "/api/v1/billing/verify"
+                // Anonymous, and every call prints up to 4,000 characters.
+                || requestPath == "/api/v1/support/tickets/create")
             {
                 if (!AuthThrottle.TryConsume(AuthThrottle.ResolveClientAddress(context.Request)))
                 {

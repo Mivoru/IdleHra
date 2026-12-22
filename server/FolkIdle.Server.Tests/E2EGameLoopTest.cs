@@ -149,7 +149,7 @@ namespace FolkIdle.Server.Tests
             networkSystem.RegisterAntiCheatTelemetryEngine(antiCheatTelemetryEngine);
 
             // Spin up headless loop. This test drives the network gateway
-            // directly without running ColdRecoveryCoordinator (there is no
+            // directly, so the gate Program opens is opened here (there is no
             // pre-existing session state to reconstruct here), so the 503
             // gate in NetworkBroadcastSystem.ListenLoopAsync must be opened
             // the same way Program.cs's benchmark-mode path does.

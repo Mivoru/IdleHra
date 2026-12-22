@@ -169,49 +169,11 @@ namespace FolkIdle.Server.Engine
 
             _ = Task.Run(async () =>
             {
-                using var scope = _serviceProvider.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
-                await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-
                 try
                 {
-                    var player = await db.PlayerRecords
-                        .FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId)
-                        .SingleOrDefaultAsync();
-
-                    if (player != null)
-                    {
-                        player.IsQuarantined = true;
-                        player.Quarantine_Active = true;
-
-                        // Modul: WRITE DOWN WHY, 2026-09-01. The reason used to
-                        // exist only in a TelemetryStreamer event that is never
-                        // persisted and a console line that dies with the
-                        // container - so a live quarantine could be seen but
-                        // never explained, and the account that reported this
-                        // had been restricted since before even the console
-                        // line existed. An automatic, effectively total
-                        // restriction that cannot be accounted for is one
-                        // nobody can defend or appeal.
-                        db.AccountPenalties.Add(new AccountPenalty
-                        {
-                            PlayerId = playerId,
-                            Source = PenaltySource.AntiCheat,
-                            ReasonCode = reasonCode,
-                            DetailCode = detailCode,
-                            AppliedAtEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                            AppliedBy = null,
-                            Note = $"detector reason {reasonCode}, detail {detailCode}"
-                        });
-
-                        await db.SaveChangesAsync();
-                    }
-
-                    await db.Database.ExecuteSqlRawAsync(
-                        "UPDATE \"MarketOrderRecords\" SET \"IsQuarantined\" = TRUE WHERE \"SellerId\" = {0} AND \"Status\" = 0",
-                        playerId);
-
-                    await transaction.CommitAsync();
+                    // Retried: the checkpoint writes the same row, so a lost
+                    // race is ordinary, and nothing writes the flag later.
+                    await TransientDbConflict.RetryAsync(() => WriteQuarantineAsync(playerId, reasonCode, detailCode));
 
                     if (_redis.IsConnected)
                     {
@@ -232,11 +194,55 @@ namespace FolkIdle.Server.Engine
                 }
                 catch (Exception ex)
                 {
-                    await transaction.SafeRollbackAsync();
                     Console.WriteLine($"Shadow quarantine failed for player {playerId}: {ex.Message}");
                     _shadowBanRequests.TryRemove(playerId, out _);
                 }
             });
+        }
+
+        private async Task WriteQuarantineAsync(long playerId, int reasonCode, int detailCode)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
+            var player = await db.PlayerRecords
+                .FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId)
+                .SingleOrDefaultAsync();
+
+            if (player != null)
+            {
+                player.IsQuarantined = true;
+                player.Quarantine_Active = true;
+
+                // Modul: WRITE DOWN WHY, 2026-09-01. The reason used to
+                // exist only in a TelemetryStreamer event that is never
+                // persisted and a console line that dies with the
+                // container - so a live quarantine could be seen but
+                // never explained, and the account that reported this
+                // had been restricted since before even the console
+                // line existed. An automatic, effectively total
+                // restriction that cannot be accounted for is one
+                // nobody can defend or appeal.
+                db.AccountPenalties.Add(new AccountPenalty
+                {
+                    PlayerId = playerId,
+                    Source = PenaltySource.AntiCheat,
+                    ReasonCode = reasonCode,
+                    DetailCode = detailCode,
+                    AppliedAtEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    AppliedBy = null,
+                    Note = $"detector reason {reasonCode}, detail {detailCode}"
+                });
+
+                await db.SaveChangesAsync();
+            }
+
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE \"MarketOrderRecords\" SET \"IsQuarantined\" = TRUE WHERE \"SellerId\" = {0} AND \"Status\" = 0",
+                playerId);
+
+            await transaction.CommitAsync();
         }
 
         // Modul: anti-cheat false positive. Timing profiles used to live for the

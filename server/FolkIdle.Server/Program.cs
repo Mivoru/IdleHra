@@ -828,9 +828,11 @@ else
     await erasureJournalSweeper.RunAtStartupAsync();
     erasureJournalSweeper.StartHourly(cts.Token);
 
-    // Cold boot recovery: reconstruct sessions before opening gateway.
-    var coldRecovery = new ColdRecoveryCoordinator(serviceProvider, playerRegistry, checkpointManager);
-    await coldRecovery.StartAsync(CancellationToken.None);
+    // Modul: NO SESSION IS REBUILT AT BOOT (2026-12-22). This used to load
+    // every account ever registered and queue its id where nothing read it, so
+    // each deploy stayed down longer as accounts were added. A login loads its
+    // own state.
+    GlobalEngineState.IsColdBootRecoveryComplete = true;
 
     networkSystem.Start();
     engine.Start();

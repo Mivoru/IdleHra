@@ -891,6 +891,9 @@ namespace FolkIdle.Server.Network
                             });
 
                             await db.SaveChangesAsync();
+                            // The live session too: a ban used to wait for the
+                            // player's next login.
+                            _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = target.Id });
                             context.Response.StatusCode = 200;
                             return;
                         }
@@ -945,6 +948,9 @@ namespace FolkIdle.Server.Network
                                 await unbanRedis.GetDatabase().HashSetAsync(
                                     RedisSessionCache.SessionStateKey(target.Id), "is_quarantined", 0);
                             }
+                            // And the live session, whose next frame would put
+                            // the flag straight back.
+                            _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = target.Id, Lifted = true });
                             context.Response.StatusCode = 200;
                             return;
                         }
