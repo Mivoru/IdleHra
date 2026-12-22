@@ -283,6 +283,17 @@ namespace FolkIdle.Server.Domain.Combat
         }
 
         /// <summary>
+        /// What wearing this many pieces of one set pays, at the reference
+        /// rarity (Rare). For the set planner; combat uses Evaluate.
+        /// </summary>
+        public static SetBonusResult AtReferenceQuality(int setId, int pieces)
+        {
+            var bonus = new SetBonusResult();
+            ApplySetTiers(setId, TierOf(pieces), 1f, ref bonus);
+            return bonus;
+        }
+
+        /// <summary>
         /// The catalogue. Each set names what its three tiers give; the
         /// numbers are multiplied by the quality scale before they land.
         ///

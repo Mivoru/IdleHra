@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.159.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'The Wiki item list says where each piece comes from: which monsters drop it, that it is crafted, or that you start with it.',
+          'The set planner says what the next step of a set bonus gives you.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.158.0',
     date: '2026-12-22',
     sections: [

@@ -69,6 +69,18 @@ namespace FolkIdle.Bots
         }
 
         /// <summary>
+        /// Hours of fighting one fishing trip stocks up for.
+        /// </summary>
+        /// <remarks>
+        /// Modul: A NEW CHARACTER OUTGROWS ITS FOOD (live bots, 2026-12-22). At
+        /// level 1 the fight eats up to 770 fish an hour, at level 6 a fraction
+        /// of it. Stocking three hours at level 1 kept a live bot at the river
+        /// for 49 minutes, still level 1, while its twin fished 17 minutes and
+        /// reached level 5. No player waits that long for the first fight.
+        /// </remarks>
+        public static double FishingHours(int level) => level < 10 ? 1 : 3;
+
+        /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held
         /// covers less than half an hour of that fight.

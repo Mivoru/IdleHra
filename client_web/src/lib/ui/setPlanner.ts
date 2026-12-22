@@ -10,7 +10,7 @@
 // inventory. It decides nothing. Wearing a piece goes through the ordinary
 // EquipItem command, which the server validates as it always does.
 
-import type { SetPieceSource, SetSources } from './setSources';
+import type { SetPieceSource, SetSources, SetStepBonus } from './setSources';
 
 /** The fields of an inventory piece the planner reads (InventoryEquipment). */
 export interface PlannerItem {
@@ -155,7 +155,21 @@ export function stepLine(plan: SetPlan): string {
   if (plan.nextStep === null) return 'Full set: every bonus step is active.';
   const more = plan.nextStep - plan.worn;
   const which = plan.stepsReached === 0 ? 'the first bonus' : 'the next bonus step';
-  return `${more} more ${more === 1 ? 'piece' : 'pieces'} worn for ${which} (${plan.nextStep} of ${plan.set.Pieces.length}).`;
+  const pays = stepBonusText(plan.set.StepBonuses?.[plan.stepsReached]);
+  return `${more} more ${more === 1 ? 'piece' : 'pieces'} worn for ${which} (${plan.nextStep} of ${plan.set.Pieces.length})`
+    + (pays ? `: ${pays} with Rare pieces, more with better ones.` : '.');
+}
+
+/** "+26% damage and burn", in the Wiki's words; empty when the server sent nothing. */
+export function stepBonusText(bonus: SetStepBonus | undefined): string {
+  if (!bonus) return '';
+  const parts: string[] = [];
+  if (bonus.DamagePct > 0) parts.push(`+${bonus.DamagePct}% damage`);
+  if (bonus.ArmourPct > 0) parts.push(`+${bonus.ArmourPct}% armour`);
+  if (bonus.Burn) parts.push('burn');
+  if (bonus.Thorns) parts.push('thorns');
+  if (bonus.Bulwark) parts.push('bulwark');
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 /**

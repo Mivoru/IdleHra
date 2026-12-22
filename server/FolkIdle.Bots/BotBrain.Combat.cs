@@ -369,6 +369,10 @@ namespace FolkIdle.Bots
         /// is a fish every RationIntervalTicks - within 150 and 3,000.
         /// </summary>
         private int FishingTarget()
+            => (int)Math.Clamp(FoodPerHour() * BotRules.FishingHours(_state.CurrentLevel), 150, 3000);
+
+        /// <summary>What the chosen fight and the region's rations eat in an hour, within 50 and 1,000.</summary>
+        private double FoodPerHour()
         {
             int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
             double perHour = 0;
@@ -385,7 +389,7 @@ namespace FolkIdle.Bots
             if (perHour <= 0 && FoodFight() is { } food) perHour = food.FoodPerHour;
             int interval = FoodRegistry.RationIntervalTicks(region);
             double rations = interval > 0 ? 36000.0 / interval : 0;
-            return (int)Math.Clamp((perHour + rations) * 3, 150, 3000);
+            return Math.Clamp(perHour + rations, 50, 1000);
         }
 
         // ------------------------------------------------------------------
@@ -499,7 +503,7 @@ namespace FolkIdle.Bots
             // player whose better fight eats food goes fishing when the larder
             // holds less than half an hour of it.
             if (!LeavingSoon && newRiver > 0 && FoodFight() is { } foodFight
-                && BotRules.NeedsFoodTopUp(larder + carried, foodFight.XpPerHour, BestSafeXpPerHour(), FishingTarget() / 3.0))
+                && BotRules.NeedsFoodTopUp(larder + carried, foodFight.XpPerHour, BestSafeXpPerHour(), FoodPerHour()))
             {
                 StartTrip(new Trip(newRiver, $"fishing (larder low: {larder + carried} for {MonsterName(foodFight.Id)})", 0, FishingTarget(), Now, 90));
                 return newRiver;
@@ -687,7 +691,7 @@ namespace FolkIdle.Bots
         private int AbsenceFood()
         {
             double hours = Math.Min(12, _persona.CheckInEveryGameHours);
-            return (int)Math.Clamp(FishingTarget() / 3.0 * hours, 150, 9999);
+            return (int)Math.Clamp(FoodPerHour() * hours, 150, 9999);
         }
 
         /// <summary>The projection's XP/h of the best fight that holds - the yardstick for "is this worth leaving the fight for".</summary>
