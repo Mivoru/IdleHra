@@ -175,7 +175,9 @@ namespace FolkIdle.Server.Engine
             player.CurrentLevel = ReadInt(entries, "current_level", player.CurrentLevel);
             player.CurrentXp = ReadLong(entries, "current_xp", player.CurrentXp);
             player.SelectedLineageId = ReadInt(entries, "selected_lineage_id", player.SelectedLineageId);
-            player.LastLogoutTimestamp = ReadLong(entries, "last_logout_ts", player.LastLogoutTimestamp);
+            // Forward only: at shutdown this runs after the final flush, and the
+            // frame is older than what that flush wrote.
+            player.LastLogoutTimestamp = Math.Max(player.LastLogoutTimestamp, ReadLong(entries, "last_logout_ts", player.LastLogoutTimestamp));
             player.LogicEpochCounter = Math.Max(player.LogicEpochCounter, ReadLong(entries, "logic_epoch_counter", player.LogicEpochCounter));
             bool isQuarantined = ReadInt(entries, "is_quarantined", player.IsQuarantined ? 1 : 0) != 0;
             player.IsQuarantined = isQuarantined;
