@@ -152,6 +152,13 @@ namespace FolkIdle.Bots
         public static int BuildingToWorkTowards(IEnumerable<(int Id, int Rank, bool Reachable)> options)
             => options.Where(o => o.Reachable).OrderBy(o => o.Rank).ThenBy(o => o.Id).Select(o => o.Id).FirstOrDefault();
 
+        /// <summary>
+        /// What each worn piece the waiting boss asks for adds to a build's
+        /// score: 5%, so a full set outweighs a third of the XP and no more.
+        /// </summary>
+        public static double BossGearFactor(bool bossWaits, int piecesThatMeet)
+            => bossWaits ? 1 + 0.05 * Math.Clamp(piecesThatMeet, 0, 8) : 1;
+
         /// <summary>The Forge comes first while it cannot make the rarity the waiting boss asks for.</summary>
         public static bool ForgeHoldsBossBack(int forgeLevel, bool bossWaits, int requiredTier)
             => bossWaits && forgeLevel < requiredTier;

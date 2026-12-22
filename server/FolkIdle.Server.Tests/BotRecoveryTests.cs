@@ -154,6 +154,14 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(0, BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, false))));
         }
 
+        [Fact]
+        public void APieceTheBossAsksForIsWorthALittleXp()
+        {
+            Assert.True(BotRules.BossGearFactor(true, 3) * 97 > BotRules.BossGearFactor(true, 2) * 100);
+            Assert.True(BotRules.BossGearFactor(true, 3) * 80 < BotRules.BossGearFactor(true, 2) * 100);
+            Assert.Equal(1, BotRules.BossGearFactor(false, 8));
+        }
+
         [Theory]
         [InlineData(7, true, 8, true)]
         [InlineData(8, true, 8, false)]
