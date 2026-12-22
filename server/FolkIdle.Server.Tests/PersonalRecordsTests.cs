@@ -133,7 +133,9 @@ namespace FolkIdle.Server.Tests
 
             string checkpoint = Read("Domain", "Shared", "StateCheckpointManager.cs");
             // The periodic flush AND the graceful-shutdown batch.
-            Assert.Equal(2, Regex.Matches(checkpoint, @"PersonalRecords\.MergeInto\(player, in state\)").Count);
+            // Both go through ApplyCheckpointAsync, which merges them once.
+            Assert.Single(Regex.Matches(checkpoint, @"PersonalRecords\.MergeInto\(player, in state\)"));
+            Assert.Equal(2, Regex.Matches(checkpoint, @"await ApplyCheckpointAsync\(dbContext, player, state\);").Count);
             // Hydration is pinned by StateUpdatePacketFieldCoverageTests.
 
             string loot = Read("Engine", "CombatLootEngine.cs");
