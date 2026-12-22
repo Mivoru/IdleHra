@@ -103,6 +103,21 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public async Task AListingShowsTheAffixesOfThePieceBehindIt()
+        {
+            const long seller = 957500032L;
+            await SeedAsync(seller, 957590032L, 0);
+            Assert.True(await Escrow.ListItemAsync(seller, await PieceAsync(seller, 3), 1_000, Book));
+
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var listings = await db.MarketOrderRecords.AsNoTracking().Where(o => o.SellerId == seller).ToListAsync();
+            var affixes = await MarketOrderBookEngine.LoadAffixesAsync(db, listings);
+            Assert.Equal(41, affixes[listings.Single().EquipmentInstanceId!.Value]["flat_hp"]);
+            db.MarketOrderRecords.RemoveRange(db.MarketOrderRecords.Where(o => o.SellerId == seller));
+            await db.SaveChangesAsync();
+        }
+
+        [Fact]
         public async Task AnOrderIsRefusedAndTakesNoGold_WithoutGuildRegionOrMoney()
         {
             const long guildless = 957500021L, newcomer = 957500022L, poor = 957500023L;

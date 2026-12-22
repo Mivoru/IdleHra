@@ -611,6 +611,8 @@ export interface MarketListing {
   QualityTier: number;
   Price: number;
   CreatedAtEpoch: number;
+  /** What the piece carries; absent from a server older than 1.157.0. */
+  Affixes?: AffixMap;
 }
 
 export interface MarketBrowseFilters {

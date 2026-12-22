@@ -20,6 +20,7 @@
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
   import RarityPip from '../lib/ui/RarityPip.svelte';
   import { summarizeAffixes } from '../lib/ui/itemRow';
+  import Affixes from '../lib/ui/Affixes.svelte';
   import { isWide } from '../lib/ui/media';
   import { prettifyBaseId } from '../lib/net/content';
   import { listItemOnMarket, buyMarketListing, placeLimitOrder, MAX_MARKET_PRICE } from '../lib/net/commands';
@@ -229,6 +230,9 @@
   // content fetch left "Item wanted" an empty dropdown with nothing saying why.
   const content = contentQuery;
   const registry = $derived(content.data ?? null);
+
+  /** The listing whose affixes are spelled out, by order id. */
+  let openListing = $state<number | null>(null);
 
   /**
    * What a listing is to THIS buyer: against the worn piece of the character
@@ -481,6 +485,14 @@
                 <RarityPip tier={listing.QualityTier} />
                 {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}{mine.region > 0 ? ` · T${mine.region}` : ''}
               </span>
+              {#if summarizeAffixes(listing.Affixes)}
+                <button
+                  class="affix-toggle"
+                  aria-expanded={openListing === listing.OrderId}
+                  onclick={() => (openListing = openListing === listing.OrderId ? null : listing.OrderId)}
+                  data-testid="listing-affixes"
+                >{summarizeAffixes(listing.Affixes)}</button>
+              {/if}
               {#if mine.versus}
                 <span class="tiny versus" class:better={isUpgrade(mine.versus)} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
               {/if}
@@ -508,6 +520,11 @@
               >
                 Buy
               </button>
+            {/if}
+            {#if openListing === listing.OrderId && listing.Affixes}
+              <div class="all-affixes">
+                <Affixes affixes={listing.Affixes} baseItemId={listing.BaseItemId} qualityTier={listing.QualityTier} />
+              </div>
             {/if}
           </li>
         {/each}
@@ -1123,9 +1140,15 @@
   }
 
   .cards .what {
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  /* The words give way on a phone, never the price. */
+  .cards .price {
+    flex-shrink: 0;
   }
 
   .cards .name {
@@ -1306,5 +1329,30 @@
 
   .payout .total dd {
     color: var(--gold);
+  }
+
+  /* Its own line under the row: beside the price a phone has no room for it. */
+  .cards li:has(.all-affixes) {
+    flex-wrap: wrap;
+  }
+
+  .all-affixes {
+    flex-basis: 100%;
+  }
+
+  /* A line of text that opens the full list; quiet until it is wanted. */
+  .affix-toggle {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-dim);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    text-align: left;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
   }
 </style>

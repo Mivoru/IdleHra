@@ -164,6 +164,41 @@ namespace FolkIdle.Server.Engine
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// The affixes of the pieces behind a page of listings, by escrow
+        /// instance id. Read for the page only, never for the whole book.
+        /// </summary>
+        /// <remarks>
+        /// Modul: A BUYER COULD NOT SEE WHAT THEY PAID FOR. Two Legendary
+        /// helmets with the same name differ only in their affixes, and the
+        /// market showed neither side's.
+        /// </remarks>
+        public static async Task<System.Collections.Generic.Dictionary<long, System.Collections.Generic.Dictionary<string, int>>> LoadAffixesAsync(
+            FolkIdleDbContext db, System.Collections.Generic.IReadOnlyCollection<MarketOrderRecord> listings)
+        {
+            var ids = listings.Where(o => o.EquipmentInstanceId != null).Select(o => o.EquipmentInstanceId!.Value).ToList();
+            var result = new System.Collections.Generic.Dictionary<long, System.Collections.Generic.Dictionary<string, int>>(ids.Count);
+            if (ids.Count == 0) return result;
+
+            var pieces = await db.MarketEquipmentInstances.AsNoTracking()
+                .Where(e => ids.Contains(e.Id))
+                .Select(e => new { e.Id, e.AffixPayload })
+                .ToListAsync();
+            foreach (var piece in pieces)
+            {
+                var affixes = new System.Collections.Generic.Dictionary<string, int>();
+                if (!string.IsNullOrWhiteSpace(piece.AffixPayload)
+                    && System.Text.Json.Nodes.JsonNode.Parse(piece.AffixPayload) is System.Text.Json.Nodes.JsonObject payload)
+                {
+                    // Numbers only: old payloads also carry an is_affix_locked flag.
+                    foreach (var (key, node) in payload)
+                        if (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out int magnitude)) affixes[key] = magnitude;
+                }
+                result[piece.Id] = affixes;
+            }
+            return result;
+        }
+
         public static async Task<MarketBrowsePage> BrowseActiveListingsAsync(FolkIdleDbContext db, MarketBrowseQuery query)
         {
             var rows = db.MarketOrderRecords

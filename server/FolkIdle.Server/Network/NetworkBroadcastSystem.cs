@@ -3161,6 +3161,7 @@ namespace FolkIdle.Server.Network
             public int QualityTier { get; set; }
             public long Price { get; set; }
             public long CreatedAtEpoch { get; set; }
+            public System.Collections.Generic.Dictionary<string, int> Affixes { get; set; } = new();
         }
 
         private sealed class MarketPricePointResponse

@@ -415,6 +415,7 @@ namespace FolkIdle.Server.Network
                     Descending = descending,
                 });
 
+                var affixes = await MarketOrderBookEngine.LoadAffixesAsync(db, page.Listings);
                 var rows = new System.Collections.Generic.List<MarketListingResponse>(page.Listings.Count);
                 for (int i = 0; i < page.Listings.Count; i++)
                 {
@@ -424,7 +425,8 @@ namespace FolkIdle.Server.Network
                         BaseItemId = page.Listings[i].BaseItemId,
                         QualityTier = page.Listings[i].QualityTier,
                         Price = page.Listings[i].Price,
-                        CreatedAtEpoch = page.Listings[i].CreatedAtEpoch
+                        CreatedAtEpoch = page.Listings[i].CreatedAtEpoch,
+                        Affixes = affixes.GetValueOrDefault(page.Listings[i].EquipmentInstanceId ?? 0) ?? new(),
                     });
                 }
 

@@ -1524,6 +1524,22 @@ await go('Market');
       const original = invBefore.find((e) => !listedIds.has(e.Id) && e.BaseItemId === listedOrder.BaseItemId);
       record('a listed piece shows under My orders', true, `order ${listedOrder.OrderId}`);
 
+      // A buyer sees what the piece carries: the row names its affixes and
+      // opens the full list.
+      const browseSeg = page.getByTestId('market-seg-buy');
+      if ((await browseSeg.count()) > 0) await browseSeg.click();
+      const affixLine = page.getByTestId('listing-affixes').first();
+      await affixLine.waitFor({ timeout: 10000 }).catch(() => {});
+      const affixText = (await affixLine.innerText().catch(() => '')).trim();
+      await affixLine.click({ timeout: 3000 }).catch(() => {});
+      const opened = (await affixLine.getAttribute('aria-expanded', { timeout: 3000 }).catch(() => null)) === 'true';
+      const served = ((await apiGet('/api/v1/market/listings?pageIndex=0&pageSize=24'))?.Listings ?? []).find((l) => l.OrderId === listedOrder.OrderId);
+      record(
+        'a market listing shows the affixes of the piece',
+        affixText !== '' && opened && JSON.stringify(served?.Affixes) === JSON.stringify(original?.Affixes),
+        affixText || 'no affix line',
+      );
+
       if ((await ordersSeg.count()) > 0) await ordersSeg.click();
       const orderRow = page.locator(`[data-testid="market-order"][data-order-id="${listedOrder.OrderId}"]`);
       await orderRow.waitFor({ timeout: 10000 }).catch(() => {});
