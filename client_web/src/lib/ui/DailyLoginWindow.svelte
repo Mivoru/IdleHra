@@ -17,7 +17,7 @@
   import { onboardingDismissed } from '../stores/tutorial';
   import { guidedStage } from '../stores/guided';
   import { EVENT_PHASE, eventThemeKey } from '../net/seasonalEvent';
-  import { eventIntroClosed, eventIntroSeen } from './eventIntroSeen';
+  import { EVENT_INTRO_MIN_LEVEL, eventIntroClosed, eventIntroSeen } from './eventIntroSeen';
   import { bigChestPending } from './bigChestPending';
   import { claimLoginBonus, fetchLoginBonus, queryKeys, type LoginBonusClaim } from '../net/rest';
   import { cosmeticKeys } from '../net/cosmetics';
@@ -53,6 +53,7 @@
     void $eventIntroClosed;
     return introKey !== null
       && Number($playerState?.SeasonalEventPhase ?? 0) === EVENT_PHASE.Live
+      && Number($playerState?.CurrentLevel ?? 0) >= EVENT_INTRO_MIN_LEVEL
       && !eventIntroSeen(introKey);
   });
   const eligible = $derived(

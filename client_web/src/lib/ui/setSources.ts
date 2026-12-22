@@ -74,6 +74,46 @@ export function splitOwned(
   return { inBag, wornElsewhere: worn, toFind };
 }
 
+export interface SetSwapNote {
+  /** True when a bonus the character has now gets weaker or ends. */
+  loses: boolean;
+  text: string;
+}
+
+/**
+ * Modul: WHAT A SWAP DOES TO THE SETS. ATK, DEF and rarity were the whole
+ * comparison, so a "better" helmet could quietly end a five-piece bonus. Said
+ * only when a step is crossed (TierPieces, the server's own counts): going
+ * from four pieces to three changes nothing the player would feel.
+ */
+export function setSwapNote(
+  sources: readonly SetSources[],
+  wornBaseIds: readonly string[],
+  replacedBaseId: string | null,
+  nextBaseId: string,
+): SetSwapNote | null {
+  const after = [...wornBaseIds];
+  const at = replacedBaseId === null ? -1 : after.indexOf(replacedBaseId);
+  if (at >= 0) after.splice(at, 1);
+  after.push(nextBaseId);
+
+  const lost: string[] = [];
+  const gained: string[] = [];
+  for (const set of sources) {
+    const ids = new Set(set.Pieces.map((p) => p.BaseItemId));
+    const count = (list: readonly string[]) => list.filter((id) => ids.has(id)).length;
+    const step = (n: number) => (set.TierPieces ?? []).filter((t) => n >= t).length;
+    const [had, has] = [count(wornBaseIds), count(after)];
+    if (step(had) === step(has)) continue;
+    const name = set.Family.charAt(0).toUpperCase() + set.Family.slice(1);
+    if (step(has) === 0) lost.push(`ends your ${name} set bonus`);
+    else (step(has) < step(had) ? lost : gained).push(`${step(has) < step(had) ? 'weakens' : step(had) === 0 ? 'starts' : 'strengthens'} your ${name} set bonus (${had} to ${has} pieces)`);
+  }
+  if (lost.length + gained.length === 0) return null;
+  const text = [...lost, ...gained].join(', ');
+  return { loses: lost.length > 0, text: `${text.charAt(0).toUpperCase()}${text.slice(1)}.` };
+}
+
 /**
  * "Doom Crown (Ghoul, Wraith)" for each missing piece, joined with "; ".
  * Names come from the caller so this stays free of the content registry.

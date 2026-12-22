@@ -34,8 +34,10 @@ function buildId() {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 }
 
-export function stamp() {
+/** `write: false` answers the numbers and leaves public/version.json alone. */
+export function stamp({ write = true } = {}) {
   const version = { version: pkg.version, buildId: buildId() };
+  if (!write) return version;
 
   const target = join(root, 'public');
   mkdirSync(target, { recursive: true });

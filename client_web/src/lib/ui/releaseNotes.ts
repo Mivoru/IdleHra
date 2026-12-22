@@ -35,6 +35,36 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.157.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A standing buy order on the market now delivers the piece it bought, and new listings fill waiting orders at once.',
+          'Hours played just before a server restart are counted once, and no points earned in them are lost.',
+          'Skill points earned while you spend others no longer go missing.',
+        ],
+      },
+      {
+        title: 'Clearer',
+        items: [
+          'The chest and the market compare a piece with the one you wear, and say why a piece cannot be worn. The chest and the gear picker also warn when a swap would weaken or end a set bonus.',
+          'Expeditions offer "claim and send again" also when every ancestor is out.',
+          'Market listings show the affixes of the piece. Tap the line to see them all before you buy.',
+          'Combat tells you how long your food lasts and what your character does when it runs out.',
+          'Boss and victory cards name the prize for the first win.',
+          'Several Wiki pages were wrong and are corrected, and dates follow the language you chose.',
+          'A new character meets the winter event at level 2, after the first fight instead of on top of it.',
+        ],
+      },
+      {
+        title: 'Art',
+        items: ['Ten more screens open with a painting: Codex, Mail, Friends, Leaderboards, Auto-Eat, Wardrobe, Family, Household, History and Inheritance.'],
+      },
+    ],
+  },
+  {
     version: '1.156.0',
     date: '2026-12-22',
     sections: [

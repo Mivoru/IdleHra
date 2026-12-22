@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLocale, language } from '../lib/ui/i18n';
   import { formatNumber } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import TitleChip from '../lib/ui/TitleChip.svelte';
@@ -19,6 +20,7 @@
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import { commandInFlight } from '../lib/ui/commandInFlight';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const mailbox = createQuery(() => ({ queryKey: queryKeys.mailbox, queryFn: fetchMailbox }));
 
@@ -64,13 +66,14 @@
   }
 
   function received(epochSeconds: number): string {
-    return new Date(epochSeconds * 1000).toLocaleString();
+    return new Date(epochSeconds * 1000).toLocaleString(dateLocale($language));
   }
 
   const totalGold = $derived(entries.reduce((sum, e) => sum + Math.max(0, Number(e.GoldAttachment)), 0));
 </script>
 
 <div class="wrap">
+  <ScreenBanner art="banner_mail" line="The ravens find every door." />
   <section class="panel">
     <header class="head">
       <h2>Mailbox</h2>

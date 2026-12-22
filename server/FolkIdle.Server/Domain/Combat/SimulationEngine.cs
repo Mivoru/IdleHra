@@ -356,7 +356,7 @@ namespace FolkIdle.Server.Domain.Combat
             lock (_activePlayers)
             {
                 DrainCheckpointWriterForShutdown();
-                var allPlayers = _activePlayers.Values.ToArray();
+                var allPlayers = StampedForShutdown(_activePlayers.Values);
                 var chunks = allPlayers.Chunk(200).ToArray();
 
                 var drainTask = Task.Run(() =>
@@ -390,6 +390,23 @@ namespace FolkIdle.Server.Domain.Combat
             CheckpointAckTickCoordinator.Drain(_playerRegistry, _activePlayers, _checkpointManager);
         }
 
+        /// <summary>
+        /// The payloads the last flush writes, paid up to this moment. No Logout
+        /// command runs on this path, so nothing else would say when the session
+        /// ended (StateCheckpointManager.TrackState). A suspended session earned
+        /// nothing live and keeps the stamp it had.
+        /// </summary>
+        internal static TickStatePayload[] StampedForShutdown(System.Collections.Generic.IEnumerable<TickStatePayload> payloads)
+        {
+            long now = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+            var stamped = payloads.ToArray();
+            for (int i = 0; i < stamped.Length; i++)
+            {
+                if (!stamped[i].IsSuspended) stamped[i].LastLogoutTimestamp = now;
+            }
+            return stamped;
+        }
+
         public void ShutdownGracefully()
         {
             Console.WriteLine("[SimulationEngine] Initiating graceful shutdown...");
@@ -402,7 +419,7 @@ namespace FolkIdle.Server.Domain.Combat
             lock (_activePlayers)
             {
                 DrainCheckpointWriterForShutdown();
-                var allPlayers = _activePlayers.Values.ToArray();
+                var allPlayers = StampedForShutdown(_activePlayers.Values);
                 var chunks = allPlayers.Chunk(100).ToArray();
 
                 foreach (var chunk in chunks)
@@ -1129,15 +1146,7 @@ namespace FolkIdle.Server.Domain.Combat
 
                 MentorshipTickCoordinator.DrainMentorshipUpdates(_playerRegistry, _activePlayers);
 
-                while (_playerRegistry.QuarantineNotificationQueue.TryDequeue(out var quarantineNotification))
-                {
-                    ref var currentPayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(_activePlayers, quarantineNotification.PlayerId);
-                    if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
-                    {
-                        currentPayload.Quarantine_Active = true;
-                        currentPayload.IsQuarantined = true;
-                    }
-                }
+                DrainQuarantines(_playerRegistry, _activePlayers);
 
                 LegacyStoreTickCoordinator.DrainNotifications(_playerRegistry, _activePlayers);
 
@@ -2862,6 +2871,17 @@ namespace FolkIdle.Server.Domain.Combat
 
         /// <summary>How far above its due a Golden Fleece drop rolls.</summary>
         internal const int GoldenFleeceBonusTiers = 2;
+
+        internal static void DrainQuarantines(PlayerSessionRegistry registry, Dictionary<long, TickStatePayload> activePlayers)
+        {
+            while (registry.QuarantineNotificationQueue.TryDequeue(out var notification))
+            {
+                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, notification.PlayerId);
+                if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref payload)) continue;
+                payload.Quarantine_Active = !notification.Lifted;
+                payload.IsQuarantined = !notification.Lifted;
+            }
+        }
 
         // Modul: widened from private to internal so the Progression-domain
         // tick coordinators (InheritanceTickCoordinator, SkillTreeTickCoordinator)

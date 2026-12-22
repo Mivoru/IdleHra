@@ -12,6 +12,7 @@
   import { contentQuery } from '../lib/net/registry.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
   import PotionShelf from '../lib/ui/PotionShelf.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   // Modul: MATERIALS ONLY - this screen reads Stacks and nothing else, and was
   // downloading the whole equipment list to count fish. See fetchMaterials.
@@ -185,6 +186,8 @@
     thresholdTouched = false;
   }
 </script>
+
+<ScreenBanner art="banner_larder" line="A full larder wins more fights than a sharp blade." />
 
 <div class="grid">
   <section class="panel">

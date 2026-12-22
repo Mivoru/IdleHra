@@ -38,6 +38,7 @@
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import TraitBadge from '../lib/ui/TraitBadge.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
   import BloodCollection from '../lib/ui/BloodCollection.svelte';
   import { screenRequest } from '../lib/stores/navigation';
@@ -186,6 +187,7 @@
 {/snippet}
 
 <div class="wrap" data-testid="family">
+  <ScreenBanner art="banner_family" line="Every branch grew from one root." />
   <section class="panel">
     <header>
       <div>

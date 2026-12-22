@@ -17,6 +17,7 @@
   import { loadContent, monsterName, type ContentRegistry } from '../net/content';
   import {
     unlocksFor,
+    firstClearRewards,
     formatFightDuration,
     firstClearHpMultiplier,
     firstClearAttackMultiplier,
@@ -107,8 +108,13 @@
           </li>
         {/if}
 
+        <li>
+          <strong>First-win prize:</strong> {firstClearRewards(victory.monsterId).slice(0, 2).join(' and ')}. Both are in
+          your Chest.
+        </li>
+
         <li class="dim">
-          Anything it dropped is in your Chest, and counts toward the Book of
+          Anything else it dropped is there too, and counts toward the Book of
           Deeds.
         </li>
       </ul>

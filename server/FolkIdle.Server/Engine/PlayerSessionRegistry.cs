@@ -378,6 +378,8 @@ namespace FolkIdle.Server.Engine
     public struct QuarantineNotification
     {
         public long PlayerId;
+        /// <summary>True when a moderator cleared the account; false (the default) quarantines it.</summary>
+        public bool Lifted;
     }
 
     // Modul: cross-shard guild war. Carries the result of a shard attack back
@@ -523,7 +525,6 @@ namespace FolkIdle.Server.Engine
         /// </summary>
         public ConcurrentQueue<FolkIdle.Server.Domain.Combat.WorldBossStrike.DuelQuoteRequest> WorldBossQuoteQueue { get; } = new();
         public ConcurrentQueue<MasteryUpdateNotification> MasteryUpdateQueue { get; } = new();
-        public ConcurrentQueue<long> LoginQueue { get; } = new();
         public ConcurrentQueue<GuildUpdateNotification> GuildUpdateQueue { get; } = new();
         public ConcurrentQueue<CraftingCompletionNotification> CraftingCompletionQueue { get; } = new();
         public ConcurrentQueue<InfrastructureUpdateNotification> InfrastructureUpdateQueue { get; } = new();

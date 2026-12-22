@@ -1625,7 +1625,9 @@ namespace FolkIdle.Server.Network
                 // full PBKDF2 cost, with no email enumeration even
                 // needed since the bearer token already identifies
                 // the account.
-                || requestPath == "/api/v1/billing/verify")
+                || requestPath == "/api/v1/billing/verify"
+                // Anonymous, and every call prints up to 4,000 characters.
+                || requestPath == "/api/v1/support/tickets/create")
             {
                 if (!AuthThrottle.TryConsume(AuthThrottle.ResolveClientAddress(context.Request)))
                 {
@@ -1783,11 +1785,13 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
-            if (requestPath == "/api/v1/billing/refund-webhook" && context.Request.HttpMethod == "POST")
-            {
-                await HandleRefundWebhook(context);
-                return;
-            }
+            // Modul: /api/v1/billing/refund-webhook is gone too (2026-12-22), for
+            // the same reason. It took an account and an amount from anybody,
+            // with no signature, and subtracted the amount - so a negative one
+            // was a grant. No store ever called it. A refund goes through
+            // BillingVerificationEngine.HandleRefundAlertAsync, which finds the
+            // purchase by the store's own transaction id; when a store is
+            // connected, its route has to verify that store's signature first.
 
             if (requestPath == "/api/v1/storefront/listings" && context.Request.HttpMethod == "GET")
             {
@@ -3157,6 +3161,7 @@ namespace FolkIdle.Server.Network
             public int QualityTier { get; set; }
             public long Price { get; set; }
             public long CreatedAtEpoch { get; set; }
+            public System.Collections.Generic.Dictionary<string, int> Affixes { get; set; } = new();
         }
 
         private sealed class MarketPricePointResponse
@@ -3396,6 +3401,8 @@ namespace FolkIdle.Server.Network
             public bool SurvivesWithoutFood { get; set; }
             public int KillsBeforeDeathWithoutFood { get; set; }
             public double FoodPerHour { get; set; }
+            public int FoodLastsSeconds { get; set; }
+            public bool FishesWhenFoodRunsOut { get; set; }
         }
 
         private sealed class CombatProjectionResponse

@@ -472,7 +472,7 @@
           <p class="dim small">
             Every level pays 7 attribute points to place (Character screen, Attributes); everything starts at 0. Flat
             effects grow by the point. Percentages grow with the <strong>square root</strong> of the value, so the first
-            points are worth the most. From <code>StatsCalculator.Calculate</code>; nothing grants dodge.
+            points are worth the most. From <code>StatsCalculator.Calculate</code>; no attribute grants dodge.
           </p>
           <div class="scroll">
             <table>
@@ -537,9 +537,9 @@
 
           <h3 id="damage">How a hit is resolved</h3>
           <ul class="styled-list">
-            <li><strong>Armour is subtracted, not ignored.</strong> A monster's armour is taken off every hit before it lands, and it grows steeply across the five regions — which is why a weapon upgrade matters more than a level.</li>
+            <li><strong>Armour cuts every hit by a share.</strong> It is a percentage, never a flat amount taken off, so no armour stops a hit completely. Penetration makes the share smaller. A monster's armour grows steeply across the five regions — which is why a weapon upgrade matters more than a level.</li>
             <li><strong>Lifesteal is capped at 1% of your maximum health per hit.</strong> Uncapped, a fast weapon with a lifesteal roll made a character unkillable; the cap keeps it sustain rather than immunity.</li>
-            <li><strong>Bosses roll loot twice.</strong> Until you beat one the first time it is far stronger - from {FIRST_CLEAR_HP_MULTIPLIERS[0]}× health and {FIRST_CLEAR_ATTACK_MULTIPLIERS[0]}× damage in region 1 to {FIRST_CLEAR_HP_MULTIPLIERS[4]}× and {FIRST_CLEAR_ATTACK_MULTIPLIERS[4]}× in region 5 - and after that it is farmable at its listed stats.</li>
+            <li><strong>A boss always drops one piece of gear,</strong> and has the usual 15% chance of a second. The first win against each boss also pays one Demonic piece and a loot chest. Until you beat one the first time it is far stronger - from {FIRST_CLEAR_HP_MULTIPLIERS[0]}× health and {FIRST_CLEAR_ATTACK_MULTIPLIERS[0]}× damage in region 1 to {FIRST_CLEAR_HP_MULTIPLIERS[4]}× and {FIRST_CLEAR_ATTACK_MULTIPLIERS[4]}× in region 5 - and after that it is farmable at its listed stats.</li>
             <li><strong>Each boss asks for gear of its own region</strong> at a rarity - {BOSS_REQUIRED_QUALITY_TIER.map((t) => RARITY_TIER_NAMES[t]).join(', ')} for regions 1 to 5 - and from region 3 on for affixes of a rarity too: Rare, then Epic, then Legendary. The Combat screen says what the next boss wants and how much of it you wear.</li>
           </ul>
 
@@ -825,7 +825,7 @@
 
           <h3 id="fusion">Fusion</h3>
           <ul class="styled-list">
-            <li>A target plus <strong>two sacrifices</strong> becomes the target one rarity tier higher.</li>
+            <li>A target plus <strong>two sacrifices</strong> becomes the target one rarity tier higher. The last two steps take more: four pieces in all out of Demonic, five out of Godly.</li>
             <li><strong>Your Forge building's level is the ceiling.</strong> A level 5 Forge cannot produce anything above rarity 5, and this is the reason most refused fusions are refused.</li>
             <li>Nothing currently equipped — on any of your characters — may be a target or a sacrifice.</li>
             <li>Rarity {MAX_QUALITY_TIER} is the top. An item already there is refused for that reason, not for the Forge level.</li>
@@ -833,9 +833,8 @@
 
           <h3 id="reroll">Affix rerolls, and what they cost</h3>
           <p class="dim small">
-            A reroll is <strong>flat, per region</strong>. It does not escalate
-            with repeated attempts and it does not depend on the item's rarity —
-            only on the region the item comes from.
+            The price depends on the item's <strong>region and rarity</strong>. It never
+            escalates: the tenth reroll of a piece costs the same as the first.
           </p>
           <div class="scroll">
             <table>
@@ -918,7 +917,7 @@
           <h3 id="affixpool">Which affixes roll where</h3>
           <p class="dim small">
             An affix only rolls on a slot it is legal for. When a slot's legal pool
-            runs out — a chest piece has only two legal affixes — the roll
+            runs out — a chest piece has only three legal affixes — the roll
             <strong>stacks</strong> another instance of one it already has instead
             of leaving the item short.
           </p>
@@ -943,11 +942,6 @@
             asks for is attribute points (see Combat - attributes): region-2 gear and
             up wants {EQUIP_REQUIREMENT_PER_REGION_TIER} points of one attribute per region tier. The unlock is
             consecutive: killing a later boss out of order does not skip the ones before it.
-          </p>
-          <p class="dim tiny">
-            Gear above region 5 exists — it drops from the ninety non-canonical
-            monsters — and needs <strong>every one of the five bosses down</strong>
-            before it can be worn.
           </p>
 
           <h3 id="races">Races: what each one does, and which boss unlocks it</h3>
@@ -1092,7 +1086,7 @@
             <li>Materials come out of your chest and the village stash together — you do not have to move anything first.</li>
             <li>A craft is an activity like any other: it occupies the character and runs on the tick, including while you are away.</li>
             <li>A craft <strong>repeats</strong> until you stop it or the materials run out.</li>
-            <li><strong>Crafted equipment always comes out Normal.</strong> A craft makes the base object; rarity is raised afterwards at the Forge. It still rolls one affix, because even Normal gets one.</li>
+            <li><strong>Crafted equipment comes out Normal</strong> with one affix; rarity is raised afterwards at the Forge. A recipe that takes a <strong>rare material</strong> makes the piece one rarity higher, with one more affix.</li>
           </ul>
           <p class="dim tiny">
             The recipe list below is read from the server as you open this page, so
@@ -1713,7 +1707,6 @@
           <ul class="styled-list">
             <li><strong>Buyers are region-gated.</strong> You cannot buy gear from a region you have not opened, for exactly the same reason you cannot wear it.</li>
             <li><strong>The seller pays a fee that scales with their own wealth</strong> — a gold sink aimed at the accounts that have too much of it.</li>
-            <li>If the buyer's chest is full the item goes to their mailbox instead.</li>
           </ul>
           <div class="scroll">
             <table>

@@ -383,6 +383,17 @@ namespace FolkIdle.Server.Domain.Shared
             // touched zero, every tick was a "boundary" and every tick queued
             // a checkpoint.
             bool reachedCheckpointBoundary = state.TicksSinceLastFlush >= CheckpointBoundaryTicks;
+            // Modul: A LIVE SESSION IS PAID UP TO NOW (2026-12-22). Between login
+            // and logout this held the LOGIN time, and every save wrote it. A
+            // session that ended without a Logout command - every deploy, a
+            // crash - was then paid by offline catch-up for all the hours it had
+            // just played. Stamped where a save is about to take it; a suspended
+            // session does not tick, so it never gets here.
+            if (state.IsDirty || state.RequiresRedisFlush || reachedCheckpointBoundary)
+            {
+                state.LastLogoutTimestamp = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+            }
+
             if (_redisSessionCache != null && (state.IsDirty || state.RequiresRedisFlush || reachedCheckpointBoundary))
             {
                 // Modul: A REDIS FRAME IS NOT A CHECKPOINT, AND TREATING IT AS
@@ -696,116 +707,7 @@ namespace FolkIdle.Server.Domain.Shared
                             return false;
                         }
 
-                        player.CurrentLevel = state.CurrentLevel;
-                        player.CurrentXp = state.CurrentXp;
-                        // Modul: lifetime statistics. Absolute assignment, not
-                        // +=, so re-flushing the same snapshot is a no-op -
-                        // see TickStatePayload.LifetimeDeaths.
-                        ApplyLifetimeStatistics(player, state);
-                        player.SelectedLineageId = state.SelectedLineageId;
-                        player.LastLogoutTimestamp = state.LastLogoutTimestamp;
-                        player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
-                        player.OffensivePotionDurationMs = state.OffensivePotionDurationMs;
-                        player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
-                        player.DefensivePotionDurationMs = state.DefensivePotionDurationMs;
-
-                        // Modul: larder. The auto-eat step consumes from these
-                        // slots every time it fires, so the payload - not the
-                        // PlayerRecords row LarderEngine wrote - is the current
-                        // truth about what is left. Without this, food eaten
-                        // during a session was restored in full at the next
-                        // login: infinite sustain from one stocking.
-                        player.LarderSlot1ItemId = state.Food1_Count > 0 ? state.Food1_ItemId : 0;
-                        player.LarderSlot1Count = state.Food1_Count;
-                        player.LarderSlot2ItemId = state.Food2_Count > 0 ? state.Food2_ItemId : 0;
-                        player.LarderSlot2Count = state.Food2_Count;
-                        player.LarderSlot3ItemId = state.Food3_Count > 0 ? state.Food3_ItemId : 0;
-                        player.LarderSlot3Count = state.Food3_Count;
-                        player.AutoEatThresholdPct = AutoEatDefaults.ToStored(state.AutoEatThreshold);
-                        player.LogicEpochCounter = state.LogicEpochCounter + 1;
-                        // Modul: THE CHECKPOINT NO LONGER WRITES THE
-                        // QUARANTINE FLAGS.
-                        //
-                        // AntiCheatTelemetryEngine.RequestShadowBan writes them
-                        // to the database itself, in its own transaction, and
-                        // then mirrors them onto the payload for the tick. This
-                        // wrote them BACK from the payload every flush - so a
-                        // live session's stale copy could resurrect a
-                        // quarantine that had already been lifted, and an
-                        // operator could never lift one for an online player at
-                        // all. Clearing the columns appeared to work and the
-                        // next flush undid it.
-                        //
-                        // Same shape as the gold bug: changing the database
-                        // out-of-band while a session holds the old value. Gold
-                        // survives because it is persisted as a delta; these
-                        // are absolutes, so the only safe answer is one writer.
-                        // Hydration reads them - see the payload build below.
-                        player.BaseStrength = state.STR;
-                        player.BaseDexterity = state.DEX;
-                        player.BaseConstitution = state.CON;
-                        player.BaseLuck = state.LCK;
-                        // Modul: per-character equipment. The flush used to
-                        // mirror the payload's equipped ids back onto
-                        // PlayerRecords. Equipment now lives on CharacterRecord
-                        // and EquipmentSlotEngine is its only writer, committing
-                        // inside its own Serializable transaction - so the
-                        // payload's copy is a read-through cache and writing it
-                        // back here would let a stale register overwrite a fresh
-                        // equip that landed between two checkpoints.
-                        long consumableFlushEpoch = GameClock.UtcNowOffset.ToUnixTimeSeconds();
-                        player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
-                        player.ActiveOffensivePotionExpiresEpoch = state.OffensivePotionDurationMs > 0 ? consumableFlushEpoch + state.OffensivePotionDurationMs / 1000L : 0L;
-                        player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
-                        player.ActiveDefensivePotionExpiresEpoch = state.DefensivePotionDurationMs > 0 ? consumableFlushEpoch + state.DefensivePotionDurationMs / 1000L : 0L;
-                        ApplyPotionShelf(player, in state, consumableFlushEpoch);
-                        player.ActiveFoodId = state.ActiveFoodBuffId;
-                        player.ActiveFoodExpiresEpoch = state.FoodBuffDurationMs > 0 ? consumableFlushEpoch + state.FoodBuffDurationMs / 1000L : 0L;
-                        player.XpPenaltyExpiresEpoch = state.XpPenaltyExpiresEpoch;
-                        // A DELTA, never the payload's absolute (TickStatePayload.PendingDiamondDelta).
-                        player.PremiumDiamonds = (int)Math.Clamp((long)player.PremiumDiamonds + state.PendingDiamondDelta, 0L, int.MaxValue);
-                        player.EventCurrency = state.EventCurrency;
-                        player.EventCurrencyEventId = state.EventCurrencyEventId;
-                        player.EventCurrencyDayKey = state.EventCurrencyDayKey;
-                        player.EventCurrencyEarnedToday = state.EventCurrencyEarnedToday;
-                        player.AvailableSkillPoints = state.AvailableSkillPoints;
-                        player.UnspentAttributePoints = state.UnspentAttributePoints;
-                        // Task 51: records only improve - max / fastest, never a copy.
-                        Domain.Progression.PersonalRecords.MergeInto(player, in state);
-
-                        // Modul: larder. The auto-eat step consumes from these
-                        // slots every time it fires, so the payload - not the
-                        // PlayerRecords row LarderEngine wrote - is the current
-                        // truth about what is left. Without this, food eaten
-                        // during a session was restored in full at the next
-                        // login: infinite sustain from one stocking.
-                        player.LarderSlot1ItemId = state.Food1_Count > 0 ? state.Food1_ItemId : 0;
-                        player.LarderSlot1Count = state.Food1_Count;
-                        player.LarderSlot2ItemId = state.Food2_Count > 0 ? state.Food2_ItemId : 0;
-                        player.LarderSlot2Count = state.Food2_Count;
-                        player.LarderSlot3ItemId = state.Food3_Count > 0 ? state.Food3_ItemId : 0;
-                        player.LarderSlot3Count = state.Food3_Count;
-                        player.AutoEatThresholdPct = AutoEatDefaults.ToStored(state.AutoEatThreshold);
-                        await ApplyPendingGoldDeltaAsync(dbContext, state);
-                        await ApplyPendingVillageProductionAsync(dbContext, state);
-                        // Task 79: where the tick's gold came from, in THIS
-                        // transaction - a refused or rolled-back flush counts
-                        // nothing, and its ack hands the tally back.
-                        await GoldLedger.RecordIncomeTallyAsync(dbContext, state.PlayerId, state.PendingGoldIncome);
-                        // Modul: THE DEEP'S 7-DAY HIGH-WATER MARK (task 37), in
-                        // THIS transaction so a flush that rolls back records
-                        // nothing. CurrentGold is the live balance, which
-                        // already includes gold still riding on
-                        // RedisPendingGoldDelta. Deliberately not in TrackState's
-                        // Redis frame: a frame is a cache, not a checkpoint.
-                        await FolkIdle.Server.Domain.Economy.GoldHighWater.RecordAsync(
-                            dbContext, state.PlayerId, state.CurrentGold,
-                            FolkIdle.Server.Domain.Economy.GoldHighWater.Today(GameClock.UtcNow));
-                        await UpsertChroniclePassAsync(dbContext, state);
-                        await UpsertLifetimeAchievementsAsync(dbContext, player, state);
-                        await QuestEngine.UpsertDailyQuestProgressAsync(dbContext, state);
-                        await PersistFieldedActivitiesAsync(dbContext, state);
-                        await PersistFieldedAgesAsync(dbContext, state);
+                        await ApplyCheckpointAsync(dbContext, player, state);
                     }
                     else
                     {
@@ -2102,6 +2004,126 @@ namespace FolkIdle.Server.Domain.Shared
             }
         }
 
+        /// <summary>
+        /// Writes one payload onto its locked row and side tables. The one list
+        /// of what a checkpoint saves, for the periodic, the logout and the
+        /// shutdown flush: two lists drifted, and the shorter one lost points.
+        /// The caller holds the row lock, has checked the epoch, and commits.
+        /// </summary>
+        private async Task ApplyCheckpointAsync(FolkIdleDbContext dbContext, PlayerRecord player, TickStatePayload state)
+        {
+            player.CurrentLevel = state.CurrentLevel;
+            player.CurrentXp = state.CurrentXp;
+            // Modul: lifetime statistics. Absolute assignment, not
+            // +=, so re-flushing the same snapshot is a no-op -
+            // see TickStatePayload.LifetimeDeaths.
+            ApplyLifetimeStatistics(player, state);
+            player.SelectedLineageId = state.SelectedLineageId;
+            player.LastLogoutTimestamp = state.LastLogoutTimestamp;
+            player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
+            player.OffensivePotionDurationMs = state.OffensivePotionDurationMs;
+            player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
+            player.DefensivePotionDurationMs = state.DefensivePotionDurationMs;
+
+            // Modul: larder. The auto-eat step consumes from these
+            // slots every time it fires, so the payload - not the
+            // PlayerRecords row LarderEngine wrote - is the current
+            // truth about what is left. Without this, food eaten
+            // during a session was restored in full at the next
+            // login: infinite sustain from one stocking.
+            player.LarderSlot1ItemId = state.Food1_Count > 0 ? state.Food1_ItemId : 0;
+            player.LarderSlot1Count = state.Food1_Count;
+            player.LarderSlot2ItemId = state.Food2_Count > 0 ? state.Food2_ItemId : 0;
+            player.LarderSlot2Count = state.Food2_Count;
+            player.LarderSlot3ItemId = state.Food3_Count > 0 ? state.Food3_ItemId : 0;
+            player.LarderSlot3Count = state.Food3_Count;
+            player.AutoEatThresholdPct = AutoEatDefaults.ToStored(state.AutoEatThreshold);
+            player.LogicEpochCounter = state.LogicEpochCounter + 1;
+            // Modul: THE CHECKPOINT NO LONGER WRITES THE
+            // QUARANTINE FLAGS.
+            //
+            // AntiCheatTelemetryEngine.RequestShadowBan writes them
+            // to the database itself, in its own transaction, and
+            // then mirrors them onto the payload for the tick. This
+            // wrote them BACK from the payload every flush - so a
+            // live session's stale copy could resurrect a
+            // quarantine that had already been lifted, and an
+            // operator could never lift one for an online player at
+            // all. Clearing the columns appeared to work and the
+            // next flush undid it.
+            //
+            // Same shape as the gold bug: changing the database
+            // out-of-band while a session holds the old value. Gold
+            // survives because it is persisted as a delta; these
+            // are absolutes, so the only safe answer is one writer.
+            // Hydration reads them - see the payload build below.
+            player.BaseStrength = state.STR;
+            player.BaseDexterity = state.DEX;
+            player.BaseConstitution = state.CON;
+            player.BaseLuck = state.LCK;
+            // Modul: per-character equipment. The flush used to
+            // mirror the payload's equipped ids back onto
+            // PlayerRecords. Equipment now lives on CharacterRecord
+            // and EquipmentSlotEngine is its only writer, committing
+            // inside its own Serializable transaction - so the
+            // payload's copy is a read-through cache and writing it
+            // back here would let a stale register overwrite a fresh
+            // equip that landed between two checkpoints.
+            long consumableFlushEpoch = GameClock.UtcNowOffset.ToUnixTimeSeconds();
+            player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
+            player.ActiveOffensivePotionExpiresEpoch = state.OffensivePotionDurationMs > 0 ? consumableFlushEpoch + state.OffensivePotionDurationMs / 1000L : 0L;
+            player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
+            player.ActiveDefensivePotionExpiresEpoch = state.DefensivePotionDurationMs > 0 ? consumableFlushEpoch + state.DefensivePotionDurationMs / 1000L : 0L;
+            ApplyPotionShelf(player, in state, consumableFlushEpoch);
+            player.ActiveFoodId = state.ActiveFoodBuffId;
+            player.ActiveFoodExpiresEpoch = state.FoodBuffDurationMs > 0 ? consumableFlushEpoch + state.FoodBuffDurationMs / 1000L : 0L;
+            player.XpPenaltyExpiresEpoch = state.XpPenaltyExpiresEpoch;
+            // A DELTA, never the payload's absolute (TickStatePayload.PendingDiamondDelta).
+            player.PremiumDiamonds = (int)Math.Clamp((long)player.PremiumDiamonds + state.PendingDiamondDelta, 0L, int.MaxValue);
+            player.EventCurrency = state.EventCurrency;
+            player.EventCurrencyEventId = state.EventCurrencyEventId;
+            player.EventCurrencyDayKey = state.EventCurrencyDayKey;
+            player.EventCurrencyEarnedToday = state.EventCurrencyEarnedToday;
+            player.AvailableSkillPoints = state.AvailableSkillPoints;
+            player.UnspentAttributePoints = state.UnspentAttributePoints;
+            // Task 51: records only improve - max / fastest, never a copy.
+            Domain.Progression.PersonalRecords.MergeInto(player, in state);
+
+            // Modul: larder. The auto-eat step consumes from these
+            // slots every time it fires, so the payload - not the
+            // PlayerRecords row LarderEngine wrote - is the current
+            // truth about what is left. Without this, food eaten
+            // during a session was restored in full at the next
+            // login: infinite sustain from one stocking.
+            player.LarderSlot1ItemId = state.Food1_Count > 0 ? state.Food1_ItemId : 0;
+            player.LarderSlot1Count = state.Food1_Count;
+            player.LarderSlot2ItemId = state.Food2_Count > 0 ? state.Food2_ItemId : 0;
+            player.LarderSlot2Count = state.Food2_Count;
+            player.LarderSlot3ItemId = state.Food3_Count > 0 ? state.Food3_ItemId : 0;
+            player.LarderSlot3Count = state.Food3_Count;
+            player.AutoEatThresholdPct = AutoEatDefaults.ToStored(state.AutoEatThreshold);
+            await ApplyPendingGoldDeltaAsync(dbContext, state);
+            await ApplyPendingVillageProductionAsync(dbContext, state);
+            // Task 79: where the tick's gold came from, in THIS
+            // transaction - a refused or rolled-back flush counts
+            // nothing, and its ack hands the tally back.
+            await GoldLedger.RecordIncomeTallyAsync(dbContext, state.PlayerId, state.PendingGoldIncome);
+            // Modul: THE DEEP'S 7-DAY HIGH-WATER MARK (task 37), in
+            // THIS transaction so a flush that rolls back records
+            // nothing. CurrentGold is the live balance, which
+            // already includes gold still riding on
+            // RedisPendingGoldDelta. Deliberately not in TrackState's
+            // Redis frame: a frame is a cache, not a checkpoint.
+            await FolkIdle.Server.Domain.Economy.GoldHighWater.RecordAsync(
+                dbContext, state.PlayerId, state.CurrentGold,
+                FolkIdle.Server.Domain.Economy.GoldHighWater.Today(GameClock.UtcNow));
+            await UpsertChroniclePassAsync(dbContext, state);
+            await UpsertLifetimeAchievementsAsync(dbContext, player, state);
+            await QuestEngine.UpsertDailyQuestProgressAsync(dbContext, state);
+            await PersistFieldedActivitiesAsync(dbContext, state);
+            await PersistFieldedAgesAsync(dbContext, state);
+        }
+
         public async Task<bool> FlushBatch(System.Collections.Generic.IEnumerable<TickStatePayload> states)
         {
             var stateList = new System.Collections.Generic.List<TickStatePayload>(states);
@@ -2135,97 +2157,20 @@ namespace FolkIdle.Server.Domain.Shared
                         // Split-brain sieve on batch: skip divergent records silently (they were handled in single-flush path).
                         if (player.LogicEpochCounter > state.LogicEpochCounter) continue;
 
-                        player.CurrentLevel = state.CurrentLevel;
-                        player.CurrentXp = state.CurrentXp;
-                        // Modul: lifetime statistics. Absolute assignment, not
-                        // +=, so re-flushing the same snapshot is a no-op -
-                        // see TickStatePayload.LifetimeDeaths.
-                        ApplyLifetimeStatistics(player, state);
-                        player.SelectedLineageId = state.SelectedLineageId;
-                        player.LastLogoutTimestamp = state.LastLogoutTimestamp;
-                        Domain.Progression.PersonalRecords.MergeInto(player, in state);
-                        player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
-                        player.OffensivePotionDurationMs = state.OffensivePotionDurationMs;
-                        player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
-                        player.DefensivePotionDurationMs = state.DefensivePotionDurationMs;
-                        player.LogicEpochCounter = state.LogicEpochCounter + 1;
-                        // Not written here either - one writer, see the
-                        // main flush path above.
-                        player.IsQuarantined = state.IsQuarantined;
-                        player.BaseStrength = state.STR;
-                        player.BaseDexterity = state.DEX;
-                        player.BaseConstitution = state.CON;
-                        player.BaseLuck = state.LCK;
-                        // Modul: per-character equipment. The flush used to
-                        // mirror the payload's equipped ids back onto
-                        // PlayerRecords. Equipment now lives on CharacterRecord
-                        // and EquipmentSlotEngine is its only writer, committing
-                        // inside its own Serializable transaction - so the
-                        // payload's copy is a read-through cache and writing it
-                        // back here would let a stale register overwrite a fresh
-                        // equip that landed between two checkpoints.
-                        long consumableFlushEpoch = GameClock.UtcNowOffset.ToUnixTimeSeconds();
-                        player.ActiveOffensivePotionId = state.ActiveOffensivePotionId;
-                        player.ActiveOffensivePotionExpiresEpoch = state.OffensivePotionDurationMs > 0 ? consumableFlushEpoch + state.OffensivePotionDurationMs / 1000L : 0L;
-                        player.ActiveDefensivePotionId = state.ActiveDefensivePotionId;
-                        player.ActiveDefensivePotionExpiresEpoch = state.DefensivePotionDurationMs > 0 ? consumableFlushEpoch + state.DefensivePotionDurationMs / 1000L : 0L;
-                        ApplyPotionShelf(player, in state, consumableFlushEpoch);
-                        player.ActiveFoodId = state.ActiveFoodBuffId;
-                        player.ActiveFoodExpiresEpoch = state.FoodBuffDurationMs > 0 ? consumableFlushEpoch + state.FoodBuffDurationMs / 1000L : 0L;
-                        player.XpPenaltyExpiresEpoch = state.XpPenaltyExpiresEpoch;
-                        // A DELTA, never the payload's absolute (TickStatePayload.PendingDiamondDelta).
-                        player.PremiumDiamonds = (int)Math.Clamp((long)player.PremiumDiamonds + state.PendingDiamondDelta, 0L, int.MaxValue);
-                        player.EventCurrency = state.EventCurrency;
-                        player.EventCurrencyEventId = state.EventCurrencyEventId;
-                        player.EventCurrencyDayKey = state.EventCurrencyDayKey;
-                        player.EventCurrencyEarnedToday = state.EventCurrencyEarnedToday;
-                        await UpsertChroniclePassAsync(dbContext, state);
-                        // Task 79: the shutdown flush counts the tick's income
-                        // too. Written only past the epoch sieve above, which
-                        // is what keeps it once: SIGTERM runs ShutdownGracefully
-                        // and then ProcessExit runs it again over the same
-                        // payloads, and the second pass is skipped there
-                        // because the first already advanced the epoch.
-                        await GoldLedger.RecordIncomeTallyAsync(dbContext, state.PlayerId, state.PendingGoldIncome);
-                        // Modul: THE SHUTDOWN FLUSH NEVER BANKED THE GOLD
-                        // (2026-09-30). This recorded the tally above and
-                        // dropped the coins it tallies: with Redis down,
-                        // RedisPendingGoldDelta is the only record of gold
-                        // earned since the last checkpoint - and of gold a
-                        // failed flush's ack handed back during
-                        // DrainCheckpointWriterForShutdown. Every deploy lost it
-                        // while gold_income_daily said it had been earned. Same
-                        // increment FlushState applies, and kept once by the
-                        // same epoch sieve as the tally. With Redis up the
-                        // delta is almost always zero here (TrackState moved it
-                        // into the buffer, which StopAndFlushAsync banks after
-                        // this); whatever is still on the payload never
-                        // reached Redis, so banking it cannot pay twice.
-                        // ShutdownGoldBankingTests.
-                        await ApplyPendingGoldDeltaAsync(dbContext, state);
-                        await ApplyPendingVillageProductionAsync(dbContext, state);
-
-                        // Modul: forward-only, like PersistFieldedAgeAsync. A
-                        // child the ChildGrowth settle promoted while it sat in
-                        // a slot has more ticks on its row than in the payload,
-                        // and the shutdown flush must not take them back.
-                        if (state.Slot1_CharacterId != System.Guid.Empty)
-                        {
-                            var c1 = await dbContext.CharacterRecords.FindAsync(state.Slot1_CharacterId);
-                            if (c1 != null && c1.AgeTicks < state.Slot1_AgeTicks) { c1.AgeTicks = state.Slot1_AgeTicks; c1.AgePhase = state.Slot1_AgePhase; }
-                        }
-                        // Shutdown flushes everyone through here, not FlushState.
-                        await PersistFieldedActivitiesAsync(dbContext, state);
-                        if (state.Slot2_CharacterId != System.Guid.Empty)
-                        {
-                            var c2 = await dbContext.CharacterRecords.FindAsync(state.Slot2_CharacterId);
-                            if (c2 != null && c2.AgeTicks < state.Slot2_AgeTicks) { c2.AgeTicks = state.Slot2_AgeTicks; c2.AgePhase = state.Slot2_AgePhase; }
-                        }
-                        if (state.Slot3_CharacterId != System.Guid.Empty)
-                        {
-                            var c3 = await dbContext.CharacterRecords.FindAsync(state.Slot3_CharacterId);
-                            if (c3 != null && c3.AgeTicks < state.Slot3_AgeTicks) { c3.AgeTicks = state.Slot3_AgeTicks; c3.AgePhase = state.Slot3_AgePhase; }
-                        }
+                        // Modul: THE SAME CHECKPOINT AS FlushState (2026-12-22). This was
+                        // a second, shorter list of the same fields. It wrote the
+                        // level and not the seven attribute points and the skill
+                        // point that came with it, so a level gained since the
+                        // last checkpoint lost them at every deploy; the larder
+                        // and the daily quests were missing too. It also put the
+                        // payload's quarantine flag back over a lifted one.
+                        //
+                        // Kept once by the epoch sieve above: SIGTERM runs
+                        // ShutdownGracefully and then ProcessExit runs it again
+                        // over the same payloads, and the second pass is skipped
+                        // because the first already advanced the epoch. The gold
+                        // delta is what Redis has not taken (ShutdownGoldBankingTests).
+                        await ApplyCheckpointAsync(dbContext, player, state);
                     }
 
                     await dbContext.SaveChangesAsync();

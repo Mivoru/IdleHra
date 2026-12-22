@@ -31,12 +31,10 @@ namespace FolkIdle.Server.Domain.Progression
         internal static void Apply(ref TickStatePayload payload, in SkillTreeSyncNotification treeNotif)
         {
             SimulationEngine.SetSkillTreeLevel(ref payload, treeNotif.BranchId, treeNotif.NewLevel);
-            // The points were spent inside the same transaction the
-            // level was written in, so the payload must take the
-            // balance the engine reports rather than decrementing
-            // its own copy - two subtractions of one purchase is
-            // exactly how a counter drifts.
-            payload.AvailableSkillPoints = treeNotif.RemainingSkillPoints;
+            // The row already moved in the commit's transaction. The payload
+            // may hold newer points than the row did, so it takes the change
+            // and never the row's balance (SkillTreeSyncNotification).
+            payload.AvailableSkillPoints = Math.Max(0, payload.AvailableSkillPoints + treeNotif.SkillPointsDelta);
 
             // Modul: and the respec counters, which a respec also
             // moves. Without this the levels cleared and the points

@@ -57,6 +57,9 @@ namespace FolkIdle.Server.Domain.Economy
             public readonly bool Listed;
             public readonly byte? ResultCode;
             public readonly string? LogMessage;
+            // Set on success: what was listed, so resting buy orders can be tried.
+            public string? BaseItemId { get; init; }
+            public int QualityTier { get; init; }
 
             public ListAttemptOutcome(bool listed, byte? resultCode, string? logMessage)
             {
@@ -87,7 +90,7 @@ namespace FolkIdle.Server.Domain.Economy
         // reason EquipmentSlotEngine documents: EF refuses user-initiated
         // transactions under a retrying strategy unless the context was built
         // with one.
-        public async Task<bool> ListItemAsync(long playerId, long instanceId, long limitPrice)
+        public async Task<bool> ListItemAsync(long playerId, long instanceId, long limitPrice, MarketOrderBookEngine? orderBook = null)
         {
             await using var db = new FolkIdleDbContext(_serviceProvider.GetRequiredService<RetryingDbContextOptions>().Options);
             var strategy = db.Database.CreateExecutionStrategy();
@@ -119,6 +122,9 @@ namespace FolkIdle.Server.Domain.Economy
             }
 
             if (outcome.Listed) FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.MarketListed);
+            // A resting buy order at this price or better takes it now. Only a new
+            // buy order used to start a match, so a listing never filled one.
+            if (outcome.Listed && orderBook != null) await orderBook.MatchOrdersAsync(outcome.BaseItemId!, outcome.QualityTier);
             return outcome.Listed;
         }
 
@@ -235,7 +241,7 @@ namespace FolkIdle.Server.Domain.Economy
                 return new ListAttemptOutcome(
                     true,
                     (byte)FolkIdle.Server.Network.CommandResultCode.Success,
-                    $"Direct Listing: Item {instanceId} listed by Player {playerId} for {limitPrice}g.");
+                    $"Direct Listing: Item {instanceId} listed by Player {playerId} for {limitPrice}g.") { BaseItemId = equip.BaseItemId, QualityTier = equip.QualityTier };
             }
         }
 

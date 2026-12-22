@@ -425,3 +425,13 @@ Contrast is the mean luminance gap between the outline and the tile at 48 px
 | WorldBoss | chernobog | ok |  | 51.8 | 114.7 |
 | WorldBoss | chernobog | ok |  | 52.0 | 155.2 |
 | WorldBoss | svarog | ok |  | 95.3 | 111.7 |
+
+## Banners painted 2026-12-22
+
+`banner_codex`, `banner_family`, `banner_friends`, `banner_history`,
+`banner_household`, `banner_inheritance`, `banner_larder`,
+`banner_leaderboards`, `banner_mail` and `banner_wardrobe` were painted in Google Flow (Nano
+Banana 3, 4:1, 4096x1024) and scaled to 1440x360 WebP at quality 80. Shared
+style: ink outlines, lantern light against teal night, left third calm because
+the line of text sits there, no lettering. Home and Gathering have none on purpose:
+both open with what the player came to do (tasks 73 and 101).

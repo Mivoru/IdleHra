@@ -687,13 +687,19 @@ namespace FolkIdle.Server.Network
             });
         }
 
-        private bool IsAdmin(FolkIdle.Server.Models.PlayerRecord? player)
-        {
-            if (player == null) return false;
-            if (!string.IsNullOrEmpty(player.Username) && player.Username.Equals("Mivoru", StringComparison.OrdinalIgnoreCase)) return true;
-            if (!string.IsNullOrEmpty(player.Email) && player.Email.Equals("prochalcz@gmail.com", StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
-        }
+        internal const string AdminUsername = "Mivoru";
+
+        /// <summary>The one admin account, by its exact username.</summary>
+        /// <remarks>
+        /// Modul: EXACT, AND NOTHING ELSE (2026-12-22). This compared without
+        /// letter case while the unique index on Username does not, so the same
+        /// name in another case was a free name with admin rights. It also took
+        /// a hard-coded e-mail address, and registration by e-mail never proves
+        /// that the address is yours. The exact name is already taken, and the
+        /// index keeps it that way.
+        /// </remarks>
+        internal static bool IsAdmin(FolkIdle.Server.Models.PlayerRecord? player)
+            => player != null && string.Equals(player.Username, AdminUsername, StringComparison.Ordinal);
 
         private async Task HandleAdminEndpoints(HttpListenerContext context, string requestPath)
         {
@@ -885,6 +891,9 @@ namespace FolkIdle.Server.Network
                             });
 
                             await db.SaveChangesAsync();
+                            // The live session too: a ban used to wait for the
+                            // player's next login.
+                            _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = target.Id });
                             context.Response.StatusCode = 200;
                             return;
                         }
@@ -939,6 +948,9 @@ namespace FolkIdle.Server.Network
                                 await unbanRedis.GetDatabase().HashSetAsync(
                                     RedisSessionCache.SessionStateKey(target.Id), "is_quarantined", 0);
                             }
+                            // And the live session, whose next frame would put
+                            // the flag straight back.
+                            _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = target.Id, Lifted = true });
                             context.Response.StatusCode = 200;
                             return;
                         }

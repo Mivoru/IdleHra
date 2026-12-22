@@ -96,7 +96,7 @@ namespace FolkIdle.Server.Tests
             // proving anything if it were not configured the same way the
             // real server is. Shared by every engine under test that opens
             // its own Serializable transaction (StateCheckpointManager,
-            // AchievementEngine, CraftingEngine, ColdRecoveryCoordinator),
+            // AchievementEngine, CraftingEngine),
             // not just AuthenticationEngine.
             var retryConfiguredOptions = new DbContextOptionsBuilder<FolkIdleDbContext>()
                 .UseNpgsql(_container.GetConnectionString(), npgsqlOptions =>
@@ -461,17 +461,18 @@ namespace FolkIdle.Server.Tests
                 db.MarketEquipmentInstances.Add(equipment);
                 await db.SaveChangesAsync();
                 equipmentId = equipment.Id;
+                db.MarketOrderRecords.Add(new MarketOrderRecord { SellerId = sellerId, OrderType = "SELL", EquipmentInstanceId = equipmentId, BaseItemId = baseItemId, QualityTier = 1, Price = price });
+                db.MarketOrderRecords.Add(new MarketOrderRecord { SellerId = buyerId, OrderType = "BUY", BaseItemId = baseItemId, QualityTier = 1, Price = price });
+                await db.SaveChangesAsync();
             }
 
-            await marketEngine.PlaceLimitOrderAsync(sellerId, false, equipmentId, price, baseItemId, 1);
-            await marketEngine.PlaceLimitOrderAsync(buyerId, true, 0, price, baseItemId, 1);
             await marketEngine.MatchOrdersAsync(baseItemId, 1);
 
             await using var verifyDb = await _fixture.DbContextFactory.CreateDbContextAsync();
 
             long expectedFee = (long)(price * expectedRate);
             var archiveRow = await verifyDb.HistoricalMarketArchives.AsNoTracking()
-                .Where(a => a.SellerId == sellerId && a.EquipmentInstanceId == equipmentId)
+                .Where(a => a.SellerId == sellerId && a.BuyerId == buyerId)
                 .SingleOrDefaultAsync();
 
             Assert.NotNull(archiveRow);
@@ -481,63 +482,6 @@ namespace FolkIdle.Server.Tests
             bool anyRemainingOrders = await verifyDb.MarketOrderRecords.AsNoTracking()
                 .AnyAsync(o => o.BaseItemId == baseItemId && o.QualityTier == 1);
             Assert.False(anyRemainingOrders);
-        }
-
-        [Fact]
-        public async Task Test_MarketOrderBook_LimitOrderSuccessTellsTheLiveSession()
-        {
-            // Modul: PlaceLimitOrderAsync's success path used to log
-            // "Order placed" to the server console and nothing else -
-            // Market.svelte's placeOrder() had no signal to react to besides
-            // its own guessed 700ms timer. This is the fix: the same
-            // CommandResultQueue signal every other market command already
-            // sends (MarketEscrowEngine.cs:487, LarderEngine.cs:172).
-            var registry = new PlayerSessionRegistry();
-            var marketEngine = new MarketOrderBookEngine(_fixture.ServiceProvider, registry);
-            const long sellerId = 950000120L;
-            const string baseItemId = "eq_monolith_crown_helmet_armor_slot_base";
-
-            long equipmentId;
-            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
-            {
-                db.PlayerRecords.Add(new PlayerRecord { Id = sellerId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
-                var equipment = new MarketEquipmentInstance { PlayerId = sellerId, BaseItemId = baseItemId, QualityTier = 1 };
-                db.MarketEquipmentInstances.Add(equipment);
-                await db.SaveChangesAsync();
-                equipmentId = equipment.Id;
-            }
-
-            await marketEngine.PlaceLimitOrderAsync(sellerId, false, equipmentId, 5000L, baseItemId, 1);
-
-            Assert.True(registry.CommandResultQueue.TryDequeue(out var notif));
-            Assert.Equal(sellerId, notif.PlayerId);
-            Assert.Equal((byte)CommandResultCode.Success, notif.ResultCode);
-        }
-
-        [Fact]
-        public async Task Test_MarketOrderBook_LimitOrderRejectionTellsTheLiveSession()
-        {
-            // Modul: a SELL order on an item the player does not own (or that
-            // is already locked) used to roll back silently - Console.WriteLine
-            // only, nothing on the wire. CLAUDE.md's "silent rollback is this
-            // server's favourite way to lie" trap, previously unrecorded for
-            // this engine.
-            var registry = new PlayerSessionRegistry();
-            var marketEngine = new MarketOrderBookEngine(_fixture.ServiceProvider, registry);
-            const long sellerId = 950000121L;
-
-            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
-            {
-                db.PlayerRecords.Add(new PlayerRecord { Id = sellerId, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid() });
-                await db.SaveChangesAsync();
-            }
-
-            // No MarketEquipmentInstance exists for this id at all.
-            await marketEngine.PlaceLimitOrderAsync(sellerId, false, 999999999L, 5000L, "eq_monolith_crown_helmet_armor_slot_base", 1);
-
-            Assert.True(registry.CommandResultQueue.TryDequeue(out var notif));
-            Assert.Equal(sellerId, notif.PlayerId);
-            Assert.Equal((byte)CommandResultCode.TargetNotFound, notif.ResultCode);
         }
 
         [Fact]

@@ -40,6 +40,9 @@
   import { connection } from '../lib/net/connection';
   import { CommandType } from '../lib/net/protocol.generated';
   import { resolveSlotIndex } from '../lib/ui/slots';
+  import { compareCandidate, comparisonLine, dropRequirement, isUpgrade } from '../lib/ui/lootCompare';
+  import { regionLockReason } from '../lib/ui/regionLock';
+  import { fetchSetSources, setSourceKeys, setSwapNote } from '../lib/ui/setSources';
   import { play } from '../lib/ui/audio';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import { requestScreen, setPendingFocusEquipment } from '../lib/stores/navigation';
@@ -84,6 +87,7 @@
 
   const client = useQueryClient();
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
+  const setSources = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000 }));
 
   type Filter = 'all' | 'equipment' | 'weapons' | 'materials' | 'food';
 
@@ -441,6 +445,32 @@
   /** The character Wear dresses: the picked one, or the first when that slot is empty. */
   const wearSlot = $derived(characterIdForSlot($selectedCharacterSlot) === $playerState?.Slot1_CharacterId ? 1 : $selectedCharacterSlot);
 
+  /**
+   * What Wear would do, said before it is pressed: the slot picker's own
+   * comparison and refusals (Character), for the character Wear dresses.
+   */
+  function wearAdvice(item: InventoryEquipment) {
+    const registry = contentRegistry.current;
+    const slotIndex = resolveSlotIndex(item.BaseItemId);
+    const current =
+      equipment.find((e) => e.EquippedByCharacterSlot === wearSlot - 1 && resolveSlotIndex(e.BaseItemId) === slotIndex) ?? null;
+    const def = registry?.itemsByBaseId.get(item.BaseItemId);
+    const locked = def
+      ? regionLockReason(Number(def.RegionTier ?? 0), Number($playerState?.HighestUnlockedRegion) || 1)
+      : null;
+    const need = dropRequirement(registry, item.BaseItemId, $playerState ?? {});
+    return {
+      versus: compareCandidate(registry, item, current, slotIndex),
+      setNote: setSwapNote(
+        setSources.data ?? [],
+        equipment.filter((e) => e.EquippedByCharacterSlot === wearSlot - 1).map((e) => e.BaseItemId),
+        current?.BaseItemId ?? null,
+        item.BaseItemId,
+      ),
+      blocked: locked ?? (need && !need.met ? `It ${need.text}.` : null),
+    };
+  }
+
   function equip(instanceId: number) {
     connection.send({ Command: CommandType.EquipItem, TargetId: instanceId, TargetGuid: characterIdForSlot($selectedCharacterSlot) });
     // On send, like every command: a refusal answers with the error tone.
@@ -788,6 +818,7 @@
   {@const label = prettifyBaseId(item.BaseItemId)}
   {@const saleKey = `eq:${item.Id}`}
   {@const blocked = item.IsEquipped ? 'Worn - take it off first' : item.IsAffixLocked ? 'Locked - unlock it first' : ''}
+  {@const advice = item.IsEquipped ? null : wearAdvice(item)}
   <div class="detail-body" data-inspected-id={item.Id}>
     <div class="detail-head">
       <ItemIcon baseItemId={item.BaseItemId} name={label} qualityTier={item.QualityTier} size="md" />
@@ -811,6 +842,18 @@
 
     <Affixes affixes={item.Affixes} baseItemId={item.BaseItemId} qualityTier={item.QualityTier} />
 
+    {#if advice?.versus}
+      <p class="tiny versus" class:better={isUpgrade(advice.versus)} data-testid="chest-versus">
+        On character {wearSlot}: {comparisonLine(advice.versus)}
+      </p>
+    {/if}
+    {#if advice?.setNote}
+      <p class="tiny" class:wear-blocked={advice.setNote.loses} class:versus={!advice.setNote.loses} class:better={!advice.setNote.loses} data-testid="chest-set-note">{advice.setNote.text}</p>
+    {/if}
+    {#if advice?.blocked}
+      <p class="tiny wear-blocked" data-testid="chest-wear-blocked">{advice.blocked}</p>
+    {/if}
+
     <!-- Modul: THE SERVER'S PRICE. VillageChestEngine.ValueEquipment rides on
          the inventory row as SellValueGold, so this is the number the sale
          pays - not a client copy of BaseValueGold x (1 + tier x 0.5) x 0.40. -->
@@ -824,7 +867,7 @@
         {#if item.IsEquipped}
           <button class="tiny-btn" onclick={() => unequip(item.BaseItemId, Math.max(0, item.EquippedByCharacterSlot))}>Take off</button>
         {:else}
-          <button class="tiny-btn" onclick={() => equip(item.Id)}>Wear on character {wearSlot}</button>
+          <button class="tiny-btn" disabled={advice?.blocked != null} title={advice?.blocked ?? undefined} onclick={() => equip(item.Id)}>Wear on character {wearSlot}</button>
         {/if}
         <button class="tiny-btn" disabled={!forgeIsOpen} onclick={() => openRerollInForge(item.Id)}>{rerollLabel}</button>
         <button class="tiny-btn" disabled={busy} onclick={() => toggleLock(item.Id, label)}>
@@ -1354,6 +1397,14 @@
     border-radius: var(--radius-pill);
     font-size: 0.68rem;
     line-height: 1.25;
+  }
+
+  .versus.better {
+    color: var(--good);
+  }
+
+  .wear-blocked {
+    color: var(--danger);
   }
 
   .chip.worn {

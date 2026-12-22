@@ -105,6 +105,7 @@ namespace FolkIdle.Server.Engine
     /// Deliberately NOT recorded - they move or restore items, they do not
     /// create new ones:
     ///   MarketEscrowEngine                    a sale/cancel returning a listed piece
+    ///   MarketOrderBookEngine                 a filled standing order, the same sale
     ///   MailboxAndBankEngine                  claiming mail (the item was counted
     ///                                         where the mail was written)
     ///   StarterEquipmentGrant                 the fixed kit every account starts with

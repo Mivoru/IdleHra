@@ -826,6 +826,15 @@ namespace FolkIdle.Server.Engine
                 using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 try
                 {
+                    // A name differing only in letter case is the same name to a
+                    // reader. The index compares exactly, so it is asked here.
+                    string loweredUsername = trimmedUsername.ToLower();
+                    if (await db.PlayerRecords.AnyAsync(p => p.Username != null && p.Username.ToLower() == loweredUsername))
+                    {
+                        await transaction.SafeRollbackAsync();
+                        return (EmailRegisterOutcome.UsernameInUse, 0L, Guid.Empty);
+                    }
+
                     Guid characterId = Guid.NewGuid();
 
                     // Modul: A DEVICE THAT ALREADY BELONGS TO SOMEBODY IS NOT BOUND.

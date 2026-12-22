@@ -287,7 +287,7 @@
                 class="wear"
                 data-loot-wear={target}
                 disabled={req !== null && !req.met}
-                title={req && !req.met ? `This piece ${req.text}.` : 'Wear it on your main character'}
+                title={req && !req.met ? `This piece ${req.text}.` : 'Wear it on the character who is fighting'}
                 onclick={() => wear(target)}>Wear</button>
             {/if}
             </div>

@@ -65,6 +65,7 @@ namespace FolkIdle.Server.Domain.Economy
             bool hasSpace = true;
 
             var escrowEngine = ctx.EscrowEngine;
+            var marketEngine = ctx.MarketEngine;
             var networkSystem = ctx.NetworkSystem;
             var safeDispatch = ctx.SafeDispatch;
 
@@ -82,7 +83,7 @@ namespace FolkIdle.Server.Domain.Economy
                     }
                     else
                     {
-                        await escrowEngine.ListItemAsync(pId, targetId, price);
+                        await escrowEngine.ListItemAsync(pId, targetId, price, marketEngine);
                     }
                     networkSystem.CommandQueue.Enqueue(new NetworkBroadcastSystem.PlayerCommand { PlayerId = pId, Packet = new ClientCommandPacket { Command = CommandType.ReloadState } });
                 });
@@ -121,6 +122,7 @@ namespace FolkIdle.Server.Domain.Economy
             string baseItemId = isBuy ? ContentRegistry.GetItemBaseId((int)cmd.TargetId) : "";
 
             var marketEngine = ctx.MarketEngine;
+            var escrowEngine = ctx.EscrowEngine;
             var networkSystem = ctx.NetworkSystem;
             var safeDispatch = ctx.SafeDispatch;
 
@@ -129,7 +131,8 @@ namespace FolkIdle.Server.Domain.Economy
             ctx.CheckpointManager.RequestFlush(ref currentPayload, FlushReason.Command, then: () =>
             {
                 safeDispatch("Market.LimitOrder", pId, async () => {
-                    await marketEngine.PlaceLimitOrderAsync(pId, isBuy, instanceId, price, baseItemId, qualityTier);
+                    if (isBuy) await marketEngine.PlaceBuyOrderAsync(pId, price, baseItemId, qualityTier);
+                    else await escrowEngine.ListItemAsync(pId, instanceId, price, marketEngine);
                     networkSystem.CommandQueue.Enqueue(new NetworkBroadcastSystem.PlayerCommand { PlayerId = pId, Packet = new ClientCommandPacket { Command = CommandType.ReloadState } });
                 });
                 return Task.CompletedTask;

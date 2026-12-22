@@ -17,6 +17,7 @@
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
   import { profileLink } from '../lib/ui/profileLink';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const client = useQueryClient();
   const friends = createQuery(() => ({ queryKey: queryKeys.friends, queryFn: fetchFriends }));
@@ -59,6 +60,8 @@
     refreshFriends();
   }
 </script>
+
+<ScreenBanner art="banner_friends" line="A long road is shorter with company." />
 
 <div class="grid">
   <section class="panel">

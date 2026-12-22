@@ -20,6 +20,7 @@
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
   import RarityPip from '../lib/ui/RarityPip.svelte';
   import { summarizeAffixes } from '../lib/ui/itemRow';
+  import Affixes from '../lib/ui/Affixes.svelte';
   import { isWide } from '../lib/ui/media';
   import { prettifyBaseId } from '../lib/net/content';
   import { listItemOnMarket, buyMarketListing, placeLimitOrder, MAX_MARKET_PRICE } from '../lib/net/commands';
@@ -31,6 +32,9 @@
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from '../lib/ui/slots';
   import { locationName } from '../lib/ui/locations';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
+  import { compareCandidate, comparisonLine, dropRequirement, isUpgrade } from '../lib/ui/lootCompare';
+  import { regionLockReason } from '../lib/ui/regionLock';
+  import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import PriceChart from '../lib/ui/PriceChart.svelte';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
@@ -227,6 +231,30 @@
   const content = contentQuery;
   const registry = $derived(content.data ?? null);
 
+  /** The listing whose affixes are spelled out, by order id. */
+  let openListing = $state<number | null>(null);
+
+  /**
+   * What a listing is to THIS buyer: against the worn piece of the character
+   * picked everywhere else, and whether it can be bought at all. The server
+   * refuses a piece from an unopened region (MarketEscrowEngine) and used to be
+   * the first to say so, after the press.
+   */
+  function forBuyer(listing: { BaseItemId: string; QualityTier: number }) {
+    const slotIndex = resolveSlotIndex(listing.BaseItemId);
+    const worn =
+      (inventory.data?.Equipment ?? []).find(
+        (e) => e.EquippedByCharacterSlot === $selectedCharacterSlot - 1 && resolveSlotIndex(e.BaseItemId) === slotIndex,
+      ) ?? null;
+    const region = Number(registry?.itemsByBaseId.get(listing.BaseItemId)?.RegionTier ?? 0);
+    return {
+      region,
+      versus: inventory.data ? compareCandidate(registry, listing, worn, slotIndex) : null,
+      need: dropRequirement(registry, listing.BaseItemId, $playerState ?? {}),
+      locked: regionLockReason(region, Number($playerState?.HighestUnlockedRegion) || 1),
+    };
+  }
+
   const itemDefinitionCount = $derived(registry?.items.size ?? 0);
 
   const definitionOptions = $derived(
@@ -255,7 +283,12 @@
     );
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
 
-    pushLocalNotice('Order placed. It rests until something matches it.', 'info');
+    pushLocalNotice(
+      orderSide === 'buy'
+        ? 'Order placed. It waits for a listing at your price or lower.'
+        : 'Item listed. A waiting buy order at your price or higher takes it at once.',
+      'info',
+    );
   }
 
   // Task 54: equipment and cosmetics are two markets with different rules
@@ -436,6 +469,7 @@
     {:else}
       <ul class="cards">
         {#each rows as listing (listing.OrderId)}
+          {@const mine = forBuyer(listing)}
           <li>
             <ItemIcon
               baseItemId={listing.BaseItemId}
@@ -449,8 +483,24 @@
               </span>
               <span class="dim tiny metaline">
                 <RarityPip tier={listing.QualityTier} />
-                {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}
+                {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}{mine.region > 0 ? ` · T${mine.region}` : ''}
               </span>
+              {#if summarizeAffixes(listing.Affixes)}
+                <button
+                  class="affix-toggle"
+                  aria-expanded={openListing === listing.OrderId}
+                  onclick={() => (openListing = openListing === listing.OrderId ? null : listing.OrderId)}
+                  data-testid="listing-affixes"
+                >{summarizeAffixes(listing.Affixes)}</button>
+              {/if}
+              {#if mine.versus}
+                <span class="tiny versus" class:better={isUpgrade(mine.versus)} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
+              {/if}
+              {#if mine.locked}
+                <span class="tiny warn-line" data-testid="listing-locked">{mine.locked}</span>
+              {:else if mine.need && !mine.need.met}
+                <span class="tiny warn-line">{mine.need.text}</span>
+              {/if}
             </div>
             <span class="price"><Money amount={listing.Price} /></span>
             {#if isBigBuy(listing.Price)}
@@ -459,17 +509,22 @@
                 danger={false}
                 label="Buy"
                 confirmLabel="Really buy?"
-                disabled={!hasGuildLicense || $commandInFlight.has(buyKey(listing.OrderId))}
+                disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
                 onConfirm={() => buy(listing.OrderId)}
               />
             {:else}
               <button
                 class="tiny-btn"
-                disabled={!hasGuildLicense || $commandInFlight.has(buyKey(listing.OrderId))}
+                disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
                 onclick={() => buy(listing.OrderId)}
               >
                 Buy
               </button>
+            {/if}
+            {#if openListing === listing.OrderId && listing.Affixes}
+              <div class="all-affixes">
+                <Affixes affixes={listing.Affixes} baseItemId={listing.BaseItemId} qualityTier={listing.QualityTier} />
+              </div>
             {/if}
           </li>
         {/each}
@@ -996,6 +1051,14 @@
     margin-top: 0.6rem;
   }
 
+  .versus.better {
+    color: var(--good);
+  }
+
+  .warn-line {
+    color: var(--danger);
+  }
+
   .metaline {
     display: inline-flex;
     align-items: center;
@@ -1077,9 +1140,15 @@
   }
 
   .cards .what {
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  /* The words give way on a phone, never the price. */
+  .cards .price {
+    flex-shrink: 0;
   }
 
   .cards .name {
@@ -1260,5 +1329,30 @@
 
   .payout .total dd {
     color: var(--gold);
+  }
+
+  /* Its own line under the row: beside the price a phone has no room for it. */
+  .cards li:has(.all-affixes) {
+    flex-wrap: wrap;
+  }
+
+  .all-affixes {
+    flex-basis: 100%;
+  }
+
+  /* A line of text that opens the full list; quiet until it is wanted. */
+  .affix-toggle {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-dim);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    text-align: left;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
   }
 </style>

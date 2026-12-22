@@ -324,7 +324,7 @@ namespace FolkIdle.Server.Engine
                             PlayerId = playerId,
                             BranchId = row.BranchId,
                             NewLevel = 0,
-                            RemainingSkillPoints = player.AvailableSkillPoints,
+                            SkillPointsDelta = first ? total : 0,
                             FreeRespecUsed = (byte)(player.FreeRespecUsed ? 1 : 0),
                             PaidRespecGrants = (byte)Math.Clamp(player.PaidRespecGrants, 0, 255),
                             GoldSpent = first ? price : 0L,
@@ -451,6 +451,7 @@ namespace FolkIdle.Server.Engine
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 
+                    int pointsDelta = -cost; // rides the first notification only
                     for (int id = 0; id < target.Length; id++)
                     {
                         if (target[id] == current[id]) continue;
@@ -459,10 +460,11 @@ namespace FolkIdle.Server.Engine
                             PlayerId = playerId,
                             BranchId = id,
                             NewLevel = target[id],
-                            RemainingSkillPoints = player.AvailableSkillPoints,
+                            SkillPointsDelta = pointsDelta,
                             FreeRespecUsed = (byte)(player.FreeRespecUsed ? 1 : 0),
                             PaidRespecGrants = (byte)Math.Clamp(player.PaidRespecGrants, 0, 255),
                         });
+                        pointsDelta = 0;
                     }
 
                     result = new SkillTreeCommitResult { Levels = Array.ConvertAll(target, b => (int)b), AvailableSkillPoints = player.AvailableSkillPoints, Spent = cost };
@@ -543,6 +545,7 @@ namespace FolkIdle.Server.Engine
                         else if (target[n.Id] == 0) db.PlayerSkillTreeNodes.Remove(row);
                         else row.Level = target[n.Id];
                     }
+                    int pointsDelta = budget - cost - player.AvailableSkillPoints; // rides the first notification only
                     player.AvailableSkillPoints = budget - cost;
 
                     await db.SaveChangesAsync();
@@ -556,10 +559,11 @@ namespace FolkIdle.Server.Engine
                             PlayerId = playerId,
                             BranchId = n.Id,
                             NewLevel = target[n.Id],
-                            RemainingSkillPoints = player.AvailableSkillPoints,
+                            SkillPointsDelta = pointsDelta,
                             FreeRespecUsed = (byte)(player.FreeRespecUsed ? 1 : 0),
                             PaidRespecGrants = (byte)Math.Clamp(player.PaidRespecGrants, 0, 255),
                         });
+                        pointsDelta = 0;
                     }
 
                     result = new SkillTreeCommitResult { Levels = Array.ConvertAll(target, b => (int)b), AvailableSkillPoints = player.AvailableSkillPoints, Spent = cost };
@@ -654,8 +658,7 @@ namespace FolkIdle.Server.Engine
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
 
-                    // The War points ride every sync notification, unchanged:
-                    // a Hearth purchase spends no skill point.
+                    // No SkillPointsDelta: a Hearth purchase spends no War point.
                     for (int id = 0; id < target.Length; id++)
                     {
                         if (target[id] == current[id]) continue;
@@ -664,7 +667,6 @@ namespace FolkIdle.Server.Engine
                             PlayerId = playerId,
                             BranchId = id,
                             NewLevel = target[id],
-                            RemainingSkillPoints = player.AvailableSkillPoints,
                             FreeRespecUsed = (byte)(player.FreeRespecUsed ? 1 : 0),
                             PaidRespecGrants = (byte)Math.Clamp(player.PaidRespecGrants, 0, 255),
                         });
@@ -753,7 +755,6 @@ namespace FolkIdle.Server.Engine
                             PlayerId = playerId,
                             BranchId = row.BranchId,
                             NewLevel = 0,
-                            RemainingSkillPoints = player.AvailableSkillPoints,
                             FreeRespecUsed = (byte)(player.FreeRespecUsed ? 1 : 0),
                             PaidRespecGrants = (byte)Math.Clamp(player.PaidRespecGrants, 0, 255),
                             GoldSpent = first ? price : 0L,
@@ -815,7 +816,13 @@ namespace FolkIdle.Server.Engine
         public long PlayerId;
         public int BranchId;
         public byte NewLevel;
-        public int RemainingSkillPoints;
+
+        // Modul: A CHANGE, NOT A BALANCE (2026-12-22). A level gained since the
+        // last checkpoint lives only in the payload, so the row's balance is
+        // behind the live one. Sent as a balance it overwrote those points and
+        // the next checkpoint saved the loss. One commit sends a notification
+        // per node; the change rides the first one only, like GoldSpent.
+        public int SkillPointsDelta;
 
         // Modul: carried because a RESPEC moves them, and the payload had no
         // other way to hear about it until the next full hydration - so the

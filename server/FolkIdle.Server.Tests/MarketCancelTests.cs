@@ -151,7 +151,7 @@ namespace FolkIdle.Server.Tests
             const long buyer = 957300031L;
             const long price = 1234L;
             // The escrow already left the row when the order was placed
-            // (PlaceLimitOrderAsync: goldRecord.Quantity -= price).
+            // (PlaceBuyOrderAsync: goldRecord.Quantity -= price).
             await SeedPlayerAsync(buyer, BuyerGuild, gold: 5000L - price);
 
             long orderId;

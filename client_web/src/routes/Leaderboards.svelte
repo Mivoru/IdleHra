@@ -19,6 +19,7 @@
   import { profileLink, guildLink } from '../lib/ui/profileLink';
   import { tierNameStyle } from '../lib/ui/leaderboardTiers';
   import Tabs from '../lib/ui/Tabs.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const leaderboard = createQuery(() => ({ queryKey: queryKeys.leaderboard, queryFn: fetchLeaderboard }));
   const guildBoard = createQuery(() => ({ queryKey: queryKeys.guildLeaderboard, queryFn: fetchGuildLeaderboard }));
@@ -50,6 +51,8 @@
     enabled: tab === 'bloodline',
   }));
 </script>
+
+<ScreenBanner art="banner_leaderboards" line="The songs remember a few names." />
 
 <!-- Underlined: this row sits under Community's own tabs, and the two levels
      must not look alike. -->

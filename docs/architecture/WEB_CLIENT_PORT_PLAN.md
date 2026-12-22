@@ -797,7 +797,7 @@ either inherits the same gap or closes it.
 | `/api/v1/storefront/listings` | Never called | Decide: either the store uses it or it is dead. Phase 6. |
 | `/api/v1/support/tickets/create` | Never called | Low priority, but a support path is expected by app stores. Phase 7. |
 | `/api/v1/assets/handshake` | Never called | **Likely delete.** It exists for Addressables/CDN negotiation, which the web replaces with plain HTTP and cache headers. |
-| `/api/v1/billing/refund-webhook` | Server to server | Not client work. |
+| `/api/v1/billing/refund-webhook` | Removed 2026-12-22 | It had no authentication. |
 
 Also present and not client-facing: `/admin/liveops`, `/healthz`,
 `/health/liveness`, `/health/readiness`, `/metrics`. Leave alone.

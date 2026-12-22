@@ -29,7 +29,7 @@
   import { rarityColor, rarityName } from './rarity';
   import Modal from './Modal.svelte';
   import { EVENT_PHASE, eventThemeKey } from '../net/seasonalEvent';
-  import { eventIntroClosed, eventIntroSeen } from './eventIntroSeen';
+  import { EVENT_INTRO_MIN_LEVEL, eventIntroClosed, eventIntroSeen } from './eventIntroSeen';
   import { bigChestPending } from './bigChestPending';
 
   /** Past this many pieces the download is ~0.5 MB and the screens feel it. */
@@ -54,6 +54,7 @@
     void $eventIntroClosed; // re-read the seen key when the intro closes
     return introKey !== null
       && Number($playerState?.SeasonalEventPhase ?? 0) === EVENT_PHASE.Live
+      && Number($playerState?.CurrentLevel ?? 0) >= EVENT_INTRO_MIN_LEVEL
       && !eventIntroSeen(introKey);
   });
   const eligible = $derived(

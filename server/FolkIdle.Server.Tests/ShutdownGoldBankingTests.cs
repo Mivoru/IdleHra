@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using FolkIdle.Server.Domain.Combat;
 using FolkIdle.Server.Domain.Shared;
 using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
@@ -82,6 +83,51 @@ namespace FolkIdle.Server.Tests
             // epoch sieve must keep the second pass from banking again.
             Assert.True(await manager.FlushBatch(new[] { live }));
             Assert.Equal(1_250, await GoldAsync(player.Id));
+        }
+
+        /// <summary>
+        /// A deploy ends a session without a Logout command. The row used to
+        /// keep the LOGIN time, so the next login paid offline catch-up for the
+        /// hours just played; and the batch wrote the level without its points.
+        /// </summary>
+        [Fact]
+        public async Task ADeploy_EndsTheSessionNow_AndKeepsThePointsOfALevelJustGained()
+        {
+            var player = await CreatePlayerAsync();
+            var manager = new StateCheckpointManager(_fixture.ServiceProvider);
+            var live = await manager.LoadPlayerState(player.Id);
+            long loginTime = GameClock.UtcNowOffset.ToUnixTimeSeconds() - 10 * 3600;
+            live.LastLogoutTimestamp = loginTime;
+            live.CurrentLevel += 1;
+            live.UnspentAttributePoints += 7;
+            live.AvailableSkillPoints += 1;
+            live.Food1_ItemId = 1;
+            live.Food1_Count = 12;
+            int points = live.UnspentAttributePoints, skill = live.AvailableSkillPoints;
+
+            var suspended = live;
+            suspended.IsSuspended = true;
+            Assert.Equal(loginTime, SimulationEngine.StampedForShutdown(new[] { suspended })[0].LastLogoutTimestamp);
+
+            Assert.True(await manager.FlushBatch(SimulationEngine.StampedForShutdown(new[] { live })));
+
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var row = await db.PlayerRecords.AsNoTracking().SingleAsync(p => p.Id == player.Id);
+            Assert.InRange(GameClock.UtcNowOffset.ToUnixTimeSeconds() - row.LastLogoutTimestamp, 0, 60);
+            Assert.Equal(11, row.CurrentLevel);
+            Assert.Equal(points, row.UnspentAttributePoints);
+            Assert.Equal(skill, row.AvailableSkillPoints);
+            Assert.Equal(12, row.LarderSlot1Count);
+        }
+
+        /// <summary>A crash runs no last flush, so the periodic save has to carry the time too.</summary>
+        [Fact]
+        public void APeriodicSave_MovesTheSessionsEndForward()
+        {
+            var manager = new StateCheckpointManager(_fixture.ServiceProvider) { FlushOverrideForTests = _ => Task.FromResult(true) };
+            var live = new TickStatePayload { PlayerId = 978_777L, LastLogoutTimestamp = 1_000L, TicksSinceLastFlush = StateCheckpointManager.CheckpointBoundaryTicks };
+            manager.TrackState(ref live);
+            Assert.InRange(GameClock.UtcNowOffset.ToUnixTimeSeconds() - live.LastLogoutTimestamp, 0, 60);
         }
 
         [Fact]

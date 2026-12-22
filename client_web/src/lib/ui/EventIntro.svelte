@@ -20,10 +20,11 @@
   import { chancePct, eventThemeKey } from '../net/seasonalEvent';
   import { loreFor, currencyWord, currencyUnit } from './eventContent';
   import { formatExact } from './format';
+  import { dateLocale, language } from './i18n';
   import { spriteUrl } from './spriteUrl';
   import Modal from './Modal.svelte';
 
-  import { eventIntroSeen as seen, markEventIntroSeen } from './eventIntroSeen';
+  import { EVENT_INTRO_MIN_LEVEL, eventIntroSeen as seen, markEventIntroSeen } from './eventIntroSeen';
 
   const eventId = $derived(Number($playerState?.SeasonalEventId ?? 0));
   const phase = $derived(Number($playerState?.SeasonalEventPhase ?? 0));
@@ -37,7 +38,8 @@
       // A brand-new player's guided first minute comes first: the window would
       // sit over its fence and its Skip button (found by the production smoke
       // run, which plays a fresh guest). It shows once the guide is done.
-      && guidedStage($playerState, $onboardingDismissed) === null,
+      && guidedStage($playerState, $onboardingDismissed) === null
+      && Number($playerState.CurrentLevel) >= EVENT_INTRO_MIN_LEVEL,
   );
 
   const event = createQuery(() => ({
@@ -49,7 +51,7 @@
   const avatarPrice = $derived(ev?.Shop.find((i) => i.Kind === EVENT_SHOP_KIND.Avatar)?.Price ?? 0);
   const petPrice = $derived(ev?.Shop.find((i) => i.Kind === EVENT_SHOP_KIND.Pet)?.Price ?? 0);
   const ends = $derived(
-    ev ? new Date(ev.EndUtc * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : '',
+    ev ? new Date(ev.EndUtc * 1000).toLocaleDateString(dateLocale($language), { day: 'numeric', month: 'long' }) : '',
   );
 
   function close() {

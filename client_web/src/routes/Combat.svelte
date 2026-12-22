@@ -13,6 +13,7 @@
     describeBossGearRequirement,
     bossRegionOf,
     bossGearProgress,
+    firstClearRewards,
     FIRST_CLEAR_HP_MULTIPLIERS,
     FIRST_CLEAR_ATTACK_MULTIPLIERS,
     FIRST_CANONICAL_MONSTER_ID,
@@ -1048,7 +1049,7 @@
                 {@const bossRegion = bossRegionOf(monster.Id)}
                 {@const firstClear = isFirstClearPending(monster.Id)}
                 {@const est = regionNo <= unlockedRegion ? estimates.get(monster.Id) : undefined}
-                {@const verdict = est ? (est.CanDamage ? safety(est, larderEmpty) : { tone: 'danger', text: 'cannot hurt it' }) : null}
+                {@const verdict = est ? (est.CanDamage ? safety(est, larderEmpty, regionNo) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
                 {@const goalIds = goalDrops.get(monster.Id)}
@@ -1081,7 +1082,7 @@
                            XP a kill, time a kill) stays quiet beside them. -->
                       <span class="line2">
                         {#if est && est.CanDamage}
-                          <span class="estimate yield" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty)}>
+                          <span class="estimate yield" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty, regionNo)}>
                             <span class="xph">{formatNumber(est.XpPerHour)} <span class="per">XP/h</span></span>
                             · <span class="goldph"><Money amount={est.GoldPerHour} /><span class="per">/h</span></span>
                           </span>
@@ -1092,7 +1093,7 @@
                             · {killTimeText(est)} a kill{/if}
                         </span>
                         {#if est && !est.CanDamage}
-                          <span class="estimate dim" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty)}>
+                          <span class="estimate dim" data-testid="hunting-estimate" title={estimateLine(est, larderEmpty, regionNo)}>
                             you cannot hurt it yet
                           </span>
                         {/if}
@@ -1135,6 +1136,9 @@
                          border changing colour. -->
                     <div class="detail" data-testid="monster-drops-{monster.Id}">
                       {#if firstClear}
+                        <p class="tiny first-prize" data-testid="first-clear-prize">
+                          <strong>First win pays:</strong> {firstClearRewards(monster.Id).join(', ')}.
+                        </p>
                         <!-- Modul: WHAT "FIRST CLEAR" MEANS, said on tap - a
                              title never shows on a phone. -->
                         <p class="dim tiny" data-testid="first-clear-detail">

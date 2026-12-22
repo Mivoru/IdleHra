@@ -9,7 +9,11 @@ import { stamp } from './scripts/stamp-version.mjs';
 // Taking it twice would let the bundle and the file it compares itself against
 // disagree by however long the build takes, which is precisely the false
 // "you are out of date" nobody could reproduce.
-const build = stamp();
+//
+// Vitest and svelte-check load this file too. They must not write: a run beside a dev server
+// gave that server's page a newer version.json, and the "has been updated"
+// prompt then covered whatever exercise.mjs was measuring.
+const build = stamp({ write: !process.env.VITEST && !process.argv[1]?.includes('svelte-check') });
 
 // Modul: the artwork lives OUTSIDE this package, in client/Assets/Images/
 // SpritesWeb, and is deliberately not duplicated into the repo - the server

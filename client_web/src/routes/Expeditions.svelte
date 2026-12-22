@@ -226,7 +226,10 @@
     {#if returnedCount > 1}
       <button type="button" class="claim" data-testid="expedition-claim-all" disabled={busy} onclick={claimAll}>Claim all {returnedCount} chests</button>
     {/if}
-    {#if returnedCount > 0 && data.Candidates.length > 0}
+    <!-- Modul: NOT gated on Candidates. Whoever just came back can go again, but
+         is no candidate until claimed, so a player whose every ancestor was
+         out never saw this button. -->
+    {#if returnedCount > 0}
       <button type="button" class="claim primary" data-testid="expedition-claim-resend" disabled={busy} onclick={claimAndResend}>
         Claim {returnedCount === 1 ? 'the chest' : `all ${returnedCount}`} and send the strongest again ({pickedHours} h{provision && provisionCost > 0 ? ', provisioned' : ''})
       </button>
