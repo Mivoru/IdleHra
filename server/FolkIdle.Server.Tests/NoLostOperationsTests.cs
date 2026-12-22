@@ -300,8 +300,47 @@ namespace FolkIdle.Server.Tests
             var row = Assert.Single(rows);
             Assert.Equal(1, row.Level);
             Assert.True(registry.SkillTreeSyncQueue.TryDequeue(out var sync));
-            Assert.Equal(100 - cost, sync.RemainingSkillPoints);
+            Assert.Equal(-cost, sync.SkillPointsDelta);
+
+            // Two levels gained since the row was saved are still there after it.
+            var live = new TickStatePayload { PlayerId = playerId, AvailableSkillPoints = 102 };
+            FolkIdle.Server.Domain.Progression.SkillTreeTickCoordinator.Apply(ref live, in sync);
+            Assert.Equal(102 - cost, live.AvailableSkillPoints);
             Assert.False(registry.SkillTreeSyncQueue.TryDequeue(out _));
+        }
+
+        [Fact]
+        public async Task ARespecOfManyNodes_GivesThePointsBackOnceToTheLiveSession()
+        {
+            long playerId = await CreatePlayerAsync("treerespec", p => p.AvailableSkillPoints = 100);
+            var registry = new PlayerSessionRegistry();
+            var engine = new SkillTreeEngine(_fixture.ServiceProvider, registry);
+            var target = OneWarRank(out _);
+            // Second and third open nodes, so the respec clears more than one.
+            foreach (var n in WarTreeRegistry.All())
+            {
+                if (target.Count(l => l > 0) >= 3) break;
+                if (target[n.Id] > 0) continue;
+                target[n.Id] = 1;
+                if (WarTreeRegistry.PlanReason(new byte[WarTreeRegistry.Slots], target, 100, out _) != null) target[n.Id] = 0;
+            }
+            Assert.True(target.Count(l => l > 0) > 1);
+            var live = new TickStatePayload { PlayerId = playerId, AvailableSkillPoints = 102 };
+
+            var bought = await engine.CommitAsync(playerId, target);
+            Assert.Null(bought.Reason);
+            Drain();
+            Assert.Equal(102 - bought.Spent, live.AvailableSkillPoints);
+
+            Assert.Null((await engine.RespecAsync(playerId)).Reason);
+            Drain();
+            Assert.Equal(102, live.AvailableSkillPoints);
+
+            void Drain()
+            {
+                while (registry.SkillTreeSyncQueue.TryDequeue(out var sync))
+                    FolkIdle.Server.Domain.Progression.SkillTreeTickCoordinator.Apply(ref live, in sync);
+            }
         }
 
         [Fact]
