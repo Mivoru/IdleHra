@@ -59,6 +59,6 @@ trading, guilds and Masterwork choices. Since 2026-12-22 a bot also weighs a
 whole armour set at once; before, one piece at a time, it could never leave a
 full set for a better one.
 
-**On production bots choose gear worse than on the dev box.** The projection
-they compare builds with is a dev-only route, so there they fall back to base
-power, which ignores affixes and sets. Do not read balance from a live run.
+Since 1.159.0 the projection they compare builds with also answers accounts
+marked `IsTest` on production; before, live bots fell back to base power, which
+ignores affixes and sets.

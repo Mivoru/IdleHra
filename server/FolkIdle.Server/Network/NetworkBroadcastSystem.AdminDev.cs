@@ -231,6 +231,13 @@ namespace FolkIdle.Server.Network
             => flag == "1"
                && !string.Equals(dotnetEnvironment, "Production", StringComparison.OrdinalIgnoreCase);
 
+        private async Task<bool> IsTestAccountAsync(long playerId)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+            return await db.PlayerRecords.AsNoTracking().AnyAsync(p => p.Id == playerId && p.IsTest);
+        }
+
         /// <summary>
         /// Dev-box tools. Every route here answers 404 unless FOLKIDLE_DEV_TOOLS=1.
         ///
@@ -248,6 +255,21 @@ namespace FolkIdle.Server.Network
             {
                 if (!DevToolsEnabled())
                 {
+                    // Modul: ONE DEV ROUTE, FOR MARKED ACCOUNTS ONLY. The live
+                    // playtest bots choose gear, attributes and skills with this
+                    // projection; without it they compared base power and played
+                    // worse than any player. It only reads, and IsTest is set by
+                    // the operator's list, never by a client. Everyone else, and
+                    // every other dev route, still gets the 404.
+                    if (requestPath == "/api/v1/dev/projection/whatif" && context.Request.HttpMethod == "POST")
+                    {
+                        long botId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                        if (botId > 0 && await IsTestAccountAsync(botId))
+                        {
+                            await HandleDevProjectionWhatIf(context, botId);
+                            return;
+                        }
+                    }
                     context.Response.StatusCode = 404;
                     return;
                 }

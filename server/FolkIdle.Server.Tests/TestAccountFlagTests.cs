@@ -227,6 +227,53 @@ namespace FolkIdle.Server.Tests
             }
         }
 
+        /// <summary>The live bots' projection: a marked account gets through, a player and every other dev route do not.</summary>
+        [Fact]
+        public async Task WithoutDevTools_OnlyAMarkedAccountReachesTheProjection_AndNoOtherDevRoute()
+        {
+            Assert.False(NetworkBroadcastSystem.DevToolsEnabled());
+            string s = Stamp();
+            string marked = $"bot_{s}@example.com", player = $"player_{s}@example.com";
+            TestIdentities.Configure("email:" + marked);
+            AuthThrottle.ResetForTests();
+            GlobalEngineState.IsColdBootRecoveryComplete = true;
+            var network = new NetworkBroadcastSystem(_fixture.ServiceProvider, AuthenticationDefaults.LocalDevelopmentFallback, ListenerPrefix);
+            network.Start();
+            try
+            {
+                using var http = new HttpClient();
+                async Task<string> RegisterAsync(string email, string name)
+                {
+                    string body = "{\"email\":\"" + email + "\",\"username\":\"" + name + "\",\"password\":\"" + Password + "\"}";
+                    using var response = await http.PostAsync(HttpBase + "/api/v1/auth/register", new StringContent(body, Encoding.UTF8, "application/json"));
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    using var parsed = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                    return parsed.RootElement.GetProperty("Token").GetString()!;
+                }
+                async Task<HttpStatusCode> PostAsync(string path, string? token)
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, HttpBase + path) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                    if (token != null) request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                    using var response = await http.SendAsync(request);
+                    return response.StatusCode;
+                }
+
+                string botToken = await RegisterAsync(marked, "Bot" + s);
+                string playerToken = await RegisterAsync(player, "Real" + s);
+                const string WhatIf = "/api/v1/dev/projection/whatif";
+                Assert.NotEqual(HttpStatusCode.NotFound, await PostAsync(WhatIf, botToken));   // no live session here: "NoSession", not "no route"
+                Assert.Equal(HttpStatusCode.NotFound, await PostAsync(WhatIf, playerToken));
+                Assert.Equal(HttpStatusCode.NotFound, await PostAsync(WhatIf, null));
+                Assert.Equal(HttpStatusCode.NotFound, await PostAsync("/api/v1/dev/delve/at-bottom", botToken));
+            }
+            finally
+            {
+                network.Stop();
+                GlobalEngineState.IsColdBootRecoveryComplete = false;
+                TestIdentities.Configure(null);
+            }
+        }
+
         [Fact]
         public void NoWireTypeCarriesTheFlag()
         {

@@ -15,7 +15,8 @@ namespace FolkIdle.Server.Network
     public partial class NetworkBroadcastSystem
     {
         /// <summary>
-        /// POST /api/v1/dev/projection/whatif - dev only (FOLKIDLE_DEV_TOOLS).
+        /// POST /api/v1/dev/projection/whatif - dev only (FOLKIDLE_DEV_TOOLS), and on a
+        /// live server for accounts marked IsTest (the playtest bots).
         ///
         /// The hunting projection (/api/v1/combat/projection) for the live
         /// character with one or more HYPOTHETICAL changes: other attribute
