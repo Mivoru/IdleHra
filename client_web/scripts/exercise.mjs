@@ -2293,6 +2293,37 @@ if (want('crafting')) {
 await go('Crafting');
 // Task 101: commissions are a tab of the Crafting screen now.
 const openCommissions = () => page.getByTestId('crafting-tab-commissions').click().catch(() => {});
+// Masterwork (2026-12-22): keep one of three affixes. The dev route makes the
+// piece; the pick is a real click, judged by the piece's affixes; the piece is
+// binned, so the chest ends as it started.
+{
+  const made = await apiPost('/api/v1/dev/masterwork', {});
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Crafting');
+  const offer = (await apiGet('/api/v1/workshop/masterwork'))?.Offers.find((o) => o.InstanceId === made?.InstanceId);
+  const card = page.getByTestId('masterwork').locator('li').first();
+  const buttons = card.getByTestId('masterwork-option');
+  await buttons.first().waitFor({ timeout: 8000 }).catch(() => {});
+  record('Masterwork offers three affixes for a crafted piece', offer?.Options.length === 3 && (await buttons.count()) === 3, `${await buttons.count()} buttons`);
+  const affixesOf = async () => ((await apiGet('/api/v1/player/inventory'))?.Equipment ?? []).find((e) => e.Id === made?.InstanceId)?.Affixes ?? {};
+  const before = await affixesOf();
+  if (offer) {
+    const [first, second] = offer.Options;
+    await buttons.nth(1).click().catch(() => {});
+    await page.waitForTimeout(1200);
+    const after = await affixesOf();
+    const left = (await apiGet('/api/v1/workshop/masterwork'))?.Offers.some((o) => o.InstanceId === made.InstanceId);
+    record(
+      'picking another affix swaps it on the piece and closes the choice',
+      first.Key in before && !(first.Key in after) && after[second.Key] === second.Magnitude
+        && Object.keys(after).length === Object.keys(before).length && left === false,
+      `${first.Key} -> ${second.Key}`,
+    );
+  }
+  if (made?.InstanceId) await apiPost('/api/v1/chest/discard', { equipmentId: made.InstanceId });
+}
 await openCommissions();
 {
   const panel = page.locator('[data-testid="workshop-commissions"]');
@@ -2513,6 +2544,20 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
       /Smelting:|Cooking:|Alchemy:|Equipment:/i.test(roster),
       'roster shows the recipe',
     );
+
+    // Take them off the bench again. Left working, they keep eating the
+    // fixture's logs and ore, and the next run's commission check above reads
+    // that as a Workshop that refunds short. A fight and a stand-down is the
+    // way a player empties a character's hands.
+    await go('Combat');
+    const crafter = page.getByTestId('worker-picker').first().getByRole('radio').filter({ hasText: /Smelting:|Cooking:|Alchemy:|Equipment:|Crafting/i }).first();
+    await crafter.click({ timeout: 5000 }).catch(() => {});
+    for (const fight of await page.getByRole('button', { name: 'Fight', exact: true }).all()) {
+      if (await fight.isEnabled()) { await fight.click().catch(() => {}); break; }
+    }
+    await page.getByRole('button', { name: 'Stand down', exact: true }).click({ timeout: 8000 }).catch(() => {});
+    const idle = await page.waitForFunction(() => !/Smelting:|Cooking:|Alchemy:|Equipment:|Crafting/i.test(document.querySelector('[data-testid="worker-picker"]')?.textContent ?? ''), null, { timeout: 8000 }).then(() => true).catch(() => false);
+    record('the crafter is taken off the bench again', idle);
   }
 }
 

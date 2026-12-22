@@ -75,6 +75,8 @@ export const queryKeys = {
   automationRules: ['player', 'automationRules'] as const,
   /** Task 83: the Workshop's commissions - catalogue, prices and the running order. */
   workshop: ['crafting', 'workshop'] as const,
+  /** Crafted pieces waiting for the Masterwork keystone's choice. */
+  masterwork: ['crafting', 'masterwork'] as const,
   /** Loot chests: the shelf of unopened chests and their published odds. */
   lootChests: ['player', 'lootChests'] as const,
   deeds: ['meta', 'deeds'] as const,
@@ -3925,6 +3927,31 @@ export async function placeCommission(itemId: number, affixId: string): Promise<
 export async function collectCommission(): Promise<WorkshopView> {
   const view = await authedPost<WorkshopView>('/api/v1/workshop/collect', {});
   if (!view) throw new AuthError('POST /api/v1/workshop/collect answered nothing', 500);
+  return view;
+}
+
+export interface MasterworkOffer {
+  InstanceId: number;
+  BaseItemId: string;
+  QualityTier: number;
+  /** Three affixes; the first is the one on the piece now. */
+  Options: { Key: string; Magnitude: number }[];
+}
+
+export interface MasterworkView {
+  /** Set on a POST: 'Ok' | 'NotFound' | 'NotOffered' | 'Expired' | 'Restricted'. */
+  Result: string | null;
+  Offers: MasterworkOffer[];
+}
+
+export function fetchMasterwork(): Promise<MasterworkView> {
+  return authedGet<MasterworkView>('/api/v1/workshop/masterwork');
+}
+
+/** Keeps one of the three. A refusal still answers 200 with the offers and its `Result`. */
+export async function pickMasterwork(instanceId: number, key: string): Promise<MasterworkView> {
+  const view = await authedPost<MasterworkView>('/api/v1/workshop/masterwork', { InstanceId: instanceId, Key: key });
+  if (!view) throw new AuthError('POST /api/v1/workshop/masterwork answered nothing', 500);
   return view;
 }
 

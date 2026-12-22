@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using FolkIdle.Server.Domain.Economy;
 using FolkIdle.Server.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FolkIdle.Server.Network
@@ -26,7 +27,69 @@ namespace FolkIdle.Server.Network
             if (requestPath == "/api/v1/workshop" && method == "GET") { await HandleWorkshopView(context); return true; }
             if (requestPath == "/api/v1/workshop/commission" && method == "POST") { await HandleWorkshopCommission(context); return true; }
             if (requestPath == "/api/v1/workshop/collect" && method == "POST") { await HandleWorkshopCollect(context); return true; }
+            if (requestPath == "/api/v1/workshop/masterwork" && method == "GET") { await HandleMasterwork(context, pick: false); return true; }
+            if (requestPath == "/api/v1/workshop/masterwork" && method == "POST") { await HandleMasterwork(context, pick: true); return true; }
             return false;
+        }
+
+        /// <summary>
+        /// The Masterwork keystone's open choices. POST { "InstanceId": n,
+        /// "Key": "gather_speed_pct@2" } keeps one option; both answer the list
+        /// as it stands after, with a Result for the pick.
+        /// </summary>
+        private async Task HandleMasterwork(HttpListenerContext context, bool pick)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                string result = "Ok";
+                if (pick)
+                {
+                    long instanceId = 0;
+                    string? key = null;
+                    try
+                    {
+                        using var parsed = JsonDocument.Parse(await ReadBodyAsync(context));
+                        if (parsed.RootElement.TryGetProperty("InstanceId", out var id) && id.TryGetInt64(out long iv)) instanceId = iv;
+                        if (parsed.RootElement.TryGetProperty("Key", out var k) && k.ValueKind == JsonValueKind.String) key = k.GetString();
+                    }
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                    {
+                        context.Response.StatusCode = 400;
+                        return;
+                    }
+                    bool restricted = await db.PlayerRecords.AsNoTracking()
+                        .AnyAsync(p => p.Id == playerId && (p.IsQuarantined || p.Quarantine_Active));
+                    result = restricted
+                        ? "Restricted"
+                        : (await MasterworkEngine.PickAsync(db, playerId, instanceId, key,
+                            update => _playerSessionRegistry?.EquipmentSlotUpdateQueue.Enqueue(update))).ToString();
+                    db.ChangeTracker.Clear();
+                }
+                await WriteJsonAsync(context, new { Result = result, Offers = await MasterworkEngine.ViewAsync(db, playerId) });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Masterwork error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        /// <summary>Dev tools only: a region 1 piece with an open Masterwork choice.</summary>
+        private async Task HandleDevMasterwork(HttpListenerContext context, long playerId)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+            long id = await DevFixtureSeeder.GrantMasterworkPieceAsync(db, playerId);
+            await WriteJsonAsync(context, new { InstanceId = id });
         }
 
         private static long NowEpoch() => GameClock.UtcNowOffset.ToUnixTimeSeconds();

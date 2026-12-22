@@ -22,6 +22,7 @@ import { queryKeys } from './rest';
 export function invalidateOwnedItems(client: QueryClient): void {
   client.invalidateQueries({ queryKey: queryKeys.inventory });
   client.invalidateQueries({ queryKey: queryKeys.materials });
+  client.invalidateQueries({ queryKey: queryKeys.masterwork });
 }
 
 /**
