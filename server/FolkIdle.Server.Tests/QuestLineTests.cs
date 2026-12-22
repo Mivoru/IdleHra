@@ -202,7 +202,6 @@ namespace FolkIdle.Server.Tests
             string Source(string rel) => File.ReadAllText(Path.Combine(root, rel));
 
             Assert.Contains("QuestLineRegistry.Market", Source("Domain/Economy/MarketEscrowEngine.cs"));
-            Assert.Contains("QuestLineRegistry.Market", Source("Engine/MarketOrderBookEngine.cs"));
             // Both strike paths (the legacy attack and the wheel strike).
             int worldBossWriters = System.Text.RegularExpressions.Regex.Matches(
                 Source("Engine/WorldBossEngine.cs"), @"NoteFactAsync\(db, playerId, QuestLineRegistry\.WorldBoss\)").Count;

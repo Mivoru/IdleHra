@@ -281,7 +281,12 @@ namespace FolkIdle.Server.Engine
             });
         }
 
-        public async Task PlaceLimitOrderAsync(long playerId, bool isBuy, long instanceId, long price, string baseItemId, int qualityTier)
+        // Modul: BUY ORDERS ONLY (2026-12-22). The sell half looked the player's
+        // piece up in MarketEquipmentInstances, where nothing they own ever is,
+        // so every standing sell was refused. A sell is a listing: the command
+        // goes to MarketEscrowEngine.ListItemAsync, and MatchOrdersAsync then
+        // offers it to the resting buy orders. qualityTier 0 is any quality.
+        public async Task PlaceBuyOrderAsync(long playerId, long price, string baseItemId, int qualityTier)
         {
             using var scope = _serviceProvider.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
@@ -297,85 +302,57 @@ namespace FolkIdle.Server.Engine
             using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             try
             {
-                if (isBuy)
+                var goldQuery = "SELECT * FROM \"CommodityRecords\" WHERE \"PlayerId\" = {0} AND \"ItemId\" = 'gold' FOR UPDATE";
+                var goldRecord = await db.CommodityRecords.FromSqlRaw(goldQuery, playerId).SingleOrDefaultAsync();
+
+                if (goldRecord == null || goldRecord.Quantity < price)
                 {
-                    var goldQuery = "SELECT * FROM \"CommodityRecords\" WHERE \"PlayerId\" = {0} AND \"ItemId\" = 'gold' FOR UPDATE";
-                    var goldRecord = await db.CommodityRecords.FromSqlRaw(goldQuery, playerId).SingleOrDefaultAsync();
-
-                    if (goldRecord == null || goldRecord.Quantity < price)
-                    {
-                        await transaction.SafeRollbackAsync();
-                        _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.InsufficientGold);
-                        Console.WriteLine("BUY Order failed: Insufficient gold.");
-                        return;
-                    }
-
-                    var player = await db.PlayerRecords.FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId).SingleOrDefaultAsync();
-                    bool isQuarantined = (player?.Quarantine_Active ?? false) || (player?.IsQuarantined ?? false);
-
-                    // GoldLedger: escrow, not a spend - a cancel refunds it, so
-                    // the spend is recorded at the match, at the price paid.
-                    goldRecord.Quantity -= price;
-
-                    var order = new MarketOrderRecord
-                    {
-                        SellerId = playerId,
-                        OrderType = "BUY",
-                        BaseItemId = baseItemId,
-                        QualityTier = qualityTier,
-                        Price = price,
-                        Status = 0,
-                        IsQuarantined = isQuarantined,
-                        CreatedAtEpoch = GameClock.UtcNowOffset.ToUnixTimeMilliseconds()
-                    };
-                    db.MarketOrderRecords.Add(order);
+                    await transaction.SafeRollbackAsync();
+                    _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.InsufficientGold);
+                    Console.WriteLine("BUY Order failed: Insufficient gold.");
+                    return;
                 }
-                else
+
+                var player = await db.PlayerRecords.FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId).SingleOrDefaultAsync();
+                bool isQuarantined = (player?.Quarantine_Active ?? false) || (player?.IsQuarantined ?? false);
+
+                // The direct purchase's two gates (MarketEscrowEngine.BuyItemAsync):
+                // a standing order must not be the way around them.
+                if (player == null || player.GuildId <= 0)
                 {
-                    var equipQuery = "SELECT * FROM \"MarketEquipmentInstances\" WHERE \"Id\" = {0} FOR UPDATE";
-                    var equip = await db.MarketEquipmentInstances.FromSqlRaw(equipQuery, instanceId).SingleOrDefaultAsync();
-
-                    if (equip == null || equip.PlayerId != playerId || equip.IsLockedInEscrow)
-                    {
-                        await transaction.SafeRollbackAsync();
-                        _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.TargetNotFound);
-                        Console.WriteLine("SELL Order failed: Item unavailable or already locked.");
-                        return;
-                    }
-
-                    var player = await db.PlayerRecords.FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"Id\" = {0} FOR UPDATE", playerId).SingleOrDefaultAsync();
-                    bool isQuarantined = (player?.Quarantine_Active ?? false) || (player?.IsQuarantined ?? false);
-
-                    baseItemId = equip.BaseItemId;
-                    qualityTier = equip.QualityTier;
-
-                    equip.IsLockedInEscrow = true;
-                    equip.IsQuarantined = isQuarantined;
-
-                    var order = new MarketOrderRecord
-                    {
-                        SellerId = playerId,
-                        OrderType = "SELL",
-                        EquipmentInstanceId = instanceId,
-                        BaseItemId = equip.BaseItemId,
-                        QualityTier = equip.QualityTier,
-                        Price = price,
-                        Status = 0,
-                        IsQuarantined = isQuarantined,
-                        CreatedAtEpoch = GameClock.UtcNowOffset.ToUnixTimeMilliseconds()
-                    };
-                    db.MarketOrderRecords.Add(order);
-
-                    // Modul: the quest line's "list an item" step - see
-                    // MarketEscrowEngine for why it is written at the act.
-                    await Domain.Progression.QuestLineEngine.NoteFactAsync(db, playerId, Domain.Progression.QuestLineRegistry.Market);
+                    await transaction.SafeRollbackAsync();
+                    _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.NoGuildLicense);
+                    return;
                 }
+                if (!RegionUnlockGate.CanWearItem(baseItemId, await RegionUnlockGate.LoadDefeatedBossesAsync(db, playerId)))
+                {
+                    await transaction.SafeRollbackAsync();
+                    _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.RegionLocked);
+                    return;
+                }
+
+                // GoldLedger: escrow, not a spend - a cancel refunds it, so
+                // the spend is recorded at the match, at the price paid.
+                goldRecord.Quantity -= price;
+
+                var order = new MarketOrderRecord
+                {
+                    SellerId = playerId,
+                    OrderType = "BUY",
+                    BaseItemId = baseItemId,
+                    QualityTier = qualityTier,
+                    Price = price,
+                    Status = 0,
+                    IsQuarantined = isQuarantined,
+                    CreatedAtEpoch = GameClock.UtcNowOffset.ToUnixTimeMilliseconds()
+                };
+                db.MarketOrderRecords.Add(order);
 
                 await db.SaveChangesAsync();
                 await transaction.CommitAsync();
 
                 _playerRegistry.EnqueueCommandResult(playerId, (byte)FolkIdle.Server.Network.CommandResultCode.Success);
-                Console.WriteLine($"Order placed: {(isBuy ? "BUY" : "SELL")} {baseItemId} T{qualityTier} @ {price}g");
+                Console.WriteLine($"Order placed: BUY {baseItemId} T{qualityTier} @ {price}g");
 
                 _ = MatchOrdersAsync(baseItemId, qualityTier);
             }
@@ -409,7 +386,7 @@ namespace FolkIdle.Server.Engine
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Order matching failed for {baseItemId} T{qualityTier}: {ex.Message}");
+                Console.WriteLine($"Order matching failed for {baseItemId} T{qualityTier}: {ex.GetBaseException().Message}");
             }
         }
 
@@ -422,15 +399,17 @@ namespace FolkIdle.Server.Engine
             // Display credits for online players, sent only once the match commits.
             var displayCredits = new List<MarketMatchNotification>();
             {
-                var buyQuery = "SELECT * FROM \"MarketOrderRecords\" WHERE \"Status\" = 0 AND \"OrderType\" = 'BUY' AND \"BaseItemId\" = {0} AND \"QualityTier\" = {1} ORDER BY \"Price\" DESC FOR UPDATE";
-                var sellQuery = "SELECT * FROM \"MarketOrderRecords\" WHERE \"Status\" = 0 AND \"OrderType\" = 'SELL' AND \"BaseItemId\" = {0} AND \"QualityTier\" = {1} ORDER BY \"Price\" ASC FOR UPDATE";
+                var buyQuery = "SELECT * FROM \"MarketOrderRecords\" WHERE \"Status\" = 0 AND \"OrderType\" = 'BUY' AND \"BaseItemId\" = {0} AND \"QualityTier\" IN (0, {1}) ORDER BY \"Price\" DESC FOR UPDATE";
+                var sellQuery = "SELECT * FROM \"MarketOrderRecords\" WHERE \"Status\" = 0 AND \"OrderType\" = 'SELL' AND \"BaseItemId\" = {0} AND ({1} = 0 OR \"QualityTier\" = {1}) ORDER BY \"Price\" ASC FOR UPDATE";
 
                 var buyOrders = await db.MarketOrderRecords.FromSqlRaw(buyQuery, baseItemId, qualityTier).ToListAsync();
                 var sellOrders = await db.MarketOrderRecords.FromSqlRaw(sellQuery, baseItemId, qualityTier).ToListAsync();
 
                 foreach (var buy in buyOrders)
                 {
-                    var sell = sellOrders.FirstOrDefault(s => s.Status == 0 && s.Price <= buy.Price && s.IsQuarantined == buy.IsQuarantined);
+                    var sell = sellOrders.FirstOrDefault(s => s.Status == 0 && s.Price <= buy.Price
+                        && (buy.QualityTier == 0 || s.QualityTier == buy.QualityTier)
+                        && s.SellerId != buy.SellerId && s.IsQuarantined == buy.IsQuarantined);
                     if (sell != null)
                     {
                         long executionPrice = sell.Price;
@@ -444,17 +423,30 @@ namespace FolkIdle.Server.Engine
                         else if (sellerWealth >= 500000) totalFeeRate = 0.08;
                         
                         long fee = (long)(executionPrice * totalFeeRate);
-                        long sellerProceeds = executionPrice - fee;
+                        // The seller's guild takes its cut, as on a direct sale.
+                        long guildTax = await MarketEscrowEngine.ApplyGuildSalesTaxAsync(db, sell.SellerId, executionPrice);
+                        long sellerProceeds = executionPrice - fee - guildTax;
                         long refundToBuyer = buy.Price - executionPrice;
 
                         // Task 79: the buyer's escrow became a purchase at the
                         // execution price; the rest comes back below.
                         await GoldLedger.RecordSpendAsync(db, buy.SellerId, GoldSpendCategory.Market, executionPrice);
 
-                        // Transfer equipment (Always safe to DB write as item tables are not flushed via standard tick cache)
+                        // Modul: INTO THE CHEST, NOT JUST A NEW OWNER (2026-12-22).
+                        // This used to rename the owner on the escrow row and stop.
+                        // No screen reads that table for owned items, so the buyer
+                        // paid and never saw the piece. The same move as the direct
+                        // purchase in MarketEscrowEngine.BuyItemAsync.
                         var equip = await db.MarketEquipmentInstances.FromSqlRaw("SELECT * FROM \"MarketEquipmentInstances\" WHERE \"Id\" = {0} FOR UPDATE", (object)(sell.EquipmentInstanceId ?? 0)).SingleAsync();
-                        equip.PlayerId = buy.SellerId; 
-                        equip.IsLockedInEscrow = false;
+                        db.MarketEquipmentInstances.Remove(equip);
+                        db.EquipmentInstances.Add(new EquipmentInstance
+                        {
+                            PlayerId = buy.SellerId,
+                            BaseItemId = equip.BaseItemId,
+                            QualityTier = equip.QualityTier,
+                            AffixPayload = equip.AffixPayload,
+                            IsAffixLocked = equip.IsAffixLocked
+                        });
 
                         // Task 79: the seller's income, whichever branch pays it.
                         await GoldLedger.RecordIncomeAsync(db, sell.SellerId, GoldIncomeSource.Market, sellerProceeds);

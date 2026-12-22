@@ -248,10 +248,11 @@ namespace FolkIdle.Server.Tests
 
             await using var verify = await _fixture.DbContextFactory.CreateDbContextAsync();
             var archive = await verify.HistoricalMarketArchives.AsNoTracking()
-                .SingleOrDefaultAsync(a => a.EquipmentInstanceId == equipmentId);
+                .SingleOrDefaultAsync(a => a.SellerId == sellerId && a.BuyerId == buyerId);
             Assert.NotNull(archive);
             Assert.False(await verify.MarketOrderRecords.AsNoTracking().AnyAsync(o => o.BaseItemId == baseItemId));
-            Assert.Equal(buyerId, (await verify.MarketEquipmentInstances.AsNoTracking().SingleAsync(e => e.Id == equipmentId)).PlayerId);
+            Assert.False(await verify.MarketEquipmentInstances.AsNoTracking().AnyAsync(e => e.Id == equipmentId));
+            Assert.Equal(buyerId, (await verify.EquipmentInstances.AsNoTracking().SingleAsync(e => e.BaseItemId == baseItemId)).PlayerId);
             // The unused 200 of the buyer's escrow comes back.
             Assert.Equal(200, await GoldOfAsync(buyerId));
         }
