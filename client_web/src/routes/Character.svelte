@@ -15,7 +15,7 @@
   // do, and the tutorial's weapon step must find the slot without a tab press
   // (the guided layer fences every other control).
   import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
-  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, splitOwned } from '../lib/ui/setSources';
+  import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, setSwapNote, splitOwned } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
@@ -633,6 +633,7 @@
                   {#each picked.rows as { piece: candidate, count }, candidateIndex (candidate.Id)}
                     {@const req = requirementFor(candidate.BaseItemId)}
                     {@const versus = compareCandidate(registry, candidate, worn, pickerSlot)}
+                    {@const setNote = setSwapNote(setSources.data ?? [], [...selectedWornBaseIds], worn?.BaseItemId ?? null, candidate.BaseItemId)}
                     {@const affixLine = summarizeAffixes(candidate.Affixes, 2)}
                     <li>
                       <ItemIcon baseItemId={candidate.BaseItemId} name={prettifyBaseId(candidate.BaseItemId)} qualityTier={candidate.QualityTier} size="sm" />
@@ -661,6 +662,9 @@
                              same-named pieces stop looking identical. -->
                         {#if versus}
                           <span class="versus" class:better={isUpgrade(versus)} data-testid="candidate-versus">{comparisonLine(versus)}</span>
+                        {/if}
+                        {#if setNote}
+                          <span class="versus" class:better={!setNote.loses} class:worse={setNote.loses} data-testid="candidate-set-note">{setNote.text}</span>
                         {/if}
                         {#if affixLine}
                           <span class="affixline dim tiny">{affixLine}</span>
@@ -1671,6 +1675,10 @@
 
   .versus {
     color: var(--text-dim);
+  }
+
+  .versus.worse {
+    color: var(--danger);
   }
 
   .versus.better {

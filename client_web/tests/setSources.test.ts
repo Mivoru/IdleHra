@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeMissing, missingPieces, splitOwned, type SetSources } from '../src/lib/ui/setSources';
+import { describeMissing, missingPieces, setSwapNote, splitOwned, type SetSources } from '../src/lib/ui/setSources';
 
 // Shaped like GET /api/v1/sets/sources for set 9 (doom, region 5), from the
 // server's own SetSourceCatalogTests output on 2026-12-15.
@@ -16,6 +16,28 @@ const doom: SetSources = {
     { BaseItemId: 'eq_doom_sabatons_boots_armor_slot_base', Slot: 5, MonsterIds: [111, 113, 115] },
   ],
 };
+
+describe('setSwapNote', () => {
+  const set = { ...doom, TierPieces: [2, 3, 5] };
+  const all = set.Pieces.map((p) => p.BaseItemId);
+  const other = 'eq_hunter_cowl_helmet_armor_slot_base';
+
+  it('says when a swap weakens or ends a bonus', () => {
+    expect(setSwapNote([set], all, all[0], other)).toEqual({ loses: true, text: 'Weakens your Doom set bonus (5 to 4 pieces).' });
+    expect(setSwapNote([set], all.slice(0, 2), all[0], other)).toEqual({ loses: true, text: 'Ends your Doom set bonus.' });
+  });
+
+  it('says when a piece starts or raises one', () => {
+    expect(setSwapNote([set], [all[1]], null, all[0])).toEqual({ loses: false, text: 'Starts your Doom set bonus (1 to 2 pieces).' });
+    expect(setSwapNote([set], [other, ...all.slice(1)], other, all[0])?.loses).toBe(false);
+  });
+
+  it('is silent when no step is crossed, on a like-for-like swap, and without data', () => {
+    expect(setSwapNote([set], all.slice(0, 4), all[0], other)).toBeNull();
+    expect(setSwapNote([set], all, all[0], all[0])).toBeNull();
+    expect(setSwapNote([], all, all[0], other)).toBeNull();
+  });
+});
 
 describe('missingPieces', () => {
   it('lists the pieces not worn, in slot order', () => {

@@ -19,6 +19,7 @@
   import { raceName } from '../lib/ui/races';
   import { dateLocale, language } from '../lib/ui/i18n';
   import Skeleton from '../lib/ui/Skeleton.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const FILTERS: { key: FamilyChronicleFilter; label: string }[] = [
     { key: 'all', label: 'Everything' },
@@ -73,6 +74,7 @@
 </script>
 
 <div class="wrap" data-testid="family-history">
+  <ScreenBanner art="banner_history" line="Thread by thread, the family is remembered." />
   <section class="panel">
     <header>
       <h2>Family history</h2>

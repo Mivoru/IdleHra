@@ -42,6 +42,7 @@
   import { resolveSlotIndex } from '../lib/ui/slots';
   import { compareCandidate, comparisonLine, dropRequirement, isUpgrade } from '../lib/ui/lootCompare';
   import { regionLockReason } from '../lib/ui/regionLock';
+  import { fetchSetSources, setSourceKeys, setSwapNote } from '../lib/ui/setSources';
   import { play } from '../lib/ui/audio';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import { requestScreen, setPendingFocusEquipment } from '../lib/stores/navigation';
@@ -86,6 +87,7 @@
 
   const client = useQueryClient();
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
+  const setSources = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000 }));
 
   type Filter = 'all' | 'equipment' | 'weapons' | 'materials' | 'food';
 
@@ -459,6 +461,12 @@
     const need = dropRequirement(registry, item.BaseItemId, $playerState ?? {});
     return {
       versus: compareCandidate(registry, item, current, slotIndex),
+      setNote: setSwapNote(
+        setSources.data ?? [],
+        equipment.filter((e) => e.EquippedByCharacterSlot === wearSlot - 1).map((e) => e.BaseItemId),
+        current?.BaseItemId ?? null,
+        item.BaseItemId,
+      ),
       blocked: locked ?? (need && !need.met ? `It ${need.text}.` : null),
     };
   }
@@ -838,6 +846,9 @@
       <p class="tiny versus" class:better={isUpgrade(advice.versus)} data-testid="chest-versus">
         On character {wearSlot}: {comparisonLine(advice.versus)}
       </p>
+    {/if}
+    {#if advice?.setNote}
+      <p class="tiny" class:wear-blocked={advice.setNote.loses} class:versus={!advice.setNote.loses} class:better={!advice.setNote.loses} data-testid="chest-set-note">{advice.setNote.text}</p>
     {/if}
     {#if advice?.blocked}
       <p class="tiny wear-blocked" data-testid="chest-wear-blocked">{advice.blocked}</p>

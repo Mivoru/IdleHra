@@ -32,6 +32,7 @@
   import { forgetWorn, requestWorn, wornByPlayer } from '../lib/stores/worn';
   import { noteCosmeticsView } from '../lib/stores/cosmeticChests';
   import QueryError from '../lib/ui/QueryError.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const client = useQueryClient();
   const mine = createQuery(() => ({ queryKey: cosmeticKeys.mine, queryFn: fetchCosmetics }));
@@ -205,6 +206,7 @@
 </script>
 
 <section class="wardrobe">
+  <ScreenBanner art="banner_wardrobe" line="Every face has a story to wear." />
   <header class="panel head">
     <Avatar
       avatarId={view?.EquippedAvatarId ?? null}

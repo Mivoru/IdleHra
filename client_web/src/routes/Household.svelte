@@ -23,6 +23,7 @@
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import TraitBadge from '../lib/ui/TraitBadge.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import { requestScreen } from '../lib/stores/navigation';
 
   /** F4: how many household changes this tab lists; the History tab has them all. */
@@ -120,6 +121,7 @@
 {/snippet}
 
 <div class="wrap" data-testid="household">
+  <ScreenBanner art="banner_household" line="One roof, one hearth, one name." />
   <section class="panel">
     <header>
       <h2>Household</h2>

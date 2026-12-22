@@ -358,7 +358,7 @@ async function signpostFits(locator, label) {
         const top = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1));
         if (top === null || top === root || root.contains(top)) return null;
         const id = top.getAttribute('data-testid');
-        return `${top.tagName.toLowerCase()}${id ? `[${id}]` : ''}${top.className && typeof top.className === 'string' ? '.' + top.className.trim().split(/\s+/).join('.') : ''}`;
+        return `${top.tagName.toLowerCase()}${id ? `[${id}]` : ''}${top.className && typeof top.className === 'string' ? '.' + top.className.trim().split(/\s+/).join('.') : ''} "${(top.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)}"`;
       }).filter((what) => what !== null);
     }).catch(() => ['?']);
     const cut = await el.evaluate((root) => {

@@ -49,7 +49,7 @@ export const RELEASE_NOTES: readonly Release[] = [
       {
         title: 'Clearer',
         items: [
-          'The chest and the market compare a piece with the one you wear, and say why a piece cannot be worn.',
+          'The chest and the market compare a piece with the one you wear, and say why a piece cannot be worn. The chest and the gear picker also warn when a swap would weaken or end a set bonus.',
           'Combat tells you how long your food lasts and what your character does when it runs out.',
           'Boss and victory cards name the prize for the first win.',
           'Several Wiki pages were wrong and are corrected, and dates follow the language you chose.',
@@ -58,7 +58,7 @@ export const RELEASE_NOTES: readonly Release[] = [
       },
       {
         title: 'Art',
-        items: ['The Codex, Mail, Friends, Leaderboards, Inheritance and Auto-Eat screens open with a painting.'],
+        items: ['Ten more screens open with a painting: Codex, Mail, Friends, Leaderboards, Auto-Eat, Wardrobe, Family, Household, History and Inheritance.'],
       },
     ],
   },
