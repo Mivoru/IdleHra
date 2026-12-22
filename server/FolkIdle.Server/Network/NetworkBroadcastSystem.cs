@@ -3400,6 +3400,8 @@ namespace FolkIdle.Server.Network
             public bool SurvivesWithoutFood { get; set; }
             public int KillsBeforeDeathWithoutFood { get; set; }
             public double FoodPerHour { get; set; }
+            public int FoodLastsSeconds { get; set; }
+            public bool FishesWhenFoodRunsOut { get; set; }
         }
 
         private sealed class CombatProjectionResponse

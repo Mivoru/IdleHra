@@ -6490,6 +6490,24 @@ await go('Chest');
       record('Inspect is the first item in the chest menu and opens that piece', false, 'no equipment row');
     }
 
+    // A loose piece says what wearing it changes, and when it cannot be worn it
+    // says why and the button is off (2026-12-22): the two must agree.
+    const loose = page.locator('.row[data-equipment-id]:not(:has(.chip.worn))').first();
+    if ((await loose.count()) > 0) {
+      const id = await loose.getAttribute('data-equipment-id');
+      await loose.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+      const pane = page.locator(`[data-inspected-id="${id}"]`);
+      const line = ((await pane.getByTestId('chest-versus').textContent({ timeout: 5000 }).catch(() => '')) ?? '').trim();
+      const blocked = (await pane.getByTestId('chest-wear-blocked').count()) > 0;
+      const off = await pane.getByRole('button', { name: /^Wear on character/ }).isDisabled().catch(() => null);
+      record('an inspected chest piece says what wearing it changes, and Wear is off exactly when it says why',
+        /On character \d: \S/.test(line) && off === blocked, `${line} | blocked ${blocked}, Wear off ${off}`);
+      await pane.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
+    } else {
+      skip('an inspected chest piece says what wearing it changes', 'no loose equipment in the chest', true);
+    }
+
     // Worn pieces are one group on top: in DOM order no worn row may follow a
     // loose one. The loose half is windowed, so only what is rendered is read -
     // which is the top of the list, where the boundary is.
@@ -8884,6 +8902,11 @@ if (want('new-player')) {
     }
   });
   const fresh = await context.newPage();
+  const freshApi = async (path) => {
+    const token = await fresh.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
+    return fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  };
+  let introLevel = null;
 
   // Console errors from the new account count too - a screen that throws for a
   // player who owns nothing is exactly the kind of thing the fixture hides.
@@ -9159,42 +9182,18 @@ if (want('new-player')) {
     await fresh.waitForTimeout(600);
     record('the guided layer lets go once the weapon is worn', (await guided()) === null);
 
-    // Modul: A LIVE EVENT INTRODUCES ITSELF FIRST (release sprint 2026-12-10).
-    // DailyLoginWindow waits for the event's one-time introduction
-    // (`introPending`), so while an event is live a new player meets that
-    // window after the guided minute and the login week only after "Got it".
-    // This block used to wait for the daily window alone: on the first day of
-    // the Yule event it found none, and the introduction's scrim then ate the
-    // World Boss click below and aborted the section before the new player's
-    // first fight was ever checked.
-    {
-      const ev = await fetch(`${API_BASE}/api/v1/event`, {
-        headers: {
-          Authorization: `Bearer ${await fresh.evaluate(
-            () => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'),
-          )}`,
-        },
-      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (ev?.Event?.Phase === 1) {
-        const close = fresh.getByTestId('event-intro-close');
-        const shown = await close.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
-        // Modul: WHY NOT, when not (2026-12-10). Failed once on the RC with
-        // "no introduction" while the daily window, which waits for the
-        // introduction, opened at once - so the client did not think one was
-        // pending. Either it had already been closed (the seen key is set:
-        // something earlier dismissed it, over the onboarding) or the event
-        // never reached the state the gate reads. The detail tells them apart.
-        const why = shown ? '' : await fresh.evaluate(() => {
-          const seen = Object.keys(localStorage).filter((k) => k.startsWith('folkidle.eventIntro.')).join(',') || 'none';
-          return `no introduction; seen keys: ${seen}`;
-        }).catch(() => 'no introduction');
-        record('a new account meets the live event after the guided minute, not over it', shown, why);
-        if (shown) {
-          await close.click();
-          await fresh.waitForTimeout(400);
-        }
-      }
-    }
+    // Modul: THE EVENT'S INTRODUCTION WAITS FOR LEVEL 2 (2026-12-22). It used
+    // to open right here, over the first fight. The level can come at any step
+    // below, so a handler closes the window whenever it stands in the way and
+    // notes the level it opened at; the end of this block judges it.
+    await fresh.addLocatorHandler(fresh.getByTestId('event-intro-close'), async (close) => {
+      introLevel ??= Number((await freshApi('/api/v1/rebirth/preview'))?.Level ?? 0);
+      await close.click();
+    });
+    record(
+      'no event text covers the first fight of a new account',
+      !(await fresh.getByTestId('event-intro-close').isVisible({ timeout: 2000 }).catch(() => false)),
+    );
 
     // Modul: THE LOGIN WEEK MEETS A NEW PLAYER (2026-11-15) - after the guided
     // minute, never over it. Claiming day 1 must actually pay (the window lists
@@ -9611,6 +9610,18 @@ if (want('new-player')) {
         && before.json?.MinimumLevel > 1,
       `HTTP ${first.status} ${JSON.stringify(first.json)}, minimum level ${before.json?.MinimumLevel}`,
     );
+  }
+
+  {
+    const live = (await freshApi('/api/v1/event'))?.Event?.Phase === 1;
+    const level = Number((await freshApi('/api/v1/rebirth/preview'))?.Level ?? 0);
+    const name = 'a new account meets the live event from level 2 on';
+    if (!live) skip(name, 'no event is live');
+    else if (level < 2) skip(name, 'the account is still level 1');
+    else {
+      if (introLevel === null && await fresh.getByTestId('event-intro-close').waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) introLevel = level;
+      record(name, introLevel !== null && introLevel >= 2, `level ${level}, opened at ${introLevel}`);
+    }
   }
 
   await context.close();

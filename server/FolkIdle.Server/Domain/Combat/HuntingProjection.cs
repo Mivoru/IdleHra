@@ -35,6 +35,21 @@ namespace FolkIdle.Server.Domain.Combat
 
         /// <summary>Bites the larder spends in that hour (0 when no food is needed).</summary>
         public double FoodPerHour { get; init; }
+
+        /// <summary>
+        /// Seconds until auto-eat finds this larder empty, when that is what
+        /// ends the hour; 0 when the food lasts, or when the fight is lost with
+        /// food still in it. "Dies within the hour" was one sentence for two
+        /// different futures, and the common one is this.
+        /// </summary>
+        public int FoodLastsSeconds { get; init; }
+
+        /// <summary>
+        /// The out-of-food order would send the character fishing at that point
+        /// (AutomationRules.CanGoFishing), so an empty larder ends the fight and
+        /// not the character. Every new account starts with that order.
+        /// </summary>
+        public bool FishesWhenFoodRunsOut { get; init; }
     }
 
     /// <summary>
@@ -130,6 +145,10 @@ namespace FolkIdle.Server.Domain.Combat
                 FoodPerHour = withFood.Died
                     ? (withFood.Bites + withFood.Rations) * (3600.0 / Math.Max(1.0, withFood.Ticks * TickMs / 1000.0))
                     : withFood.Bites + withFood.Rations,
+                FoodLastsSeconds = withFood.Died && withFood.StarvedAtTick > 0
+                    ? (int)Math.Max(1L, withFood.StarvedAtTick * TickMs / 1000)
+                    : 0,
+                FishesWhenFoodRunsOut = AutomationRules.CanGoFishing(in payload, out _),
             };
         }
 
@@ -404,6 +423,9 @@ namespace FolkIdle.Server.Domain.Combat
             /// </summary>
             public bool Starved;
 
+            /// <summary>The tick auto-eat first found the larder empty; 0 while it has not.</summary>
+            public long StarvedAtTick;
+
             /// <summary>
             /// Task 85: stop at the end of the tick that starved, because a
             /// rule (AutomationRules.FishWhenLarderDry) will move the character.
@@ -553,6 +575,7 @@ namespace FolkIdle.Server.Domain.Combat
                     {
                         // The live tick's `bestFoodIndex == 0` branch: OutOfFood.
                         s.Starved = true;
+                        if (s.StarvedAtTick == 0) s.StarvedAtTick = Math.Max(1L, s.Ticks);
                     }
                 }
 

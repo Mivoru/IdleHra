@@ -111,6 +111,8 @@ namespace FolkIdle.Server.Network
                             SurvivesWithoutFood = e.SurvivesWithoutFood,
                             KillsBeforeDeathWithoutFood = e.KillsBeforeDeathWithoutFood,
                             FoodPerHour = Math.Round(e.FoodPerHour, 1),
+                            FoodLastsSeconds = e.FoodLastsSeconds,
+                            FishesWhenFoodRunsOut = e.FishesWhenFoodRunsOut,
                         });
                     }
                     _projectionCache[(playerId, slot)] = (DateTime.UtcNow, body);

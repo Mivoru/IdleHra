@@ -105,6 +105,42 @@ namespace FolkIdle.Server.Tests
             }
         }
 
+        /// <summary>
+        /// The new account: level 1, bare hands, forty fish. The estimate has to
+        /// name the moment the live tick runs out of food, and say whether the
+        /// starting order then sends the character fishing instead of to its death.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStarterLarder_SaysWhenItRunsOut_AndWhatHappensThen(bool withOrder)
+        {
+            var payload = Character(1, 0, 0, 0, 91, food: 40);
+            payload.AutoEatThreshold = 30;
+            payload.HighestLocationReached = 1;
+            if (withOrder)
+            {
+                payload.AutomationRules = AutomationRules.Pack(new[]
+                {
+                    new AutomationRules.Rule { Type = AutomationRules.FishWhenLarderDry, Param = 1 },
+                });
+            }
+
+            var estimate = HuntingProjection.Project(in payload, 91, 100, 0);
+            var live = RunLive(payload);
+            _output.WriteLine($"order {withOrder}: food lasts {estimate.FoodLastsSeconds}s, fishes {estimate.FishesWhenFoodRunsOut}; live ate {live.FoodEaten}, died {live.Died}");
+
+            Assert.False(estimate.SurvivesWithFood);
+            Assert.InRange(estimate.FoodLastsSeconds, 60, 900);
+            Assert.Equal(withOrder, estimate.FishesWhenFoodRunsOut);
+            Assert.Equal(40, live.FoodEaten);
+            Assert.Equal(!withOrder, live.Died);
+
+            // Plenty of food: nothing runs out inside the hour.
+            payload.Food1_Count = 50_000;
+            Assert.Equal(0, HuntingProjection.Project(in payload, 91, 100, 0).FoodLastsSeconds);
+        }
+
         [Fact]
         public void AnUnderpoweredCharacter_IsToldItDies()
         {

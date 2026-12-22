@@ -27,14 +27,16 @@ export type SafetyTone = 'safe' | 'food' | 'danger';
  * an hour of back-to-back fights, so "you would die" was true of a Field Mouse
  * a new player was beating at that moment: forty fish last a few minutes, not
  * an hour. The verdict now names its horizon. With an empty larder the server's
- * own KillsBeforeDeathWithoutFood is what will happen; with food in it
- * the client cannot tell a larder that runs out from a crit that out-hits a
- * bite (HuntingProjection.CritBeatsAutoEat), so it says only "within the hour",
- * which is true of both. Wording only: the tone, and with it the button
- * colour and the best pick, are unchanged.
+ * own KillsBeforeDeathWithoutFood is what will happen; with food in it the
+ * server says how long the food lasts (see below). The best pick reads the
+ * Survives flags, not this, and is unchanged.
  */
-export function safety(e: HuntingEstimate, larderEmpty = false): { tone: SafetyTone; text: string } {
-  if (e.SurvivesWithoutFood) return { tone: 'safe', text: 'safe' };
+export function safety(e: HuntingEstimate, larderEmpty = false, region = 1): { tone: SafetyTone; text: string } {
+  if (e.SurvivesWithoutFood) {
+    // From region 2 a fight eats rations, and a hungry character is paid half
+    // (FoodRegistry.RationIntervalTicks / HungryRewardPct). Safe, but say so.
+    return { tone: 'safe', text: larderEmpty && region >= 2 ? 'safe, but hungry: half pay' : 'safe' };
+  }
   if (e.SurvivesWithFood) {
     const bites = Math.ceil(e.FoodPerHour);
     return { tone: 'food', text: `needs food (~${formatNumber(bites)}/h)` };
@@ -42,7 +44,18 @@ export function safety(e: HuntingEstimate, larderEmpty = false): { tone: SafetyT
   // The unfed count describes what happens only when the larder IS empty.
   // Read with fish in it, it told a fresh guest "dies in the first fight"
   // about the Field Mouse it was beating on that fish (measured 2026-12-21).
-  if (!larderEmpty) return { tone: 'danger', text: 'dies within the hour' };
+  if (!larderEmpty) {
+    // Modul: WHAT ENDS THE HOUR (2026-12-22). A fresh guest read "dies within
+    // the hour" under the mouse it was beating; three minutes later its food
+    // ran out and its starting order sent it fishing, alive. The server now
+    // says when the larder empties and whether that order is on. What is left
+    // is a fight lost with food still in it, or one a crit decides.
+    const lasts = e.FoodLastsSeconds ?? 0;
+    if (lasts <= 0) return { tone: 'danger', text: 'can die even with food' };
+    return e.FishesWhenFoodRunsOut
+      ? { tone: 'food', text: `food lasts ~${seconds(lasts)}, then goes fishing` }
+      : { tone: 'danger', text: `food lasts ~${seconds(lasts)}, then it dies` };
+  }
   const kills = e.KillsBeforeDeathWithoutFood;
   if (kills <= 0) return { tone: 'danger', text: 'dies in the first fight' };
   return { tone: 'danger', text: `dies after ~${formatNumber(kills)} ${kills === 1 ? 'kill' : 'kills'}` };
@@ -86,9 +99,9 @@ export function riskyFight(tone: SafetyTone | string | null, larderEmpty: boolea
 }
 
 /** The whole line, for a title attribute and for tests. */
-export function estimateLine(e: HuntingEstimate, larderEmpty = false): string {
+export function estimateLine(e: HuntingEstimate, larderEmpty = false, region = 1): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';
-  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${safety(e, larderEmpty).text}`;
+  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${safety(e, larderEmpty, region).text}`;
 }
 
 /**

@@ -18,6 +18,7 @@
     { title: 'Event pets - from a seasonal event', sources: [PET_SOURCE.Shop, PET_SOURCE.RareDrop, PET_SOURCE.Boss] },
     { title: 'The rebirth pet', sources: [PET_SOURCE.Rebirth] },
     { title: 'The world boss pet', sources: [PET_SOURCE.WorldBoss] },
+    { title: 'The Chronicle pet - this season\'s pass', sources: [PET_SOURCE.Chronicle] },
   ];
 
   const groups = $derived(

@@ -17,6 +17,7 @@
   import { birthDetail, chronicleLine, deedAttribution, groupByLife } from '../lib/ui/familyHistory';
   import { SIGNED_DEEDS_EXPLAINED } from '../lib/ui/household';
   import { raceName } from '../lib/ui/races';
+  import { dateLocale, language } from '../lib/ui/i18n';
   import Skeleton from '../lib/ui/Skeleton.svelte';
 
   const FILTERS: { key: FamilyChronicleFilter; label: string }[] = [
@@ -67,7 +68,7 @@
 
   function when(row: FamilyChronicleRow): string {
     if (!row.At) return '';
-    return new Date(row.At * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(row.At * 1000).toLocaleDateString(dateLocale($language), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 </script>
 

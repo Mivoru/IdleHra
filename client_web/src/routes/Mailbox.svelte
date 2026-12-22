@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLocale, language } from '../lib/ui/i18n';
   import { formatNumber } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import TitleChip from '../lib/ui/TitleChip.svelte';
@@ -64,7 +65,7 @@
   }
 
   function received(epochSeconds: number): string {
-    return new Date(epochSeconds * 1000).toLocaleString();
+    return new Date(epochSeconds * 1000).toLocaleString(dateLocale($language));
   }
 
   const totalGold = $derived(entries.reduce((sum, e) => sum + Math.max(0, Number(e.GoldAttachment)), 0));

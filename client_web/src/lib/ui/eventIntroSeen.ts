@@ -7,6 +7,15 @@ import { writable } from 'svelte/store';
 
 export const EVENT_INTRO_STORAGE_PREFIX = 'folkidle.eventIntro.';
 
+/**
+ * The introduction waits for this level (2026-12-22). The guided minute ends
+ * when the claymore is worn, so a fresh guest got the full-screen text two
+ * seconds later, over their first fight. Level 2 is where the tutorial ends
+ * (tutorialSteps). Below it nothing waits for the introduction either, or the
+ * first daily reward would be held back with it.
+ */
+export const EVENT_INTRO_MIN_LEVEL = 2;
+
 export const eventIntroClosed = writable(0);
 
 export function eventIntroSeen(key: string): boolean {

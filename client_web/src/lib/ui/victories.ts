@@ -86,6 +86,28 @@ export function unlocksFor(monsterId: number): VictoryUnlocks {
 }
 
 /**
+ * What the first win against a region's boss pays, once: the reason to fight
+ * the hard version. It was announced nowhere, before the fight or after.
+ *
+ * Mirrors CodexEngine's first-clear block: BossFirstClearTrophy.QualityTier
+ * (Demonic) from the boss's own table, and LootChestEngine.BossFirstClearChest
+ * (Silver, Gold in the last region). serverMirrors.test.ts reads both sides.
+ */
+export const FIRST_CLEAR_TROPHY_TIER = 12;
+export function firstClearChest(region: number): 'Silver' | 'Gold' {
+  return region >= LAST_REGION ? 'Gold' : 'Silver';
+}
+export function firstClearRewards(monsterId: number): string[] {
+  const u = unlocksFor(monsterId);
+  return [
+    `a ${rarityName(FIRST_CLEAR_TROPHY_TIER)} piece of its gear`,
+    `a ${firstClearChest(u.clearedRegion)} chest`,
+    ...(u.raceUnlocked ? [`a ${u.raceUnlocked} pair for your house`] : []),
+    ...(u.openedRegion !== null ? [`region ${u.openedRegion} and its gear`] : []),
+  ];
+}
+
+/**
  * What the first clear cost extra, for saying so out loud.
  *
  * Mirrors BossFirstClearRules, which is a TABLE and not a pair of constants

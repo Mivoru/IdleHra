@@ -91,7 +91,7 @@
       <input type="number" bind:value={playerLuck} min="0" max="1000" />
     </label>
     <p class="dim small">
-      Monsters have a base <strong>15% chance</strong> to drop an equipment piece on kill (Bosses roll twice).
+      Monsters have a base <strong>15% chance</strong> to drop an equipment piece on kill. A boss always drops one, and rolls the 15% for a second.
       Loot luck multiplies the weights of every rarity above Normal by the same factor, so it
       shrinks Normal's share and can never much more than double the top. This table is the
       roll alone - rarity elevation and Golden Fleece lift a drop afterwards, and the line
