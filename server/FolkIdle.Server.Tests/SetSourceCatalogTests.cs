@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FolkIdle.Server.Domain.Combat;
 using FolkIdle.Server.Engine;
 using Xunit;
 using Xunit.Abstractions;
@@ -50,6 +51,40 @@ namespace FolkIdle.Server.Tests
                     FolkIdle.Server.Domain.Combat.SetBonusEngine.TierThreePieces }, s.TierPieces);
                 Assert.True(s.TierPieces.Zip(s.TierPieces.Skip(1), (a, b) => a < b).All(x => x), "ascending");
                 Assert.True(s.TierPieces[^1] <= s.Pieces.Length, $"set {s.SetId}: the top step needs more pieces than the set has");
+            }
+        }
+
+        [Fact]
+        public void TheItemListNamesEveryDropOfEveryMonster_AndNothingElse()
+        {
+            // The Wiki's item database reads this one: weapons and jewellery too.
+            var expected = new HashSet<(string, int)>();
+            foreach (var monster in ContentRegistry.Monsters.ToArray())
+                foreach (int itemId in EquipmentDropTable.GetDrops(monster.Id).ToArray())
+                    expected.Add((ContentRegistry.GetItemBaseId(itemId), monster.Id));
+
+            var listed = SetSourceCatalog.MonstersByBaseId.SelectMany(p => p.Value.Select(m => (p.Key, m))).ToHashSet();
+            Assert.NotEmpty(expected);
+            Assert.True(expected.SetEquals(listed));
+            Assert.Contains(listed, x => ArmourSetRegistry.SetIdOf(x.Key) == 0);
+        }
+
+        [Fact]
+        public void EveryStepSaysWhatTheEnginePays_AndEachStepPaysMore()
+        {
+            foreach (var s in SetSourceCatalog.All)
+            {
+                Assert.Equal(s.TierPieces.Length, s.StepBonuses.Length);
+                for (int i = 0; i < s.StepBonuses.Length; i++)
+                {
+                    // Combat's own route: worn pieces of this set at the reference rarity.
+                    var worn = Enumerable.Repeat(EquippedSetIds.Pack(s.SetId, SetBonusEngine.ReferenceQualityTier), s.TierPieces[i]).ToArray();
+                    var paid = SetBonusEngine.Evaluate(worn);
+                    var told = s.StepBonuses[i];
+                    Assert.Equal((paid.FireDamageMultiplierPct, paid.TotalArmorMultiplierPct), (told.DamagePct, told.ArmourPct));
+                    Assert.Equal((paid.BurnApplicationActive, paid.ThornsReflectionActive, paid.DamageCapActive), (told.Burn, told.Thorns, told.Bulwark));
+                    if (i > 0) Assert.True(told.DamagePct + told.ArmourPct > s.StepBonuses[i - 1].DamagePct + s.StepBonuses[i - 1].ArmourPct);
+                }
             }
         }
 

@@ -3340,6 +3340,17 @@ await go('Wiki');
     /Your odds:.*1 in [\d,\s ]+ is Ancient or better/.test(text),
     text.slice(0, 160),
   );
+
+  // The item database says where each piece comes from (2026-12-22).
+  const sourceLines = page.getByTestId('wiki-item-source');
+  await sourceLines.first().waitFor({ timeout: 10000 }).catch(() => {});
+  const saidSources = await sourceLines.allInnerTexts();
+  const dropped = saidSources.filter((t) => /^Drops from /.test(t));
+  record(
+    'the item database says which monsters drop a piece, and which are crafted',
+    dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
+    `${dropped.length} dropped, ${saidSources.length - dropped.length} tools, e.g. ${dropped[0]}`,
+  );
 }
 
 // --- world boss --------------------------------------------------------------
@@ -6056,7 +6067,7 @@ await go('Character');
           `${JSON.stringify(states)} want ${JSON.stringify(expected)} | fifth: "${sandalsText.slice(0, 120)}"`);
         const stepText = ((await detail.getByTestId('set-planner-step').innerText({ timeout: 3000 }).catch(() => '')) || '');
         record('the set planner counts only what this person wears toward the next bonus step',
-          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\)/.test(stepText), stepText);
+          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\): \+[\d.]+% damage with Rare pieces/.test(stepText), stepText);
 
         // Every set in the catalogue has a chip, and each chip opens its own
         // set: five rows (or however many the set has) and a step line. Then

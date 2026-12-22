@@ -112,6 +112,16 @@ namespace FolkIdle.Server.Network
             // screen's set line names where a missing piece is found.
             if (requestPath == "/api/v1/sets/sources" && method == "GET") { await HandleSetSources(context); return true; }
 
+            // Public content: which monsters drop each piece of equipment, for
+            // the Wiki's item database (the same catalogue, before it is
+            // grouped into sets).
+            if (requestPath == "/api/v1/items/sources" && method == "GET")
+            {
+                await WriteJsonAsync(context, FolkIdle.Server.Engine.SetSourceCatalog.MonstersByBaseId);
+                context.Response.Close();
+                return true;
+            }
+
             if (!requestPath.StartsWith("/api/v1/cosmetics", StringComparison.Ordinal)) return false;
 
             if (requestPath == "/api/v1/cosmetics/catalogue" && method == "GET") { await HandleCosmeticsCatalogue(context); return true; }

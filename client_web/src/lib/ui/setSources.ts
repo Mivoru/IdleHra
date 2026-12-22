@@ -20,6 +20,16 @@ export interface SetSources {
   Pieces: SetPieceSource[];
   /** SetBonusEngine's piece counts at which the bonus steps up, ascending (set planner). */
   TierPieces?: number[];
+  /** What each of those steps pays with Rare pieces, same order; absent from an older server. */
+  StepBonuses?: SetStepBonus[];
+}
+
+export interface SetStepBonus {
+  DamagePct: number;
+  ArmourPct: number;
+  Burn: boolean;
+  Thorns: boolean;
+  Bulwark: boolean;
 }
 
 export const setSourceKeys = { all: ['setSources'] as const };
