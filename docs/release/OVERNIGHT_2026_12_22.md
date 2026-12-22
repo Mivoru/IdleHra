@@ -26,6 +26,13 @@ and, added directly: a warning when a swap costs a set bonus, affixes on market
 listings, "claim and send again" on Expeditions when every ancestor is out, and
 a dev-only fix for a false "has been updated" prompt.
 
+## Everything together
+
+2026-12-22 06:20, all waiting branches merged locally without a conflict
+(#558, #559, #560, #561, #555): full exercise 569 of 569, 6 skipped; server
+suite 2,783 of 2,784, 4 skipped. The one failure was the chat test finding port
+8096 taken by the local test server; it passes with the port free.
+
 ## Bots
 
 `docs/design/LIVE_BOTS_PLAN.md`: 100 bots cost about 15% of one core. Load is
