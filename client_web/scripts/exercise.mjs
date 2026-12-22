@@ -8566,6 +8566,7 @@ await go('Ancestors');
   // the unlocking boss from /api/v1/races. Display only - no race goal.
   const raceDescs = (await apiGet('/api/v1/races').catch(() => null)) ?? [];
   const byRace = new Map((summary?.ByRace ?? []).map((r) => [r.RaceId, r.Count]));
+  await page.getByTestId('blood-race').first().waitFor({ timeout: 10000 }).catch(() => {});
   const raceShown = await page.locator('[data-testid="blood-race"]').evaluateAll((lis) => lis.map((li) => ({
     id: Number(li.getAttribute('data-race-id')),
     state: li.getAttribute('data-state'),
