@@ -136,7 +136,8 @@ namespace FolkIdle.Server.Engine
 
             // A username is public on every board, and registration already
             // answers "taken", so saying it here reveals nothing new.
-            if (await db.PlayerRecords.AnyAsync(p => p.Username == trimmedUsername && p.Id != playerId))
+            string loweredUsername = trimmedUsername.ToLower();
+            if (await db.PlayerRecords.AnyAsync(p => p.Username != null && p.Username.ToLower() == loweredUsername && p.Id != playerId))
             {
                 return new GuestClaimStart(GuestClaimStartOutcome.UsernameInUse, null, normalizedEmail, 0L);
             }
@@ -334,7 +335,8 @@ WHERE ""AccountId"" = {pending.AccountId}");
                         await transaction.SafeRollbackAsync();
                         return new GuestClaimConfirm(GuestClaimConfirmOutcome.EmailInUse, player.PlayerGuid, player.Id, string.Empty, string.Empty);
                     }
-                    if (await db.PlayerRecords.AnyAsync(p => p.Username == claim.Username && p.Id != player.Id))
+                    string claimedLower = claim.Username.ToLower();
+                    if (await db.PlayerRecords.AnyAsync(p => p.Username != null && p.Username.ToLower() == claimedLower && p.Id != player.Id))
                     {
                         await transaction.SafeRollbackAsync();
                         return new GuestClaimConfirm(GuestClaimConfirmOutcome.UsernameInUse, player.PlayerGuid, player.Id, string.Empty, string.Empty);

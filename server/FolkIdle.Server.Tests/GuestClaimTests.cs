@@ -253,6 +253,10 @@ namespace FolkIdle.Server.Tests
             string taken = NewName();
             await AuthenticationEngine.RegisterWithEmailAsync(_fixture.RetryingOptions, NewEmail(), taken, Password, null);
             Assert.Equal(GuestClaimStartOutcome.UsernameInUse, (await GuestClaimEngine.PrepareStartAsync(db, guest.PlayerId, NewEmail(), taken, Password, Now)).Outcome);
+            // The same name in another letter case is the same name.
+            Assert.Equal(GuestClaimStartOutcome.UsernameInUse, (await GuestClaimEngine.PrepareStartAsync(db, guest.PlayerId, NewEmail(), taken.ToUpperInvariant(), Password, Now)).Outcome);
+            var twin = await AuthenticationEngine.RegisterWithEmailAsync(_fixture.RetryingOptions, NewEmail(), taken.ToUpperInvariant(), Password, null);
+            Assert.Equal(EmailRegisterOutcome.UsernameInUse, twin.Outcome);
         }
 
         // 13 (per account): the fourth mail inside the hour is refused, and
