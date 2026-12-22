@@ -1,3 +1,6 @@
+using FolkIdle.Server.Domain.Combat;
+using FolkIdle.Server.Engine;
+
 namespace FolkIdle.Bots
 {
     /// <summary>
@@ -7,6 +10,29 @@ namespace FolkIdle.Bots
     /// </summary>
     public static class BotRules
     {
+        /// <summary>
+        /// For each armour set, the best owned pieces that would be new on the
+        /// character - two or more, since one is a plain swap.
+        /// </summary>
+        /// <remarks>
+        /// Modul: ONE PIECE AT A TIME NEVER CHANGES SETS. The projection counts
+        /// set bonuses, but from a full five-piece set every single swap loses
+        /// one, so a bot kept region 2's set with region 3's in its chest.
+        /// </remarks>
+        public static List<List<long>> SetKits(IEnumerable<(long Id, string BaseId, double Score)> wearable, IEnumerable<string> wornBaseIds)
+        {
+            var wornSetInSlot = wornBaseIds.GroupBy(EquipmentSlotEngine.ResolveSlotIndex)
+                .ToDictionary(g => g.Key, g => ArmourSetRegistry.SetIdOf(g.First()));
+            return wearable.Where(p => ArmourSetRegistry.SetIdOf(p.BaseId) > 0)
+                .GroupBy(p => ArmourSetRegistry.SetIdOf(p.BaseId))
+                .Select(set => set.GroupBy(p => EquipmentSlotEngine.ResolveSlotIndex(p.BaseId))
+                    .Where(slot => !wornSetInSlot.TryGetValue(slot.Key, out int now) || now != set.Key)
+                    .Select(slot => slot.OrderByDescending(p => p.Score).First().Id)
+                    .ToList())
+                .Where(kit => kit.Count >= 2)
+                .ToList();
+        }
+
         /// <summary>
         /// The expedition length a persona picks: someone who checks in every
         /// N hours takes the longest trip that is back by then (never shorter

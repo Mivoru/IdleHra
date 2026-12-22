@@ -263,6 +263,16 @@ namespace FolkIdle.Bots
             => !p.Equipped && (p.Vault == 0 || p.Vault <= LifeHighestRegion)
                && EquipmentAttributeGate.CanWear(p.BaseId, _state.STR, _state.DEX, _state.CON, _state.LCK);
 
+        /// <summary>Whole-set swaps to weigh beside the single ones (BotRules.SetKits).</summary>
+        private List<List<Piece>> SetKits(List<Piece> pieces, Dictionary<int, Piece> worn)
+        {
+            var byId = pieces.ToDictionary(p => p.Id);
+            return BotRules.SetKits(
+                    pieces.Where(Wearable).Select(p => (p.Id, p.BaseId, PieceScore(p.BaseId, p.Tier))),
+                    worn.Values.Select(p => p.BaseId))
+                .Select(kit => kit.Select(id => byId[id]).ToList()).ToList();
+        }
+
         /// <summary>
         /// For each combat slot, the three best unworn candidates by base
         /// power are projected against the worn set; the best gain of more than
@@ -295,7 +305,10 @@ namespace FolkIdle.Bots
             if (candidates.Count == 0) return;
 
             var scenarios = new List<object> { new { } };
-            scenarios.AddRange(candidates.Take(63).Select(c => (object)new { Wear = new[] { c.Piece.Id } }));
+            var kits = SetKits(pieces, worn);
+            var singles = candidates.Take(63 - kits.Count).ToList();
+            scenarios.AddRange(singles.Select(c => (object)new { Wear = new[] { c.Piece.Id } }));
+            scenarios.AddRange(kits.Select(k => (object)new { Wear = k.Select(p => p.Id).ToArray() }));
             var answers = await WhatIfAsync(scenarios, token);
             if (answers == null)
             {
@@ -308,9 +321,22 @@ namespace FolkIdle.Bots
             }
 
             double baseScore = BuildScore(answers[0]);
-            var scored = candidates.Take(63).Select((c, i) => (c, Score: BuildScore(answers[i + 1]))).ToList();
+            var scored = singles.Select((c, i) => (c, Score: BuildScore(answers[i + 1]))).ToList();
             foreach (var s in scored.Where(s => s.Score <= baseScore * 1.01)) _gearTried.Add(s.c.Piece.Id);
             var pick = scored.Where(s => s.Score > baseScore * 1.01).OrderByDescending(s => s.Score).FirstOrDefault();
+
+            // A whole kit wins only when it beats the best single swap too.
+            var kit = kits.Select((k, i) => (Pieces: k, Score: BuildScore(answers[1 + singles.Count + i])))
+                .OrderByDescending(k => k.Score).FirstOrDefault();
+            if (kit.Pieces != null && kit.Score > baseScore * 1.01 && kit.Score > (pick.c.Piece == null ? 0 : pick.Score))
+            {
+                _gearTried.Clear();
+                foreach (var p in kit.Pieces)
+                    Enqueue(new ClientCommandPacket { Command = CommandType.EquipItem, TargetId = p.Id }, 
+                        $"equip set piece {p.BaseId} tier {p.Tier}: projected score {baseScore:0} -> {kit.Score:0} for {kit.Pieces.Count} pieces",
+                        20, () => { _inventoryDirty = true; _projectionDirty = true; });
+                return;
+            }
             if (pick.c.Piece == null) return;
             _gearTried.Clear(); // the worn set changes, so every old verdict is stale
             Enqueue(new ClientCommandPacket { Command = CommandType.EquipItem, TargetId = pick.c.Piece.Id },

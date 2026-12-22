@@ -21,7 +21,7 @@ namespace FolkIdle.Bots
 
         private async Task EventChoresAsync(CancellationToken token)
         {
-            if (Due("worldboss", 60)) await WorldBossAsync(token);
+            if (!SkipWorldBoss && Due("worldboss", 60)) await WorldBossAsync(token);
             if (Due("dungeon", 60)) await DungeonsAsync(token);
             if (Due("delve", 360)) await DelveAsync(token);
             if (Due("ascension", 180)) await AscensionAsync(token);
