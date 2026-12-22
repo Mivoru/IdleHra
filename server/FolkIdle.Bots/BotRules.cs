@@ -105,6 +105,24 @@ namespace FolkIdle.Bots
         }
 
         /// <summary>
+        /// Whether a gear hunt can go on: the fight holds, or is lost only
+        /// because the larder empties, a quarter of an hour from now or later.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE SAME HOUR AS PlanBoss (live bots, 2026-12-22). optimal1
+        /// hunted region 2 until its larder held less than an hour of food,
+        /// then every region 2 fight read as lost and it went back to region 1
+        /// - and never fished, because region 1 needed no food. The fishing
+        /// rule (NeedsHuntFood) refills it long before the quarter hour.
+        /// </remarks>
+        public static bool HuntHolds(bool safe, bool fed, double foodLastsSeconds, bool hasFood)
+            => safe || (hasFood && (fed || foodLastsSeconds >= 900));
+
+        /// <summary>Under half an hour of the hunt's food is left.</summary>
+        public static bool NeedsHuntFood(bool safe, double foodPerHour, int foodHeld)
+            => !safe && foodHeld < foodPerHour * 0.5;
+
+        /// <summary>
         /// Whether to fight in the newest region for its gear although an older
         /// one pays more XP.
         /// </summary>

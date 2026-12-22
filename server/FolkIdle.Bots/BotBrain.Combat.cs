@@ -525,7 +525,7 @@ namespace FolkIdle.Bots
             }
 
             // The gear hunt eats too, whatever its XP is worth.
-            if (!LeavingSoon && newRiver > 0 && GearFight(hasFood: true) is { Safe: false } hunt && larder + carried < hunt.FoodPerHour * 0.5)
+            if (!LeavingSoon && newRiver > 0 && GearFight(hasFood: true, anyFood: true) is { } hunt && BotRules.NeedsHuntFood(hunt.Safe, hunt.FoodPerHour, larder + carried))
             {
                 StartTrip(new Trip(newRiver, $"fishing (larder low: {larder + carried} for {MonsterName(hunt.Id)})", 0, FishingTarget(), Now, 90));
                 return newRiver;
@@ -611,16 +611,16 @@ namespace FolkIdle.Bots
         }
 
         /// <summary>The fight for the newest region's gear while its boss waits (BotRules.HuntForGear), or null.</summary>
-        private (long Id, bool Safe, double FoodPerHour)? GearFight(bool hasFood)
+        private (long Id, bool Safe, double FoodPerHour)? GearFight(bool hasFood, bool anyFood = false)
         {
             if (_projection is not { } proj) return null;
             int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
             int bossId = RaceUnlockRegistry.GetRegionBossMonsterId(region);
             if (bossId <= 0 || BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, bossId)) return null;
             var holds = proj.Arr("Monsters")
-                .Select(e => (Id: (long)e.Int("MonsterId"), Can: e.Bool("CanDamage"), Safe: e.Bool("SurvivesWithoutFood"), Fed: e.Bool("SurvivesWithFood"),
+                .Select(e => (Id: (long)e.Int("MonsterId"), Can: e.Bool("CanDamage"), Safe: e.Bool("SurvivesWithoutFood"), Fed: e.Bool("SurvivesWithFood"), Lasts: e.Num("FoodLastsSeconds"),
                     Xp: e.Num("XpPerHour"), Food: e.Num("FoodPerHour")))
-                .Where(e => e.Can && (e.Safe || (hasFood && e.Fed)) && e.Id != bossId && !IsRefused(e.Id) && !Avoided(e.Id)
+                .Where(e => e.Can && (BotRules.HuntHolds(e.Safe, e.Fed, e.Lasts, hasFood) || (anyFood && e.Lasts > 0)) && e.Id != bossId && !IsRefused(e.Id) && !Avoided(e.Id)
                          && MonsterRegion(e.Id) is > 0 and var r && r <= region)
                 .OrderByDescending(e => e.Xp).ThenBy(e => e.Id).ToList();
             var here = holds.Where(e => MonsterRegion(e.Id) == region).ToList();

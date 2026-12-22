@@ -63,6 +63,25 @@ namespace FolkIdle.Server.Tests
             => Assert.Equal(plan, BotRules.PlanBoss(holds, lasts, secondsPerKill, 3, held, perHour));
 
         [Theory]
+        [InlineData(true, false, 0, false, true)]
+        [InlineData(false, true, 0, true, true)]
+        // optimal1: 977 fish at 1,800 an hour is half an hour of hunting left.
+        [InlineData(false, false, 1950, true, true)]
+        [InlineData(false, false, 600, true, false)]
+        // Dies with food left.
+        [InlineData(false, false, 0, true, false)]
+        [InlineData(false, true, 0, false, false)]
+        public void AGearHuntGoesOnWhileTheLarderLasts(bool safe, bool fed, double lasts, bool hasFood, bool holds)
+            => Assert.Equal(holds, BotRules.HuntHolds(safe, fed, lasts, hasFood));
+
+        [Theory]
+        [InlineData(false, 1800, 800, true)]
+        [InlineData(false, 1800, 977, false)]
+        [InlineData(true, 1800, 0, false)]
+        public void AGearHuntFishesAtHalfAnHourOfFood(bool safe, double perHour, int held, bool fish)
+            => Assert.Equal(fish, BotRules.NeedsHuntFood(safe, perHour, held));
+
+        [Theory]
         // Region 2 pays about 0.147/0.200 of region 1's XP: still worth its gear.
         [InlineData(2, true, 70, 100, true)]
         [InlineData(2, false, 70, 100, false)]
