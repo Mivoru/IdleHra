@@ -11,6 +11,7 @@
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const codex = createQuery(() => ({ queryKey: queryKeys.codex, queryFn: fetchCodex }));
 
@@ -70,6 +71,7 @@
 </script>
 
 <div class="wrap">
+  <ScreenBanner art="banner_codex" line="Know the beast before it knows you." />
   <section class="panel">
     <div class="head">
       <h2>Monster codex</h2>
