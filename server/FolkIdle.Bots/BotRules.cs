@@ -80,6 +80,30 @@ namespace FolkIdle.Bots
         /// </remarks>
         public static double FishingHours(int level) => level < 10 ? 1 : 3;
 
+        /// <summary>What a bot does about an unbeaten region boss.</summary>
+        public enum BossPlan { Wait, Attempt, FishFirst }
+
+        /// <summary>
+        /// Fight the boss now, stock food for it, or leave it for later.
+        /// </summary>
+        /// <remarks>
+        /// Modul: "DIES WITH FOOD" MAY ONLY MEAN "THE LARDER IS SMALL" (live
+        /// bots, 2026-12-22). The projection runs an hour, so a boss fight that
+        /// a stocked larder carries reads as lost on 149 fish. The bot fished
+        /// only for better XP, never for the boss, and patient2 stood at level
+        /// 19 in front of a boss its twin beat at 15. The door needs one kill,
+        /// and the first one is up to seven times the farmed health
+        /// (BossFirstClearRules), so food for that many kills is enough to try.
+        /// foodLastsSeconds is 0 unless the fight was lost to an empty larder.
+        /// </remarks>
+        public static BossPlan PlanBoss(bool holds, double foodLastsSeconds, double secondsPerKill, double firstClearHpMultiplier, int foodHeld, double foodPerHour)
+        {
+            if (holds) return BossPlan.Attempt;
+            if (foodLastsSeconds <= 0) return BossPlan.Wait;
+            if (foodLastsSeconds >= secondsPerKill * firstClearHpMultiplier * 1.5) return BossPlan.Attempt;
+            return foodHeld < foodPerHour ? BossPlan.FishFirst : BossPlan.Wait;
+        }
+
         /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held

@@ -514,6 +514,13 @@ namespace FolkIdle.Bots
                 return newRiver;
             }
 
+            // The region boss would fall to a fuller larder: stock an hour of it.
+            if (!LeavingSoon && newRiver > 0 && PlanForBoss(larder + carried) is { Plan: BotRules.BossPlan.FishFirst } boss)
+            {
+                StartTrip(new Trip(newRiver, $"fishing (food for {MonsterName(boss.Id)}, {larder + carried} held)", 0, (int)Math.Clamp(boss.FoodPerHour * 1.1, 150, 3000), Now, 90));
+                return newRiver;
+            }
+
             // A bot about to be away for hours with no fight that holds without
             // food: fish for the absence first (the food command loads it).
             if (!_persona.AlwaysOn && !LeavingSoon && newRiver > 0 && !AnySafeFight() && larder + carried < AbsenceFood())
@@ -586,6 +593,20 @@ namespace FolkIdle.Bots
             return 0;
         }
 
+        /// <summary>What to do about the boss of the highest open region; Id 0 when it is beaten, set aside or out of reach.</summary>
+        private (int Id, BotRules.BossPlan Plan, double FoodPerHour) PlanForBoss(int foodHeld)
+        {
+            int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
+            int id = RaceUnlockRegistry.GetRegionBossMonsterId(region);
+            if (id <= 0 || _projection is not { } proj || BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, id)
+                || Avoided(id) || IsRefused(id)) return default;
+            if (proj.Arr("Monsters").Cast<JsonElement?>().FirstOrDefault(e => e!.Value.Int("MonsterId") == id) is not { } raw || !raw.Bool("CanDamage")) return default;
+            bool holds = raw.Bool("SurvivesWithoutFood") || (LarderCount > 0 && raw.Bool("SurvivesWithFood"));
+            double firstClear = BossFirstClearRules.MaxHpFor(_state.DefeatedRegionBossMask, id)
+                / (double)BossFirstClearRules.MaxHpFor(BossFirstClearRules.MarkDefeated(_state.DefeatedRegionBossMask, id), id);
+            return (id, BotRules.PlanBoss(holds, raw.Num("FoodLastsSeconds"), raw.Num("SecondsPerKill"), firstClear, foodHeld, raw.Num("FoodPerHour")), raw.Num("FoodPerHour"));
+        }
+
         private long ChooseMonster(bool hasFood)
         {
             if (_projection is not { } proj) return 0;
@@ -607,12 +628,12 @@ namespace FolkIdle.Bots
             if (bossId > 0 && !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, bossId))
             {
                 var boss = estimates.FirstOrDefault(e => e.Id == bossId);
-                if (boss != null && boss.CanDamage && (boss.Safe || (hasFood && boss.WithFood)))
+                if (boss != null && PlanForBoss(LarderCount).Plan == BotRules.BossPlan.Attempt)
                 {
                     // What the advisor promised, logged with the attempt, so a death
                     // to a boss can be held against the projection that sent the bot.
                     if (_state.ActiveActivityId != bossId && proj.Arr("Monsters").FirstOrDefault(e => e.Int("MonsterId") == bossId) is { } raw)
-                        Event(FormattableString.Invariant($"boss attempt {MonsterName(bossId)}: projected safe {boss.Safe}, with food {boss.WithFood}, {raw.Num("SecondsPerKill"):0.#} s a kill, food {raw.Num("FoodPerHour"):0.#}/h, kills before death without food {raw.Int("KillsBeforeDeathWithoutFood")}"));
+                        Event(FormattableString.Invariant($"boss attempt {MonsterName(bossId)}: projected safe {boss.Safe}, with food {boss.WithFood}, {raw.Num("SecondsPerKill"):0.#} s a kill, food {raw.Num("FoodPerHour"):0.#}/h lasting {raw.Int("FoodLastsSeconds")} s, kills before death without food {raw.Int("KillsBeforeDeathWithoutFood")}"));
                     return bossId;
                 }
             }

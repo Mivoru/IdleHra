@@ -51,6 +51,18 @@ namespace FolkIdle.Server.Tests
             => Assert.Equal(fish, BotRules.NeedsFoodTopUp(held, foodXp, safeXp, perHour));
 
         [Theory]
+        [InlineData(true, 0, 38, 791, 463, BotRules.BossPlan.Attempt)]
+        // Lost to an empty larder, but long after the first kill.
+        [InlineData(false, 900, 38, 149, 463, BotRules.BossPlan.Attempt)]
+        [InlineData(false, 100, 38, 20, 463, BotRules.BossPlan.FishFirst)]
+        // An hour of food is held and it still starves: gear, not fish.
+        [InlineData(false, 100, 38, 600, 463, BotRules.BossPlan.Wait)]
+        // Dies with food left: more food changes nothing.
+        [InlineData(false, 0, 38, 20, 463, BotRules.BossPlan.Wait)]
+        public void ASmallLarderIsNotAReasonToSkipTheBoss(bool holds, double lasts, double secondsPerKill, int held, double perHour, BotRules.BossPlan plan)
+            => Assert.Equal(plan, BotRules.PlanBoss(holds, lasts, secondsPerKill, 3, held, perHour));
+
+        [Theory]
         [InlineData(1, 1)]
         [InlineData(9, 1)]
         [InlineData(10, 3)]
