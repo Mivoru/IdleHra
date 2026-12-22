@@ -23,7 +23,7 @@
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
-  import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
+  import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -647,6 +647,23 @@
     return bossGearProgress(unlockedRegion, worn.data.Pieces, (id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1);
   });
 
+  // The other recommendation: where the gear for the next boss drops, when the
+  // best XP is in an older region (gearPick).
+  const gearMonster = $derived.by((): MonsterDefinition | null => {
+    const region = registry?.regions[unlockedRegion - 1];
+    const boss = region?.find((m) => bossRegionOf(m.Id) > 0);
+    if (!region || !boss) return null;
+    const id = gearPick(
+      estimates,
+      { monsterIds: region.map((m) => m.Id), bossId: boss.Id },
+      wallProgress,
+      bestMonster?.Id ?? null,
+      !larderEmpty,
+    );
+    return region.find((m) => m.Id === id) ?? null;
+  });
+  const waitingBoss = $derived(registry?.regions[unlockedRegion - 1]?.find((m) => bossRegionOf(m.Id) > 0) ?? null);
+
   // The first-clear multipliers as a range, for the rules paragraph - read
   // from the mirrored tables (serverMirrors.test.ts) rather than written in
   // words that can go stale, which is what "five times its health and twice
@@ -1002,6 +1019,7 @@
                   <span class="place-tags">
                     {#if holdsFight}<span class="chip fighting-tag">fighting</span>{/if}
                     {#if holdsBest}<span class="chip bestpick">best XP/h</span>{/if}
+                    {#if gearMonster && regionNo === unlockedRegion}<span class="chip gearpick" data-testid="region-gear-{regionNo}">boss gear</span>{/if}
                     {#if holdsGoal}<span class="chip goal-tag" data-testid="region-goal-{regionNo}">goal set</span>{/if}
                   </span>
                 {/if}
@@ -1044,6 +1062,12 @@
                 {/if}
               </p>
             {/if}
+            {#if gearMonster && waitingBoss && wallProgress && regionNo === unlockedRegion}
+              <p class="gear-advice" data-testid="gear-advice">
+                {waitingBoss.Name} asks for gear from here, {rarityName(wallProgress.tier)} or better: you wear
+                <strong>{wallProgress.meets} of {wallProgress.of}</strong>. {gearMonster.Name} is the best fight for it.
+              </p>
+            {/if}
             <ul class="monsters" class:locked={regionNo > unlockedRegion}>
               {#each region as monster}
                 {@const bossRegion = bossRegionOf(monster.Id)}
@@ -1073,6 +1097,7 @@
                         {#if firstClear}<span class="chip firstclear">first clear</span>{/if}
                         {#if verdict}<span class="chip verdict {verdict.tone}">{verdict.text}</span>{/if}
                         {#if best}<span class="chip bestpick" data-testid="combat-best-chip">best XP/h</span>{/if}
+                        {#if gearMonster?.Id === monster.Id}<span class="chip gearpick" data-testid="combat-gear-chip">boss gear</span>{/if}
                       </span>
                       <!-- Modul: WHAT IT PAYS IS THE LOUD HALF (design wave 2).
                            The row was one grey line of eight figures, and the
@@ -1089,7 +1114,7 @@
                         {/if}
                         <span class="dim">
                           <span class:firstclear-num={firstClear}>{formatNumber(shownMaxHp(monster))} HP</span>
-                          · {formatNumber(monster.BaseXpReward)} XP{#if est && est.CanDamage}
+                          · {formatNumber(monster.BaseXpReward)} XP{#if est && est.CanDamage}{' '}
                             · {killTimeText(est)} a kill{/if}
                         </span>
                         {#if est && !est.CanDamage}
@@ -1967,6 +1992,17 @@
     color: #1d1408;
     background: linear-gradient(180deg, #ffe08a, #d4a12c);
     border-color: #d4a12c;
+  }
+
+  /* The second recommendation is outlined: one filled chip on the screen. */
+  .chip.gearpick {
+    color: var(--good);
+  }
+
+  .gear-advice {
+    margin: 0 0 0.6rem;
+    font-size: var(--fs-note);
+    line-height: 1.4;
   }
 
   .monsters li.best {

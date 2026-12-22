@@ -113,6 +113,8 @@ namespace FolkIdle.Server.Network
                             FoodPerHour = Math.Round(e.FoodPerHour, 1),
                             FoodLastsSeconds = e.FoodLastsSeconds,
                             FishesWhenFoodRunsOut = e.FishesWhenFoodRunsOut,
+                            FirstWin = e.FirstWin.ToString(),
+                            FirstWinSeconds = e.FirstWinSeconds,
                         });
                     }
                     _projectionCache[(playerId, slot)] = (DateTime.UtcNow, body);

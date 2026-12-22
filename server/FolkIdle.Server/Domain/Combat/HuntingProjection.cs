@@ -4,6 +4,22 @@ using FolkIdle.Server.Domain.Shared;
 
 namespace FolkIdle.Server.Domain.Combat
 {
+    /// <summary>What the first win over an unbeaten region boss looks like from here.</summary>
+    public enum FirstWinOutlook : byte
+    {
+        /// <summary>Not an unbeaten region boss, or no swing can hurt it.</summary>
+        None = 0,
+
+        /// <summary>The character wins that one fight on the larder it holds, bad luck included.</summary>
+        Likely = 1,
+
+        /// <summary>The larder empties first; with enough food the fight is won.</summary>
+        FoodRunsOut = 2,
+
+        /// <summary>Lost, or too close to promise, however much food is held.</summary>
+        Unlikely = 3,
+    }
+
     /// <summary>What one monster is worth to this character, per the advisor.</summary>
     public readonly struct HuntingEstimate
     {
@@ -50,6 +66,16 @@ namespace FolkIdle.Server.Domain.Combat
         /// not the character. Every new account starts with that order.
         /// </summary>
         public bool FishesWhenFoodRunsOut { get; init; }
+
+        /// <summary>
+        /// The ONE fight that opens the next region, apart from the hour every
+        /// other field describes. Bots stood in front of a boss they beat in a
+        /// minute because the hour said the food would run out (2026-12-22).
+        /// </summary>
+        public FirstWinOutlook FirstWin { get; init; }
+
+        /// <summary>How long that fight takes when it runs badly (nine in ten end sooner); 0 when not won.</summary>
+        public int FirstWinSeconds { get; init; }
     }
 
     /// <summary>
@@ -128,6 +154,7 @@ namespace FolkIdle.Server.Domain.Combat
             MonsterDefinition monster = setup.Monster;
             long xpPerKill = XpPerKill(in payload, in monster, globalXpMultiplier, activeGlobalEventId);
             long goldPerKill = CombatGoldReward.PerKill(in payload, in monster, setup.Stats.GoldAcquisitionMultiplierPct);
+            var (firstWin, firstWinSeconds) = ProjectFirstWin(in payload, in setup);
 
             return new HuntingEstimate
             {
@@ -149,7 +176,71 @@ namespace FolkIdle.Server.Domain.Combat
                     ? (int)Math.Max(1L, withFood.StarvedAtTick * TickMs / 1000)
                     : 0,
                 FishesWhenFoodRunsOut = AutomationRules.CanGoFishing(in payload, out _),
+                FirstWin = firstWin,
+                FirstWinSeconds = firstWinSeconds,
             };
+        }
+
+        /// <summary>A promise needs a margin: the monster is priced this much above its mean swing.</summary>
+        private const double FirstWinMonsterMargin = 1.15;
+
+        /// <summary>
+        /// The first-clear fight alone, from a full bar, at the unlucky end of
+        /// the player's rolls (the 90th percentile of swings) and with the boss
+        /// hitting a little above its mean.
+        /// </summary>
+        private static (FirstWinOutlook Outlook, int Seconds) ProjectFirstWin(in TickStatePayload payload, in FightSetup setup)
+        {
+            if (!BossFirstClearRules.IsFirstClearPending(payload.DefeatedRegionBossMask, setup.Monster.Id))
+                return (FirstWinOutlook.None, 0);
+
+            FightSetup hard = setup with { FirstClearMonsterSwing = setup.FirstClearMonsterSwing * FirstWinMonsterMargin };
+            int swings = setup.FirstClearKill?.AtQuantile(0.9) ?? UnluckySwings(setup.ThornsFirstClearMilliHp, setup.Swing);
+
+            var state = FightState.FullBar(in payload, in hard, withFood: true);
+            if (WinsFirst(ref state, in hard, swings) && !CritBeatsAutoEat(in payload, in setup))
+                return (FirstWinOutlook.Likely, (int)Math.Ceiling(state.Ticks * TickMs / 1000.0));
+
+            // Would food have changed it? The same fight on a larder that cannot empty.
+            if (state.StarvedAtTick > 0)
+            {
+                TickStatePayload stocked = payload;
+                if (stocked.Food1_Count > 0) stocked.Food1_Count = StockedLarder;
+                if (stocked.Food2_Count > 0) stocked.Food2_Count = StockedLarder;
+                if (stocked.Food3_Count > 0) stocked.Food3_Count = StockedLarder;
+                FightSetup withFish = hard;
+                if (payload.Food1_Count + payload.Food2_Count + payload.Food3_Count == 0)
+                {
+                    // Nothing held at all: price the fish of the boss's own region.
+                    stocked.Food1_ItemId = FoodRegistry.FirstRawFishOfTier(setup.RationRegionTier);
+                    stocked.Food1_Count = StockedLarder;
+                    withFish = hard with
+                    {
+                        FoodItem1 = stocked.Food1_ItemId,
+                        Heal1 = InheritanceMilestones.FoodHealMilliHp(in stocked, stocked.Food1_ItemId, setup.MaxMilliHp),
+                    };
+                }
+                var fed = FightState.FullBar(in stocked, in withFish, withFood: true);
+                if (WinsFirst(ref fed, in withFish, swings) && !CritBeatsAutoEat(in stocked, in withFish))
+                    return (FirstWinOutlook.FoodRunsOut, 0);
+            }
+            return (FirstWinOutlook.Unlikely, 0);
+        }
+
+        private const int StockedLarder = 1_000_000;
+
+        private static int UnluckySwings(long milliHp, in PlayerSwing swing)
+        {
+            double n = Math.Max(1.0, milliHp / swing.Mean);
+            return (int)Math.Ceiling(n + (BandZ * Math.Sqrt(n) * swing.StdDev / swing.Mean));
+        }
+
+        private static bool WinsFirst(ref FightState state, in FightSetup setup, int swings)
+        {
+            state.SwingsNeeded = swings;
+            for (int done = 0; done < HorizonTicks && !state.Died && state.FirstClearKills == 0; done++)
+                Advance(ref state, in setup, 1);
+            return state.FirstClearKills > 0;
         }
 
         /// <summary>The auto-eat share past which a later bite no longer adds safety: the bite's cooldown, not the line, decides.</summary>
@@ -672,6 +763,13 @@ namespace FolkIdle.Server.Domain.Combat
                     }
                     return mean;
                 }
+            }
+
+            /// <summary>The swing count that <paramref name="u"/> of all fights end within.</summary>
+            public int AtQuantile(double u)
+            {
+                int i = Array.FindIndex(_cdf, c => c >= u);
+                return i < 0 ? _cdf.Length : i + 1;
             }
 
             /// <summary>The fight's swing count: the median first, then the golden-ratio walk.</summary>

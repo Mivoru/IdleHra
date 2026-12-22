@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.161.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Clearer',
+        items: [
+          'A boss you have never beaten now says whether you are ready for that first win: enough food, not enough food, or too strong for you yet. Before, it only said whether your food lasts a whole hour of fighting.',
+          'When a boss is too strong and the best XP is in an older region, Combat also marks the fight that drops the gear that boss asks for.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.160.0',
     date: '2026-12-22',
     sections: [

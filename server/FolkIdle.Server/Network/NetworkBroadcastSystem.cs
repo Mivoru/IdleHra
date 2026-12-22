@@ -3403,6 +3403,10 @@ namespace FolkIdle.Server.Network
             public double FoodPerHour { get; set; }
             public int FoodLastsSeconds { get; set; }
             public bool FishesWhenFoodRunsOut { get; set; }
+
+            /// <summary>FirstWinOutlook by name; "None" for everything but an unbeaten region boss.</summary>
+            public string FirstWin { get; set; } = "None";
+            public int FirstWinSeconds { get; set; }
         }
 
         private sealed class CombatProjectionResponse

@@ -11,6 +11,26 @@ function seconds(s: number): string {
   return s >= 10 ? `${Math.round(s)} s` : `${s.toFixed(1)} s`;
 }
 
+/** Whether an unbeaten boss is beaten once from here, in words; null when that is not the question. */
+export function firstWinText(e: HuntingEstimate, larderEmpty = false): { tone: SafetyTone; text: string } | null {
+  switch (e.FirstWin) {
+    case 'Likely': {
+      const minutes = Math.max(1, Math.ceil((e.FirstWinSeconds ?? 0) / 60));
+      const within = `about ${minutes} min`;
+      // An empty larder that still wins needs no food, so it is no risk either.
+      return larderEmpty
+        ? { tone: 'safe', text: `ready for the first win (${within})` }
+        : { tone: 'food', text: `enough food for the first win (${within})` };
+    }
+    case 'FoodRunsOut':
+      return { tone: 'danger', text: 'needs more food for the first win' };
+    case 'Unlikely':
+      return { tone: 'danger', text: 'too strong for you yet' };
+    default:
+      return null;
+  }
+}
+
 /** "8-11 s", or one figure when the band has collapsed onto it. */
 export function killTimeText(e: HuntingEstimate): string {
   const low = seconds(e.SecondsPerKillLow);
@@ -32,6 +52,15 @@ export type SafetyTone = 'safe' | 'food' | 'danger';
  * Survives flags, not this, and is unchanged.
  */
 export function safety(e: HuntingEstimate, larderEmpty = false, region = 1): { tone: SafetyTone; text: string } {
+  // Modul: A BOSS IS BEATEN ONCE BEFORE IT IS FARMED (2026-12-22). The hour
+  // below is the wrong question for a boss that still guards a region: test
+  // characters stood before one they beat in a minute because their food did
+  // not last an hour. The hour stays in the row's title (estimateLine).
+  return firstWinText(e, larderEmpty) ?? hourSafety(e, larderEmpty, region);
+}
+
+/** The hour of back-to-back fights, whatever the monster. */
+export function hourSafety(e: HuntingEstimate, larderEmpty = false, region = 1): { tone: SafetyTone; text: string } {
   if (e.SurvivesWithoutFood) {
     // From region 2 a fight eats rations, and a hungry character is paid half
     // (FoodRegistry.RationIntervalTicks / HungryRewardPct). Safe, but say so.
@@ -101,7 +130,9 @@ export function riskyFight(tone: SafetyTone | string | null, larderEmpty: boolea
 /** The whole line, for a title attribute and for tests. */
 export function estimateLine(e: HuntingEstimate, larderEmpty = false, region = 1): string {
   if (!e.CanDamage) return 'Estimate: you cannot hurt it yet';
-  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${safety(e, larderEmpty, region).text}`;
+  const once = firstWinText(e, larderEmpty);
+  const firstWin = once ? `${once.text} · farming it: ` : '';
+  return `Estimate: ${killTimeText(e)} a kill · ${formatNumber(e.XpPerHour)} XP/h · ${formatGold(e.GoldPerHour)}/h · ${firstWin}${hourSafety(e, larderEmpty, region).text}`;
 }
 
 /**
@@ -135,4 +166,46 @@ export function bestPick(
     if (best === null || e.XpPerHour > best.XpPerHour) best = e;
   }
   return best?.MonsterId ?? null;
+}
+
+/** Food for a quarter of an hour is enough to go and hunt on. */
+const HUNT_FOOD_SECONDS = 900;
+
+/**
+ * The fight for the GEAR the next boss asks for, beside bestPick's XP - or
+ * null when there is nothing to add to it.
+ *
+ * Modul: THE BEST XP CAN BE THE WRONG REGION (2026-12-22). Region 1 pays more
+ * XP for each point of health than region 2, so at level 25 the one
+ * recommendation on this screen sent the character back to region 1, while the
+ * boss in front of it wants region 2 gear (victories.ts bossGearProgress).
+ * Five test characters followed it for hours. XP stays "best XP/h"; this is
+ * the other goal, named for what it is.
+ *
+ * It says something only while the newest region's boss is unbeaten and out of
+ * reach, the worn gear falls short of what that boss asks, the XP pick is in
+ * an older region, and one of the region's own monsters is a fight this
+ * character holds. Every monster of a region drops that region's gear, so the
+ * pick among them is the most XP. An older server sends no FirstWin: null.
+ */
+export function gearPick(
+  estimates: ReadonlyMap<number, HuntingEstimate>,
+  region: { monsterIds: readonly number[]; bossId: number },
+  gear: { meets: number; of: number } | null,
+  bestId: number | null,
+  hasFood = false,
+): number | null {
+  const outlook = estimates.get(region.bossId)?.FirstWin;
+  if (outlook !== 'Unlikely') return null;
+  if (!gear || gear.meets >= gear.of) return null;
+  if (bestId !== null && region.monsterIds.includes(bestId)) return null;
+  let pick: HuntingEstimate | null = null;
+  for (const id of region.monsterIds) {
+    const e = estimates.get(id);
+    if (!e || id === region.bossId || !e.CanDamage) continue;
+    const holds =
+      e.SurvivesWithoutFood || (hasFood && (e.SurvivesWithFood || (e.FoodLastsSeconds ?? 0) >= HUNT_FOOD_SECONDS));
+    if (holds && (pick === null || e.XpPerHour > pick.XpPerHour)) pick = e;
+  }
+  return pick?.MonsterId ?? null;
 }

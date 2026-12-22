@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HuntingEstimate } from '../src/lib/net/rest';
-import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../src/lib/ui/huntingEstimate';
+import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../src/lib/ui/huntingEstimate';
 
 const base: HuntingEstimate = {
   MonsterId: 91,
@@ -124,5 +124,71 @@ describe('riskyFight (visual audit B1)', () => {
   it('reads the same tone the row chip shows', () => {
     expect(riskyFight(safety({ ...base, SurvivesWithoutFood: true }).tone, false)).toBe(false);
     expect(riskyFight(safety({ ...base, SurvivesWithoutFood: false, SurvivesWithFood: false }).tone, false)).toBe(true);
+  });
+});
+
+describe('the first win over a boss', () => {
+  const hourLost = { ...base, MonsterId: 95, SurvivesWithoutFood: false, SurvivesWithFood: false, FoodLastsSeconds: 1206 };
+
+  it('is answered apart from the hour, and the hour stays in the title', () => {
+    const likely = { ...hourLost, FirstWin: 'Likely' as const, FirstWinSeconds: 95 };
+    expect(safety(likely)).toEqual({ tone: 'food', text: 'enough food for the first win (about 2 min)' });
+    expect(estimateLine(likely)).toContain('enough food for the first win');
+    expect(estimateLine(likely)).toContain('food lasts ~20 min, then it dies');
+  });
+
+  it('does not call a win without food a risk', () => {
+    const likely = { ...hourLost, FirstWin: 'Likely' as const, FirstWinSeconds: 40 };
+    expect(riskyFight(safety(likely, true).tone, true)).toBe(false);
+  });
+
+  it('names what is missing: food or gear', () => {
+    expect(safety({ ...hourLost, FirstWin: 'FoodRunsOut' }).text).toBe('needs more food for the first win');
+    expect(safety({ ...hourLost, FirstWin: 'Unlikely' }).text).toBe('too strong for you yet');
+  });
+
+  it('keeps the hour for a beaten boss and for an older server', () => {
+    expect(safety({ ...hourLost, FirstWin: 'None' }).text).toBe('food lasts ~20 min, then it dies');
+    expect(safety(hourLost).text).toBe('food lasts ~20 min, then it dies');
+  });
+});
+
+describe('gearPick', () => {
+  // optimal1 at level 25, live on 2026-12-22.
+  const est = (id: number, xp: number, more: Partial<HuntingEstimate> = {}): [number, HuntingEstimate] => [
+    id,
+    { ...base, MonsterId: id, XpPerHour: xp, SurvivesWithoutFood: false, ...more },
+  ];
+  const all = (boss: HuntingEstimate['FirstWin'], more: Partial<HuntingEstimate> = {}) =>
+    new Map([
+      est(92, 382_000, { SurvivesWithoutFood: true }),
+      est(96, 264_500, more),
+      est(97, 236_100, more),
+      est(99, 300_000, { SurvivesWithFood: false }),
+      est(100, 224_900, { SurvivesWithFood: false, FirstWin: boss }),
+    ]);
+  const region = { monsterIds: [96, 97, 98, 99, 100], bossId: 100 };
+  const short = { meets: 1, of: 8 };
+
+  it('names the region fight that holds, and leaves the XP pick alone', () => {
+    expect(gearPick(all('Unlikely'), region, short, 92, true)).toBe(96);
+    expect(bestPick(all('Unlikely').values(), () => true, true)).toBe(92);
+  });
+
+  it('is silent when the boss is ready, short of food only, beaten or unknown', () => {
+    for (const boss of ['Likely', 'FoodRunsOut', 'None', undefined] as const) expect(gearPick(all(boss), region, short, 92, true)).toBeNull();
+  });
+
+  it('is silent when the gear is worn, unknown, or the XP pick is already here', () => {
+    expect(gearPick(all('Unlikely'), region, { meets: 8, of: 8 }, 92, true)).toBeNull();
+    expect(gearPick(all('Unlikely'), region, null, 92, true)).toBeNull();
+    expect(gearPick(all('Unlikely'), region, short, 97, true)).toBeNull();
+  });
+
+  it('never sends a character into a fight it does not hold', () => {
+    expect(gearPick(all('Unlikely'), region, short, 92, false)).toBeNull();
+    const dies = { SurvivesWithFood: false, FoodLastsSeconds: 300 };
+    expect(gearPick(all('Unlikely', dies), region, short, 92, true)).toBeNull();
+    expect(gearPick(all('Unlikely', { ...dies, FoodLastsSeconds: 1800 }), region, short, 92, true)).toBe(96);
   });
 });

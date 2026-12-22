@@ -3284,6 +3284,13 @@ export interface HuntingEstimate {
   FoodLastsSeconds?: number;
   /** An empty larder sends the character fishing instead of on to its death. */
   FishesWhenFoodRunsOut?: boolean;
+  /**
+   * The one fight that opens the next region, for an unbeaten region boss;
+   * 'None' for everything else. Absent on an older server.
+   */
+  FirstWin?: 'None' | 'Likely' | 'FoodRunsOut' | 'Unlikely';
+  /** How long that fight takes when it runs badly; 0 when it is not won. */
+  FirstWinSeconds?: number;
 }
 
 export interface CombatProjection {

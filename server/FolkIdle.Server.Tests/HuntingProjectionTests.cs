@@ -187,6 +187,89 @@ namespace FolkIdle.Server.Tests
             Assert.True(deadly * 2 > found, $"only {deadly} of {found} refused fights kill on the live tick");
         }
 
+        /// <summary>
+        /// The first win is a promise about ONE fight, so it is held against
+        /// that fight on the live tick, rolls and all, over a grid of
+        /// characters around the edge of winning it.
+        /// </summary>
+        [Fact]
+        public void TheFirstWinOutlook_HoldsOnTheLiveTick()
+        {
+            const int seeds = 20;
+            int likely = 0, likelyWins = 0, worst = seeds, starved = 0, starvedWins = 0, unlikely = 0, unlikelyWins = 0, hourSaidNo = 0;
+            foreach (int bossId in new[] { 95, 100, 105 })
+                foreach (int stat in new[] { 20, 30, 40, 60, 80, 110, 150, 200, 280, 400, 600 })
+                    foreach (int food in new[] { 0, 3, 10, 40, 5000 })
+                    {
+                        var p = Character(10 + stat / 5, stat, stat / 2, stat, bossId, food);
+                        // Every earlier boss has fallen; this one has not.
+                        for (int earlier = 95; earlier < bossId; earlier += 5)
+                            p.DefeatedRegionBossMask = BossFirstClearRules.MarkDefeated(p.DefeatedRegionBossMask, earlier);
+                        var e = HuntingProjection.Project(in p, bossId, 100, 0);
+                        if (e.FirstWin == FirstWinOutlook.None) { Assert.False(e.CanDamage); continue; }
+
+                        int wins = 0;
+                        for (int seed = 0; seed < seeds; seed++) if (WinsFirstClear(p, bossId, seed)) wins++;
+                        switch (e.FirstWin)
+                        {
+                            case FirstWinOutlook.Likely:
+                                likely++; likelyWins += wins; worst = Math.Min(worst, wins);
+                                if (!e.SurvivesWithFood) hourSaidNo++;
+                                break;
+                            case FirstWinOutlook.FoodRunsOut: starved++; starvedWins += wins; break;
+                            default: unlikely++; unlikelyWins += wins; break;
+                        }
+                        _output.WriteLine($"boss {bossId} stat {stat} food {food}: {e.FirstWin} ({e.FirstWinSeconds} s), hour holds {e.SurvivesWithFood}, live {wins}/{seeds}");
+                    }
+            _output.WriteLine($"likely {likely} ({likelyWins}/{likely * seeds}, worst {worst}); starved {starved} ({starvedWins}/{starved * seeds}); unlikely {unlikely} ({unlikelyWins}/{unlikely * seeds}); likely although the hour is lost: {hourSaidNo}");
+
+            Assert.True(likely > 0 && unlikely > 0, "the grid no longer straddles the edge");
+            Assert.True(worst >= seeds * 0.85, $"a promised first win was won only {worst} of {seeds} times");
+            Assert.True(likelyWins >= likely * seeds * 0.97);
+        }
+
+        private static bool WinsFirstClear(TickStatePayload p, int bossId, int seed)
+        {
+            var rng = new Random(seed);
+            var war = new ConcurrentQueue<GuildWarPointEvent>();
+            var sessions = new ConcurrentDictionary<long, LiveSessionContext>();
+            byte deaths = p.LastDeathTick;
+            try
+            {
+                for (int tick = 0; tick < HuntingProjection.HorizonTicks; tick++)
+                {
+                    SimulationEngine.RunCombatTick(ref p, 100, 100, war, sessions, rng);
+                    if (BossFirstClearRules.IsDefeated(p.DefeatedRegionBossMask, bossId)) return true;
+                    if (p.LastDeathTick != deaths || p.ActiveActivityId == 0) return false;
+                }
+                return false;
+            }
+            finally
+            {
+                while (CombatLootEngine.DropRequestQueue.TryDequeue(out _)) { }
+            }
+        }
+
+        [Fact]
+        public void AnEmptyLarder_IsToldFoodIsMissing_NotStrength()
+        {
+            var stocked = Character(26, 80, 40, 80, 95, food: 5000);
+            Assert.Equal(FirstWinOutlook.Likely, HuntingProjection.Project(in stocked, 95, 100, 0).FirstWin);
+            var empty = stocked;
+            empty.Food1_ItemId = 0;
+            empty.Food1_Count = 0;
+            Assert.Equal(FirstWinOutlook.FoodRunsOut, HuntingProjection.Project(in empty, 95, 100, 0).FirstWin);
+        }
+
+        [Fact]
+        public void AnOrdinaryMonsterAndABeatenBoss_HaveNoFirstWin()
+        {
+            var p = Character(30, 80, 40, 80, 95, food: 100);
+            Assert.Equal(FirstWinOutlook.None, HuntingProjection.Project(in p, 94, 100, 0).FirstWin);
+            p.DefeatedRegionBossMask = BossFirstClearRules.MarkDefeated(0, 95);
+            Assert.Equal(FirstWinOutlook.None, HuntingProjection.Project(in p, 95, 100, 0).FirstWin);
+        }
+
         [Fact]
         public void XpAndGold_AreTheKillRatesTimesTheLivePerKillFigures()
         {

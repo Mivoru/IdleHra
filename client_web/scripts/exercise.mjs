@@ -1040,6 +1040,21 @@ await go('Combat');
     projection !== null && (projection.Monsters ?? []).length === 25 && shown > 0 && /XP\/h|cannot hurt/.test(firstLine),
     `${shown} rows; first: ${firstLine.slice(0, 110)}`,
   );
+
+  // A boss never beaten answers for its first win, not for an hour of farming.
+  const guard = (projection?.Monsters ?? []).find((m) => m.CanDamage && m.FirstWin && m.FirstWin !== 'None');
+  const guardCard = page.locator(`[data-testid="combat-monster"][data-monster-id="${guard?.MonsterId ?? 0}"]`);
+  if (guard && (await guardCard.count()) === 0) {
+    await page.getByTestId(`region-toggle-${Math.floor((guard.MonsterId - 91) / 5) + 1}`).click().catch(() => {});
+    await guardCard.waitFor({ timeout: 5000 }).catch(() => {});
+  }
+  const guardText = (await guardCard.count()) > 0 ? (await guardCard.innerText()).replace(/\s+/g, ' ') : '';
+  const expected = { Likely: /for the first win \(about/, FoodRunsOut: /needs more food for the first win/, Unlikely: /too strong for you yet/ };
+  record(
+    'an unbeaten boss says whether its first win is ready',
+    guard === undefined || (expected[guard.FirstWin]?.test(guardText) ?? false),
+    guard ? `${guard.FirstWin}: ${guardText.slice(0, 110)}` : 'every boss has fallen',
+  );
 }
 
 // --- combat: the PICKED character fights, and only one fights (2026-10-08) ---
