@@ -53,8 +53,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://folkidle.duckdns.org/api/v1/<en
 
 ## Ship
 
-**`git pull` on the box does not work** — the repo is private and the box has no
-GitHub credentials (no helper, no deploy key). It fails with `could not read
+**`git pull` on the box does not work** — it was set up when the repo was
+private (it is public now) and has no GitHub credentials (no helper, no deploy key). It fails with `could not read
 Username for 'https://github.com'`, which reads like a dead network and is not.
 Push to the box over SSH instead:
 
