@@ -245,48 +245,6 @@ namespace FolkIdle.Server.Network
             context.Response.Close();
         }
 
-        private async Task HandleRefundWebhook(HttpListenerContext context)
-        {
-            try
-            {
-                var body = await ReadBodyAsync(context);
-                var payload = JsonSerializer.Deserialize<JsonElement>(body);
-
-                var accountId = payload.GetProperty("AccountId").GetGuid();
-                var refundedDiamonds = payload.GetProperty("RefundedDiamonds").GetInt32();
-
-                using var scope = _serviceProvider.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
-
-                await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-
-                var player = await db.PlayerRecords.FromSqlRaw("SELECT * FROM \"PlayerRecords\" WHERE \"PlayerGuid\" = {0} FOR UPDATE", accountId).FirstOrDefaultAsync();
-                if (player != null)
-                {
-                    await Engine.DiamondLedger.LabelAsync(db, Engine.DiamondLedger.Refund);
-                    player.PremiumDiamonds -= refundedDiamonds;
-                    if (player.PremiumDiamonds < 0)
-                    {
-                        player.Quarantine_Active = true;
-                        player.IsQuarantined = true;
-                        
-                        _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = player.Id });
-                    }
-                }
-
-                await db.SaveChangesAsync();
-                await transaction.CommitAsync();
-
-                context.Response.StatusCode = 200;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Refund webhook error: {ex}");
-                context.Response.StatusCode = 500;
-            }
-            context.Response.Close();
-        }
-
         private async Task HandleSupportTicket(HttpListenerContext context)
         {
             try
