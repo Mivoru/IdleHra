@@ -9,6 +9,7 @@
   import { craftingActivityId, CRAFTING_BAND, isCraftingActivity } from '../lib/ui/slots';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import { craftingProfessionName } from '../lib/ui/slots';
+  import MasterworkChoices from '../lib/ui/MasterworkChoices.svelte';
   import WorkshopCommissions from '../lib/ui/WorkshopCommissions.svelte';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
@@ -251,6 +252,8 @@
       Workshop commissions
     </button>
   </div>
+
+  <MasterworkChoices />
 
   {#if tab === 'commissions'}
     <!-- Task 83: the Workshop's commissions - one region piece at a rarity

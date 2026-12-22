@@ -61,6 +61,7 @@ namespace FolkIdle.Server.Models
         public DbSet<PlayerRefreshToken> PlayerRefreshTokens { get; set; }
         public DbSet<EquipmentAffixMatrix> EquipmentAffixMatrices { get; set; }
         public DbSet<PlayerCraftingSlot> PlayerCraftingSlots { get; set; }
+        public DbSet<MasterworkOffer> MasterworkOffers { get; set; }
         public DbSet<LootChest> LootChests { get; set; }
         public DbSet<LootChestWeek> LootChestWeeks { get; set; }
         public DbSet<BuildPreset> BuildPresets { get; set; }
@@ -527,6 +528,12 @@ namespace FolkIdle.Server.Models
 
             modelBuilder.Entity<PlayerCraftingSlot>()
                 .HasKey(p => new { p.PlayerId, p.SlotIndex });
+
+            modelBuilder.Entity<MasterworkOffer>(b =>
+            {
+                b.HasOne(o => o.Piece).WithOne().HasForeignKey<MasterworkOffer>(o => o.EquipmentInstanceId).OnDelete(DeleteBehavior.Cascade);
+                b.HasIndex(o => o.PlayerId);
+            });
 
             modelBuilder.Entity<LootChest>()
                 .HasIndex(c => c.PlayerId);

@@ -25,7 +25,6 @@ namespace FolkIdle.Server.Engine
         /// <summary>The reward rate on both paths, in tenths of a percent = permille (the old Scholar crown, through ScholarRate).</summary>
         OfflineRatePct,
         XpPct,
-        // ---- Pending: drawn and described, refused until a reader exists ----
         CraftTimePct,
         /// <summary>Fewer commission materials, in tenths of a percent (Ledger, since 2026-10-30).</summary>
         CommissionMaterialsPct,
@@ -204,6 +203,8 @@ namespace FolkIdle.Server.Engine
             HearthEffect.BreedingCostPct, HearthEffect.AptitudeMutationPct, HearthEffect.GreatWorksPct, HearthEffect.BreedingCooldownPct,
             HearthEffect.CommissionMaterialsPct,
             HearthEffect.MentorXpPct, HearthEffect.BloodlineMemory,
+            // 2026-12-22: read by MasterworkEngine, from the stored rows.
+            HearthEffect.CraftRarityPct, HearthEffect.Masterwork,
         };
 
         /// <summary>Deep Vein and Moonlit Catch fire on every Nth completed harvest.</summary>

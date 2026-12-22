@@ -358,23 +358,43 @@ namespace FolkIdle.Server.Domain.Economy
                 bool rare = VillageManagementEngine.IsRareMaterial(ContentRegistry.GetItemBaseId(recipe.Mat1Id))
                     || VillageManagementEngine.IsRareMaterial(ContentRegistry.GetItemBaseId(recipe.Mat2Id));
                 int craftedTier = rare ? RarityTier.Normal + 1 : RarityTier.Normal;
-                int affixCount = Math.Min(AffixRegistry.MaxAffixCount, RarityTier.GetAffixCount(craftedTier) + (rare ? 1 : 0));
-                for (int i = 0; i < quantityProduced; i++) craftTally.Count(DropSource.Craft, regionTier, craftedTier);
-                await DropRecord.WriteAsync(context, playerId, craftTally, GameClock.UtcNow);
+                // Modul: FINE WORK AND MASTERWORK (2026-12-22), the two Workshop
+                // nodes that waited for a crafted item to have a rarity at all.
+                // Read here, in the one place live and offline crafts share.
+                var nodes = await MasterworkEngine.ReadNodesAsync(context, playerId);
 
                 for (int i = 0; i < quantityProduced; i++)
                 {
-                    var rolled = new Dictionary<string, int>();
-                    AffixRegistry.RollAffixes(resultBaseId, regionTier, itemRarityTier: craftedTier, affixCount: affixCount, destination: rolled);
+                    int tier = MasterworkEngine.RaiseTier(craftedTier, nodes.FineWorkTenthsPct, Random.Shared);
+                    int affixCount = Math.Min(AffixRegistry.MaxAffixCount, RarityTier.GetAffixCount(tier) + (rare ? 1 : 0));
+                    craftTally.Count(DropSource.Craft, regionTier, tier);
 
-                    context.EquipmentInstances.Add(new EquipmentInstance
+                    var rolled = new Dictionary<string, int>();
+                    AffixRegistry.RollAffixes(resultBaseId, regionTier, itemRarityTier: tier, affixCount: affixCount, destination: rolled);
+
+                    var piece = new EquipmentInstance
                     {
                         BaseItemId = resultBaseId,
                         PlayerId = playerId,
-                        QualityTier = craftedTier,
+                        QualityTier = tier,
                         AffixPayload = System.Text.Json.JsonSerializer.Serialize(rolled),
                         IsAffixLocked = false
-                    });
+                    };
+                    context.EquipmentInstances.Add(piece);
+
+                    // Only the newest offers are kept, so only they are written.
+                    if (nodes.Masterwork && i >= quantityProduced - MasterworkEngine.MaxOpenOffers
+                        && MasterworkEngine.BuildOptions(resultBaseId, regionTier, tier, rolled) is { } options)
+                    {
+                        MasterworkEngine.Open(context, piece, options);
+                    }
+                }
+                await DropRecord.WriteAsync(context, playerId, craftTally, GameClock.UtcNow);
+                if (nodes.Masterwork)
+                {
+                    // Saved first: the trim is SQL and orders by the pieces' ids.
+                    await context.SaveChangesAsync();
+                    await MasterworkEngine.TrimAsync(context, playerId);
                 }
                 return;
             }

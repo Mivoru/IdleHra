@@ -301,6 +301,14 @@ namespace FolkIdle.Server.Network
                     return;
                 }
 
+                // The Masterwork keystone: one crafted piece with an open choice,
+                // so exercise.mjs can pick without thirty points in the Workshop.
+                if (requestPath == "/api/v1/dev/masterwork" && context.Request.HttpMethod == "POST")
+                {
+                    await HandleDevMasterwork(context, playerId);
+                    return;
+                }
+
                 // Refine (roadmap 3.4): read an item's raw affix payload, or put
                 // one back and refund gold - so exercise.mjs can refine on the
                 // fixture and leave the item and the wallet as it found them.

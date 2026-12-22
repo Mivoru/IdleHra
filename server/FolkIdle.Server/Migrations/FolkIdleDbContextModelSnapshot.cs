@@ -1783,6 +1783,26 @@ namespace FolkIdle.Server.Migrations
                     b.ToTable("MarketOrderRecords");
                 });
 
+            modelBuilder.Entity("FolkIdle.Server.Models.MasterworkOffer", b =>
+                {
+                    b.Property<long>("EquipmentInstanceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("EquipmentInstanceId");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("masterwork_offers");
+                });
+
             modelBuilder.Entity("FolkIdle.Server.Models.MaterialFlowDaily", b =>
                 {
                     b.Property<long>("PlayerId")
@@ -3609,6 +3629,17 @@ namespace FolkIdle.Server.Migrations
                     b.Navigation("Commodity");
 
                     b.Navigation("EquipmentInstance");
+                });
+
+            modelBuilder.Entity("FolkIdle.Server.Models.MasterworkOffer", b =>
+                {
+                    b.HasOne("FolkIdle.Server.Models.EquipmentInstance", "Piece")
+                        .WithOne()
+                        .HasForeignKey("FolkIdle.Server.Models.MasterworkOffer", "EquipmentInstanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Piece");
                 });
 
             modelBuilder.Entity("FolkIdle.Server.Models.PlayerLegacyLedger", b =>

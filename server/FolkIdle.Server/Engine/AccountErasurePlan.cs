@@ -33,6 +33,7 @@ namespace FolkIdle.Server.Engine
             "village_decoration",
             "PlayerDeviceRegistrations",
             "PlayerCraftingSlots",
+            "masterwork_offers",
             "gold_spend_daily",
             "diamond_daily",
             "quest_line_claims",

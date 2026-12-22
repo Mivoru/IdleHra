@@ -328,7 +328,9 @@ namespace FolkIdle.Server.Domain.Economy
 
             db.PlayerCraftingSlots.Remove(slot);
 
-            int tier = WorkshopCommissionRules.ResolveTier(slot.FloorTier, rng);
+            // The Workshop's own nodes work on its commissions too (2026-12-22).
+            var nodes = await MasterworkEngine.ReadNodesAsync(db, playerId);
+            int tier = MasterworkEngine.RaiseTier(WorkshopCommissionRules.ResolveTier(slot.FloorTier, rng), nodes.FineWorkTenthsPct, rng);
             var affixes = WorkshopCommissionRules.BuildAffixes(baseItemId, region, tier, slot.ChosenAffixId);
 
             var instance = new EquipmentInstance
@@ -340,6 +342,9 @@ namespace FolkIdle.Server.Domain.Economy
                 IsAffixLocked = false,
             };
             db.EquipmentInstances.Add(instance);
+            // The affix the player ordered is never the one put up for exchange.
+            if (nodes.Masterwork && MasterworkEngine.BuildOptions(baseItemId, region, tier, affixes, slot.ChosenAffixId) is { } options)
+                MasterworkEngine.Open(db, instance, options);
 
             // The drop record counts crafted pieces too (task 26); a commission
             // is a craft, and unlike the bench's it is not always Normal.
@@ -348,6 +353,7 @@ namespace FolkIdle.Server.Domain.Economy
             await DropRecord.WriteAsync(db, playerId, tally, GameClock.UtcNow);
 
             await db.SaveChangesAsync();
+            if (nodes.Masterwork) await MasterworkEngine.TrimAsync(db, playerId);
             await tx.CommitAsync();
 
             return (CommissionResult.Ok, new CollectedPiece(instance.Id, baseItemId, tier, RarityTier.GetName(tier), instance.AffixPayload));

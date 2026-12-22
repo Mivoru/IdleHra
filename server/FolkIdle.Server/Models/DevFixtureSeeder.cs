@@ -29,6 +29,29 @@ namespace FolkIdle.Server.Models
     // creating a second one or throwing on the unique Email index.
     public static class DevFixtureSeeder
     {
+        /// <summary>
+        /// A region 1 piece with an open Masterwork choice, for exercise.mjs:
+        /// the keystone itself sits behind thirty points in the Workshop.
+        /// </summary>
+        public static async System.Threading.Tasks.Task<long> GrantMasterworkPieceAsync(FolkIdleDbContext db, long playerId)
+        {
+            const string baseItemId = "eq_linen_sandals_boots_armor_slot_base";
+            var rolled = new System.Collections.Generic.Dictionary<string, int>();
+            FolkIdle.Server.Engine.AffixRegistry.RollAffixes(baseItemId, 1, itemRarityTier: 3, affixCount: 2, destination: rolled);
+            var piece = new EquipmentInstance
+            {
+                PlayerId = playerId,
+                BaseItemId = baseItemId,
+                QualityTier = 3,
+                AffixPayload = System.Text.Json.JsonSerializer.Serialize(rolled),
+            };
+            db.EquipmentInstances.Add(piece);
+            if (FolkIdle.Server.Domain.Economy.MasterworkEngine.BuildOptions(baseItemId, 1, 3, rolled) is { } options)
+                FolkIdle.Server.Domain.Economy.MasterworkEngine.Open(db, piece, options);
+            await db.SaveChangesAsync();
+            return piece.Id;
+        }
+
         public const string Email = "dev@folkidle.local";
         public const string Username = "dev";
         public const string Password = "FolkIdleDev123!";

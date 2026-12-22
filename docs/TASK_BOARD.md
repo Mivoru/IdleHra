@@ -404,7 +404,7 @@ next tidy. The text below is the plan as written.
 
 Gives back the craft time, gathering speed and offline bonus the switch
 took. Measure first (step 4.0, D2). The rank buffer decision (7.2) is the
-owner's. Masterwork waits for phase 3.
+owner's. Masterwork and Fine Work were built 2026-12-22.
 
 ### 133. Phase 3 - the affix rework - BUILD (roadmap 6) - LARGELY DONE
 
