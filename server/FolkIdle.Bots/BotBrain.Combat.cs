@@ -480,6 +480,16 @@ namespace FolkIdle.Bots
             int carried = FoodInInventory();
             bool hasFood = larder > 0;
 
+            // Modul: A BOSS ATTEMPT IS NOT INTERRUPTED (live bots, 2026-12-22).
+            // It comes before every trip: patient2 walked up to its boss with
+            // food for twenty minutes, and the next turn's "larder low" rule
+            // sent it to the river before the first blow.
+            if (!LeavingSoon && PlanForBoss(larder + carried) is { Plan: BotRules.BossPlan.Attempt })
+            {
+                long bossFight = ChooseMonster(hasFood);
+                if (bossFight > 0) return bossFight;
+            }
+
             // Better fish are within reach than any the bot holds, and the
             // region being opened needs them: fetch them now, with food left.
             long newRiver = NodeFor(0, ProfessionFishing);
