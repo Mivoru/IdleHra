@@ -66,7 +66,8 @@ namespace FolkIdle.Server.Domain.Combat
                 while (_pending.TryDequeue(out var item))
                 {
                     string bossName = ContentRegistry.GetMonsterName(item.MonsterId);
-                    bool worldFirst = await TryClaimWorldFirstAsync(item.MonsterId);
+                    // A world first is a player's: a bot may not use it up.
+                    bool worldFirst = !PlayerNameResolver.IsKnownBot(item.PlayerId) && await TryClaimWorldFirstAsync(item.MonsterId);
 
                     // This drain is already off the tick and already awaiting
                     // Redis, so it can afford to ask the database for a name -

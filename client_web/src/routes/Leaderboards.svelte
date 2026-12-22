@@ -7,11 +7,13 @@
   import {
     queryKeys,
     fetchLeaderboard,
+    fetchBotStanding,
     fetchGuildLeaderboard,
     fetchDeepestBoard,
     fetchLifeRecordBoard,
     fetchBloodlineWeekBoard,
   } from '../lib/net/rest';
+  import { withBots } from '../lib/ui/botStanding';
   import { raceName } from '../lib/ui/races';
   import { formatDuration } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
@@ -22,6 +24,10 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const leaderboard = createQuery(() => ({ queryKey: queryKeys.leaderboard, queryFn: fetchLeaderboard }));
+  // The playtest bots among the players (withBots). Quiet when it fails: the
+  // board is the players' and is drawn without them.
+  const bots = createQuery(() => ({ queryKey: queryKeys.botStanding, queryFn: fetchBotStanding, retry: false }));
+  const standing = $derived(withBots(leaderboard.data ?? [], bots.isError ? [] : (bots.data ?? [])));
   const guildBoard = createQuery(() => ({ queryKey: queryKeys.guildLeaderboard, queryFn: fetchGuildLeaderboard }));
 
   /*
@@ -184,11 +190,25 @@
            ranked players yet", which reads as "nobody plays this". -->
       <p class="warn">Could not load the leaderboard.</p>
       <button class="retry" onclick={() => leaderboard.refetch()}>Retry</button>
-    {:else if (leaderboard.data ?? []).length === 0}
+    {:else if standing.length === 0}
       <p class="dim">No ranked players yet.</p>
     {:else}
       <ol class="board players">
-        {#each leaderboard.data ?? [] as row (row.PlayerId)}
+        {#each standing as entry (entry.row.PlayerId)}
+          {#if entry.bot}
+            {@const row = entry.row}
+            <li class="bot" data-testid="bot-row">
+              <span class="rank dim" aria-label="no rank">&ndash;</span>
+              <span class="who bot-name"><PlayerAvatar playerId={row.PlayerId} size="sm" />{row.Name}</span>
+              <span class="lv dim tiny">lv {row.Level}</span>
+              <span class="meta tiny">
+                <span class="progress dim">
+                  {row.HardestMonsterName || 'no kills yet'}{#if row.KillsOfHardest > 0}&nbsp;&times;{formatNumber(row.KillsOfHardest)}{/if}
+                </span>
+              </span>
+            </li>
+          {:else}
+          {@const row = entry.row}
           <li class:self={row.PlayerId === connection.currentPlayerId}>
             <span class="rank dim"><RankBadge rank={row.Rank} /></span>
             <!-- Modul: the colour and the glow come from the tier the SERVER
@@ -236,8 +256,12 @@
               </span>
             </span>
           </li>
+          {/if}
         {/each}
       </ol>
+      {#if standing.some((r) => r.bot)}
+        <p class="dim tiny">Bots are test characters that play by themselves to find faults. They hold no rank and win no prize.</p>
+      {/if}
     {/if}
   </section>
 
@@ -281,6 +305,14 @@
   .deepest .board li {
     grid-template-columns: 2.5rem minmax(0, 1fr) auto;
     align-items: center;
+  }
+
+  .bot-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    color: var(--text-dim);
   }
 
   .who-btn {

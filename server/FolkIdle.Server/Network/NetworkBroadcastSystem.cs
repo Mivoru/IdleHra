@@ -2561,6 +2561,13 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // The playtest bots beside the standing board: no rank, no prize.
+            if (requestPath == "/api/v1/leaderboard/bots" && context.Request.HttpMethod == "GET")
+            {
+                await HandleBotStanding(context);
+                return;
+            }
+
             // The Deep's weekly board (task 37). Read-only SQL; pays nothing.
             if (requestPath == "/api/v1/leaderboard/deepest" && context.Request.HttpMethod == "GET")
             {

@@ -2057,7 +2057,8 @@ namespace FolkIdle.Server.Engine
             // Worded by AnnouncementText: the monster and the closing
             // "Congratulations!" are gone, because with a long item and boss
             // name the old sentence overran the packet's 128-byte text buffer.
-            if (tier >= AnnounceableRarityTier)
+            if (tier >= AnnounceableRarityTier
+                || (PlayerNameResolver.IsKnownBot(playerId) && Domain.Social.PlaytestBots.ClaimDropNews(playerId, tier, GameClock.UtcNow)))
             {
                 Domain.Social.ChatEngine.EnqueueSystemAnnouncement(
                     AnnouncementText.Drop(PlayerNameResolver.GetCachedOrFallback(playerId), RarityTier.GetName(tier), Readable(baseItemId)));

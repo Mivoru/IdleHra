@@ -30,7 +30,7 @@ below measures there again.
 
 | Subject | Today | Needed |
 |---|---|---|
-| Leaderboards, life records, weekly boards | accounts with `IsTest` are left out | nothing |
+| Leaderboards, life records, weekly boards | accounts with `IsTest` are left out | 1.163.0: the standing board lists bots in a separate query (`PlaytestBots`), named "Bot ...", without rank or prize; News carries their boss clears and at most one Epic+ drop per bot every four hours |
 | Nav boards and the weekly Nav chests | counted test accounts until 1.158.0 | done: left out |
 | World boss | bots strike it; no board code reads `IsTest` | leave the strike out for live bots, or exclude `IsTest` from damage ranks and shares |
 | "N online" in chat | counted every connection until 1.158.0 | done: `IsTest` left out |

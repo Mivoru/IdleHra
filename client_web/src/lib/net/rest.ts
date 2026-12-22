@@ -49,6 +49,7 @@ export const queryKeys = {
   chronicle: ['meta', 'chronicle'] as const,
   leaderboard: ['meta', 'leaderboard'] as const,
   guildLeaderboard: ['meta', 'leaderboard', 'guilds'] as const,
+  botStanding: ['meta', 'leaderboard', 'bots'] as const,
   deepestBoard: ['meta', 'leaderboard', 'deepest'] as const,
   lifeRecordBoard: ['meta', 'leaderboard', 'lives'] as const,
   bloodlineWeekBoard: ['meta', 'leaderboard', 'bloodline'] as const,
@@ -1667,6 +1668,20 @@ export interface LeaderboardEntry {
   // small server honestly shows 0 rather than advertising a prize the payout's
   // population floor would refuse.
   WeeklyDiamonds: number;
+}
+
+/** A playtest bot beside the board (PlaytestBots on the server): no rank and no prize. */
+export interface BotStandingRow {
+  PlayerId: number;
+  Name: string;
+  Level: number;
+  HardestMonsterId: number;
+  HardestMonsterName: string;
+  KillsOfHardest: number;
+}
+
+export function fetchBotStanding(): Promise<BotStandingRow[]> {
+  return authedGet<{ Entries: BotStandingRow[] }>('/api/v1/leaderboard/bots').then((r) => r?.Entries ?? []);
 }
 
 export function fetchLeaderboard(): Promise<LeaderboardEntry[]> {

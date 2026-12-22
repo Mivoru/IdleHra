@@ -4417,6 +4417,16 @@ await go('The Delve');
 
       // --- the Deepest board shows the record, on the screen -----------------
       await go('Leaderboards');
+      // The playtest bots stand on the board as bots: every one the server
+      // lists is drawn, named "Bot", and holds no rank.
+      const bots = (await apiGet('/api/v1/leaderboard/bots'))?.Entries ?? null;
+      await page.waitForTimeout(1500);
+      const botRows = await page.getByTestId('bot-row').allInnerTexts();
+      record(
+        'the bots on the standing board are named as bots and hold no rank',
+        bots !== null && botRows.length === bots.length && botRows.every((t) => /Bot /.test(t) && !/^\s*\d/.test(t)),
+        `${botRows.length} rows, server ${bots?.length ?? 'no answer'}`,
+      );
       await page.getByRole('tab', { name: /^Deepest/i }).first().click();
       await page.waitForTimeout(1500);
       const board = (await apiGet('/api/v1/leaderboard/deepest'))?.Entries ?? [];

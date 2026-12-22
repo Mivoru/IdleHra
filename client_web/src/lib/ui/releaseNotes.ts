@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.163.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'The test characters that play by themselves are visible now. They stand on the leaderboard beside the players and their finds appear in News, always named "Bot". They hold no rank and win no prize.',
+          'Only a player can be the first in the world to beat a boss.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.162.0',
     date: '2026-12-23',
     sections: [
