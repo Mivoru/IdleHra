@@ -5,19 +5,24 @@ rewritten as work lands.
 
 ## Production
 
-**1.156.0 is live** since 00:32 UTC (main `80dd0078`, app update `1.0.2476`):
-health check 200, `smoke:screens` 37 of 37, no migration. A read-only stability
-look follows on 2026-12-22 in the afternoon. Nothing else was deployed.
+**1.158.0 is live** since 2026-12-22 08:57 UTC (main `8a5b6ed0`, app update
+`1.0.2514`), after 1.157.0 (`9056644c`, 08:29 UTC). The owner approved both,
+the migration `AddMasterworkOffers` and five live bots that morning. Each
+time: `smoke:screens` 37 of 37; database backed up before. On the 1.158.0
+commit: full exercise 568 of 568 (6 skipped), CI green.
+
+**Five marked bots play on the live server** since 08:59 UTC, for 48 hours,
+from the owner's PC: `D:\FolkIdleLiveBots` (`pid.txt`, `run-2026-12-22/`).
+Checked: with all five connected, "N online" says 0. To stop them, end the
+process. Found on the way and fixed first: the Nav boards and weekly Nav
+chests counted test accounts.
 
 ## Waiting for the owner
 
 | PR | What | Needs |
 |---|---|---|
-| **#558** | **Candidate 1.157.0**, everything below in one package | a yes to deploy; no migration |
-| #555 | Masterwork and Fine Work in the Hearth tree | a yes to the migration `AddMasterworkOffers` (one new table) |
-| #559 | Wiki: which monsters drop each item; set planner: what the next step pays | #558 first; no migration |
-| #560 | Bots weigh whole sets; Nav's weekly payout retries | #558 first; no migration |
-| #561 | Remove leftovers committed by accident | #558 first |
+| #559 | Wiki: which monsters drop each item; set planner: what the next step pays | a yes; no migration |
+| #561 | Remove leftovers committed by accident | a yes |
 
 Inside #558: account checks (#549), restart and checkpoint (#550), standing
 market orders (#551), skill point balance (#552), upkeep (#553), shorter
