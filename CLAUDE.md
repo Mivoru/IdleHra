@@ -25,7 +25,6 @@ from it.
 | `client/` | Retired Unity project. **Do not write C# here.** Kept only for artwork/audio the web client fetches from the server. |
 | `docs/architecture/` | The real documentation. See below. |
 | `ops/oracle/` | Deployment: docker compose + Caddy on the Oracle box. |
-| `scratch/` | One-shot patch scripts committed by accident. Not part of the build. |
 
 There is **no `.sln`** — always target a `.csproj`.
 
