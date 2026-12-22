@@ -23,7 +23,7 @@ namespace FolkIdle.Server.Engine
     // does not alter their behavior at all.
     //
     // Originally scoped to AuthenticationEngine.LoginOrProvisionAsync only;
-    // now shared by StateCheckpointManager, ColdRecoveryCoordinator,
+    // now shared by StateCheckpointManager,
     // AchievementEngine, and CraftingEngine as well, since all of them open
     // Serializable transactions on the write/checkpoint hot path and were
     // found to have the exact same unretried-conflict exposure the

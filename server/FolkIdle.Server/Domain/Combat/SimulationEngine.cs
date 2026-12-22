@@ -1129,15 +1129,7 @@ namespace FolkIdle.Server.Domain.Combat
 
                 MentorshipTickCoordinator.DrainMentorshipUpdates(_playerRegistry, _activePlayers);
 
-                while (_playerRegistry.QuarantineNotificationQueue.TryDequeue(out var quarantineNotification))
-                {
-                    ref var currentPayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(_activePlayers, quarantineNotification.PlayerId);
-                    if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
-                    {
-                        currentPayload.Quarantine_Active = true;
-                        currentPayload.IsQuarantined = true;
-                    }
-                }
+                DrainQuarantines(_playerRegistry, _activePlayers);
 
                 LegacyStoreTickCoordinator.DrainNotifications(_playerRegistry, _activePlayers);
 
@@ -2862,6 +2854,17 @@ namespace FolkIdle.Server.Domain.Combat
 
         /// <summary>How far above its due a Golden Fleece drop rolls.</summary>
         internal const int GoldenFleeceBonusTiers = 2;
+
+        internal static void DrainQuarantines(PlayerSessionRegistry registry, Dictionary<long, TickStatePayload> activePlayers)
+        {
+            while (registry.QuarantineNotificationQueue.TryDequeue(out var notification))
+            {
+                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, notification.PlayerId);
+                if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref payload)) continue;
+                payload.Quarantine_Active = !notification.Lifted;
+                payload.IsQuarantined = !notification.Lifted;
+            }
+        }
 
         // Modul: widened from private to internal so the Progression-domain
         // tick coordinators (InheritanceTickCoordinator, SkillTreeTickCoordinator)

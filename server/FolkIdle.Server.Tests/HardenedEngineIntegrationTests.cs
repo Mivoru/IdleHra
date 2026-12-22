@@ -96,7 +96,7 @@ namespace FolkIdle.Server.Tests
             // proving anything if it were not configured the same way the
             // real server is. Shared by every engine under test that opens
             // its own Serializable transaction (StateCheckpointManager,
-            // AchievementEngine, CraftingEngine, ColdRecoveryCoordinator),
+            // AchievementEngine, CraftingEngine),
             // not just AuthenticationEngine.
             var retryConfiguredOptions = new DbContextOptionsBuilder<FolkIdleDbContext>()
                 .UseNpgsql(_container.GetConnectionString(), npgsqlOptions =>
