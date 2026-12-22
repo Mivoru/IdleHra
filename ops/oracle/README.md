@@ -336,7 +336,7 @@ anyway: the reset-link builder reads that list too.
 ## Getting the code onto the box
 
 **`git pull` on the box does not work, and has not since it was re-provisioned.**
-The repository is private and the box has no GitHub credentials at all - no
+The box was set up while the repository was private (it is public now) and has no GitHub credentials at all - no
 credential helper, no `~/.git-credentials`, no deploy key. `git pull` fails with
 `could not read Username for 'https://github.com'`, which looks like a network
 problem and is not one.
