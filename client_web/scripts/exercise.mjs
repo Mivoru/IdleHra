@@ -8902,6 +8902,11 @@ if (want('new-player')) {
     }
   });
   const fresh = await context.newPage();
+  const freshApi = async (path) => {
+    const token = await fresh.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
+    return fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  };
+  let introLevel = null;
 
   // Console errors from the new account count too - a screen that throws for a
   // player who owns nothing is exactly the kind of thing the fixture hides.
@@ -9177,42 +9182,18 @@ if (want('new-player')) {
     await fresh.waitForTimeout(600);
     record('the guided layer lets go once the weapon is worn', (await guided()) === null);
 
-    // Modul: A LIVE EVENT INTRODUCES ITSELF FIRST (release sprint 2026-12-10).
-    // DailyLoginWindow waits for the event's one-time introduction
-    // (`introPending`), so while an event is live a new player meets that
-    // window after the guided minute and the login week only after "Got it".
-    // This block used to wait for the daily window alone: on the first day of
-    // the Yule event it found none, and the introduction's scrim then ate the
-    // World Boss click below and aborted the section before the new player's
-    // first fight was ever checked.
-    {
-      const ev = await fetch(`${API_BASE}/api/v1/event`, {
-        headers: {
-          Authorization: `Bearer ${await fresh.evaluate(
-            () => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'),
-          )}`,
-        },
-      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (ev?.Event?.Phase === 1) {
-        const close = fresh.getByTestId('event-intro-close');
-        const shown = await close.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
-        // Modul: WHY NOT, when not (2026-12-10). Failed once on the RC with
-        // "no introduction" while the daily window, which waits for the
-        // introduction, opened at once - so the client did not think one was
-        // pending. Either it had already been closed (the seen key is set:
-        // something earlier dismissed it, over the onboarding) or the event
-        // never reached the state the gate reads. The detail tells them apart.
-        const why = shown ? '' : await fresh.evaluate(() => {
-          const seen = Object.keys(localStorage).filter((k) => k.startsWith('folkidle.eventIntro.')).join(',') || 'none';
-          return `no introduction; seen keys: ${seen}`;
-        }).catch(() => 'no introduction');
-        record('a new account meets the live event after the guided minute, not over it', shown, why);
-        if (shown) {
-          await close.click();
-          await fresh.waitForTimeout(400);
-        }
-      }
-    }
+    // Modul: THE EVENT'S INTRODUCTION WAITS FOR LEVEL 2 (2026-12-22). It used
+    // to open right here, over the first fight. The level can come at any step
+    // below, so a handler closes the window whenever it stands in the way and
+    // notes the level it opened at; the end of this block judges it.
+    await fresh.addLocatorHandler(fresh.getByTestId('event-intro-close'), async (close) => {
+      introLevel ??= Number((await freshApi('/api/v1/rebirth/preview'))?.Level ?? 0);
+      await close.click();
+    });
+    record(
+      'no event text covers the first fight of a new account',
+      !(await fresh.getByTestId('event-intro-close').isVisible({ timeout: 2000 }).catch(() => false)),
+    );
 
     // Modul: THE LOGIN WEEK MEETS A NEW PLAYER (2026-11-15) - after the guided
     // minute, never over it. Claiming day 1 must actually pay (the window lists
@@ -9629,6 +9610,18 @@ if (want('new-player')) {
         && before.json?.MinimumLevel > 1,
       `HTTP ${first.status} ${JSON.stringify(first.json)}, minimum level ${before.json?.MinimumLevel}`,
     );
+  }
+
+  {
+    const live = (await freshApi('/api/v1/event'))?.Event?.Phase === 1;
+    const level = Number((await freshApi('/api/v1/rebirth/preview'))?.Level ?? 0);
+    const name = 'a new account meets the live event from level 2 on';
+    if (!live) skip(name, 'no event is live');
+    else if (level < 2) skip(name, 'the account is still level 1');
+    else {
+      if (introLevel === null && await fresh.getByTestId('event-intro-close').waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) introLevel = level;
+      record(name, introLevel !== null && introLevel >= 2, `level ${level}, opened at ${introLevel}`);
+    }
   }
 
   await context.close();

@@ -24,7 +24,7 @@
   import { spriteUrl } from './spriteUrl';
   import Modal from './Modal.svelte';
 
-  import { eventIntroSeen as seen, markEventIntroSeen } from './eventIntroSeen';
+  import { EVENT_INTRO_MIN_LEVEL, eventIntroSeen as seen, markEventIntroSeen } from './eventIntroSeen';
 
   const eventId = $derived(Number($playerState?.SeasonalEventId ?? 0));
   const phase = $derived(Number($playerState?.SeasonalEventPhase ?? 0));
@@ -39,10 +39,7 @@
       // sit over its fence and its Skip button (found by the production smoke
       // run, which plays a fresh guest). It shows once the guide is done.
       && guidedStage($playerState, $onboardingDismissed) === null
-      // Nor in the first fight (2026-12-22): the guide ends when the claymore is
-      // worn, so a fresh guest got this full-screen text two seconds later, over
-      // the weapon sheet. Level 2 is where the tutorial ends (tutorialSteps).
-      && Number($playerState.CurrentLevel) >= 2,
+      && Number($playerState.CurrentLevel) >= EVENT_INTRO_MIN_LEVEL,
   );
 
   const event = createQuery(() => ({
