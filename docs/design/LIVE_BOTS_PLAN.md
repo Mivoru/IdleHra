@@ -62,3 +62,24 @@ full set for a better one.
 Since 1.159.0 the projection they compare builds with also answers accounts
 marked `IsTest` on production; before, live bots fell back to base power, which
 ignores affixes and sets.
+
+## What to teach the bots next
+
+A bot is useful when its trouble is a player's trouble. Faults of its own only
+hide the game's. Found live on the first day, both fixed: it fished for 49
+minutes at level 1, and it re-read its chest too late to see a trip was done.
+
+1. **A stuck report** (S): the bot names what blocks its next level or region -
+   food, gear, attributes, materials - in `summary.md`. Today a person reads
+   thousands of log lines for that.
+2. **A real newcomer** (M): a persona that knows only what the screen shows.
+   It follows the tutorial and "Do this next" and makes ordinary mistakes. The
+   others use the server's projection, so they play like experts.
+3. **Short sessions first** (S): casual and idle bots claim, equip and start a
+   fight before any gathering trip, as a player with five minutes does.
+4. **Situational builds** (M): switch the skill tree for a boss or a dungeon.
+5. **Market and guild between bots** (L): only on a dev server; live, they
+   would move real prices.
+6. **The same bots after every release** (S): a nightly lockstep run compared
+   with the last one, so a slower road to level 10 or the first boss is seen
+   the next morning.

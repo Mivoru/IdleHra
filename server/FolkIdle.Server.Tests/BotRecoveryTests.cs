@@ -50,6 +50,13 @@ namespace FolkIdle.Server.Tests
         public void TheLarderIsToppedUpBeforeItIsEmpty(int held, double foodXp, double safeXp, double perHour, bool fish)
             => Assert.Equal(fish, BotRules.NeedsFoodTopUp(held, foodXp, safeXp, perHour));
 
+        [Theory]
+        [InlineData(1, 1)]
+        [InlineData(9, 1)]
+        [InlineData(10, 3)]
+        public void ANewCharacterStocksOneHourOfFood(int level, double hours)
+            => Assert.Equal(hours, BotRules.FishingHours(level));
+
         [Fact]
         public void ARepeatedRefusalWaitsLongerEachTime_UpToTwoGameHours()
         {

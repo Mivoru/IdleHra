@@ -310,6 +310,11 @@ namespace FolkIdle.Bots
 
         private void StartTrip(Trip trip)
         {
+            // Modul: THE TRIP COUNTS FROM NOW (live bots, 2026-12-22). The chest was
+            // re-read on a ten-minute timer set before the trip began, so the
+            // two-minute one started late: 415 logs caught for a need of 75, and a
+            // ten-minute herb trip ended at "0/450" with 379 herbs in the chest.
+            Expire("inventory");
             _trip = trip;
             Count(trip.ItemId == 0 ? "fishing_trips" : "gathering_trips");
             Event($"{trip.Purpose} trip: node {trip.NodeId} for {trip.Target} (at most {trip.MaxGameMinutes:0} game min)");
