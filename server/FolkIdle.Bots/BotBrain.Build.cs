@@ -61,13 +61,18 @@ namespace FolkIdle.Bots
             int boss = RaceUnlockRegistry.GetRegionBossMonsterId(region);
             int nextFirst = ContentRegistry.FirstCanonicalMonsterId + region * ContentRegistry.MonstersPerRegion;
             double bestXp = 0, sturdiness = 0;
-            int gates = 0;
+            double gates = 0;
             foreach (var e in scenario.Arr("Monsters"))
             {
                 int id = e.Int("MonsterId");
                 bool holds = e.Bool("CanDamage") && (e.Bool("SurvivesWithoutFood") || (hasFood && e.Bool("SurvivesWithFood")));
                 if (holds && MonsterRegion(id) <= region) bestXp = Math.Max(bestXp, e.Num("XpPerHour"));
                 if (holds && ((id == boss && !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, boss)) || id == nextFirst)) gates++;
+                // Modul: CLOSER TO THE BOSS IS WORTH SOMETHING (2026-12-22). The
+                // gate was all or nothing, so a piece that took the first win
+                // from 40% to 55% of the boss's health scored zero and region
+                // 2's gear stayed in the chest. An older server sends no share.
+                else if (id == boss) gates += Math.Clamp(e.Num("FirstWinProgressPct"), 0, 100) / 100.0;
                 sturdiness += Math.Min(1000, e.Int("KillsBeforeDeathWithoutFood"));
             }
             return bestXp * (1 + 0.3 * gates) + sturdiness * 0.01;

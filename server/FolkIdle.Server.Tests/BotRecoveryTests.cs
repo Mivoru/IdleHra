@@ -145,6 +145,23 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void TheVillageNeverWaitsForAMaterialBehindALockedRegion()
+        {
+            // optimal1, 2026-12-22: Town Hall 5 asks for region 3's log, the Forge stood at 7.
+            var options = new[] { (Id: 9, Rank: 4, Reachable: false), (Id: 1, Rank: 7, Reachable: true), (Id: 5, Rank: 8, Reachable: true) };
+            Assert.Equal(1, BotRules.BuildingToWorkTowards(options));
+            Assert.Equal(9, BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, true))));
+            Assert.Equal(0, BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, false))));
+        }
+
+        [Theory]
+        [InlineData(7, true, 8, true)]
+        [InlineData(8, true, 8, false)]
+        [InlineData(7, false, 8, false)]
+        public void TheForgeComesFirstWhileItCannotMakeTheBossesRarity(int forge, bool bossWaits, int required, bool first)
+            => Assert.Equal(first, BotRules.ForgeHoldsBossBack(forge, bossWaits, required));
+
+        [Fact]
         public void AThrottledLoginHonoursRetryAfter()
         {
             // AuthThrottle answers Retry-After: 60.

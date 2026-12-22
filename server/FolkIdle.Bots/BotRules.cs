@@ -138,6 +138,25 @@ namespace FolkIdle.Bots
             => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
 
         /// <summary>
+        /// The building the village works towards: the most urgent one the
+        /// player can pay for by gathering. 0 when none is within reach.
+        /// </summary>
+        /// <remarks>
+        /// Modul: WAITING FOR A MATERIAL BEHIND A LOCKED DOOR (live bots,
+        /// 2026-12-22). Town Hall 5 asks for region 3's log and ore. The bots
+        /// held region 2, ranked the Town Hall first, and would build nothing
+        /// ranked far below it while they waited - so the Forge stood at 7 for
+        /// good, the region 2 boss asks for rarity 8, and the Forge's level is
+        /// the rarity it can make. The door to region 3 was that boss.
+        /// </remarks>
+        public static int BuildingToWorkTowards(IEnumerable<(int Id, int Rank, bool Reachable)> options)
+            => options.Where(o => o.Reachable).OrderBy(o => o.Rank).ThenBy(o => o.Id).Select(o => o.Id).FirstOrDefault();
+
+        /// <summary>The Forge comes first while it cannot make the rarity the waiting boss asks for.</summary>
+        public static bool ForgeHoldsBossBack(int forgeLevel, bool bossWaits, int requiredTier)
+            => bossWaits && forgeLevel < requiredTier;
+
+        /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held
         /// covers less than half an hour of that fight.
