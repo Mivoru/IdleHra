@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.164.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Combat',
+        items: [
+          'Your character stands in the fight as a whole figure, larger than before, instead of a small round picture.',
+          'The monster fights back in the picture too: it lunges when it strikes, and a critical hit pushes it further than a normal one.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.163.0',
     date: '2026-12-23',
     sections: [

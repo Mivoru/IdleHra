@@ -742,6 +742,16 @@ await page.waitForTimeout(4000);
     }
     record('a blow from the combat feed moves the hero', beat1 > beat0,
       `beat ${beat0} -> ${beat1}, motion ${await hero.getAttribute('data-motion').catch(() => '?')}`);
+
+    // The monster answers: it recoils from a hit and lunges when it swings.
+    const monster = page.getByTestId('combat-monster').first();
+    const seen = new Set();
+    for (let i = 0; i < 100 && !(seen.has('lunge') && (seen.has('struck') || seen.has('heavy'))); i++) {
+      seen.add(await monster.getAttribute('data-monster-motion').catch(() => 'gone'));
+      await page.waitForTimeout(100);
+    }
+    record('the monster recoils from a hit and lunges when it strikes',
+      seen.has('lunge') && (seen.has('struck') || seen.has('heavy')), [...seen].join(', '));
   }
 
   // Modul: THE FIGHT LOG HAS TO FILL, not merely render.
