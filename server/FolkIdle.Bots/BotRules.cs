@@ -80,6 +80,63 @@ namespace FolkIdle.Bots
         /// </remarks>
         public static double FishingHours(int level) => level < 10 ? 1 : 3;
 
+        /// <summary>What a bot does about an unbeaten region boss.</summary>
+        public enum BossPlan { Wait, Attempt, FishFirst }
+
+        /// <summary>
+        /// Fight the boss now, stock food for it, or leave it for later.
+        /// </summary>
+        /// <remarks>
+        /// Modul: "DIES WITH FOOD" MAY ONLY MEAN "THE LARDER IS SMALL" (live
+        /// bots, 2026-12-22). The projection runs an hour, so a boss fight that
+        /// a stocked larder carries reads as lost on 149 fish. The bot fished
+        /// only for better XP, never for the boss, and patient2 stood at level
+        /// 19 in front of a boss its twin beat at 15. The door needs one kill,
+        /// and the first one is up to seven times the farmed health
+        /// (BossFirstClearRules), so food for that many kills is enough to try.
+        /// foodLastsSeconds is 0 unless the fight was lost to an empty larder.
+        /// </remarks>
+        public static BossPlan PlanBoss(bool holds, double foodLastsSeconds, double secondsPerKill, double firstClearHpMultiplier, int foodHeld, double foodPerHour)
+        {
+            if (holds) return BossPlan.Attempt;
+            if (foodLastsSeconds <= 0) return BossPlan.Wait;
+            if (foodLastsSeconds >= secondsPerKill * firstClearHpMultiplier * 1.5) return BossPlan.Attempt;
+            return foodHeld < foodPerHour ? BossPlan.FishFirst : BossPlan.Wait;
+        }
+
+        /// <summary>
+        /// Whether a gear hunt can go on: the fight holds, or is lost only
+        /// because the larder empties, a quarter of an hour from now or later.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE SAME HOUR AS PlanBoss (live bots, 2026-12-22). optimal1
+        /// hunted region 2 until its larder held less than an hour of food,
+        /// then every region 2 fight read as lost and it went back to region 1
+        /// - and never fished, because region 1 needed no food. The fishing
+        /// rule (NeedsHuntFood) refills it long before the quarter hour.
+        /// </remarks>
+        public static bool HuntHolds(bool safe, bool fed, double foodLastsSeconds, bool hasFood)
+            => safe || (hasFood && (fed || foodLastsSeconds >= 900));
+
+        /// <summary>Under half an hour of the hunt's food is left.</summary>
+        public static bool NeedsHuntFood(bool safe, double foodPerHour, int foodHeld)
+            => !safe && foodHeld < foodPerHour * 0.5;
+
+        /// <summary>
+        /// Whether to fight in the newest region for its gear although an older
+        /// one pays more XP.
+        /// </summary>
+        /// <remarks>
+        /// Modul: THE BEST XP CAN BE THE WRONG REGION (live bots, 2026-12-22).
+        /// Region 1 pays 0.200 XP for each point of health and region 2 0.147,
+        /// so a bot that picks by XP never left region 1: level 26 and not one
+        /// region 2 fight. The region 2 boss needs region 2 gear
+        /// (BossWallTests), and chests aside it drops there. A player who stands
+        /// before that boss goes and gets it, unless the XP is a pittance.
+        /// </remarks>
+        public static bool HuntForGear(int region, bool bossWaits, double regionXpPerHour, double bestXpPerHour)
+            => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
+
         /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held

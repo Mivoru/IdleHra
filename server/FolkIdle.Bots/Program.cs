@@ -65,6 +65,10 @@ namespace FolkIdle.Bots
                 }, log, seed: i * 7919 + o.Seed * 104729, name, persona);
                 try
                 {
+                    // Modul: LIVE BOTS ARRIVE ONE BY ONE (2026-12-22). Five accounts
+                    // writing in the same second made requests on the live server
+                    // fail with 40001 after every retry; players do not do that.
+                    if (o.StableIds) await Task.Delay(TimeSpan.FromSeconds(20 * index), cts.Token);
                     await brain.RunAsync(stopAt, cts.Token);
                 }
                 catch (OperationCanceledException) { }

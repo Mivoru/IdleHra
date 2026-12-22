@@ -50,6 +50,54 @@ namespace FolkIdle.Server.Tests
         public void TheLarderIsToppedUpBeforeItIsEmpty(int held, double foodXp, double safeXp, double perHour, bool fish)
             => Assert.Equal(fish, BotRules.NeedsFoodTopUp(held, foodXp, safeXp, perHour));
 
+        [Theory]
+        [InlineData(true, 0, 38, 791, 463, BotRules.BossPlan.Attempt)]
+        // Lost to an empty larder, but long after the first kill.
+        [InlineData(false, 900, 38, 149, 463, BotRules.BossPlan.Attempt)]
+        [InlineData(false, 100, 38, 20, 463, BotRules.BossPlan.FishFirst)]
+        // An hour of food is held and it still starves: gear, not fish.
+        [InlineData(false, 100, 38, 600, 463, BotRules.BossPlan.Wait)]
+        // Dies with food left: more food changes nothing.
+        [InlineData(false, 0, 38, 20, 463, BotRules.BossPlan.Wait)]
+        public void ASmallLarderIsNotAReasonToSkipTheBoss(bool holds, double lasts, double secondsPerKill, int held, double perHour, BotRules.BossPlan plan)
+            => Assert.Equal(plan, BotRules.PlanBoss(holds, lasts, secondsPerKill, 3, held, perHour));
+
+        [Theory]
+        [InlineData(true, false, 0, false, true)]
+        [InlineData(false, true, 0, true, true)]
+        // optimal1: 977 fish at 1,800 an hour is half an hour of hunting left.
+        [InlineData(false, false, 1950, true, true)]
+        [InlineData(false, false, 600, true, false)]
+        // Dies with food left.
+        [InlineData(false, false, 0, true, false)]
+        [InlineData(false, true, 0, false, false)]
+        public void AGearHuntGoesOnWhileTheLarderLasts(bool safe, bool fed, double lasts, bool hasFood, bool holds)
+            => Assert.Equal(holds, BotRules.HuntHolds(safe, fed, lasts, hasFood));
+
+        [Theory]
+        [InlineData(false, 1800, 800, true)]
+        [InlineData(false, 1800, 977, false)]
+        [InlineData(true, 1800, 0, false)]
+        public void AGearHuntFishesAtHalfAnHourOfFood(bool safe, double perHour, int held, bool fish)
+            => Assert.Equal(fish, BotRules.NeedsHuntFood(safe, perHour, held));
+
+        [Theory]
+        // Region 2 pays about 0.147/0.200 of region 1's XP: still worth its gear.
+        [InlineData(2, true, 70, 100, true)]
+        [InlineData(2, false, 70, 100, false)]
+        [InlineData(1, true, 100, 100, false)]
+        [InlineData(3, true, 10, 100, false)]
+        [InlineData(2, true, 0, 0, false)]
+        public void AWaitingBossSendsTheBotAfterItsRegionsGear(int region, bool bossWaits, double regionXp, double bestXp, bool hunt)
+            => Assert.Equal(hunt, BotRules.HuntForGear(region, bossWaits, regionXp, bestXp));
+
+        [Theory]
+        [InlineData(1, 1)]
+        [InlineData(9, 1)]
+        [InlineData(10, 3)]
+        public void ANewCharacterStocksOneHourOfFood(int level, double hours)
+            => Assert.Equal(hours, BotRules.FishingHours(level));
+
         [Fact]
         public void ARepeatedRefusalWaitsLongerEachTime_UpToTwoGameHours()
         {

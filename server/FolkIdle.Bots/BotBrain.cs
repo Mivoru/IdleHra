@@ -199,6 +199,14 @@ namespace FolkIdle.Bots
                 await RestChoresAsync(token);
                 await OneCommandAsync(token);
             }
+            // Modul: A TIMEOUT IS NOT A STOP (2026-12-22). HttpClient reports its
+            // 30 s timeout as a cancellation, and the runner takes a cancellation
+            // for the end of the run: one slow answer would end the bot quietly.
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                Event("a request timed out; carrying on");
+                Count("request_timeouts");
+            }
             catch (HttpRequestException ex)
             {
                 Console.WriteLine($"[{_name}] REST failed: {ex.Message}");
@@ -276,7 +284,8 @@ namespace FolkIdle.Bots
                             _client = await _connect(token);
                             NoteLoginRetries(_client);
                         }
-                        catch (Exception ex) when (ex is TimeoutException or HttpRequestException or System.Net.WebSockets.WebSocketException)
+                        catch (Exception ex) when (ex is TimeoutException or HttpRequestException or System.Net.WebSockets.WebSocketException
+                            || (ex is OperationCanceledException && !token.IsCancellationRequested))
                         {
                             Event($"login failed: {ex.Message}");
                             await _time.DelayAsync(TimeSpan.FromSeconds(30), token);
@@ -394,7 +403,8 @@ namespace FolkIdle.Bots
                     _framesSeenAt = DateTime.UtcNow;
                     return client;
                 }
-                catch (Exception ex) when (ex is TimeoutException or HttpRequestException or System.Net.WebSockets.WebSocketException)
+                catch (Exception ex) when (ex is TimeoutException or HttpRequestException or System.Net.WebSockets.WebSocketException
+                            || (ex is OperationCanceledException && !token.IsCancellationRequested))
                 {
                     Event($"reconnect attempt {attempt} failed: {ex.Message}");
                     if (attempt >= 20) throw;
