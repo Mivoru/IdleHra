@@ -603,6 +603,8 @@ namespace FolkIdle.Bots
             return 0;
         }
 
+        private int _bossWaitLoggedAtLevel = -1;
+
         /// <summary>What to do about the boss of the highest open region; Id 0 when it is beaten, set aside or out of reach.</summary>
         private (int Id, BotRules.BossPlan Plan, double FoodPerHour) PlanForBoss(int foodHeld)
         {
@@ -614,7 +616,17 @@ namespace FolkIdle.Bots
             bool holds = raw.Bool("SurvivesWithoutFood") || (LarderCount > 0 && raw.Bool("SurvivesWithFood"));
             double firstClear = BossFirstClearRules.MaxHpFor(_state.DefeatedRegionBossMask, id)
                 / (double)BossFirstClearRules.MaxHpFor(BossFirstClearRules.MarkDefeated(_state.DefeatedRegionBossMask, id), id);
-            return (id, BotRules.PlanBoss(holds, raw.Num("FoodLastsSeconds"), raw.Num("SecondsPerKill"), firstClear, foodHeld, raw.Num("FoodPerHour")), raw.Num("FoodPerHour"));
+            var plan = BotRules.PlanBoss(holds, raw.Num("FoodLastsSeconds"), raw.Num("SecondsPerKill"), firstClear, foodHeld, raw.Num("FoodPerHour"));
+            // One line a level: what stands between this bot and its next region.
+            if (plan == BotRules.BossPlan.Wait && _bossWaitLoggedAtLevel != _state.CurrentLevel)
+            {
+                _bossWaitLoggedAtLevel = _state.CurrentLevel;
+                string why = raw.Num("FoodLastsSeconds") > 0
+                    ? FormattableString.Invariant($"food lasts {raw.Num("FoodLastsSeconds"):0} s with {foodHeld} held")
+                    : "dies with food left";
+                Event(FormattableString.Invariant($"boss {MonsterName(id)} waits at level {_state.CurrentLevel}: {why}, {raw.Num("SecondsPerKill"):0.#} s a farmed kill, first win x{firstClear:0.#} health, food {raw.Num("FoodPerHour"):0.#}/h"));
+            }
+            return (id, plan, raw.Num("FoodPerHour"));
         }
 
         private long ChooseMonster(bool hasFood)

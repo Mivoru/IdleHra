@@ -5,24 +5,32 @@ rewritten as work lands.
 
 ## Production
 
-**1.158.0 is live** since 2026-12-22 08:57 UTC (main `8a5b6ed0`, app update
-`1.0.2514`), after 1.157.0 (`9056644c`, 08:29 UTC). The owner approved both,
-the migration `AddMasterworkOffers` and five live bots that morning. Each
-time: `smoke:screens` 37 of 37; database backed up before. On the 1.158.0
-commit: full exercise 568 of 568 (6 skipped), CI green.
+**1.159.0 is live** since 2026-12-22 about 10:42 UTC (main `79d94178`, app
+update `1.0.2523`), after 1.157.0 (08:29 UTC) and 1.158.0 (08:57 UTC, the
+migration `AddMasterworkOffers`). The owner approved each one. Each time:
+`smoke:screens` 37 of 37; database backed up before.
 
-**Five marked bots play on the live server** since 08:59 UTC, for 48 hours,
-from the owner's PC: `D:\FolkIdleLiveBots` (`pid.txt`, `run-2026-12-22/`).
-Checked: with all five connected, "N online" says 0. To stop them, end the
-process. Found on the way and fixed first: the Nav boards and weekly Nav
-chests counted test accounts.
+**Stability, 14:50 UTC, four hours after the last deploy:** health check 200,
+all four containers up, no request error in the app log, app 249 MB and 8% of
+a core, disk 13% used.
+
+**Five marked bots play on the live server** from the owner's PC:
+`D:\FolkIdleLiveBots` (`pid.txt`, newest `run-*` folder). They do not count in
+"N online" or on the boards. To stop them, end the process. Faults found by
+watching them, all fixed: three hours of food fished at level 1; a trip that
+did not see its own catch; a boss never tried because the larder was small.
+
+**What the bots say about the game, for the owner:** every region 1 monster
+pays the same XP for each point of health (0.200), so a stronger one is hardly
+faster XP. Before a first boss win the Combat screen says only "food lasts
+~20 min, then it dies"; it does not say that this is enough to win once.
 
 ## Waiting for the owner
 
 | PR | What | Needs |
 |---|---|---|
-| #559 | Wiki: which monsters drop each item; set planner: what the next step pays | a yes; no migration |
-| #561 | Remove leftovers committed by accident | a yes |
+| #564 | 1.160.0: the game's own lettering, larger small text | a yes to deploy; no migration |
+| #565 | Bot fixes | a yes to merge; nothing to deploy |
 
 Inside #558: account checks (#549), restart and checkpoint (#550), standing
 market orders (#551), skill point balance (#552), upkeep (#553), shorter
