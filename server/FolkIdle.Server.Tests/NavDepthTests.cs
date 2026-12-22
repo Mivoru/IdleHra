@@ -377,5 +377,24 @@ namespace FolkIdle.Server.Tests
                 Assert.Equal(lonely, row.WeekRewardSettledId);
             }
         }
+
+        [Fact]
+        public async Task ATestAccountTakesNoPlaceOnTheWeeklyBoardAndIsNotCountedOnline()
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            int week = NavRules.WeekOf(now) - 5;
+            const long bot = 960_440_021L, first = 960_440_022L, second = 960_440_023L;
+            await SeedAsync(bot, r => { r.WeekId = week; r.WeekCircle = 2; r.WeekDepth = 90; r.WeekRewardSettledId = 0; });
+            await SeedAsync(first, r => { r.WeekId = week; r.WeekCircle = 1; r.WeekDepth = 30; r.WeekRewardSettledId = 0; });
+            await SeedAsync(second, r => { r.WeekId = week; r.WeekCircle = 1; r.WeekDepth = 20; r.WeekRewardSettledId = 0; });
+
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            await db.PlayerRecords.Where(p => p.Id == bot).ExecuteUpdateAsync(set => set.SetProperty(p => p.IsTest, true));
+
+            Assert.Equal(2, await TestIdentities.CountRealAsync(db, new[] { bot, first, second }));
+            Assert.Equal(0, await TestIdentities.CountRealAsync(db, Array.Empty<long>()));
+            Assert.Contains(await NavEngine.SettleWeekAsync(db, first, now, DateTime.UtcNow), l => l.StartsWith("#1 deepest", StringComparison.Ordinal));
+            Assert.Contains(await NavEngine.SettleWeekAsync(db, second, now, DateTime.UtcNow), l => l.StartsWith("#2 deepest", StringComparison.Ordinal));
+        }
     }
 }

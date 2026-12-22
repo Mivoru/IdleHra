@@ -106,6 +106,18 @@ namespace FolkIdle.Server.Engine
         }
 
         /// <summary>
+        /// How many of these accounts are real: what "N online" tells a player.
+        /// Bots and probes on the live server are marked, and a count that
+        /// included them would promise company that never answers.
+        /// </summary>
+        public static async Task<int> CountRealAsync(FolkIdleDbContext db, IReadOnlyCollection<long> playerIds)
+        {
+            if (playerIds.Count == 0) return 0;
+            int marked = await db.PlayerRecords.AsNoTracking().CountAsync(p => playerIds.Contains(p.Id) && p.IsTest);
+            return playerIds.Count - marked;
+        }
+
+        /// <summary>
         /// At login: marks the account a test account when the list names it.
         /// Never clears the flag. One conditional UPDATE, so a login that does
         /// not match costs a set lookup and nothing else.

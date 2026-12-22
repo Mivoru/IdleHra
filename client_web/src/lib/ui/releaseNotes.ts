@@ -35,6 +35,26 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.158.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Masterwork in the Hearth tree works: a crafted piece offers three affixes and you choose the one it keeps, on the Crafting screen.',
+          'Fine Work in the Hearth tree works: a craft or a commission can come out one rarity higher.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The weekly Nav prize is paid even when many players collect at once.',
+          'A few test characters now play on the live server to find faults. They are not counted as online and take no place on the boards.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.157.0',
     date: '2026-12-22',
     sections: [

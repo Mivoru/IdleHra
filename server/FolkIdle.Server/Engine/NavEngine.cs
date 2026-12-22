@@ -530,6 +530,9 @@ namespace FolkIdle.Server.Engine
         /// that still holds that week (an account that has since played two
         /// more weeks no longer does - with a handful of players that is rare,
         /// and the error is in the player's favour).
+        /// Modul: A TEST ACCOUNT TAKES NOBODY'S PLACE. This board pays chests, and
+        /// every other board already left IsTest accounts out; here a bot could
+        /// have pushed a player off the podium. It still sees its own row.
         /// </summary>
         public static async Task<List<string>> SettleWeekAsync(FolkIdleDbContext db, long playerId, long nowEpoch, DateTime utcNow)
         {
@@ -547,6 +550,7 @@ namespace FolkIdle.Server.Engine
             {
                 var others = await db.NavProgress.AsNoTracking()
                     .Where(n => n.WeekId == week || n.PrevWeekId == week)
+                    .Where(n => n.PlayerId == playerId || !db.PlayerRecords.Any(p => p.Id == n.PlayerId && p.IsTest))
                     .ToListAsync();
                 var standings = others.Where(o => o.PlayerId != playerId).Append(row)
                     .Select(o => (o.PlayerId, Result: WeekResult(o, week)))

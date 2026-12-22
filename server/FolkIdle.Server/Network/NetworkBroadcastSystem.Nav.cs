@@ -291,6 +291,7 @@ namespace FolkIdle.Server.Network
         private static async Task<object> NavBoardAsync(FolkIdleDbContext db, long playerId)
         {
             var rows = await db.NavProgress.AsNoTracking()
+                .Where(n => n.PlayerId == playerId || !db.PlayerRecords.Any(p => p.Id == n.PlayerId && p.IsTest))
                 .OrderByDescending(n => n.HighestCircle).ThenByDescending(n => n.SoulsLifetime)
                 .Take(200)
                 .Select(n => new { n.PlayerId, n.BestDepths })
@@ -329,6 +330,7 @@ namespace FolkIdle.Server.Network
         {
             var rows = await db.NavProgress.AsNoTracking()
                 .Where(n => n.WeekId == week && n.WeekDepth > 0)
+                .Where(n => n.PlayerId == playerId || !db.PlayerRecords.Any(p => p.Id == n.PlayerId && p.IsTest))
                 .OrderByDescending(n => n.WeekCircle).ThenByDescending(n => n.WeekDepth).ThenBy(n => n.PlayerId)
                 .Take(10)
                 .Select(n => new { n.PlayerId, n.WeekCircle, n.WeekDepth })

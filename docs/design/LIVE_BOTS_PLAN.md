@@ -1,7 +1,7 @@
 # Bots 1 to 100 on the live server
 
-Status: proposal, 2026-12-22. Nothing is started. Starting any of it on
-production needs the owner's word.
+Status: the owner approved step 3 (5 bots) on 2026-12-22. Steps 4 and up
+still need a clean step 3 and the owner's word.
 
 ## Recommendation
 
@@ -31,10 +31,11 @@ below measures there again.
 | Subject | Today | Needed |
 |---|---|---|
 | Leaderboards, life records, weekly boards | accounts with `IsTest` are left out | nothing |
+| Nav boards and the weekly Nav chests | counted test accounts until 1.158.0 | done: left out |
 | World boss | bots strike it; no board code reads `IsTest` | leave the strike out for live bots, or exclude `IsTest` from damage ranks and shares |
-| "N online" in chat | counts every connection | leave out `IsTest`, or the number lies |
+| "N online" in chat | counted every connection until 1.158.0 | done: `IsTest` left out |
 | Market, guilds, chat | bots use none of them | keep it so |
-| Marking | `FOLKIDLE_TEST_IDENTITIES` takes exact device ids | list the `--stable-ids` names there |
+| Marking | `FOLKIDLE_TEST_IDENTITIES` takes exact device ids | list the `--stable-ids` names there, with a random `--prefix`: a guest device id is a password, and this repository is public |
 | Sign-in limit | 15 a minute per address | join slowly; never raise the limit |
 | Macro detector | may flag regular timing | expected; read the flags, do not exempt the bots |
 
@@ -42,7 +43,8 @@ below measures there again.
 
 1. **Fixed identities, no boss** - BUILT: `--stable-ids` and
    `--no-world-boss`, so the same 5 accounts return every day.
-2. **`IsTest` in the online count and the boss board** (S, server).
+2. **`IsTest` in the online count and the Nav boards** - BUILT (1.158.0). The
+   boss board is untouched: live bots run with `--no-world-boss`.
 3. **5 bots for 48 hours**, one persona each, from the owner's PC, with
    `--allow-remote`. Watch tick p99, database size and the penalty log.
 4. **25, then 100**, each only after a clean step before it.
