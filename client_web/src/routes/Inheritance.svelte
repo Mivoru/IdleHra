@@ -19,6 +19,7 @@
   import Money from '../lib/ui/Money.svelte';
   import Bar from '../lib/ui/Bar.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
+  import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
 
   const snap = $derived($playerState);
   const diamonds = $derived(snap?.PremiumCurrencyBalance ?? 0);
@@ -68,6 +69,7 @@
 </script>
 
 <div class="wrap">
+  <ScreenBanner art="banner_inheritance" line="What you leave behind, they begin with." />
   <section class="panel">
     <header>
       <h2>Inheritance</h2>

@@ -425,3 +425,12 @@ Contrast is the mean luminance gap between the outline and the tile at 48 px
 | WorldBoss | chernobog | ok |  | 51.8 | 114.7 |
 | WorldBoss | chernobog | ok |  | 52.0 | 155.2 |
 | WorldBoss | svarog | ok |  | 95.3 | 111.7 |
+
+## Banners painted 2026-12-22
+
+`banner_codex`, `banner_friends`, `banner_inheritance`, `banner_larder`,
+`banner_leaderboards` and `banner_mail` were painted in Google Flow (Nano
+Banana 3, 4:1, 4096x1024) and scaled to 1440x360 WebP at quality 80. Shared
+style: ink outlines, lantern light against teal night, left third calm because
+the line of text sits there, no lettering. Home has none on purpose: it opens
+with its answers and already carries the painted village map.
