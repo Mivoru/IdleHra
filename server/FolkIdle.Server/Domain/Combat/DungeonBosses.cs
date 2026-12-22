@@ -69,7 +69,7 @@ namespace FolkIdle.Server.Domain.Combat
         public string TitleSlug => $"dungeon_{Kind.ToString().ToLowerInvariant()}_{DungeonSimulator.TitleStage}";
         /// <summary>The last stage's title: the stage-15 name, of the Deep.</summary>
         public string LegendTitleSlug => $"dungeon_{Kind.ToString().ToLowerInvariant()}_{DungeonSimulator.StageCount}";
-        public string LegendTitleName => $"{TitleName} of the Deep";
+        public string LegendTitleName => $"Eternal {TitleName}";
         public abstract string TitleName { get; }
         public abstract string TitleColor { get; }
         public abstract IReadOnlyList<DungeonAbilityView> AbilitiesAt(int stage);

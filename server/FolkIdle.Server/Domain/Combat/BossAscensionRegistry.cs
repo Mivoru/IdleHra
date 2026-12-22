@@ -92,7 +92,7 @@ namespace FolkIdle.Server.Domain.Combat
         public static int LastRegion => RaceUnlockRegistry.LastRegion;
 
         /// <summary>Title stem per region boss (Alpha Wolf, Shadow Lynx, Magma Wyrm, Frost Titan, Malakor).</summary>
-        public static readonly string[] TitleStemByRegion = { "Wolfbane", "Lynxbane", "Wyrmbane", "Titanbane", "Scourge of Malakor" };
+        public static readonly string[] TitleStemByRegion = { "Wolfbane", "Lynxbane", "Wyrmbane", "Titanbane", "Malakorbane" };
 
         public static readonly string[] Roman = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
 

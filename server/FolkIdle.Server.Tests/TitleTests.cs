@@ -25,6 +25,14 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void EveryTitleIsShortEnoughToBeReadWhole()
+        {
+            // Owner, 2026-12-22: a title cut off with three dots is no title.
+            Assert.All(TitleRegistry.All, t => Assert.True(t.DisplayName.Length <= TitleRegistry.MaxNameLength,
+                $"\"{t.DisplayName}\" is {t.DisplayName.Length} characters, the limit is {TitleRegistry.MaxNameLength}"));
+        }
+
+        [Fact]
         public void TheShowcaseOffersOneUnearnedTitleOfEachLookWithAWayToEarnIt()
         {
             // 2026-12-01: the picker shows the rare looks a player can still earn.

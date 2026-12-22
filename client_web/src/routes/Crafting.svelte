@@ -520,9 +520,7 @@
 
   .name {
     font-size: 0.86rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   .acts {
@@ -555,9 +553,7 @@
 
   .matname {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
     color: var(--text-dim);
   }
 

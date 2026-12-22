@@ -37,7 +37,6 @@
   import { onMount } from 'svelte';
   import { play } from '../lib/ui/audio';
   import Money from '../lib/ui/Money.svelte';
-  import TitleChip from '../lib/ui/TitleChip.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { formatWhen, minuteClock } from '../lib/ui/when';
 
@@ -57,7 +56,6 @@
     descendDeep,
     buyDeepLantern,
     fetchTitles,
-    setActiveTitle,
     type TitlesResponse,
     type DelveRunView,
     type DelveActionResponse,
@@ -85,45 +83,13 @@
   ];
   const HIDDEN_FLAVOUR = 'A cold draught from somewhere below';
 
+  // Only to know which title is still a goal; they are worn in the Wardrobe.
   let titles = $state<TitlesResponse | null>(null);
-  let titleNotice = $state('');
-
   async function loadTitles() {
     try {
       titles = await fetchTitles();
     } catch {
       titles = null;
-    }
-  }
-
-  /*
-    Modul: A TITLE PICKER OF BUTTONS, NOT A <select>. A native select whose
-    options change while it is open is broken on Android's WebView (the
-    Breeding pickers, 2026-09-13), and a list of names is not a select anyway.
-    The names are the server's; this file keeps no list of titles.
-  */
-  async function wear(slug: string | null) {
-    if (busy) return;
-    busy = true;
-    titleNotice = '';
-    try {
-      const answer = await setActiveTitle(slug);
-      if (answer) {
-        titles = answer;
-        titleNotice =
-          answer.Result === 'Ok'
-            ? slug
-              ? `You now go by ${answer.Active?.Name ?? 'that title'}.`
-              : 'You go by your name alone.'
-            : answer.Result === 'NotEarned'
-              ? 'That title has not been earned yet.'
-              : 'That title does not exist.';
-      }
-      await load();
-    } catch (err) {
-      titleNotice = err instanceof Error ? err.message : 'the request failed';
-    } finally {
-      busy = false;
     }
   }
 
@@ -554,56 +520,11 @@
             {/if}
             The deepest region you have reached is {view.HighestRegionReached}, which is what prices the gate.
           </p>
-        {/if}
-      </section>
-
-      <section class="sheet titles">
-        <h2>Titles</h2>
-        {#if titles && titles.Titles.length > 0}
-          <p class="picker-label" id="wear-title-label">Wear a title</p>
-          <div class="picker" role="group" aria-labelledby="wear-title-label">
-            {#each titles.Titles as t (t.Slug)}
-              {@const isWorn = titles.Active?.Slug === t.Slug}
-              <button
-                class="secondary"
-                class:worn={isWorn}
-                aria-pressed={isWorn}
-                disabled={busy}
-                onclick={() => wear(t.Slug)}
-              >
-                <!-- The chip as others will see it, effect and all. -->
-                <TitleChip name={t.Name} color={t.Color || null} effect={t.Effect || null} />{#if isWorn}<span class="worn-mark"> · Worn</span>{/if}
-              </button>
-            {/each}
-            {#if titles.Active}
-              <button class="secondary" disabled={busy} onclick={() => wear(null)}>No title</button>
-            {/if}
-          </div>
-        {:else}
-          <p class="muted small">No titles yet. The Deep pays in these, and in one diamond for each new weekly-deepest floor.</p>
-        {/if}
-        {#if nextTitle}
-          <p class="muted small">
-            Next: clear floor {nextTitle.Floor} of the Deep to earn <strong>{nextTitle.Name}</strong>.
-          </p>
-        {/if}
-        <!-- Modul: THE RARE LOOKS, BEFORE THEY ARE YOURS (2026-12-01). One
-             unearned title of each animated look, drawn as it will be worn,
-             with how it is earned - the server picks them (TitleRegistry.
-             Showcase), so this keeps no list of titles. -->
-        {#if titles?.Showcase && titles.Showcase.length > 0}
-          <p class="picker-label" id="rare-titles-label">Rare titles still out there</p>
-          <ul class="showcase" aria-labelledby="rare-titles-label" data-testid="title-showcase">
-            {#each titles.Showcase as t (t.Slug)}
-              <li>
-                <TitleChip name={t.Name} color={t.Color || null} effect={t.Effect || null} />
-                <span class="muted small">{t.How}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if titleNotice}
-          <p class="notice" role="status">{titleNotice}</p>
+          {#if nextTitle}
+            <p class="muted small records-more">
+              Next title: clear floor {nextTitle.Floor} of the Deep to earn <strong>{nextTitle.Name}</strong>. Titles are worn in the Wardrobe.
+            </p>
+          {/if}
         {/if}
       </section>
     {/if}
@@ -947,37 +868,6 @@
     line-height: 1.45;
   }
 
-  .titles {
-    display: grid;
-    gap: 8px;
-  }
-
-  .titles p {
-    margin: 0;
-  }
-
-  .picker-label {
-    font-size: 0.8rem;
-    color: var(--ug-text-soft);
-  }
-
-  .picker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  button.worn {
-    border-color: var(--ug-lamp);
-    color: var(--ug-lamp);
-    font-weight: 700;
-  }
-
-  .worn-mark {
-    font-weight: 400;
-    font-size: 0.85em;
-  }
-
   /* Four attributes: 2x2 on a phone, one row of four when there is room -
      never the 4+2 ledger grid the old auto-fit produced. */
   .stats {
@@ -1007,22 +897,5 @@
 
   .sheet p {
     margin: 0;
-  }
-  .showcase {
-    list-style: none;
-    margin: 0.3rem 0 0.6rem;
-    padding: 0;
-    display: grid;
-    gap: 0.45rem;
-  }
-  .showcase li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.2rem 0.5rem;
-  }
-  /* The chip's own left margin is for sitting after a name; here it leads. */
-  .showcase li :global(.title-chip) {
-    margin-left: 0;
   }
 </style>

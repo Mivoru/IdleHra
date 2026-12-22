@@ -67,6 +67,13 @@ namespace FolkIdle.Server.Domain.Progression
         // Above All for the same reason: Build() reads it.
         private static readonly IReadOnlyDictionary<string, string> EffectBySlug = BuildEffects();
 
+        /// <summary>
+        /// The longest a title may be (owner, 2026-12-22). A title is drawn whole
+        /// beside a name on a 360px phone; past this it could only be cut off with
+        /// three dots, which TitleRegistryTests refuses.
+        /// </summary>
+        public const int MaxNameLength = 20;
+
         public static readonly IReadOnlyList<TitleDefinition> All = Build();
 
         private static IReadOnlyList<TitleDefinition> Build()
@@ -91,7 +98,7 @@ namespace FolkIdle.Server.Domain.Progression
 
                 // Samhain: The Cailleach's tiers 3 and 6, first clear, by mail.
                 new TitleDefinition(Combat.SeasonalBossRegistry.FrostTitleSlug, "Frost-Touched", 0, "#9fd8ff"),
-                new TitleDefinition(Combat.SeasonalBossRegistry.BreakerTitleSlug, "Breaker of the Long Winter", 0, "#f09a3e"),
+                new TitleDefinition(Combat.SeasonalBossRegistry.BreakerTitleSlug, "Winterbreaker", 0, "#f09a3e"),
                 // Yule: Karachun's tiers 3 and 6, first clear, by mail.
                 new TitleDefinition(Combat.SeasonalBossRegistry.HearthKeeperTitleSlug, "Hearth-Keeper", 0, "#f59e0b"),
                 new TitleDefinition(Combat.SeasonalBossRegistry.WintersEndTitleSlug, "Winter's End", 0, "#7dd3fc"),

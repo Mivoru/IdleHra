@@ -78,8 +78,8 @@
   // Kept beside each other rather than derived from a CSS variable: the CSS
   // and this number have to agree, and two literals a reader can compare are
   // easier to keep honest than one indirection they have to resolve.
-  const ROW_H_WIDE = 46;
-  const ROW_H_NARROW = 56;
+  const ROW_H_WIDE = 62;
+  const ROW_H_NARROW = 78;
   const equipmentRowHeight = $derived($isNarrow ? ROW_H_NARROW : ROW_H_WIDE);
 
   const client = useQueryClient();
@@ -1331,7 +1331,7 @@
 
   /* Modul: the virtual list positions rows by arithmetic, so this has to be
      exactly the rowHeight passed to it. ItemRow fills it with `height: 100%`
-     and keeps both of its lines to one line each. */
+     and clamps its two texts at two lines each. */
   .row {
     height: 100%;
   }

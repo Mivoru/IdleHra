@@ -276,7 +276,7 @@
   }
 
   .deepest .board li {
-    grid-template-columns: 2.5rem 1fr auto;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
     align-items: center;
   }
 
@@ -318,7 +318,7 @@
 
   .board li {
     display: grid;
-    grid-template-columns: 2.5rem 1fr auto auto;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto auto;
     gap: 0.5rem;
     align-items: baseline;
     font-size: 0.83rem;
@@ -336,10 +336,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A long title goes under the name; neither is ever cut. */
   .who {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     /* The tier colour arrives as an inline style, so the weight is the part
        that has to live here - a glow on thin text reads as a smudge. */
     font-weight: 600;

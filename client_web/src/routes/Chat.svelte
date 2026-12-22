@@ -580,7 +580,7 @@
       gap: 0.35rem;
     }
     .wrap.docked .log li.msg .who {
-      max-width: 14rem;
+      max-width: 100%;
     }
     .wrap.docked .threads {
       border: none;
@@ -789,15 +789,17 @@
     font-weight: var(--fw-medium);
     line-height: inherit;
     color: var(--text);
-    white-space: nowrap;
-    /* A 20-character name must not take the message's width from it. */
-    max-width: 9rem;
+    /* A 20-character name must not take the message's width from it; a title
+       that does not fit beside the name goes under it, whole. */
+    flex-wrap: wrap;
+    row-gap: 0.1rem;
+    text-align: left;
+    max-width: 12rem;
   }
 
   .who-name {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .who.self {

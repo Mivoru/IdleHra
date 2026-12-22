@@ -1400,12 +1400,8 @@
   }
 
   .members .name-link {
-    overflow-wrap: normal;
-    word-break: normal;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .members .acts {

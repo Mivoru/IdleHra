@@ -4401,19 +4401,28 @@ await go('The Delve');
       );
 
       // --- a title: granted, worn, seen in the profile, and taken off -------
+      // The picker is a sheet behind one row (2026-12-22): open it, and close it
+      // again before leaving, or its scrim swallows the next screen's clicks.
+      const openTitles = async () => {
+        await page.getByTestId('title-picker-open').click({ timeout: 10000 });
+        await page.getByTestId('title-picker').waitFor({ timeout: 5000 });
+      };
+      const closeTitles = () => page.getByTestId('title-picker-close').click({ timeout: 5000 });
       const granted = await apiPostStatus('/api/v1/dev/titles/grant', { Slug: 'deep_10' });
-      await go('The Delve');
+      await go('Wardrobe');
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForTimeout(1500);
       await dismissOfflineSummary(3000);
-      await go('The Delve');
-      await page.waitForTimeout(1000);
-      const titleButton = page.locator('.titles .picker button', { hasText: 'Lamplighter' }).first();
+      await go('Wardrobe');
+      await openTitles();
+      const titleButton = page.locator('[data-testid="title-picker"] .picker button', { hasText: 'Lamplighter' }).first();
       if (granted === 200 && (await titleButton.count()) > 0) {
         await titleButton.click();
         await page.waitForTimeout(1200);
         const worn = await apiGet('/api/v1/player/titles');
         record('wearing a title is saved on the server', worn?.Active?.Slug === 'deep_10', worn?.Active ? worn.Active.Name : 'no active title');
+
+        await closeTitles();
 
         // The fixture is on no board (a test account, above), so its profile
         // is opened from the guild roster - the fixture is always in the Dev
@@ -4432,12 +4441,13 @@ await go('The Delve');
         record('the profile shows the title the server named', modalTitle.trim() === 'Lamplighter', `badge "${modalTitle.trim()}"`);
 
         // Round-trip: take it off, so the next run starts from a bare name.
-        await go('The Delve');
-        await page.waitForTimeout(800);
-        await page.locator('.titles .picker button', { hasText: 'No title' }).first().click();
+        await go('Wardrobe');
+        await openTitles();
+        await page.locator('[data-testid="title-picker"] .picker button', { hasText: 'No title' }).first().click();
         await page.waitForTimeout(1200);
         const bare = await apiGet('/api/v1/player/titles');
         record('a title can be taken off again', Boolean(bare) && bare.Active === null, bare?.Active ? bare.Active.Name : 'none worn');
+        await closeTitles();
 
         // --- 2026-12-01: rare titles draw their own moving pieces. The effect
         // is the server's (TitleEffects), so this asks the API which effect a
@@ -4446,12 +4456,12 @@ await go('The Delve');
         const fxGrants = await Promise.all(['wb_serpent_bane', 'ascension_r1_s10'].map((slug) => apiPostStatus('/api/v1/dev/titles/grant', { Slug: slug })));
         await page.reload({ waitUntil: 'networkidle' });
         await dismissOfflineSummary(3000);
-        await go('The Delve');
-        await page.waitForTimeout(1200);
+        await go('Wardrobe');
+        await openTitles();
         const earned = (await apiGet('/api/v1/player/titles'))?.Titles ?? [];
         const fxOf = (slug) => earned.find((t) => t.Slug === slug)?.Effect ?? '';
-        const serpentChip = page.locator('.titles .picker [data-testid="title-chip"][data-effect="serpent"]').first();
-        const stormChip = page.locator('.titles .picker [data-testid="title-chip"][data-effect="storm"]').first();
+        const serpentChip = page.locator('[data-testid="title-picker"] .picker [data-testid="title-chip"][data-effect="serpent"]').first();
+        const stormChip = page.locator('[data-testid="title-picker"] .picker [data-testid="title-chip"][data-effect="storm"]').first();
         const segs = await serpentChip.locator('.snake .seg').count().catch(() => 0);
         const bolts = await stormChip.locator('svg.bolt').count().catch(() => 0);
         record(
@@ -4463,6 +4473,7 @@ await go('The Delve');
         // The picker's goals: one unearned title per look, with how to earn it.
         // The fixture has earned the serpent now, so the adder is not offered.
         const showcaseApi = (await apiGet('/api/v1/player/titles'))?.Showcase ?? [];
+        await page.getByRole('tab', { name: 'Still to earn' }).click();
         const showcaseRows = await page.locator('[data-testid="title-showcase"] li').count();
         const showcaseFx = await page.locator('[data-testid="title-showcase"] [data-testid="title-chip"][data-effect]').count();
         record(
@@ -4472,6 +4483,7 @@ await go('The Delve');
             && new Set(showcaseApi.map((t) => t.Effect)).size === showcaseApi.length,
           `${showcaseRows} rows, server ${showcaseApi.length}: ${showcaseApi.map((t) => `${t.Effect}=${t.Name}`).join(', ')}`,
         );
+        await closeTitles();
       } else {
         record('a granted title appears in the picker', false, `grant status ${granted}, picker button ${await titleButton.count()}`);
       }

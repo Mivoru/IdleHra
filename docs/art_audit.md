@@ -11,6 +11,44 @@ Rounds so far:
   light-theme `#e8dcc0`) at game sizes (items 32/48/72 px, monsters and pets
   52/64/160 px). Added a usage map (is the file referenced by the client, the
   server or the content?) and a near-duplicate search. 8 more repaired.
+- **2026-12-22**: 222 sprites cut again from their white-background originals
+  with `tools/recut_sprites.py` (settings per file in
+  `tools/recut_sprites.json`). See "Re-cut 2026-12-22" below; it replaces every
+  older repair of those files.
+
+## Re-cut 2026-12-22
+
+**Why the earlier rounds missed it.** They judged the outline. The owner found
+white left *inside* the art (between vines, inside a smoke curl, behind a horn),
+opaque white where a glow should be, and stair-stepped edges. The first cut
+decided per pixel "paper or not", so none of the three could be repaired from
+the served file; the originals were clean all along.
+
+**What the tool does.** Removes paper joined to the border and enclosed flat
+white, solves the edge's transparency from the colour inside, turns pale glows
+into transparent colour, and scales down with premultiplied alpha.
+`lift_gamma` lightens art too dark for the game's tile. It replaces the pale
+rim, which read as a wire around the item.
+
+**Settings a file may need:** `glow_ink` / `neck` when transparency leaks into a
+pale object (silver bar, steel boots), `hole_min` / `hole_mean` when painted
+white is taken for paper (frost band).
+
+**Left as served, on purpose:** Malakor, Forest Dryad, Alpha Wolf, Ember
+Elemental, Gray Direwolf, Rock Giant and Mountain Bear were redrawn later, so
+their originals here are other paintings. Potions, Yule art and world boss
+avatars have no white original and no defect was seen on black or magenta.
+
+**Where originals live:** most in `WithWhiteBackground/`. The pet, Halloween,
+Chernobog and Black Serpent originals are only on the owner's PC; point
+`FOLKIDLE_ORIGINALS` at that `client/Assets/Images`. Without them the tool says
+so and leaves those files alone.
+
+**Do not run `tools/fix_sprites.py` or `clean_sprites.py` on these files**: both
+start from the old cut.
+
+The item tile changed too (`ItemIcon.svelte`): it is lit from the middle, and
+the small one no longer has a tier badge over the picture.
 
 ## Method (rerun)
 

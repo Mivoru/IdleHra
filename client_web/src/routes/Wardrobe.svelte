@@ -11,6 +11,7 @@
   import { onMount } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import Avatar from '../lib/ui/Avatar.svelte';
+  import TitlePicker from '../lib/ui/TitlePicker.svelte';
   import {
     COSMETIC_KIND,
     COSMETIC_RESULT_SENTENCES,
@@ -215,7 +216,7 @@
     <div>
       <h1>Wardrobe</h1>
       <p class="dim">
-        Your face and frame, as other players see them in chat, on the boards and in your profile.
+        Your face, frame and title, as other players see them in chat, on the boards and in your profile.
         Nothing here makes you stronger.
       </p>
       {#if catalogue}
@@ -241,6 +242,8 @@
   {#if message}
     <p class="notice" role="status">{message}</p>
   {/if}
+
+  <TitlePicker onchange={() => selfId > 0 && forgetWorn(selfId)} />
 
   <section class="panel threads" data-testid="wardrobe-threads">
     <h2>Threads <span class="count thread-count" data-testid="threads-balance">{threads}</span></h2>
