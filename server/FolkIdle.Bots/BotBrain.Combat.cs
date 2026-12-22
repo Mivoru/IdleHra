@@ -130,6 +130,9 @@ namespace FolkIdle.Bots
         /// what food cost - against bots that leave the default.
         /// </summary>
         public static bool LearnAutoEat { get; set; }
+
+        /// <summary>--no-world-boss: leave the shared boss to the players. For a run on a live server.</summary>
+        public static bool SkipWorldBoss { get; set; }
         public const int LearnedAutoEatStep = 10;
         public const int LearnedAutoEatCap = 80;
 

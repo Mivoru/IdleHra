@@ -15,12 +15,23 @@ look follows on 2026-12-22 in the afternoon. Nothing else was deployed.
 |---|---|---|
 | **#558** | **Candidate 1.157.0**, everything below in one package | a yes to deploy; no migration |
 | #555 | Masterwork and Fine Work in the Hearth tree | a yes to the migration `AddMasterworkOffers` (one new table) |
+| #559 | Wiki: which monsters drop each item; set planner: what the next step pays | #558 first; no migration |
+| #560 | Bots weigh whole sets; Nav's weekly payout retries | #558 first; no migration |
+| #561 | Remove leftovers committed by accident | #558 first |
 
 Inside #558: account checks (#549), restart and checkpoint (#550), standing
 market orders (#551), skill point balance (#552), upkeep (#553), shorter
 CLAUDE.md (#554), true texts and comparisons (#556), painted banners (#557),
 and, added directly: a warning when a swap costs a set bonus, affixes on market
-listings, and a dev-only fix for a false "has been updated" prompt.
+listings, "claim and send again" on Expeditions when every ancestor is out, and
+a dev-only fix for a false "has been updated" prompt.
+
+## Everything together
+
+2026-12-22 06:20, all waiting branches merged locally without a conflict
+(#558, #559, #560, #561, #555): full exercise 569 of 569, 6 skipped; server
+suite 2,783 of 2,784, 4 skipped. The one failure was the chat test finding port
+8096 taken by the local test server; it passes with the port free.
 
 ## Bots
 
@@ -43,10 +54,8 @@ reason a piece cannot be worn in the Chest detail; the same plus region on
 Market listings; seven Wiki statements that disagreed with the server; the
 Chronicle pet in the Wiki list.
 
-Left, by value:
-
-1. The set planner does not say what the next step gives (M).
-2. The Wiki item list does not say where an item drops (M).
+The two ideas left from that review (item sources, what a set step pays) are in
+#559.
 
 ## Monster materials
 

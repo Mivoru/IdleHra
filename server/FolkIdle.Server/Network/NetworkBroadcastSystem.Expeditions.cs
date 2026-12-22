@@ -14,6 +14,19 @@ namespace FolkIdle.Server.Network
     // chest a claim stages is opened on the Chest screen as any other.
     public partial class NetworkBroadcastSystem
     {
+        /// <summary>
+        /// Runs a write that owns its whole transaction, and again on a new
+        /// context when Postgres rolls it back for a lost race
+        /// (TransientDbConflict). ONLY for a write that touches nothing but the
+        /// database before its commit.
+        /// </summary>
+        private Task<T> RetryOnFreshContextAsync<T>(string operation, Func<FolkIdleDbContext, Task<T>> write)
+            => FolkIdle.Server.Domain.Shared.TransientDbConflict.RetryAsync(async () =>
+            {
+                using var scope = _serviceProvider.CreateScope();
+                return await write(scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>());
+            }, operation: operation);
+
         private async Task<bool> TryHandleExpeditionsAsync(HttpListenerContext context, string requestPath)
         {
             if (!requestPath.StartsWith("/api/v1/expeditions", StringComparison.Ordinal)) return false;
@@ -50,7 +63,8 @@ namespace FolkIdle.Server.Network
                     }
                     catch (JsonException) { context.Response.StatusCode = 400; return true; }
 
-                    var result = await ExpeditionEngine.StartAsync(db, playerId, characterId, hours, now, provision);
+                    var result = await RetryOnFreshContextAsync("Expedition start",
+                        fresh => ExpeditionEngine.StartAsync(fresh, playerId, characterId, hours, now, provision));
                     if (result == ExpeditionStartResult.Started) FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.ExpeditionSent);
                     if (provision && result == ExpeditionStartResult.Started)
                     {
@@ -72,14 +86,16 @@ namespace FolkIdle.Server.Network
                     }
                     catch (JsonException) { context.Response.StatusCode = 400; return true; }
 
-                    var claim = await ExpeditionEngine.ClaimAsync(db, playerId, id, now, GameClock.UtcNow, Random.Shared);
+                    var claim = await RetryOnFreshContextAsync("Expedition claim",
+                        fresh => ExpeditionEngine.ClaimAsync(fresh, playerId, id, now, GameClock.UtcNow, Random.Shared));
                     await WriteJsonAsync(context, claim);
                     return true;
                 }
 
                 if (requestPath == "/api/v1/expeditions/buy-slot" && method == "POST")
                 {
-                    var (result, price) = await ExpeditionEngine.BuySlotAsync(db, playerId);
+                    var (result, price) = await RetryOnFreshContextAsync("Expedition slot",
+                        fresh => ExpeditionEngine.BuySlotAsync(fresh, playerId));
                     if (result == ExpeditionSlotPurchase.Bought)
                     {
                         // The gold left the database; the live wallet follows on reload.
