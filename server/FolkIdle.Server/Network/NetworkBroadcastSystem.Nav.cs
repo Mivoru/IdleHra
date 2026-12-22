@@ -36,14 +36,10 @@ namespace FolkIdle.Server.Network
                 if (requestPath == "/api/v1/nav" && method == "GET")
                 {
                     // Last week's board pays first, in its own transaction.
-                    // Modul: its own context, so a lost race can run again. It reads every
-                    // runner's row, so players opening Nav as the week turns collide.
-                    var notices = await FolkIdle.Server.Domain.Shared.TransientDbConflict.RetryAsync(async () =>
-                    {
-                        using var settleScope = _serviceProvider.CreateScope();
-                        var settleDb = settleScope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
-                        return await NavEngine.SettleWeekAsync(settleDb, playerId, now, GameClock.UtcNow);
-                    }, operation: "Nav week settle");
+                    // Modul: it reads every runner's row, so players opening Nav as the
+                    // week turns collide; a lost race runs again.
+                    var notices = await RetryOnFreshContextAsync("Nav week settle",
+                        fresh => NavEngine.SettleWeekAsync(fresh, playerId, now, GameClock.UtcNow));
                     // Depths reached before every depth paid: once, here or on the next descent.
                     var (backlog, backPayout) = await NavEngine.SettleBacklogAsync(db, playerId, GameClock.UtcNow);
                     notices.AddRange(backlog);
