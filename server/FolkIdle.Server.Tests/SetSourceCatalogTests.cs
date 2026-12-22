@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FolkIdle.Server.Domain.Combat;
 using FolkIdle.Server.Engine;
 using Xunit;
 using Xunit.Abstractions;
@@ -66,6 +67,25 @@ namespace FolkIdle.Server.Tests
             Assert.NotEmpty(expected);
             Assert.True(expected.SetEquals(listed));
             Assert.Contains(listed, x => ArmourSetRegistry.SetIdOf(x.Key) == 0);
+        }
+
+        [Fact]
+        public void EveryStepSaysWhatTheEnginePays_AndEachStepPaysMore()
+        {
+            foreach (var s in SetSourceCatalog.All)
+            {
+                Assert.Equal(s.TierPieces.Length, s.StepBonuses.Length);
+                for (int i = 0; i < s.StepBonuses.Length; i++)
+                {
+                    // Combat's own route: worn pieces of this set at the reference rarity.
+                    var worn = Enumerable.Repeat(EquippedSetIds.Pack(s.SetId, SetBonusEngine.ReferenceQualityTier), s.TierPieces[i]).ToArray();
+                    var paid = SetBonusEngine.Evaluate(worn);
+                    var told = s.StepBonuses[i];
+                    Assert.Equal((paid.FireDamageMultiplierPct, paid.TotalArmorMultiplierPct), (told.DamagePct, told.ArmourPct));
+                    Assert.Equal((paid.BurnApplicationActive, paid.ThornsReflectionActive, paid.DamageCapActive), (told.Burn, told.Thorns, told.Bulwark));
+                    if (i > 0) Assert.True(told.DamagePct + told.ArmourPct > s.StepBonuses[i - 1].DamagePct + s.StepBonuses[i - 1].ArmourPct);
+                }
+            }
         }
 
         [Fact]

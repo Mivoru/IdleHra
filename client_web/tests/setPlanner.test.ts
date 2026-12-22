@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSet, planAll, defaultSetId, wearableFromBag, stepLine, familyLabel, goalSummary, goalRest, goalAriaLabel, type PlannerItem } from '../src/lib/ui/setPlanner';
+import { planSet, planAll, defaultSetId, wearableFromBag, stepLine, stepBonusText, familyLabel, goalSummary, goalRest, goalAriaLabel, type PlannerItem } from '../src/lib/ui/setPlanner';
 import type { SetSources } from '../src/lib/ui/setSources';
 
 const LINEN: SetSources = {
@@ -68,6 +68,12 @@ describe('planSet: every piece of a set, for one character', () => {
     const full = planSet(LINEN, LINEN.Pieces.map((p) => item(p.BaseItemId, 1, 0, p.Slot)), 0);
     expect([full.worn, full.stepsReached, full.nextStep]).toEqual([5, 3, null]);
     expect(stepLine(full)).toBe('Full set: every bonus step is active.');
+    // What the step pays comes from the server, one entry per step.
+    const pay = (ArmourPct: number, top = false) => ({ DamagePct: 0, ArmourPct, Burn: false, Thorns: top, Bulwark: top });
+    const priced = { ...LINEN, StepBonuses: [pay(10), pay(18), pay(32, true)] };
+    expect(stepLine({ ...two, set: priced })).toBe('1 more piece worn for the next bonus step (3 of 5): +18% armour with Rare pieces, more with better ones.');
+    expect(stepBonusText(priced.StepBonuses[2])).toBe('+32% armour, thorns and bulwark');
+    expect(stepBonusText({ DamagePct: 26, ArmourPct: 0, Burn: true, Thorns: false, Bulwark: false })).toBe('+26% damage and burn');
     // An older server without the field: no step is invented.
     expect(planSet({ ...LINEN, TierPieces: undefined }, [], 0).nextStep).toBeNull();
   });

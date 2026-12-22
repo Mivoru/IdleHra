@@ -29,6 +29,30 @@ namespace FolkIdle.Server.Engine
             public int[] MonsterIds { get; init; } = Array.Empty<int>();
         }
 
+        /// <summary>One bonus step of a set, as the engine pays it at Rare quality.</summary>
+        public sealed class StepBonus
+        {
+            public float DamagePct { get; init; }
+            public float ArmourPct { get; init; }
+            public bool Burn { get; init; }
+            public bool Thorns { get; init; }
+            /// <summary>No single hit takes more than a share of the wearer's health.</summary>
+            public bool Bulwark { get; init; }
+        }
+
+        private static StepBonus StepBonusAt(int setId, int pieces)
+        {
+            var bonus = SetBonusEngine.AtReferenceQuality(setId, pieces);
+            return new StepBonus
+            {
+                DamagePct = bonus.FireDamageMultiplierPct,
+                ArmourPct = bonus.TotalArmorMultiplierPct,
+                Burn = bonus.BurnApplicationActive,
+                Thorns = bonus.ThornsReflectionActive,
+                Bulwark = bonus.DamageCapActive,
+            };
+        }
+
         public sealed class SetSources
         {
             public int SetId { get; init; }
@@ -44,6 +68,9 @@ namespace FolkIdle.Server.Engine
             /// bonus" cannot drift from the engine that pays it.
             /// </summary>
             public int[] TierPieces { get; init; } = Array.Empty<int>();
+
+            /// <summary>What each of those steps pays with Rare pieces, in the same order (SetBonusEngine.AtReferenceQuality).</summary>
+            public StepBonus[] StepBonuses { get; init; } = Array.Empty<StepBonus>();
         }
 
         private static readonly Lazy<SetSources[]> _all =
@@ -123,6 +150,12 @@ namespace FolkIdle.Server.Engine
                     Offensive = ArmourSetRegistry.IsOffensiveFamily(family),
                     Pieces = pieces.ToArray(),
                     TierPieces = new[] { SetBonusEngine.TierOnePieces, SetBonusEngine.TierTwoPieces, SetBonusEngine.TierThreePieces },
+                    StepBonuses = new[]
+                    {
+                        StepBonusAt(setId, SetBonusEngine.TierOnePieces),
+                        StepBonusAt(setId, SetBonusEngine.TierTwoPieces),
+                        StepBonusAt(setId, SetBonusEngine.TierThreePieces),
+                    },
                 });
             }
             return result.ToArray();

@@ -6022,7 +6022,7 @@ await go('Character');
           `${JSON.stringify(states)} want ${JSON.stringify(expected)} | fifth: "${sandalsText.slice(0, 120)}"`);
         const stepText = ((await detail.getByTestId('set-planner-step').innerText({ timeout: 3000 }).catch(() => '')) || '');
         record('the set planner counts only what this person wears toward the next bonus step',
-          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\)/.test(stepText), stepText);
+          /2\/5 worn\./.test(stepText) && /1 more piece worn for the next bonus step \(3 of 5\): \+[\d.]+% damage with Rare pieces/.test(stepText), stepText);
 
         // Every set in the catalogue has a chip, and each chip opens its own
         // set: five rows (or however many the set has) and a step line. Then
