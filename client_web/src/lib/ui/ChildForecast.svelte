@@ -260,7 +260,7 @@
   }
 
   .cap {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .legend {

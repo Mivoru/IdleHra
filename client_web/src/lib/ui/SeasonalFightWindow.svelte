@@ -245,7 +245,7 @@
 
   h2 {
     margin: 0;
-    font-family: Georgia, serif;
+    font-family: var(--font-display);
     font-size: 1.25rem;
   }
 

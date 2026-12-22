@@ -160,7 +160,7 @@
     font-size: var(--fs-xs);
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   h2 {

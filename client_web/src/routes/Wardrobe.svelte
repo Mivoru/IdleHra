@@ -516,7 +516,7 @@
   }
 
   .chest-odds {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     line-height: 1.3;
     color: var(--text-dim);
     text-align: center;

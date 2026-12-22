@@ -723,7 +723,7 @@
   }
 
   .haul-dupe {
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     color: rgb(243 236 224 / 0.7);
   }
 

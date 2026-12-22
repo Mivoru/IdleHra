@@ -227,6 +227,6 @@
     font-size: var(--fs-note);
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

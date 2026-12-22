@@ -150,7 +150,8 @@
 <style>
   .money {
     display: inline-flex;
-    align-items: center;
+    /* Baseline, or the smaller unit word sits lower than the number it names. */
+    align-items: baseline;
     gap: 0.25em;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -163,6 +164,7 @@
     height: 1.15em;
     object-fit: contain;
     flex: none;
+    align-self: center;
   }
 
   .money[data-kind='gold'] {
@@ -182,7 +184,7 @@
   }
 
   .unit {
-    font-size: 0.85em;
+    font-size: max(0.85em, var(--fs-xs));
     opacity: 0.85;
     /* Modul: 0.15em measured out at five pixels, which is a gap you can see
        and still not a boundary you read - "5.11M g" was the first attempt at

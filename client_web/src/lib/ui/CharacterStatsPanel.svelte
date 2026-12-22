@@ -140,7 +140,7 @@
   }
 
   .cap.at {
-    color: var(--danger);
+    color: var(--danger-text);
     font-weight: 600;
   }
 

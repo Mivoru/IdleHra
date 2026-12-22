@@ -212,7 +212,7 @@
               <span class="metatext">
                 <span class="rar" style="color: {rarityColor(item.QualityTier)}">{rarityName(item.QualityTier)}</span>
                 &middot; {slotLabel(item.BaseItemId)}{#if item.Affixes && summarizeAffixes(item.Affixes, 1)}
-                  &middot; {summarizeAffixes(item.Affixes, 1)}{/if}
+                  {' '}&middot; {summarizeAffixes(item.Affixes, 1)}{/if}
               </span>
             </span>
           </span>

@@ -365,7 +365,7 @@
   }
 
   .warn {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .sources {
@@ -400,7 +400,7 @@
   }
   .trait-flaw {
     border-color: var(--danger);
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .small {

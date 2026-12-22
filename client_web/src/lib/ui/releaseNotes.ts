@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.160.0',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Clearer',
+        items: [
+          'The game has its own lettering, the same on every phone and computer: an old-chronicle face for headings and a clear one for text and numbers.',
+          'The smallest labels are larger, among them dungeon prizes, villager traits and bloodline cards.',
+          'Red warnings and buttons are easier to read on dark panels.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.159.0',
     date: '2026-12-22',
     sections: [

@@ -206,7 +206,7 @@
 
   .warn {
     font-size: 0.82rem;
-    color: var(--danger);
+    color: var(--danger-text);
     border-left: 2px solid var(--danger);
     padding-left: 0.55rem;
     margin: 0 0 0.7rem;
@@ -303,6 +303,6 @@
 
   .charge,
   .charge :global(*) {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

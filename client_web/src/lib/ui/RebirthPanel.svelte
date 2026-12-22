@@ -726,7 +726,7 @@
   }
 
   .col.lose strong {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .col.keep strong {
@@ -780,7 +780,7 @@
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--danger);
     border-radius: var(--radius);
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .keep {
@@ -820,7 +820,7 @@
   }
 
   .vault-filters .count {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     opacity: 0.75;
     font-variant-numeric: tabular-nums;
   }

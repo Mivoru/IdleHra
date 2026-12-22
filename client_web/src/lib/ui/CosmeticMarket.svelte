@@ -397,7 +397,7 @@
 
   .pick-meta {
     text-align: center;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     color: var(--text-dim);
   }
 

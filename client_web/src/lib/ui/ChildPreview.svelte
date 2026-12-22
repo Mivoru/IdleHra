@@ -247,7 +247,7 @@
   }
 
   .risk {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .rules {
@@ -272,7 +272,7 @@
   .warn-line {
     margin: 0;
     line-height: 1.4;
-    color: var(--danger);
+    color: var(--danger-text);
   }
   .goal-row {
     border: 1px solid var(--brass-lit);

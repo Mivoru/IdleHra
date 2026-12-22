@@ -105,7 +105,7 @@
 
   .armed.danger {
     border-color: var(--danger);
-    color: var(--danger);
+    color: var(--danger-text);
     background-color: color-mix(in srgb, var(--danger) 14%, transparent);
   }
 

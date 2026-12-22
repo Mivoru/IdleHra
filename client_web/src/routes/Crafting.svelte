@@ -418,7 +418,7 @@
     font-size: var(--fs-note);
   }
   .err {
-    color: var(--danger);
+    color: var(--danger-text);
   }
   .lead {
     margin: 0 0 0.5rem;
@@ -537,7 +537,7 @@
   }
 
   .blocked {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .mats {
@@ -550,7 +550,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 0.4rem;
-    font-size: 0.74rem;
+    font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
   }
 
@@ -561,7 +561,7 @@
   }
 
   .mat.short .have {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .jobbar {

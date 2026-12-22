@@ -375,7 +375,7 @@
   /* The word says it; the colour only draws the eye. */
   .halt {
     font-size: 0.8rem;
-    color: var(--danger);
+    color: var(--danger-text);
     border: 1px solid var(--danger);
     border-radius: 999px;
     padding: 0 0.5rem;

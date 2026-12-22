@@ -787,7 +787,7 @@
   }
 
   .depths li.fail {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .why {

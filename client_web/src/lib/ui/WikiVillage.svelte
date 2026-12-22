@@ -314,7 +314,7 @@
   }
 
   .pill {
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     border: 1px solid var(--border);

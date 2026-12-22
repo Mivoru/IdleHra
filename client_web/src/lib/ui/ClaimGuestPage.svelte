@@ -119,6 +119,6 @@
     opacity: 0.85;
   }
   .error {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

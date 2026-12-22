@@ -261,7 +261,7 @@
   }
 
   .error {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   @media (max-width: 40rem) {

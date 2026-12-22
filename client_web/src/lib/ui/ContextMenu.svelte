@@ -167,7 +167,7 @@
   }
 
   button.danger {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   button.danger:hover:not(:disabled) {

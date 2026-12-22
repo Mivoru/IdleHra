@@ -702,7 +702,7 @@
   }
 
   .enraged {
-    color: var(--danger);
+    color: var(--danger-text);
     font-weight: 700;
     border: 1px dashed var(--danger);
     border-radius: 999px;
@@ -935,7 +935,7 @@
   }
 
   .lost {
-    color: var(--danger);
+    color: var(--danger-text);
   }
 
   .numbers {

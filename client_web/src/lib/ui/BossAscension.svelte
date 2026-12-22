@@ -150,7 +150,7 @@
   }
 
   .step .tag {
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     opacity: 0.8;
   }
 

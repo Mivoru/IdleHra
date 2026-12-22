@@ -703,7 +703,7 @@
     border-radius: 999px;
     background: var(--danger);
     color: #fff;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     line-height: 1.1rem;
     text-align: center;
   }

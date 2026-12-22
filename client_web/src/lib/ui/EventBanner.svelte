@@ -139,7 +139,7 @@
     border-color: var(--good);
   }
   .event[data-tone='danger'] {
-    color: var(--danger);
+    color: var(--danger-text);
     border-color: var(--danger);
   }
   .event[data-tone='accent'] {
