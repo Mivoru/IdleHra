@@ -255,7 +255,12 @@
     );
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
 
-    pushLocalNotice('Order placed. It rests until something matches it.', 'info');
+    pushLocalNotice(
+      orderSide === 'buy'
+        ? 'Order placed. It waits for a listing at your price or lower.'
+        : 'Item listed. A waiting buy order at your price or higher takes it at once.',
+      'info',
+    );
   }
 
   // Task 54: equipment and cosmetics are two markets with different rules
