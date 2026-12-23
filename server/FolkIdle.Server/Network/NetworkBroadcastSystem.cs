@@ -1322,6 +1322,76 @@ namespace FolkIdle.Server.Network
             return true;
         }
 
+        // Modul: A RESTRICTED ACCOUNT WRITES NOTHING OVER REST (2026-12-23). The
+        // tick stops such an account, but a REST route is not the tick: three of
+        // them asked for themselves and the other sixty did not. Asked once here,
+        // and closed by default, so a new write is covered the day it is added.
+        // Reads are GETs and never come here.
+        //
+        // What stays open is what the restriction is not about: signing in and
+        // out, support, a purchase already paid for, consent and the device,
+        // marking something as read, and previews that write nothing. Admin and
+        // dev routes do their own checks. Erasing the account is a socket command.
+        private static readonly string[] OpenToRestrictedPrefixes =
+        {
+            "/api/v1/auth/",
+            "/api/v1/support/",
+            "/api/v1/admin/",
+            "/api/v1/dev/",
+        };
+
+        private static readonly HashSet<string> OpenToRestricted = new(StringComparer.Ordinal)
+        {
+            "/api/v1/assets/handshake",
+            "/api/v1/app/bundle",
+            "/api/v1/billing/verify",
+            "/api/v1/player/email-consent",
+            "/api/v1/player/push-token",
+            "/api/v1/player/onboarding-seen",
+            "/api/v1/conversations/read",
+            "/api/v1/pets/seen",
+            "/api/v1/combat/gear-preview",
+            "/api/v1/skilltree/preview",
+            // These refuse on their own, inside the view their screen draws.
+            "/api/v1/workshop/commission",
+            "/api/v1/workshop/masterwork",
+            "/api/v1/market/cosmetics/list",
+        };
+
+        private static bool IsOpenToRestricted(string method, string requestPath)
+            => method == "GET" || method == "HEAD" || method == "OPTIONS"
+                || !requestPath.StartsWith("/api/v1/", StringComparison.Ordinal)
+                || OpenToRestricted.Contains(requestPath)
+                || OpenToRestrictedPrefixes.Any(p => requestPath.StartsWith(p, StringComparison.Ordinal))
+                || (requestPath.StartsWith("/api/v1/quests/", StringComparison.Ordinal) && requestPath.EndsWith("/claim", StringComparison.Ordinal)); // refuses on its own, as above
+
+        /// <summary>Answers 403 with the reason and returns true when a restricted account may not make this request.</summary>
+        private async Task<bool> RefuseRestrictedAccountAsync(HttpListenerContext context, string requestPath)
+        {
+            if (IsOpenToRestricted(context.Request.HttpMethod, requestPath)) return false;
+
+            // Nobody signed in: the route answers that itself.
+            long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+            if (playerId <= 0) return false;
+
+            await using (var db = await _contextFactory.CreateDbContextAsync())
+            {
+                if (!await db.PlayerRecords.AsNoTracking().AnyAsync(p => p.Id == playerId && (p.IsQuarantined || p.Quarantine_Active))) return false;
+            }
+
+            context.Response.StatusCode = 403;
+            context.Response.ContentType = "application/json";
+            await System.Text.Json.JsonSerializer.SerializeAsync(context.Response.OutputStream, new
+            {
+                Success = false,
+                Result = "Restricted",
+                Reason = "Restricted",
+                Message = "This account is restricted, so nothing in the game can be changed. Contact support if you believe this is a mistake.",
+            });
+            context.Response.Close();
+            return true;
+        }
+
         private sealed class RequestBodyRejectedException : Exception
         {
             public RequestBodyRejectedException(string message) : base(message) { }
@@ -1496,6 +1566,11 @@ namespace FolkIdle.Server.Network
             // Modul: taken here - after the probes and the cold-boot gate,
             // before any handler - and released by RouteAsync's finally.
             if (!await EnterAccountStripeAsync(context))
+            {
+                return;
+            }
+
+            if (await RefuseRestrictedAccountAsync(context, requestPath))
             {
                 return;
             }
