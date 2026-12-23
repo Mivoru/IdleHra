@@ -22,11 +22,13 @@
     onClose?: () => void;
     testid?: string;
     subject?: Snippet;
+    /** Keep `subject`, under the title, when the painting is there. */
+    keepSubject?: boolean;
     children?: Snippet;
     actions?: Snippet;
   }
 
-  const { art, picture = null, eyebrow, title, look = 'card', tint = 'var(--brass-lit)', onClose, testid, subject, children, actions }: Props = $props();
+  const { art, picture = null, eyebrow, title, look = 'card', tint = 'var(--brass-lit)', onClose, testid, subject, keepSubject = false, children, actions }: Props = $props();
 
   let failed = $state<string | null>(null);
   const painted = $derived(picture !== null && picture !== failed);
@@ -40,6 +42,7 @@
   <div class="words">
     {#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
     <p class="title">{title}</p>
+    {#if subject && painted && keepSubject}{@render subject()}{/if}
     {#if children}<div class="body">{@render children()}</div>{/if}
     {#if actions}<div class="actions">{@render actions()}</div>{/if}
   </div>
@@ -239,8 +242,18 @@
     color: #e4d6b4;
   }
 
+  /* As wide as the floating card: across a whole panel the 16:9 window cuts a
+     square painting down to a strip and loses its subject. */
   .inline {
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
     box-shadow: none;
+  }
+
+  /* The cradle stands in the lower half. */
+  .inline.pictured .painting img {
+    object-position: 50% 50%;
   }
 
   @keyframes moment-rise {

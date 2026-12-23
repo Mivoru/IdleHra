@@ -119,14 +119,6 @@
   });
 </script>
 
-{#snippet pieces()}
-  <div class="row">
-    {#each set?.Pieces ?? [] as piece (piece.BaseItemId)}
-      <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} size="md" />
-    {/each}
-  </div>
-{/snippet}
-
 {#if shown && m}
   {#key shown.id}
     <div
@@ -170,9 +162,14 @@
           {/snippet}
         </MomentCard>
       {:else if m.kind === 'set'}
-        <MomentCard {art} {picture} eyebrow="Set complete" title="{m.family} set" onClose={close} testid="set-complete">
-          {#snippet subject()}{@render pieces()}{/snippet}
-          {#if picture}{@render pieces()}{/if}
+        <MomentCard {art} {picture} eyebrow="Set complete" title="{m.family} set" onClose={close} testid="set-complete" keepSubject>
+          {#snippet subject()}
+            <div class="row">
+              {#each set?.Pieces ?? [] as piece (piece.BaseItemId)}
+                <ItemIcon baseItemId={piece.BaseItemId} name={prettifyBaseId(piece.BaseItemId)} size="md" />
+              {/each}
+            </div>
+          {/snippet}
           <p>Every bonus step is active.</p>
           {#snippet actions()}
             <button
