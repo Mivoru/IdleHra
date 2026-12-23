@@ -90,7 +90,7 @@ export interface ClientCommand {
   BreedingSelectionMask: number;
 }
 
-/** StateUpdatePacket - 866 bytes on the binary wire. */
+/** StateUpdatePacket - 882 bytes on the binary wire. */
 export interface StateUpdate {
   readonly type: typeof PacketType.StateUpdate;
   PlayerId: number;
@@ -326,6 +326,8 @@ export interface StateUpdate {
   SeasonalEventPhase: number;
   SeasonalBossTier: number;
   SeasonalBossClearedMask: number;
+  WalletGainGold: number;
+  WalletGainDiamonds: number;
 }
 
 /** RequestChatMessagePacket - 139 bytes on the binary wire. */
@@ -468,7 +470,7 @@ export type CommandTypeName = keyof typeof CommandType;
 export const PACKET_BYTE_SIZE = {
   AuthHandshake: 530,
   ClientCommand: 341,
-  StateUpdate: 866,
+  StateUpdate: 882,
   RequestChatMessage: 139,
   ResponseChatMessage: 147,
   ResponseLootDrop: 30,

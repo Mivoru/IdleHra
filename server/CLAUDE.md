@@ -16,11 +16,21 @@ throws a relation-does-not-exist at runtime, never at compile time.
 database row was written (combat, auto-salvage) goes on the payload's
 `CurrentGold` *and* `RedisPendingGoldDelta`, and the checkpoint banks it. Gold
 earned where an engine already credited `CommodityRecords["gold"]` (any chest
-sale) must move `CurrentGold` **only** — the checkpoint applies the pending
-delta as an *increment* to the row that engine just credited, so banking it
-again double-pays one checkpoint later, where nothing connects the two.
-`AutoSalvageQueue` does the first, `ChestSaleGoldQueue` the second; both say so
-at their struct.
+sale, chest, claim or payout) must touch neither: after its commit it calls
+`PlayerSessionRegistry.AnnounceWalletChange(player, gold, diamonds)`. The
+balance is then read back from the row and the header shows "+1 250"
+(`WalletTickCoordinator`). Adding it to the pending delta double-pays one
+checkpoint later, where nothing connects the two; telling nobody leaves the
+header wrong until something unrelated reloads the player, which is how an
+opened chest shipped.
+
+**The row is not the whole balance.** Kill gold waits in Redis for up to five
+minutes. `GoldHandedToRedis` / `GoldHandedToWriter` on the payload say how much
+left it, so a read of the row can tell what it is missing (`NotInTheRow`). Before
+anything spends, `BankBufferedGoldAsync` puts the buffer into the row: the router
+does it for every POST, `SafeDispatchAsync` and `RequestFlush(Command)` for every
+command. Whatever claims a gold buffer must hold `RedisWriteBehindEngine._gate`;
+two claimants at once pay the same gold twice (`WalletSyncTests`).
 
 **A Redis frame is not a checkpoint, and the server's own Logout is not a
 client.** `TrackState` used to return whenever `RedisSessionCache.TryStoreFrame`

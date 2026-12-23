@@ -27,7 +27,12 @@ namespace FolkIdle.Server.Engine
         /// </summary>
         public bool IsConnected => _redis.IsConnected;
 
+        internal IConnectionMultiplexer Multiplexer => _redis;
+
         public static RedisKey SessionStateKey(long playerId) => $"player:{playerId}:session_state";
+
+        /// <summary>TickStatePayload.GoldHandedToRedis as of the last amount added to the buffer.</summary>
+        public const string GoldHandedField = "handed";
 
         public static RedisKey GoldBufferKey(long playerId) => $"player:{playerId}:gold_buffer";
 
@@ -77,6 +82,9 @@ namespace FolkIdle.Server.Engine
 
                 if (state.RedisPendingGoldDelta != 0L)
                 {
+                    // Same connection, so the bank script sees both or neither.
+                    state.GoldHandedToRedis += state.RedisPendingGoldDelta;
+                    _ = batch.HashSetAsync(GoldBufferKey(state.PlayerId), GoldHandedField, state.GoldHandedToRedis, When.Always, CommandFlags.FireAndForget);
                     _ = batch.HashIncrementAsync(GoldBufferKey(state.PlayerId), "delta", state.RedisPendingGoldDelta, CommandFlags.FireAndForget);
                     _ = batch.HashSetAsync(GoldBufferKey(state.PlayerId), "updated_at", DateTimeOffset.UtcNow.ToUnixTimeSeconds(), When.Always, CommandFlags.FireAndForget);
                     state.RedisPendingGoldDelta = 0L;

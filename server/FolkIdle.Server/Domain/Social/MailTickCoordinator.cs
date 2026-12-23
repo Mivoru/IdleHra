@@ -23,14 +23,9 @@ namespace FolkIdle.Server.Domain.Social
         {
             while (registry.MailClaimRequestQueue.TryDequeue(out var req))
             {
-                ref var currentPayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, req.PlayerId);
-                if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
-                {
-                    // GoldLedger: display only - CommitMailClaimAsync credits and records it.
-                    currentPayload.AddGold(req.GoldAttachment);
-                    currentPayload.IsDirty = true;
-                }
-
+                // The header hears of the gold from CommitMailClaimAsync, after
+                // the commit: shown here, a claim that then failed was gold on
+                // screen that no row held.
                 // Modul: the commit runs whether or not the player is still
                 // online (audit 2026-11-02). It writes rows only, and a player
                 // who disconnected between the claim and this drain used to be

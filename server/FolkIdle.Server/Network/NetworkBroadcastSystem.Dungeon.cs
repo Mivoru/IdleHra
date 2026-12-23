@@ -261,7 +261,7 @@ namespace FolkIdle.Server.Network
                         db, playerId, kind, stage, payload, food.ItemId, food.Count, income, GameClock.UtcNow, Random.Shared, sweep: true, count: count);
                     if (sResult != null)
                     {
-                        await AfterDungeonRunAsync(db, playerId, sResult, sReward, food.SlotIndex, food.ItemId);
+                        AfterDungeonRun(playerId, sResult, sReward, food.SlotIndex, food.ItemId);
                         // A sweep is a fight at this gate for the daily mission - one per ticket.
                         for (int i = 0; i < (sReward?.Runs ?? 1); i++)
                             FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.DungeonFight, detail: (int)kind);
@@ -454,7 +454,7 @@ namespace FolkIdle.Server.Network
                 var (paid, t) = await DungeonEngine.FinishLiveAsync(db, run.PlayerId, run.Kind, run.Stage, runner.Result!.Won, run.Income, GameClock.UtcNow, Random.Shared);
                 reward = paid;
                 left = t;
-                await AfterDungeonRunAsync(db, run.PlayerId, runner.Result, reward, run.FoodSlot, run.FoodItemId);
+                AfterDungeonRun(run.PlayerId, runner.Result, reward, run.FoodSlot, run.FoodItemId);
             }
             var m = runner.Mods;
             return new
@@ -493,7 +493,7 @@ namespace FolkIdle.Server.Network
         }
 
         /// <summary>The run's side effects on the live character: meals, XP, gold and diamonds.</summary>
-        private async Task AfterDungeonRunAsync(FolkIdleDbContext db, long playerId, DungeonRunResult result, DungeonEngine.RunReward? reward, int foodSlot, int foodItemId)
+        private void AfterDungeonRun(long playerId, DungeonRunResult result, DungeonEngine.RunReward? reward, int foodSlot, int foodItemId)
         {
             // Meals eaten come out of the live larder, as a delta the tick applies.
             if (result.MealsEaten > 0 && foodSlot >= 0)
@@ -520,10 +520,9 @@ namespace FolkIdle.Server.Network
                     Packet = new ClientCommandPacket { Command = CommandType.ReloadState }
                 });
             }
-            if (reward != null && reward.Diamonds > 0)
+            if (reward != null && (reward.Gold > 0 || reward.Diamonds > 0))
             {
-                int balance = await db.PlayerRecords.Where(p => p.Id == playerId).Select(p => p.PremiumDiamonds).FirstAsync();
-                _playerSessionRegistry?.BillingSyncQueue.Enqueue(new BillingSyncNotification { PlayerId = playerId, PremiumDiamondsBalance = balance });
+                _playerSessionRegistry?.AnnounceWalletChange(playerId, reward.Gold, reward.Diamonds);
             }
         }
 

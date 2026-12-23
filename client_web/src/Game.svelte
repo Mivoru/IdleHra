@@ -23,7 +23,7 @@
   import { applyEventTheme } from './lib/ui/eventTheme';
   import { applySection } from './lib/ui/sections';
   import { eventThemeKey } from './lib/net/seasonalEvent';
-  import Money from './lib/ui/Money.svelte';
+  import Wallet from './lib/ui/Wallet.svelte';
   import ConnectionNotice from './lib/ui/ConnectionNotice.svelte';
   import {
     startSession,
@@ -1099,11 +1099,12 @@
                runs: on a desktop it sits right after the event banner, on a
                phone beside the gold under the name. It opens the event shop. -->
           <span class="wallet-event"><EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled /></span>
-          <Money amount={snap.Gold} icon animate />
-          <!-- Modul: shown at zero too. It used to be hidden below one, which
-               is precisely when a player goes looking for it - an empty purse
-               that renders as nothing reads as a missing feature. -->
-          <Money amount={snap.PremiumCurrencyBalance} kind="diamond" icon animate />
+          <Wallet
+            gold={snap.Gold}
+            diamonds={snap.PremiumCurrencyBalance}
+            goldGain={snap.WalletGainGold}
+            diamondGain={snap.WalletGainDiamonds}
+          />
         </span>
       {/if}
 

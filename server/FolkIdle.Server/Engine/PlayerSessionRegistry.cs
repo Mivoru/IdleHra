@@ -428,6 +428,8 @@ namespace FolkIdle.Server.Engine
     {
         public long PlayerId;
         public int PremiumDiamondsBalance;
+        /// <summary>What a reward paid, for the header's "+5"; 0 for a purchase or a plain re-read.</summary>
+        public int DiamondsGained;
     }
 
     public struct GuildLogisticsDepotUpdateNotification
@@ -596,6 +598,15 @@ namespace FolkIdle.Server.Engine
         public ConcurrentQueue<GuildMembershipChangeNotification> GuildMembershipChangeQueue { get; } = new();
         public ConcurrentQueue<CommandResultNotification> CommandResultQueue { get; } = new();
         public ConcurrentQueue<BillingSyncNotification> BillingSyncQueue { get; } = new();
+
+        // Every reward paid into the rows posts here after its commit, and the read
+        // of the rows comes back on the second one. See WalletTickCoordinator.
+        public ConcurrentQueue<FolkIdle.Server.Domain.Shared.WalletSyncNotification> WalletSyncQueue { get; } = new();
+        public ConcurrentQueue<FolkIdle.Server.Domain.Shared.WalletRead> WalletReadQueue { get; } = new();
+
+        /// <summary>Tells the player's live session that a committed reward (or gold fee) moved its balance.</summary>
+        public void AnnounceWalletChange(long playerId, long goldChange, int diamondsGained = 0)
+            => WalletSyncQueue.Enqueue(new FolkIdle.Server.Domain.Shared.WalletSyncNotification { PlayerId = playerId, GoldChange = goldChange, DiamondsGained = diamondsGained });
 
         // Modul: inheritance stats - a committed purchase reaching the live payload.
         public ConcurrentQueue<InheritanceSyncNotification> InheritanceSyncQueue { get; } = new();

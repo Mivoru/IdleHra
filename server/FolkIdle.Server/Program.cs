@@ -615,7 +615,7 @@ var erasureJournal = ErasureJournal.FromEnvironment(Environment.GetEnvironmentVa
 var compliancePurgeEngine = new CompliancePurgeEngine(serviceProvider, redisMultiplexer, checkpointManager, playerRegistry, erasureJournal);
 compliancePurgeEngine.AccountErased += (_, accountId) => networkSystem.ForgetErasedAccount(accountId);
 var erasureJournalSweeper = new ErasureJournalSweeper(serviceProvider, redisMultiplexer, compliancePurgeEngine, erasureJournal);
-var leaderboardCronEngine = new LeaderboardCronEngine(serviceProvider, redisMultiplexer);
+var leaderboardCronEngine = new LeaderboardCronEngine(serviceProvider, redisMultiplexer) { PlayerRegistry = playerRegistry };
 // Modul: reads the ZSET leaderboardCronEngine publishes, so the payout and the
 // board a player looked at cannot disagree. Idempotent per ISO week off the
 // player row - see LeaderboardPayoutEngine.

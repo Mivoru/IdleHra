@@ -186,8 +186,8 @@ namespace FolkIdle.Server.Tests
                 Assert.Equal(1_000 + proceeds, await GoldAsync(verify, seller));
             }
 
-            // Online, the drain moves the display only - CurrentGold, never the
-            // pending delta the checkpoint would bank a second time.
+            // Online, the drain asks for the balance to be read back - never the
+            // pending delta, which the checkpoint would bank a second time.
             registry.MarketMatchQueue.Enqueue(notice);
             var payload = new TickStatePayload { PlayerId = seller };
             payload.AddGold(1_000);
@@ -196,7 +196,7 @@ namespace FolkIdle.Server.Tests
                 registry, live,
                 (_, _, work) => work().GetAwaiter().GetResult(),
                 _fixture.DbContextFactory);
-            Assert.Equal(1_000 + proceeds, live[seller].CurrentGold);
+            Assert.True(registry.WalletSyncQueue.Any(s => s.PlayerId == seller && s.GoldChange == proceeds));
             Assert.Equal(0L, live[seller].RedisPendingGoldDelta);
         }
 
