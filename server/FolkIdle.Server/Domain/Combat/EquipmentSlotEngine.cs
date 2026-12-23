@@ -717,7 +717,8 @@ namespace FolkIdle.Server.Domain.Combat
 
             if (notification.HasValue)
             {
-                FunnelRecorder.Record(playerId, FunnelStep.FirstEquip);
+                // No funnel step: a build only holds what somebody has worn, so
+                // the first equip is long past (FunnelRecorderTests).
                 await PublishOutcomeAsync(db, playerId, EquipAttemptOutcome.Quiet(notification.Value));
             }
             return results;
