@@ -138,6 +138,19 @@ namespace FolkIdle.Bots
             => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
 
         /// <summary>
+        /// Whether a pile is worth another press: never pressed, or something
+        /// changed since the server left it as it was.
+        /// </summary>
+        /// <remarks>
+        /// Modul: ONE STUCK PILE HELD UP ALL THE OTHERS (live bots, 2026-12-23).
+        /// The bot always took its best pile. Three Sentry Gauntlets the server
+        /// would not fuse were pressed in every run for a day, and no other
+        /// pile was. A player sees that nothing happened and takes the next.
+        /// </remarks>
+        public static bool PileWorthFusing((int Count, long Gold)? lastPress, int count, long gold)
+            => lastPress is not { } last || count != last.Count || gold >= last.Gold * 2;
+
+        /// <summary>
         /// The building the village works towards: the most urgent one the
         /// player can pay for by gathering. 0 when none is within reach.
         /// </summary>

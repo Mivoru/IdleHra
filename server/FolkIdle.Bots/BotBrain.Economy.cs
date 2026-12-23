@@ -496,7 +496,7 @@ namespace FolkIdle.Bots
         /// the worn weapon's affixes (ten tries, stop at Rare or better), round
         /// robin over its affixes.
         /// </summary>
-        private (string BaseId, int Tier) _lastFused;
+        private readonly Dictionary<(string BaseId, int Tier), (int Count, long Gold)> _pressedPiles = new();
 
         private async Task ForgeAsync(CancellationToken token)
         {
@@ -505,20 +505,21 @@ namespace FolkIdle.Bots
             int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
             var owned = f.Arr("OwnedEquipment").Select(e => new
             {
-                Id = e.Long("Id"), BaseId = e.Str("BaseItemId"), Tier = e.Int("QualityTier"), Worn = e.Bool("IsEquipped"),
+                Id = e.Long("Id"), BaseId = e.Str("BaseItemId"), Tier = e.Int("QualityTier"), Worn = e.Bool("IsEquipped"), Locked = e.Bool("IsAffixLocked"),
                 Affixes = e.Obj("Affixes").ValueKind == JsonValueKind.Object ? e.Obj("Affixes").EnumerateObject().Select(p => p.Name).ToList() : new List<string>(),
             }).ToList();
 
-            var stack = owned.Where(e => !e.Worn && ItemRegion(e.BaseId) >= region - 1 && e.Tier + 1 <= _state.ForgeLevel)
+            var stack = owned.Where(e => !e.Worn && !e.Locked && ItemRegion(e.BaseId) >= region - 1 && e.Tier + 1 <= _state.ForgeLevel)
                 .GroupBy(e => (e.BaseId, e.Tier)).Where(g => g.Count() >= FolkIdle.Server.Domain.Economy.ForgeSplicingEngine.PiecesFor(g.Key.Tier))
+                .Where(g => BotRules.PileWorthFusing(_pressedPiles.TryGetValue(g.Key, out var pressed) ? pressed : null, g.Count(), _state.Gold))
                 .OrderByDescending(g => ItemRegion(g.Key.BaseId)).ThenByDescending(g => g.Key.Tier).FirstOrDefault();
             if (stack != null)
             {
                 // The next pile goes in a few minutes, as a player at the Forge
-                // would do it. One an hour left weeks of spares unfused. The
-                // same pile again means the server kept it: wait the hour.
-                if (stack.Key != _lastFused) _nextDue["forge"] = Now + 3.0 / 60;
-                _lastFused = stack.Key;
+                // would do it. One an hour left weeks of spares unfused. A
+                // pile the server leaves as it was is passed over next time.
+                _nextDue["forge"] = Now + 3.0 / 60;
+                _pressedPiles[stack.Key] = (stack.Count(), _state.Gold);
                 int toTier = Math.Min(_state.ForgeLevel, stack.Key.Tier + 3);
                 long goldBefore = _state.Gold;
                 Enqueue(new ClientCommandPacket { Command = CommandType.FuseStack, TargetId = stack.First().Id, QualityTier = (byte)toTier },

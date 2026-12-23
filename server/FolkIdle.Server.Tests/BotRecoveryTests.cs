@@ -91,6 +91,15 @@ namespace FolkIdle.Server.Tests
         public void AWaitingBossSendsTheBotAfterItsRegionsGear(int region, bool bossWaits, double regionXp, double bestXp, bool hunt)
             => Assert.Equal(hunt, BotRules.HuntForGear(region, bossWaits, regionXp, bestXp));
 
+        [Fact]
+        public void APileTheServerLeftAlone_IsPassedOver_UntilSomethingChanges()
+        {
+            Assert.True(BotRules.PileWorthFusing(null, 3, 100));
+            Assert.False(BotRules.PileWorthFusing((3, 100), 3, 150));
+            Assert.True(BotRules.PileWorthFusing((3, 100), 4, 100));
+            Assert.True(BotRules.PileWorthFusing((3, 100), 3, 200));
+        }
+
         [Theory]
         [InlineData(1, 1)]
         [InlineData(9, 1)]
