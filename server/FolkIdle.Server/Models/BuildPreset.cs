@@ -37,5 +37,25 @@ namespace FolkIdle.Server.Models
 
         /// <summary>SkillLoadoutEngine.Activity flags: the activities that fight with this preset's tree.</summary>
         public int BoundActivities { get; set; }
+
+        /// <summary>
+        /// The eight worn pieces as "slot:instanceId,...", or null when the build
+        /// holds no gear (saved before 2026-12-23, or from a template).
+        /// </summary>
+        /// <remarks>
+        /// Modul: AN ID HERE IS A WISH, NEVER A CLAIM. The piece may since have
+        /// been sold, fused or put on someone else, so BuildGearEngine asks every
+        /// question an ordinary equip asks, each time the build is used.
+        /// </remarks>
+        public string? GearItems { get; set; }
+
+        /// <summary>The followed pets as "petSlot:petId,...", or null when none was saved.</summary>
+        public string? PetIds { get; set; }
+
+        /// <summary>
+        /// Which fielded place wore it: 0 is the first person. A place and not a
+        /// person, because gear stays with the place when a successor takes it.
+        /// </summary>
+        public int GearPosition { get; set; }
     }
 }

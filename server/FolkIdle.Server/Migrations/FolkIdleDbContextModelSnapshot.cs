@@ -181,6 +181,13 @@ namespace FolkIdle.Server.Migrations
                     b.Property<int>("Dexterity")
                         .HasColumnType("integer");
 
+                    b.Property<string>("GearItems")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("GearPosition")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Luck")
                         .HasColumnType("integer");
 
@@ -188,6 +195,10 @@ namespace FolkIdle.Server.Migrations
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
+
+                    b.Property<string>("PetIds")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<int>("Strength")
                         .HasColumnType("integer");

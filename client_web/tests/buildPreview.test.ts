@@ -52,8 +52,10 @@ describe('worn gear after a respec', () => {
     const callers = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((f) => f.endsWith('.cs') && !/^(bin|obj)[\\/]/.test(f))
       .filter((f) => /EquipmentAttributeGate\.CanWear\(/.test(readFileSync(join(root, f), 'utf8')))
-      .map((f) => f.split(/[\\/]/).pop());
-    expect(callers).toEqual(['EquipmentSlotEngine.cs']);
+      .map((f) => f.split(/[\\/]/).pop())
+      .sort();
+    // BuildGearEngine only describes a saved piece; it is the equip that refuses one.
+    expect(callers).toEqual(['BuildGearEngine.cs', 'EquipmentSlotEngine.cs']);
   });
 });
 
@@ -115,6 +117,23 @@ describe('switching reports what really changed', () => {
     const w = world();
     w.steps.sendAttributes = () => { w.set(V(0, 0, 0, 0)); return null; };
     expect((await switchBuild(w.steps)).message).toMatch(/not all placed/);
+  });
+
+  it('puts the gear on after the attributes, and names what stayed behind', async () => {
+    const w = world();
+    w.steps.gear = async () => { w.calls.push('gear'); return { Reason: null, skipped: ['Copper Band (worn by someone else)'] }; };
+    expect(await switchBuild(w.steps)).toEqual({ ok: true, message: 'Not put on: Copper Band (worn by someone else).' });
+    expect(w.calls).toEqual(['tree', 'attributes', 'gear']);
+  });
+
+  it('leaves the gear alone when the attributes failed, and owns up to a lost gear answer', async () => {
+    let asked = false;
+    const gear = async () => { asked = true; return { Reason: null, skipped: [] }; };
+    expect((await switchBuild(world({ sendAttributes: () => null, gear }).steps)).message).toMatch(/did not change.*Your gear was not changed\.$/);
+    expect((await switchBuild(world({ online: () => false, gear }).steps)).message).not.toMatch(/gear/);
+    expect(asked).toBe(false);
+    const lost = world({ gear: async () => { throw new Error('504'); } });
+    expect(await switchBuild(lost.steps)).toMatchObject({ ok: false, message: expect.stringMatching(/did not answer about your gear/) });
   });
 
   it('does not claim to know when the connection drops half way', async () => {

@@ -6106,7 +6106,7 @@ await go('Character');
           const afterCancel = await attributesNow();
           record(
             'Use shows what a build changes and Cancel changes nothing',
-            previewed && promised.length > 0 && /gear and pet stay/i.test(previewText) && beforeUse === afterCancel,
+            previewed && promised.length > 0 && /holds no gear/i.test(previewText) && beforeUse === afterCancel,
             `${previewText.replace(/\s+/g, ' ').slice(0, 140)} | ${beforeUse} -> ${afterCancel}`,
           );
           await farmSlot.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 8000 }).catch(() => {});
@@ -6127,6 +6127,33 @@ await go('Character');
           record('the original attributes come back by using the saved build', restored);
           await farmSlot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
           await page.waitForTimeout(800);
+
+          // The gear half (2026-12-23): take one saved piece off, use the build,
+          // and the server must show the same instance worn by the same person.
+          const wornNow = async () => (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+          const homeGear = async () => (await apiGet('/api/v1/skilltree/presets').catch(() => null))?.Presets?.find((x) => x.Slot === empties[0] + 1)?.Gear;
+          const piece = (await homeGear())?.Pieces?.find((x) => x.State === 'Worn');
+          if (!piece) {
+            record('a saved build puts its gear back on', false, 'the build saved from a dressed person holds no worn piece');
+          } else {
+            const holder = (await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot;
+            await characterTab('gear');
+            await page.locator(`.gearslot[data-slot-index="${piece.Slot}"]`).click({ timeout: 8000 }).catch(() => {});
+            await page.locator('[data-testid="take-off"]').first().click({ timeout: 8000 }).catch(() => {});
+            let off = false;
+            for (let i = 0; i < 20 && !off; i++) {
+              await page.waitForTimeout(400);
+              off = ((await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot ?? 0) < 0;
+            }
+            await page.keyboard.press('Escape').catch(() => {});
+            await characterTab('attributes');
+            await home.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 10000 }).catch(() => {});
+            const puts = await home.getByTestId('build-puts-on').innerText({ timeout: 8000 }).catch(() => '');
+            await home.getByTestId('build-confirm').click({ timeout: 8000 }).catch(() => {});
+            await home.locator('text=This is your current build.').waitFor({ timeout: 12000 }).catch(() => {});
+            const back = (await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot;
+            record('a saved build puts its gear back on', off && back === holder && puts.length > 0, `off ${off}, worn by ${holder} -> ${back}, preview "${puts.trim()}"`);
+          }
         }
         await home.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
         await page.waitForTimeout(800);
