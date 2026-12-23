@@ -34,6 +34,8 @@ export interface AchievementToast {
   reward: string;
   /** A Legendary tier (100 diamonds): the big centred card, not the corner toast. */
   legendary?: boolean;
+  /** A completed armour set uses the same card: it leads to the planner instead of the Book. */
+  set?: { setId: number; characterSlot: number };
 }
 
 /** AchievementMilestones.LegendaryDiamonds - the top band of the one reward table. */

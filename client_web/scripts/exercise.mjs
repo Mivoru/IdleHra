@@ -3399,6 +3399,56 @@ await go('Chest');
 // above has reached that worker. A line stuck on "after your next kill" after
 // minutes of fighting means the odds snapshot was never written.
 }
+// --- a finished set ----------------------------------------------------------
+// The last piece of a full set comes off and goes back on. What was worn at
+// sign-in is not news, so the page is loaded again in between, with this
+// device's memory of having told the player cleared.
+if (want('set-complete')) {
+  const name = 'putting on the last piece of a set is celebrated, once';
+  const worn = async () => ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? []).filter((e) => e.EquippedByCharacterSlot === 0);
+  const sets = (await apiGet('/api/v1/sets/sources').catch(() => null)) ?? [];
+  const before = await worn();
+  const full = sets.find((s) => s.Pieces.length > 0 && s.Pieces.every((p) => before.some((e) => e.BaseItemId === p.BaseItemId)));
+  const piece = full && before.find((e) => e.BaseItemId === full.Pieces[0].BaseItemId);
+  if (!piece) {
+    skip(name, 'the first character wears no full set');
+  } else {
+    const gear = async () => {
+      await go('Character');
+      await page.getByRole('tab', { name: 'Gear' }).first().click();
+      await page.locator(`.gearslot[data-slot-index="${piece.EquippedInSlotIndex}"]`).first().click();
+    };
+    const until = async (on) => {
+      for (let i = 0; i < 12 && (await worn()).some((e) => e.Id === piece.Id) !== on; i++) await page.waitForTimeout(500);
+    };
+    const wear = async () => {
+      await gear();
+      await page.getByTestId('equip-picker').locator(`button[data-piece-id="${piece.Id}"]`).first().click({ timeout: 6000 }).catch(() => {});
+      const card = page.getByTestId('set-complete');
+      await card.waitFor({ timeout: 6000 }).catch(() => {});
+      const text = (await card.innerText({ timeout: 500 }).catch(() => '')).replace(/\s+/g, ' ').trim();
+      await until(true);
+      return text;
+    };
+    const takeOff = async () => {
+      await gear();
+      await page.getByTestId('equip-picker').getByTestId('take-off').click({ timeout: 6000 }).catch(() => {});
+      await until(false);
+      await page.waitForTimeout(700);
+    };
+    await takeOff();
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('folkidle.setComplete.')).forEach((k) => localStorage.removeItem(k)));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(2500);
+    const first = await wear();
+    await page.waitForTimeout(4500);
+    await takeOff();
+    const second = await wear();
+    const back = (await worn()).some((e) => e.Id === piece.Id);
+    record(name, /set complete/i.test(first) && second === '' && back, `first "${first}", again "${second}", worn again ${back}`);
+  }
+}
+
 if (want('wiki')) {
 await go('Wiki');
 {

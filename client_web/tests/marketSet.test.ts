@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { marketSetTab, setFromTab, wantedPieces } from './marketSet';
-import { planSet } from './setPlanner';
+import { marketSetTab, setFromTab, wantedPieces } from '../src/lib/ui/marketSet';
+import { planSet } from '../src/lib/ui/setPlanner';
 
 describe('the Market, for one set', () => {
   it('carries the set through the request tab', () => {
