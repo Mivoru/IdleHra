@@ -2659,6 +2659,9 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
         const b = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(b.left + 5, b.top + b.height / 2));
       }).catch(() => false);
+      // The Chest remembers its filter: left on Materials, every later Chest step
+      // found no equipment (seven false failures, 2026-12-23).
+      await page.locator('button', { hasText: /^All/ }).first().click().catch(() => {});
       await uses.locator('[data-use="commission-1"]').click({ timeout: 3000 }).catch(() => {});
       const landed = await page.getByRole('tab', { name: 'Recipes' }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
       record(name, price !== null && shown === price && seen && landed, `shown ${shown}, server ${price}, visible ${seen}, Crafting opened ${landed}`);
