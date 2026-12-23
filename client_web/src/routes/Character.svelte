@@ -658,6 +658,9 @@
     });
   }
 
+
+  // The person card's height, for the switcher's sticky offset on a phone.
+  let meHeight = $state(0);
 </script>
 
 {#snippet equipPicker(inSheet: boolean)}
@@ -782,9 +785,9 @@
   <div class="page">
     <!-- The person switcher. Sticky, so whoever the panels below describe is
          never scrolled out of sight. -->
-    <section class="switcher" data-testid="person-switcher">
+    <section class="switcher" class:folds={people.length > 1} style:--me-h="{meHeight}px" data-testid="person-switcher">
       {#if selected}
-        <div class="me" data-testid="person-current" data-character-id={selected.id}>
+        <div class="me" bind:offsetHeight={meHeight} data-testid="person-current" data-character-id={selected.id}>
           <span class="portrait"><RaceIcon raceId={selected.raceId} size="md" /></span>
           <div class="ident">
             <div class="nameline">
@@ -1276,6 +1279,19 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+
+  /* Modul: ON A PHONE ONLY THE PEOPLE STAY PINNED (2026-12-23). The card -
+     portrait, level, job, Wardrobe - took 57 of the 119px that stood still
+     over every tab. A sticky offset that much higher lets the card slide
+     under the header with the scroll and stops at the row of names, where the
+     chosen one is still marked. No script on scroll, and the box keeps its
+     height, so nothing below it moves. With one person there is no such row
+     and the card stays. */
+  @media (max-width: 40rem) {
+    .switcher.folds {
+      top: calc(var(--sa-top, 0px) + var(--sticky-header-h) - var(--me-h) - 0.65rem);
+    }
   }
 
   .me {

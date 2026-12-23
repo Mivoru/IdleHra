@@ -103,6 +103,11 @@ export function kindTakenBy(workers: readonly Worker[], chosenSlot: number | und
   return workers.find((w) => w.slot !== chosenSlot && isSameKindOfWork(w.activity, activityId)) ?? null;
 }
 
+/** Whether any of them is fighting, whoever is picked on the screen. */
+export function anyoneFights(workers: readonly Worker[]): boolean {
+  return workers.some((w) => kindOfWork(w.activity) === 1);
+}
+
 /**
  * Whose gear a fresh drop is held against: the character fighting (drops come
  * from fights, and there is one fighter), else the picked one, else the first.
