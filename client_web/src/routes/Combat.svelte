@@ -33,9 +33,12 @@
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
-  import { locationBackground, raceIcon } from '../lib/ui/sprites';
-  import { beatFor, createBeatGate, unplayedLine, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
-  import { onMount, tick, untrack } from 'svelte';
+  import { locationBackground, monsterIcon, raceIcon } from '../lib/ui/sprites';
+  import { BOSS_DEATH_MS, createBeatGate, createDeathGate, MIN_FLASH_MS, newsSince, type DeathKind, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
+  import { arrival, FLASH, heroMotionFor, MONSTER_MOTION, playMotion } from '../lib/ui/sceneMotion';
+  import MonsterDeath from '../lib/ui/MonsterDeath.svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import BossPrep from '../lib/ui/BossPrep.svelte';
   import { goalDropLabel, huntNotice, huntMonster, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
   import { focusPlanner, goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
@@ -64,7 +67,6 @@
   import {
     combatLog,
     describeCombatLine,
-    killPulse,
     CombatEventKind,
     CombatEventFlag,
   } from '../lib/stores/combatLog';
@@ -160,40 +162,14 @@
   // The monster moves on the same beats as the hero. Its recoil used to follow
   // the floating numbers, which also carry the damage the HERO takes, so it
   // jerked at its own blows; and the push went towards the hero.
-  let struck = $state(false);
   let monsterMotion = $state<MonsterMotion>(null);
   let monsterBeat = $state(0);
   let heroMotion = $state<HeroMotion>(null);
   let heroBeat = $state(0);
-  let lastPlayedId = 0;
-  const beatGate = createBeatGate();
-
-  $effect(() => {
-    const line = unplayedLine($combatLog, lastPlayedId);
-    if (!line) return;
-    lastPlayedId = line.id;
-    if (chosenSlot !== 1) return;
-
-    const beat = beatGate.pass(beatFor(line.kind, line.flags), Date.now());
-    if (beat.hero) {
-      heroMotion = beat.hero;
-      heroBeat++;
-    }
-    if (beat.monster) {
-      monsterMotion = beat.monster;
-      monsterBeat++;
-    }
-    if (beat.monster !== 'struck' && beat.monster !== 'heavy') return;
-    struck = true;
-    const handle = setTimeout(() => (struck = false), 120);
-    return () => clearTimeout(handle);
-  });
-
-  // The hero is the character chosen in "Who fights": its own race and sex
-  // (the roster carries IsFemale; the wire carries only the race).
-  const heroFemale = $derived((rosterNames.data ?? []).find((c) => c.CharacterId === chosen?.id)?.IsFemale ?? false);
-  const heroArt = $derived(chosen ? raceIcon(chosen.raceId, heroFemale) : null);
-  const heroName = $derived(chosen ? (nameById.get(chosen.id) ?? 'Your character') : 'Your character');
+  let heroNode = $state<HTMLElement>();
+  let monsterNode = $state<HTMLElement>();
+  let flashNode = $state<HTMLElement>();
+  let arriveNode = $state<HTMLElement>();
 
   // Modul: A MONSTER USED TO SIMPLY VANISH AND BE REPLACED.
   //
@@ -201,24 +177,69 @@
   // 2026-09-04: a geared character kills an early monster inside a single
   // snapshot, so the health bar never animates and the target just becomes a
   // different one - which reads as the screen glitching rather than as a
-  // victory. The server now says outright that a kill happened
-  // (ResponseCombatEventPacket, KindKill), which is the only signal that can
-  // arrive in time to animate it.
-  //
-  // Keyed on a kill COUNTER, not on the monster id: two Field Mice in a row
-  // are the same id, and a value that does not change cannot restart an
-  // animation.
-  let dying = $state(false);
+  // victory. The server says outright that a kill happened (KindKill), and
+  // which monster it was. One death at a time: a newer one replaces it.
+  let death = $state.raw<{ id: number; monsterId: number; name: string; src: string | null; kind: DeathKind } | null>(null);
+  let deathTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(deathTimer));
+
+  // What was in the log before this screen opened is history, not news: coming
+  // back to Combat replayed the last blow and the last death.
+  let lastPlayedId = get(combatLog)[0]?.id ?? -1;
+  const beatGate = createBeatGate();
+  const deathGate = createDeathGate();
+  let flashedAt = 0;
 
   $effect(() => {
-    // Read so the effect re-runs on each kill; the value itself is not used.
-    void $killPulse;
-    if ($killPulse === 0) return;
+    const lines = $combatLog;
+    untrack(() => {
+      // A new session starts its own numbering (resetCombatLog).
+      if (lines.length === 0) lastPlayedId = -1;
+      const news = newsSince(lines, lastPlayedId);
+      if (!news) return;
+      lastPlayedId = news.playedId;
+      if (chosenSlot !== 1) return;
 
-    dying = true;
-    const handle = setTimeout(() => (dying = false), 480);
-    return () => clearTimeout(handle);
+      const now = Date.now();
+      const beat = beatGate.pass(news, now);
+      if (beat.hero) {
+        heroMotion = beat.hero;
+        heroBeat++;
+        playMotion(heroNode, heroMotionFor(beat.hero, Number(snap?.EquippedWeaponKind ?? 0)));
+      }
+      if (beat.monster) {
+        monsterMotion = beat.monster;
+        monsterBeat++;
+        playMotion(monsterNode, MONSTER_MOTION[beat.monster]);
+        if (beat.monster !== 'lunge' && now - flashedAt >= MIN_FLASH_MS) {
+          flashedAt = now;
+          playMotion(flashNode, FLASH[beat.monster]);
+        }
+      }
+      if (news.killed) playDeath(news.killed.id, news.killed.monsterId, now);
+    });
   });
+
+  function playDeath(id: number, monsterId: number, now: number): void {
+    const kind = deathGate.pass(monsterId, now);
+    if (!kind) return;
+    death = {
+      id,
+      monsterId,
+      kind,
+      name: cailleach ? fightName : monsterName(registry, monsterId),
+      src: seasonalArt,
+    };
+    playMotion(arriveNode, arrival(kind === 'boss' ? BOSS_DEATH_MS - 300 : 200));
+    clearTimeout(deathTimer);
+    deathTimer = setTimeout(() => (death = null), kind === 'boss' ? 2700 : 620);
+  }
+
+  // The hero is the character chosen in "Who fights": its own race and sex
+  // (the roster carries IsFemale; the wire carries only the race).
+  const heroFemale = $derived((rosterNames.data ?? []).find((c) => c.CharacterId === chosen?.id)?.IsFemale ?? false);
+  const heroArt = $derived(chosen ? raceIcon(chosen.raceId, heroFemale) : null);
+  const heroName = $derived(chosen ? (nameById.get(chosen.id) ?? 'Your character') : 'Your character');
 
   // Modul: was a local `const FIRST_CLEAR_HP = 5` - a hand-copy of a server
   // constant that no longer exists. The wall is per-region now
@@ -353,6 +374,8 @@
     enabled: seasonalTier > 0,
   }));
   const seasonalLore = $derived(loreFor(eventThemeKey(Number($playerState?.SeasonalEventId ?? 0))));
+
+  const seasonalArt = $derived(cailleach && seasonalBoss.data?.Art ? spriteUrl(seasonalBoss.data.Art) : null);
 
   // Modul: the painted region behind the monster. Regions are five monsters
   // each from FIRST_CANONICAL_MONSTER_ID (victories.ts); the seasonal boss is
@@ -852,29 +875,30 @@
           <span class="target" data-testid="fight-target">Fighting {fightName}</span>
         </div>
         <div class="stage">
-          <!-- Keyed on the beat counter so the animation restarts on every
-               blow; without the key Svelte reuses the node and the animation
-               only ever plays once. The breath is outside the key, so a blow
-               does not restart it. -->
+          <!-- The breath, the arrival and the blow each move their own box, so
+               none of them restarts or cancels another (sceneMotion.ts). -->
           <span class="breath" data-testid="combat-monster" data-monster-motion={monsterMotion ?? 'idle'} data-monster-beat={monsterBeat}>
-          {#key monsterBeat}
-            <span class="monster-move {monsterMotion ?? ''}">
-              <span class="struckwrap" class:struck class:dying>
-                <MonsterPortrait
-                  monsterId={activeMonster.Id}
-                  name={fightName}
-                  size="scene"
-                  src={cailleach && seasonalBoss.data?.Art ? spriteUrl(seasonalBoss.data.Art) : null}
-                />
+            <span class="move" bind:this={arriveNode}>
+              <span class="move" bind:this={monsterNode}>
+                <MonsterPortrait monsterId={activeMonster.Id} name={fightName} size="scene" src={seasonalArt} />
+                {#if seasonalArt ?? monsterIcon(activeMonster.Id)}
+                  <img class="flash" bind:this={flashNode} src={seasonalArt ?? monsterIcon(activeMonster.Id)} alt="" aria-hidden="true" />
+                {/if}
               </span>
             </span>
-          {/key}
+            {#if death}
+              {#key death.id}
+                <MonsterDeath monsterId={death.monsterId} name={death.name} kind={death.kind} src={death.src} />
+              {/key}
+            {/if}
           </span>
           <!-- The mark the blow leaves, drawn over the monster it landed on.
                Shape by weapon family; a crit crosses it, a Double Strike
                flashes. Outside the shake, so the mark stays where it hit. -->
-          <HitSpark />
-          <span class="floatwrap"><FloatingDamage /></span>
+          {#if chosenSlot === 1}
+            <HitSpark />
+            <span class="floatwrap"><FloatingDamage /></span>
+          {/if}
           {#if heroArt}
             <!-- The hero faces the monster from the left. data-motion and
                  data-beat are the scene's STATE (exercise.mjs reads them):
@@ -886,9 +910,7 @@
               data-motion={heroMotion ?? 'idle'}
               data-beat={heroBeat}
             >
-              {#key heroBeat}
-                <img class="hero-art {heroMotion ?? ''}" src={heroArt} alt={heroName} decoding="async" />
-              {/key}
+              <img class="hero-art" bind:this={heroNode} src={heroArt} alt={heroName} decoding="async" />
             </span>
           {/if}
         </div>
@@ -1341,37 +1363,6 @@
     pointer-events: none;
   }
 
-  /* Modul: TASK 108 - will-change ONLY WHILE IT CHANGES. It was permanent,
-     which kept the sprite on its own compositor layer (with a filter hint) for
-     the whole time the screen was open, between hits as well as during them.
-     The hint now rides on the two classes that animate. */
-  .struckwrap {
-    display: inline-block;
-    /* The spark layer positions itself against this, so the arc and the burst
-       land on the monster rather than in the corner of the panel. */
-    position: relative;
-  }
-
-  .struckwrap.struck {
-    will-change: transform, filter;
-    animation: folk-struck 120ms ease-out;
-  }
-
-  @keyframes folk-struck {
-    0% {
-      filter: brightness(1.55) saturate(0.75);
-    }
-    100% {
-      filter: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .struckwrap.struck {
-      animation: none;
-    }
-  }
-
   /* Modul: THE HERO (2026-12-10). Bottom left of the stage, facing the
      monster, a third of the stage's height at most so the monster stays the
      subject. Transform and opacity only, so the motion stays on the
@@ -1393,46 +1384,6 @@
     /* The whole figure, as the monster stands: a round frame cut its shield. */
     filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
     transform-origin: 50% 100%;
-  }
-
-  .hero-art.lunge {
-    animation: hero-lunge 220ms ease-out 1;
-  }
-
-  .hero-art.flinch {
-    animation: hero-flinch 200ms ease-out 1;
-  }
-
-  .hero-art.guard {
-    animation: hero-guard 260ms ease-out 1;
-  }
-
-  @keyframes hero-lunge {
-    0% { transform: translateX(0); }
-    40% { transform: translateX(0.9rem) scale(1.04); }
-    100% { transform: translateX(0); }
-  }
-
-  @keyframes hero-flinch {
-    0% { transform: translateX(0); opacity: 1; }
-    35% { transform: translateX(-0.45rem); opacity: 0.8; }
-    100% { transform: translateX(0); opacity: 1; }
-  }
-
-  /* A blocked blow: a small push back and a blink, the glint. Opacity, not
-     a filter, so it stays on the compositor. */
-  @keyframes hero-guard {
-    0% { transform: scale(1); opacity: 1; }
-    35% { transform: scale(0.95); opacity: 0.7; }
-    100% { transform: scale(1); opacity: 1; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-art.lunge,
-    .hero-art.flinch,
-    .hero-art.guard {
-      animation: none;
-    }
   }
 
   .ruleset {
@@ -1671,7 +1622,8 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    z-index: 1;
+    /* Over the hero too: the number of a blow he takes stands on him. */
+    z-index: 2;
   }
 
   /* Wide: a sticky left column (the strip and the fight log) and the loot and
@@ -2161,53 +2113,32 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   }
 
-  /* Only the monster moves. A heavier shake than the strip's old 2px one,
-     because the sprite is three times the size and 2px on it is invisible. */
-  /* Owner, 2026-10-28: the shake was too sharp. A softer recoil now - one
-     small push away from the blow and an eased settle, no rotation - so it
-     reads as being struck rather than as the sprite glitching. */
-  /* The hero stands on the left, so a blow pushes to the right and the
-     monster's own swing leans to the left. A critical hit pushes further and
-     settles longer; it does not shake. */
-  .monster-move {
+  /* Only the monster moves; how is sceneMotion.ts. The hero stands on the
+     left, so a blow pushes to the right and its own swing leans left. */
+  .move {
     display: inline-block;
+    position: relative;
     transform-origin: 50% 100%;
   }
 
-  .monster-move.struck {
-    animation: monster-hit 320ms cubic-bezier(0.25, 0.8, 0.35, 1);
-  }
-
-  .monster-move.heavy {
-    animation: monster-heavy 460ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  }
-
-  .monster-move.lunge {
-    animation: monster-lunge 300ms cubic-bezier(0.3, 0, 0.3, 1);
-  }
-
-  @keyframes monster-hit {
-    0%, 100% { transform: none; }
-    25% { transform: translate(4px, 1px) scale(0.985); }
-    60% { transform: translate(-1px, 0) scale(1); }
-  }
-
-  @keyframes monster-heavy {
-    0%, 100% { transform: none; }
-    22% { transform: translate(12px, 2px) scale(0.96); }
-    65% { transform: translate(-2px, 0) scale(1); }
-  }
-
-  /* A short lean back, then in: the lean is what makes it read as a swing. */
-  @keyframes monster-lunge {
-    0%, 100% { transform: none; }
-    20% { transform: translateX(3px) scale(0.99); }
-    55% { transform: translate(-14px, 3px) scale(1.045); }
+  /* The struck monster's white silhouette. The filter is static and only the
+     opacity moves, so it is painted once. */
+  .flash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+    opacity: 0;
+    pointer-events: none;
   }
 
   /* Both fighters breathe while they stand: from the feet up, out of step.
      Transform only. */
   .breath {
+    position: relative;
     display: inline-block;
     transform-origin: 50% 100%;
     animation: folk-breath 4.2s ease-in-out infinite;
@@ -2220,8 +2151,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .breath,
-    .hero-wrap,
-    .monster-move {
+    .hero-wrap {
       animation: none !important;
     }
   }
@@ -2229,75 +2159,6 @@
   .grow {
     flex: 1;
     min-width: 0;
-  }
-
-  /* Modul: the death. DISINTEGRATION, not a fall.
-     Asked for directly - "something like when Thanos snaps" - and the falling,
-     rotating, greying version that shipped first was wrong for a reason worth
-     keeping: at this cadence a monster dies every second or so, and a body
-     toppling over reads as heavy. A dissolve is over before it can feel slow.
-
-     Built from a MASK rather than particles. A particle system would need a
-     canvas, a per-frame loop and a pool, for an effect that lasts 420ms on a
-     sprite the size of a thumbnail - and this codebase has already paid for
-     keying a per-frame effect to combat (it starved the main thread). Two
-     radial gradients scrolling across an alpha mask eat the sprite from one
-     corner, which is the same trick the film used and costs one compositor
-     layer.
-
-     `forwards` so it holds the final frame rather than snapping back for the
-     few hundred milliseconds before the replacement lands. */
-  .dying {
-    will-change: transform, filter, opacity;
-    animation: monster-disintegrate 420ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
-    /* The mask is animated by moving its position, which the compositor can do
-       without repainting the sprite. */
-    -webkit-mask-image: radial-gradient(circle at 12% 88%, transparent 0 34%, #000 62%);
-    mask-image: radial-gradient(circle at 12% 88%, transparent 0 34%, #000 62%);
-    -webkit-mask-size: 300% 300%;
-    mask-size: 300% 300%;
-  }
-
-  @keyframes monster-disintegrate {
-    0% {
-      -webkit-mask-position: 100% 0%;
-      mask-position: 100% 0%;
-      filter: brightness(1.9) saturate(0.4);
-      transform: scale(1.05);
-      opacity: 1;
-    }
-    /* A single bright frame first: the blow lands, THEN it comes apart. Without
-       it the dissolve starts before the hit has registered and reads as the
-       sprite failing to load. */
-    12% {
-      -webkit-mask-position: 92% 8%;
-      mask-position: 92% 8%;
-      filter: brightness(2.4) saturate(0.2);
-      transform: scale(1.07);
-      opacity: 1;
-    }
-    100% {
-      -webkit-mask-position: 0% 100%;
-      mask-position: 0% 100%;
-      filter: brightness(1.1) saturate(0.9);
-      /* Drifts up and slightly apart rather than falling - ash goes the other
-         way from a body. */
-      transform: scale(1.14) translateY(-10px);
-      opacity: 0;
-    }
-  }
-
-  /* A player who does not want the motion should not be given it. The mask has
-     to be cleared too, or the sprite keeps whatever slice of itself the static
-     gradient happens to cover. */
-  @media (prefers-reduced-motion: reduce) {
-    .dying {
-      animation: none;
-      -webkit-mask-image: none;
-      mask-image: none;
-      opacity: 0.35;
-      filter: grayscale(1);
-    }
   }
 
   /* Modul: the fight log. Fixed height with its own scroll, so a log that

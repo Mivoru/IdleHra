@@ -48,13 +48,17 @@
       class:crit={event.isCrit}
       class:double={event.isDoubleCrit}
       class:burn={event.isBurn}
+      class:blocked={event.isBlocked}
       data-source={event.source}
+      data-place={event.place}
       data-proc={calloutFor(event.proc)?.tone ?? null}
       data-size={event.source === 'hit' ? magnitude(event.amount) : null}
-      style="--x: {10 + event.offset * 80}%; --life: {DAMAGE_TEXT_LIFETIME_MS}ms; animation-delay: -{age(event.atMs)}ms"
+      style="--life: {DAMAGE_TEXT_LIFETIME_MS}ms; animation-delay: -{age(event.atMs)}ms"
     >
-      <span class="num">-{formatNumber(event.amount)}</span>
-      {#if calloutFor(event.proc)}
+      <span class="num">{event.source === 'miss' || event.source === 'evaded' ? 'MISS' : `-${formatNumber(event.amount)}`}</span>
+      {#if event.isBlocked}
+        <span class="tag">BLOCKED</span>
+      {:else if calloutFor(event.proc)}
         <span class="tag skill">{calloutFor(event.proc)?.label}</span>
       {:else if event.isDoubleCrit}
         <span class="tag">DOUBLE CRIT!!</span>
@@ -88,14 +92,14 @@
      stroke is painted UNDER the fill (paint-order) so it outlines the glyph
      without eating into it, and the glow sits outside both. */
   /* Modul: NEVER PAST THE EDGE (owner, 2026-10-28). The number is centred on
-     a random --x, and a centred box wider than the distance to the edge was
+     its place's --x, and a centred box wider than the distance to the edge was
      cut off - "DOUBLE CRIT!!" most of all. The centre is clamped to half the
      widest thing it can carry (--half, set per kind below) from each side,
      plus the 18% the pop scales it by - measured on a 360px phone. */
   .hit {
     --half: 2.6rem;
     position: absolute;
-    top: 46%;
+    top: var(--y);
     left: clamp(var(--half), var(--x), calc(100% - var(--half)));
     translate: -50% 0;
     display: flex;
@@ -111,6 +115,59 @@
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
     animation: float-up var(--life) cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
     white-space: nowrap;
+  }
+
+  /* Modul: THE PLACES (damage.ts HIT_LANES). All to the right of the hero, who
+     covered every number that landed on the left third, and apart by more than
+     a number is wide on a phone, so two of them never share glyphs. */
+  .hit[data-place='lane0'] { --x: 60%; --y: 46%; }
+  .hit[data-place='lane1'] { --x: 84%; --y: 34%; }
+  .hit[data-place='lane2'] { --x: 38%; --y: 26%; }
+  .hit[data-place='miss'] { --x: 62%; --y: 22%; }
+  .hit[data-place='bleed'] { --x: 80%; --y: 62%; }
+  .hit[data-place='thorns'] { --x: 46%; --y: 66%; }
+  .hit[data-place='hero'] { --x: 4rem; --y: 38%; }
+
+  /* A crit may be wider than its lane; it is the one to read. */
+  .hit.crit { z-index: 1; }
+
+  /* The two sides of a miss: no colour of damage, because none was done. */
+  .hit[data-source='miss'],
+  .hit[data-source='evaded'] {
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    color: #d9dde6;
+    -webkit-text-stroke-width: 3px;
+  }
+
+  /* Taken: over the hero, pale and smaller than the player's own hits, and it
+     falls - the numbers the player is here to read are the ones that rise. */
+  .hit[data-source='taken'] {
+    font-size: 1.15rem;
+    color: #ffc2b8;
+    animation-name: taken-fall;
+  }
+
+  .hit.blocked {
+    color: #bcd6f2;
+  }
+
+  @keyframes taken-fall {
+    0% {
+      transform: translateY(-0.5rem) scale(0.7);
+      opacity: 0;
+    }
+    10% {
+      transform: translateY(0) scale(1.1);
+      opacity: 1;
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(1.4rem) scale(0.95);
+      opacity: 0;
+    }
   }
 
   .tag {
@@ -278,7 +335,6 @@
      the quietest number on screen on purpose. */
   .hit[data-source='bleed'] {
     --half: 2.2rem;
-    top: 40%;
     font-size: 1.05rem;
     font-style: italic;
     color: #e0304a;
@@ -382,8 +438,10 @@
 
   .hit:not(.crit)[data-size='huge'] {
     --half: 3rem;
-    color: var(--gold);
-    font-size: 1.6rem;
+    /* Orange like 'big', only larger: gold was a crit's yellow by another
+       name, and yellow is how a crit is told apart. */
+    color: var(--warn);
+    font-size: 1.65rem;
   }
 
   /* A pop, a long readable hold, then a rise and fade. */
@@ -409,19 +467,24 @@
     }
   }
 
-  /* The numbers are decoration; the health bar carries the same information. */
+  /* Calm, not absent: each number fades in and out where it stands. The places
+     keep them apart, which the old static pile did not. */
+  @keyframes hold-fade {
+    0%, 100% { opacity: 0; }
+    8%, 75% { opacity: 1; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .hit {
-      animation: none;
-      opacity: 0.9;
+    .hit,
+    .hit[data-proc],
+    .hit.burn:not([data-proc]),
+    .hit[data-source='taken'],
+    .hit[data-source='bleed'],
+    .hit[data-source='thorns'] {
+      animation: hold-fade var(--life) linear forwards;
     }
     .hit[data-proc='ruin']::before {
       display: none;
-    }
-    .hit[data-source='bleed'],
-    .hit[data-source='thorns'],
-    .hit.burn {
-      animation: none;
     }
   }
 </style>

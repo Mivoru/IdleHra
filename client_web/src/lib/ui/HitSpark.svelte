@@ -17,9 +17,13 @@
   // dark red at its core and lighter at its edges, drawn across the monster.
   // A crit crosses it with a second stroke, and a Double Strike crit adds a
   // white-hot flash - so the three outcomes read apart at a glance.
+  import { get } from 'svelte/store';
   import { hitSparks } from '../stores/game';
 
-  const spark = $derived($hitSparks);
+  // The store keeps the last blow for ever, so coming back to Combat drew the
+  // mark of a hit from minutes ago. Whatever was there at mount is history.
+  const old = get(hitSparks)?.id ?? 0;
+  const spark = $derived($hitSparks && $hitSparks.id > old ? $hitSparks : null);
 
   // Keyed on the hit id, so each spark animates exactly once and Svelte
   // discards the node when the next one replaces it. Without the key an

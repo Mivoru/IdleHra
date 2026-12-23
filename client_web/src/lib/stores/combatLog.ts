@@ -73,21 +73,6 @@ export const MAX_LOG_LINES = 50;
 export const combatLog = writable<CombatLogLine[]>([]);
 
 /**
- * Bumped once per kill, so the screen can play a death.
- *
- * A counter rather than a boolean or the monster's id: two kills in a row can
- * be the same monster type, and a value that does not change cannot restart an
- * animation.
- *
- * Safe to key an effect on, unlike the interpolated health or the damage array
- * - this changes about once a second at the very most, where those change every
- * animation frame. Keying an effect on a per-frame signal is a trap this
- * codebase has already paid for once: it starved the main thread badly enough
- * that every other screen stopped loading.
- */
-export const killPulse = writable(0);
-
-/**
  * The highest sequence number already shown.
  *
  * A reconnect can redeliver events the log already has (the server's queue is
@@ -111,10 +96,6 @@ export function pushCombatEvent(packet: ResponseCombatEvent): void {
     atMs: Date.now(),
   };
 
-  if (line.kind === CombatEventKind.Kill) {
-    killPulse.update((n) => n + 1);
-  }
-
   combatLog.update((lines) => {
     // Newest first: the player looks at the top of the panel, and a log that
     // grows downward makes them chase it.
@@ -131,7 +112,6 @@ export function pushCombatEvent(packet: ResponseCombatEvent): void {
 export function resetCombatLog(): void {
   lastSequence = -1;
   combatLog.set([]);
-  killPulse.set(0);
 }
 
 /**

@@ -16,7 +16,7 @@
 // The server states each blow now. These tests cover what is left: the feed's
 // own bookkeeping, and the median that two things still read.
 import { describe, it, expect } from 'vitest';
-import { DamageFeed, DAMAGE_TEXT_LIFETIME_MS, MAX_LIVE_DAMAGE_TEXTS } from '../src/lib/stores/damage';
+import { CRIT_HOLD_MS, DamageFeed, DAMAGE_TEXT_LIFETIME_MS, HIT_LANES } from '../src/lib/stores/damage';
 
 const MELEE = 0;
 const MAGIC = 2;
@@ -53,14 +53,13 @@ describe('the damage feed', () => {
     expect(feed.current).toHaveLength(0);
   });
 
-  it('gives every number its own id and jitter, so two at once do not stack', () => {
+  it('gives every number its own id and place, so two at once do not stack', () => {
     const feed = new DamageFeed();
     const a = feed.push(100, false, MELEE, 1000)!;
     const b = feed.push(100, false, MELEE, 1000)!;
 
     expect(a.id).not.toBe(b.id);
-    expect(a.offset).toBeGreaterThanOrEqual(0);
-    expect(a.offset).toBeLessThanOrEqual(1);
+    expect(a.place).not.toBe(b.place);
   });
 
   it('prunes expired numbers from the render loop, not from a timer per event', () => {
@@ -82,11 +81,39 @@ describe('the damage feed', () => {
     expect(feed.prune(1000)).toHaveLength(0);
   });
 
-  it('never keeps more than the live cap, newest first to survive', () => {
+  it('a fast weapon replaces the oldest number and never holds two in one lane', () => {
     const feed = new DamageFeed();
-    for (let i = 1; i <= MAX_LIVE_DAMAGE_TEXTS + 5; i++) feed.push(i, false, MELEE, 1000);
-    expect(feed.current).toHaveLength(MAX_LIVE_DAMAGE_TEXTS);
-    expect(feed.current.at(-1)!.amount).toBe(MAX_LIVE_DAMAGE_TEXTS + 5);
+    for (let i = 1; i <= 20; i++) feed.push(i, false, MELEE, 1000 + i);
+    expect(feed.current.map((e) => e.amount)).toEqual([18, 19, 20]);
+    expect(new Set(feed.current.map((e) => e.place)).size).toBe(HIT_LANES.length);
+  });
+
+  it('an ordinary hit does not wipe a crit that just landed', () => {
+    const feed = new DamageFeed();
+    feed.push(900, true, MELEE, 1000);
+    for (let i = 1; i <= 6; i++) feed.push(i, false, MELEE, 1000 + i);
+    expect(feed.current.map((e) => e.amount)).toContain(900);
+    feed.push(7, false, MELEE, 1000 + CRIT_HOLD_MS);
+    expect(feed.current.map((e) => e.amount)).not.toContain(900);
+  });
+
+  it('three crits at once still make room for the newest blow', () => {
+    const feed = new DamageFeed();
+    for (let i = 1; i <= 3; i++) feed.push(i, true, MELEE, 1000);
+    feed.push(4, false, MELEE, 1001);
+    expect(feed.current.map((e) => e.amount)).toEqual([2, 3, 4]);
+  });
+
+  it("the monster's reply has one place, and only a miss may carry no amount", () => {
+    const feed = new DamageFeed();
+    feed.push(12, false, MELEE, 1000, { source: 'taken', isBlocked: true });
+    expect(feed.current[0]).toMatchObject({ place: 'hero', isBlocked: true });
+    feed.push(0, false, MELEE, 1001, { source: 'evaded' });
+    feed.push(0, false, MELEE, 1001, { source: 'miss' });
+    expect(feed.current.map((e) => e.source)).toEqual(['evaded', 'miss']);
+    expect(feed.push(0, false, MELEE, 1002, { source: 'taken' })).toBeNull();
+    // What the hero takes is not a sample of what the hero deals.
+    expect(feed.typicalHit).toBeNull();
   });
 
   it('reset clears the numbers and the running median together', () => {

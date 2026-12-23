@@ -7,6 +7,7 @@
 // could disagree with the hero beside it. Two readings of one fight is this
 // codebase's dominant bug class, so the health inference is gone.
 import { CombatEventFlag, CombatEventKind, type CombatLogLine } from '../stores/combatLog';
+import { bossRegionOf } from './victories';
 
 export type HeroMotion = 'lunge' | 'flinch' | 'guard' | null;
 export type MonsterMotion = 'struck' | 'heavy' | 'lunge' | null;
@@ -20,12 +21,15 @@ export interface SceneBeat {
  * One blow, as the two portraits play it. The hero lunges when it swings (a
  * miss is still a swing), flinches when hit, and raises a guard when the hit
  * was blocked. The monster recoils from a hit that landed, further from a
- * critical one, and lunges when it swings - also when it misses. A kill plays
- * through killPulse (the death fade), lifesteal through the health bar.
+ * critical one, and lunges when it swings - also when it misses. A bleed tick
+ * and a thorns reflection are PlayerHit too, but no weapon moved, so the hero
+ * stands still. A kill is SceneNews.killed, lifesteal is the health bar.
  */
 export function beatFor(kind: number, flags: number): SceneBeat {
   switch (kind) {
     case CombatEventKind.PlayerHit:
+      if ((flags & CombatEventFlag.Bleed) !== 0) return { hero: null, monster: null };
+      if ((flags & CombatEventFlag.Thorns) !== 0) return { hero: null, monster: 'struck' };
       return { hero: 'lunge', monster: (flags & CombatEventFlag.Crit) !== 0 ? 'heavy' : 'struck' };
     case CombatEventKind.PlayerMiss:
       return { hero: 'lunge', monster: null };
@@ -44,6 +48,12 @@ export function beatFor(kind: number, flags: number): SceneBeat {
  * lunge does not swallow the monster's recoil from the same blow.
  */
 export const MIN_BEAT_MS = 140;
+
+/**
+ * The white flash is slower than the recoil it goes with: a large area that
+ * flashes more than three times a second is a seizure risk (WCAG 2.3.1).
+ */
+export const MIN_FLASH_MS = 400;
 
 export interface BeatGate {
   /** The beat to play now: motions inside their portrait's quiet time are dropped. */
@@ -70,13 +80,68 @@ export function createBeatGate(minMs = MIN_BEAT_MS): BeatGate {
   };
 }
 
+export interface SceneNews extends SceneBeat {
+  /** The newest kill among the new lines. */
+  killed: CombatLogLine | null;
+  /** Pass it back as `lastPlayedId`. */
+  playedId: number;
+}
+
+const MONSTER_WEIGHT = { lunge: 1, struck: 2, heavy: 3 } as const;
+
 /**
- * The newest line the scene has not played yet, or null. The log is newest
- * first, and several lines can arrive between two renders: only the newest is
- * played, because older blows are already in the past and the rate limit
- * would drop them anyway.
+ * Everything the feed said since the scene last looked, folded into one beat.
+ *
+ * Modul: THE NEWEST LINE ALONE LOST THE BLOW THAT KILLED. A hit, its lifesteal
+ * and the kill can arrive together, and the newest of them moves nobody - so
+ * the better the character, the more often its winning swing was not played.
+ * The lines are folded instead: the player's own swing outranks the reply, and
+ * the heaviest recoil wins. Nothing is kept for later, so the scene never
+ * falls behind the fight. Null when there is nothing new.
  */
-export function unplayedLine(lines: readonly CombatLogLine[], lastPlayedId: number): CombatLogLine | null {
-  const newest = lines[0];
-  return newest && newest.id > lastPlayedId ? newest : null;
+export function newsSince(lines: readonly CombatLogLine[], lastPlayedId: number): SceneNews | null {
+  if (lines.length === 0 || lines[0].id <= lastPlayedId) return null;
+  const news: SceneNews = { hero: null, monster: null, killed: null, playedId: lines[0].id };
+  for (const line of lines) {
+    if (line.id <= lastPlayedId) break;
+    if (line.kind === CombatEventKind.Kill) news.killed ??= line;
+    const beat = beatFor(line.kind, line.flags);
+    if (beat.hero === 'lunge') news.hero = 'lunge';
+    else news.hero ??= beat.hero;
+    if (beat.monster && (!news.monster || MONSTER_WEIGHT[beat.monster] > MONSTER_WEIGHT[news.monster])) {
+      news.monster = beat.monster;
+    }
+  }
+  return news;
+}
+
+export type DeathKind = 'kill' | 'boss';
+
+/**
+ * A geared character kills several times a second. One death at a time, with
+ * the next monster whole for a moment in between.
+ */
+export const MIN_DEATH_MS = 600;
+/** How long a boss's fall stays special. Farming one must not turn it into noise. */
+export const BOSS_FANFARE_MS = 20_000;
+/** A boss's ending, which the next ordinary kill may not cut short. */
+export const BOSS_DEATH_MS = 1400;
+
+/**
+ * Which kills the scene plays, and how loudly. A kill inside another's quiet
+ * time is dropped, not queued. A boss gets its own ending, unless one fell a
+ * moment ago: then it dies like anything else.
+ */
+export function createDeathGate(): { pass(monsterId: number, nowMs: number): DeathKind | null } {
+  let quietUntil = Number.NEGATIVE_INFINITY;
+  let fanfareAt = Number.NEGATIVE_INFINITY;
+  return {
+    pass(monsterId, nowMs) {
+      const boss = bossRegionOf(monsterId) > 0 && nowMs - fanfareAt >= BOSS_FANFARE_MS;
+      if (!boss && nowMs < quietUntil) return null;
+      if (boss) fanfareAt = nowMs;
+      quietUntil = nowMs + (boss ? BOSS_DEATH_MS : MIN_DEATH_MS);
+      return boss ? 'boss' : 'kill';
+    },
+  };
 }
