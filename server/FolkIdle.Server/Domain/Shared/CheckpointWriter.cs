@@ -25,7 +25,9 @@ namespace FolkIdle.Server.Domain.Shared
     {
         Flush = 0,
         GoldRescue = 1,
-        Fence = 2
+        Fence = 2,
+        /// <summary>A write that must keep its place among the player's checkpoints (RequestOrderedWrite).</summary>
+        Write = 3
     }
 
     /// <summary>
@@ -190,7 +192,7 @@ namespace FolkIdle.Server.Domain.Shared
             {
                 job.Fence?.TrySetResult();
             }
-            else
+            else if (job.Kind != FlushJobKind.Write) // its caller is told by the return value
             {
                 DeadLetter(job.PlayerId, job.GoldDelta, job.Kind == FlushJobKind.Flush ? job.Reason.ToString() : "GoldRescue", "writer already stopped");
             }
@@ -304,6 +306,10 @@ namespace FolkIdle.Server.Domain.Shared
             {
                 case FlushJobKind.Fence:
                     job.Fence?.TrySetResult();
+                    return;
+
+                case FlushJobKind.Write:
+                    if (job.Then != null) await job.Then().ConfigureAwait(false);
                     return;
 
                 case FlushJobKind.GoldRescue:

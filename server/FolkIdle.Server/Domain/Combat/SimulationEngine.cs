@@ -388,6 +388,8 @@ namespace FolkIdle.Server.Domain.Combat
                 Console.WriteLine("[SimulationEngine] Checkpoint writer did not drain within 10 s; continuing with the batch flush.");
             }
             CheckpointAckTickCoordinator.Drain(_playerRegistry, _activePlayers, _checkpointManager);
+            // A purchase refused by the last jobs is refunded before the batch flush saves the balance.
+            EventShopTickCoordinator.DrainRefunds(_activePlayers, _playerRegistry, _checkpointManager, _contextFactory, shuttingDown: true);
         }
 
         /// <summary>
@@ -1135,10 +1137,8 @@ namespace FolkIdle.Server.Domain.Combat
 
                 GreatWorksTickCoordinator.DrainUpdates(_activePlayers);
                 // A purchase whose save failed or found the item already owned
-                // gives its price back. A player who logged out in the
-                // milliseconds between spend and save is not in the map and
-                // the refund is dropped - accepted, the window is one save.
-                EventShopTickCoordinator.DrainRefunds(_activePlayers);
+                // gives its price back.
+                EventShopTickCoordinator.DrainRefunds(_activePlayers, _playerRegistry, _checkpointManager, _contextFactory);
                 EventShopTickCoordinator.DrainPetDrops(_playerRegistry, _safeDispatch, _contextFactory);
                 SeasonalBossTickCoordinator.DrainClears(_playerRegistry, _safeDispatch, _contextFactory);
 

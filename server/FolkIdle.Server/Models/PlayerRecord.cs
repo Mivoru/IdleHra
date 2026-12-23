@@ -193,7 +193,8 @@ namespace FolkIdle.Server.Models
         public int DefensivePotionDurationMs { get; set; }
         public int PremiumDiamonds { get; set; }
         // Modul: the seasonal event currency and its bookkeeping - see
-        // TickStatePayload.EventCurrency. Written only by the checkpoint.
+        // TickStatePayload.EventCurrency. Written by the checkpoint, and by an
+        // event shop purchase in the checkpoint queue (EventShopEngine).
         public int EventCurrency { get; set; }
         public int EventCurrencyEventId { get; set; }
         public int EventCurrencyDayKey { get; set; }
