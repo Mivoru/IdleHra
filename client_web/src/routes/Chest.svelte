@@ -979,7 +979,8 @@
          An {#if} does not depend on any of that. When collapsed the controls
          are NOT IN THE DOM, so they cannot be measured, hit, tabbed to or
          reported by the overlap audit - which is the actual requirement. -->
-    <section class="sweep">
+    <div class="tools">
+    <section class="sweep" class:open={sweepOpen}>
       <!-- data-guide: the quest line's "Clear out the chest" step lights these. -->
       <button
         class="sweeptoggle"
@@ -1056,7 +1057,7 @@
       {/if}
     </section>
 
-    <section class="rules">
+    <section class="rules" class:open={rulesOpen}>
       <button
         class="sweeptoggle"
         data-guide="chest-rules"
@@ -1114,6 +1115,7 @@
         <QueryError query={chestSettings} what="your auto-sell rules" />
       {/if}
     </section>
+    </div>
 
     {#if inventory.isPending}
       <Skeleton rows={5} variant="row" />
@@ -1262,7 +1264,7 @@
 
   @media (max-width: 40rem) {
     .finders {
-      grid-template-columns: 1fr;
+      grid-template-columns: 3fr 2fr;
     }
   }
 
@@ -1521,6 +1523,27 @@
     background: var(--bg-raised);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+  }
+
+  /* Modul: THE PIECES START HIGHER ON A PHONE (2026-12-23). The first one
+     stood 575px down, under a search box, a rarity picker and two closed
+     drawers on a row each. The two drawers share a row while they are shut
+     (search and rarity do too, above); an open one takes the full width. */
+  @media (max-width: 40rem) {
+    .tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.35rem;
+      margin: 0.4rem 0 0.7rem;
+    }
+    .tools > section {
+      margin: 0;
+      padding: 0.1rem 0.5rem;
+    }
+    .tools > section.open {
+      grid-column: 1 / -1;
+      padding-bottom: 0.6rem;
+    }
   }
 
   .sweeptoggle {

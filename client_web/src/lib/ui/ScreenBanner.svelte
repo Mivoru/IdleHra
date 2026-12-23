@@ -36,6 +36,19 @@
     margin-bottom: 0.75rem;
   }
 
+  /* Modul: A STRIP ON A PHONE, NOT A PICTURE (2026-12-23). At 88px it was a
+     tenth of the screen on 26 screens, repeated on every visit. The painting
+     and its line stay; the height is what one line of type needs. */
+  @media (max-width: 40rem) {
+    .screen-banner {
+      height: 3.5rem;
+      margin-bottom: 0.4rem;
+    }
+    .screen-banner .line {
+      bottom: 0.45rem;
+    }
+  }
+
   .line {
     position: absolute;
     left: 0.9rem;
