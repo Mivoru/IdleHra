@@ -82,7 +82,7 @@ export function hourSafety(e: HuntingEstimate, larderEmpty = false, region = 1):
     const lasts = e.FoodLastsSeconds ?? 0;
     if (lasts <= 0) return { tone: 'danger', text: 'can die even with food' };
     return e.FishesWhenFoodRunsOut
-      ? { tone: 'food', text: `food lasts ~${seconds(lasts)}, then goes fishing` }
+      ? { tone: 'food', text: `food lasts ~${seconds(lasts)}, then fishes and comes back` }
       : { tone: 'danger', text: `food lasts ~${seconds(lasts)}, then it dies` };
   }
   const kills = e.KillsBeforeDeathWithoutFood;

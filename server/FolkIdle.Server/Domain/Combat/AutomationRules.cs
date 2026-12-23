@@ -244,7 +244,8 @@ namespace FolkIdle.Server.Domain.Combat
         /// Rule 1. Called when the larder has run dry in a fight: by the live
         /// combat tick on the tick after auto-eat raised OutOfFood, and by the
         /// offline projection at the tick its fight starved. Returns whether
-        /// the character was sent fishing.
+        /// the character was sent fishing. It remembers the monster it left and
+        /// goes back when a stint is done - see AdvanceFishingErrand.
         /// </summary>
         public static bool TryGoFishing(ref TickStatePayload payload)
         {
@@ -253,9 +254,135 @@ namespace FolkIdle.Server.Domain.Combat
                 return false;
             }
 
+            // A stand-in fight (AutomationReturnedEasier) still remembers the
+            // monster the player picked; otherwise it is the one being left.
+            long returnTo = payload.OrderReturnMonsterId > 0 ? payload.OrderReturnMonsterId : payload.ActiveActivityId;
+            // A seasonal boss is a visit: what it interrupted is what goes on.
+            if (SimulationEngine.TryGetSeasonalBoss(in payload, out _)) returnTo = payload.SeasonalBossReturnActivityId;
+
             SimulationEngine.ApplyActivityChangeToPayload(ref payload, node);
+            payload.OrderReturnMonsterId = IsCanonicalMonster(returnTo) ? (int)returnTo : 0;
             payload.ActivityHaltReason = Network.ActivityHaltReason.AutomationFishing;
             return true;
+        }
+
+        /// <summary>The note a login shows for a character still on the order's errand; the reason itself is not stored.</summary>
+        internal static byte NoteOnLoad(long activityId, int orderReturnMonsterId) =>
+            orderReturnMonsterId <= 0 ? Network.ActivityHaltReason.None
+            : ActivityIdBands.IsCombatActivity(activityId) ? Network.ActivityHaltReason.AutomationReturnedEasier
+            : Network.ActivityHaltReason.AutomationFishing;
+
+        /// <summary>One stint at the water, in ticks: half an hour.</summary>
+        /// <remarks>
+        /// Modul: THE FIRST NIGHT WAS SPENT FISHING (measured 2026-12-23, ten
+        /// bots a side). The order sent a hungry character to the water for
+        /// good, so a new player's forty fish bought minutes of fighting and one
+        /// level overnight. With half-hour stints the same bots woke at level
+        /// 12-17 instead of 5-7. A fixed stint and not "until N fish": it cannot
+        /// flicker between the two jobs however slow the rod is, and it can be
+        /// said in one sentence.
+        /// </remarks>
+        public const int FishingStintTicks = 30 * 60 * 10;
+
+        /// <summary>A fight the catch would not feed for this long is not worth walking back to.</summary>
+        internal const int WorthReturningTicks = 5 * 60 * 10;
+
+        private static bool IsCanonicalMonster(long id) =>
+            id >= ContentRegistry.FirstCanonicalMonsterId && id <= ContentRegistry.LastCanonicalMonsterId;
+
+        /// <summary>
+        /// Counts <paramref name="ticks"/> of fishing by order and, when a
+        /// stint is complete, sends the character back to its fight if there is
+        /// one it can hold. The live tick calls it with 1, the offline window
+        /// with a whole stint. Does nothing for a character the PLAYER sent
+        /// fishing. Returns whether the character went back.
+        /// </summary>
+        public static bool AdvanceFishingErrand(ref TickStatePayload payload, int ticks)
+        {
+            if (payload.OrderReturnMonsterId <= 0) return false;
+            payload.OrderFishingTicks += ticks;
+            if (payload.OrderFishingTicks < FishingStintTicks) return false;
+            payload.OrderFishingTicks = 0;
+
+            // The order was taken away meanwhile: with nothing to send it
+            // fishing again, going back would end in a fight without food.
+            if (!TryGetActive(payload.AutomationRules, payload.CurrentLevel, FishWhenLarderDry, out _))
+            {
+                payload.OrderReturnMonsterId = 0;
+                payload.ActivityHaltReason = Network.ActivityHaltReason.None;
+                payload.IsDirty = true;
+                return false;
+            }
+
+            int chosen = payload.OrderReturnMonsterId;
+            int target = MonsterToReturnTo(in payload, chosen);
+            if (target <= 0)
+            {
+                payload.ActivityHaltReason = Network.ActivityHaltReason.AutomationStaysFishing;
+                payload.IsDirty = true;
+                return false;
+            }
+
+            SimulationEngine.ApplyActivityChangeToPayload(ref payload, target);
+            if (target != chosen)
+            {
+                // Kept, so the next stint asks about the player's own choice
+                // first: a level or two may have made it safe again.
+                payload.OrderReturnMonsterId = chosen;
+                payload.ActivityHaltReason = Network.ActivityHaltReason.AutomationReturnedEasier;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The monster to go back to: the one the player chose, or the nearest
+        /// one below it that the character - as it is NOW, with the larder as it
+        /// is now - survives and has food for. 0 when there is none.
+        /// </summary>
+        /// <remarks>
+        /// Modul: NEVER BACK INTO A DEATH. In the first measurement one bot went
+        /// back to a fight it could not hold, died, and lost the rest of the
+        /// night. The projection the hunting advisor shows the player answers
+        /// here too, so the order never picks what the Combat screen warns of.
+        /// </remarks>
+        internal static int MonsterToReturnTo(in TickStatePayload payload, int chosen)
+        {
+            if (TakenByAnotherSlot(in payload, chosen)) return 0;
+            for (int id = chosen; id > 0; id = EasierMonster(id))
+            {
+                // A rebirth closes regions again; the deploy command asks the same.
+                if (ContentRegistry.GetCanonicalLocation(id) > payload.HighestUnlockedRegion) continue;
+                if (HuntingProjection.HoldsWhileFed(in payload, id, WorthReturningTicks)) return id;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Puts what a character fishing by order caught into the larder and
+        /// returns what did not fit or is not food, for the chest. Everything
+        /// goes to the chest, untouched, when the player chose the fishing.
+        /// </summary>
+        public static long StockCatch(ref TickStatePayload payload, int itemId, long quantity)
+        {
+            if (payload.OrderReturnMonsterId <= 0 || quantity <= 0 || !FoodRegistry.IsFood(itemId)) return quantity;
+
+            // The slot that holds this fish already, before an empty one.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int slot = 0; slot < Network.LarderLimits.SlotCount; slot++)
+                {
+                    ref int item = ref Domain.Shared.LarderTickCoordinator.SlotItem(ref payload, slot);
+                    ref int count = ref Domain.Shared.LarderTickCoordinator.SlotCount(ref payload, slot);
+                    if (pass == 0 ? count <= 0 || item != itemId : count > 0) continue;
+                    int taken = (int)Math.Min(quantity, Network.LarderLimits.SlotCapacity - count);
+                    if (taken <= 0) return quantity;
+                    item = itemId;
+                    count += taken;
+                    payload.IsDirty = true;
+                    return quantity - taken;
+                }
+            }
+            return quantity;
         }
 
         /// <summary>

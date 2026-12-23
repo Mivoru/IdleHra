@@ -74,6 +74,10 @@ namespace FolkIdle.Server.Engine
         // so slot 2 obeys slot 2's rules whether it is watched or away.
         public long AutomationRules;
 
+        // The fishing errand of that order, parked - see TickStatePayload.
+        public int OrderReturnMonsterId;
+        public int OrderFishingTicks;
+
         // Modul: per-character equipment. Each character's own gear, and the
         // stat totals derived from it.
         //

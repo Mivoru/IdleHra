@@ -210,6 +210,8 @@ namespace FolkIdle.Server.Engine
                 reloaded.GatheringProgressTicks = live.GatheringProgressTicks;
                 reloaded.HarvestLoopCount = live.HarvestLoopCount;
                 reloaded.ActivityHaltReason = live.ActivityHaltReason;
+                reloaded.OrderReturnMonsterId = live.OrderReturnMonsterId;
+                reloaded.OrderFishingTicks = live.OrderFishingTicks;
 
                 // The fight's counters (2026-11-25). In no table either, so a
                 // reload reset Golden Fleece's hundred kills to nothing, and
@@ -276,6 +278,8 @@ namespace FolkIdle.Server.Engine
             reloaded.GatheringProgressTicks = live.GatheringProgressTicks;
             reloaded.HarvestLoopCount = live.HarvestLoopCount;
             reloaded.ActivityHaltReason = live.ActivityHaltReason;
+            reloaded.OrderReturnMonsterId = live.OrderReturnMonsterId;
+            reloaded.OrderFishingTicks = live.OrderFishingTicks;
         }
     }
 }

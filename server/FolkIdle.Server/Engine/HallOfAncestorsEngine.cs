@@ -277,6 +277,7 @@ namespace FolkIdle.Server.Engine
                     // character told to take that job would be refused for a
                     // collision with somebody who is not even fielded.
                     displaced.ActiveActivityId = 0L;
+                    displaced.OrderReturnMonsterId = 0;
                 }
 
                 await db.SaveChangesAsync();

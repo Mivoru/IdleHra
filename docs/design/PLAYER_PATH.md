@@ -619,7 +619,39 @@ Levels are beginner1's; the hours are medians of all five.
   (beginner1: +3,162 XP and about 49,000 fish in 11.5 hours); the second paid
   ten or eleven.
   The return card now says where the food is and the larder offers the way
-  back. Letting the order return to the fight once it has fished enough is a
-  progression change and waits for the owner.
+  back. From 1.171.0 the order also returns to the fight; see the next section.
 - The bot reads which fight holds from the advisor, takes its daily chores
   seriously and never gets lost in a menu, so a person is slower than this.
+
+## The fishing order that comes back (2026-12-23)
+
+"Fish when the larder runs dry" fishes for half an hour, puts the catch into the
+larder and goes back to the monster it left (`AutomationRules.AdvanceFishingErrand`).
+Before it goes, the hunting projection must say that the fight holds and that the
+food lasts five minutes there. Otherwise it takes the nearest easier monster that
+passes and asks about the player's own choice again after the next stint, or
+fishes on. A change of activity by the player ends the errand.
+
+Ten bots a side (4 beginner, 3 casual, 3 idle), 73 game hours, production's flags,
+the same two seeds. Ranges cover the bots, or the medians, of both seeds.
+
+| | persona | order ends at the water | order comes back |
+|---|---|---|---|
+| level after the first night | beginner, two visits a day | 6-8 | 15-17 |
+| | idle, one visit a day | 5-6 | 14-15 |
+| region 1 boss (median) | beginner | 36 h | 24 h |
+| | casual | 24 h | 16 h |
+| | idle | 72 h | 48 h |
+| region 2 boss (median) | beginner | 60 h | 48-54 h |
+| | casual | 48-56 h | 48 h |
+| level after three days | beginner | 47-50 | 50-54 |
+| | casual | 54-60 | 52-61 |
+| | idle | 31-33 | 40-43 |
+| deaths | all | 0 | 0 |
+
+- **It helps where it was meant to:** the first nights, and the player who comes
+  once a day. By the third day casual players are level with where they were.
+- **The safety check matters.** A first trial went back without asking. One idle
+  bot died of it and ended the third day at level 22; the other two reached 40 and 46.
+- Not covered: characters past region 3, and players who fish for the chest on
+  purpose (their fishing is not touched).

@@ -37,6 +37,7 @@ namespace FolkIdle.Server.Domain.Combat
             payload.CurrentMonsterHp = 0;
             payload.CombatTargetTickAccumulator = 0;
             payload.ActiveActivityId = 0;
+            payload.OrderReturnMonsterId = 0;
             // Task 87: dying ends an Ascension attempt, as it ends the fight.
             DisarmAscension(ref payload);
             // Modul: halt reasons. A full-HP character sitting idle

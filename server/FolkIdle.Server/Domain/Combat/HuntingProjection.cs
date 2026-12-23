@@ -181,6 +181,32 @@ namespace FolkIdle.Server.Domain.Combat
             };
         }
 
+        /// <summary>
+        /// Whether the character survives this fight for as long as the larder
+        /// feeds it, and the larder feeds it for at least
+        /// <paramref name="worthTicks"/>. What the fishing order asks before it
+        /// goes back: an empty larder is not a death to it, because it leaves
+        /// for the water again. A boss not yet beaten must be a likely win.
+        /// </summary>
+        internal static bool HoldsWhileFed(in TickStatePayload payload, int monsterId, int worthTicks)
+        {
+            var setup = FightSetup.For(in payload, monsterId, timedEffects: false);
+            if (!setup.CanDamage) return false;
+            if (BossFirstClearRules.IsFirstClearPending(payload.DefeatedRegionBossMask, monsterId)
+                && ProjectFirstWin(in payload, in setup).Outlook != FirstWinOutlook.Likely) return false;
+
+            var fed = FightState.FullBar(in payload, in setup, withFood: true);
+            fed.StopWhenStarved = true;
+            Advance(ref fed, in setup, HorizonTicks);
+            if (fed.Died || (fed.Starved && fed.Ticks < worthTicks)) return false;
+            if (!CritBeatsAutoEat(in payload, in setup)) return true;
+
+            // The crit rule is about fights that need food (see its remarks).
+            var unfed = FightState.FullBar(in payload, in setup, withFood: false);
+            Advance(ref unfed, in setup, HorizonTicks);
+            return !unfed.Died;
+        }
+
         /// <summary>A promise needs a margin: the monster is priced this much above its mean swing.</summary>
         private const double FirstWinMonsterMargin = 1.15;
 

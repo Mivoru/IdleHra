@@ -171,15 +171,7 @@ namespace FolkIdle.Server.Domain.Combat
                     int rarest = RarestEntryIndex(lootTable);
                     if (rarest >= 0)
                     {
-                        int rareQuantity = RollGatherQuantity(Random.Shared, in lootTable[rarest]);
-                        CombatLootEngine.GatheringGrantQueue.Enqueue(new GatheredMaterialGrant
-                        {
-                            PlayerId = payload.PlayerId,
-                            ActivityId = payload.ActiveActivityId,
-                            ItemId = lootTable[rarest].ItemId,
-                            Quantity = rareQuantity,
-                        });
-                        GatheringGrantLedger.NoteEnqueued(rareQuantity);
+                        GrantHarvest(ref payload, lootTable[rarest].ItemId, RollGatherQuantity(Random.Shared, in lootTable[rarest]));
                     }
                 }
 
@@ -228,14 +220,7 @@ namespace FolkIdle.Server.Domain.Combat
                                     // unlimited chest.
                                     int grantQuantity = RollGatherQuantity(Random.Shared, in lootTable[i]);
 
-                                    CombatLootEngine.GatheringGrantQueue.Enqueue(new GatheredMaterialGrant
-                                    {
-                                        PlayerId = payload.PlayerId,
-                                        ActivityId = payload.ActiveActivityId,
-                                        ItemId = lootTable[i].ItemId,
-                                        Quantity = grantQuantity
-                                    });
-                                    GatheringGrantLedger.NoteEnqueued(grantQuantity);
+                                    GrantHarvest(ref payload, lootTable[i].ItemId, grantQuantity);
                                     break;
                                 }
                             }
@@ -243,6 +228,24 @@ namespace FolkIdle.Server.Domain.Combat
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// One harvested stack to the chest - less what a character fishing by
+        /// order puts straight into the larder (AutomationRules.StockCatch).
+        /// </summary>
+        private static void GrantHarvest(ref TickStatePayload payload, int itemId, int quantity)
+        {
+            quantity = (int)AutomationRules.StockCatch(ref payload, itemId, quantity);
+            if (quantity <= 0) return;
+            CombatLootEngine.GatheringGrantQueue.Enqueue(new GatheredMaterialGrant
+            {
+                PlayerId = payload.PlayerId,
+                ActivityId = payload.ActiveActivityId,
+                ItemId = itemId,
+                Quantity = quantity,
+            });
+            GatheringGrantLedger.NoteEnqueued(quantity);
         }
 
         /// <summary>

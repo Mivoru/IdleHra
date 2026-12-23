@@ -301,7 +301,10 @@ namespace FolkIdle.Server.Engine
                         payload.LifetimeItemsCrafted += crafted.UnitsProduced;
                         slotDrops += ClampToInt(crafted.UnitsGranted);
                     }
-                    else if (ContentRegistry.TryGetGatheringNode(payload.ActiveActivityId, out GatheringNodeDefinition gatheringNode))
+                    // A character fishing by order is on its way back to a
+                    // fight, so its window goes through ProjectCombatLegs.
+                    else if (payload.OrderReturnMonsterId <= 0
+                        && ContentRegistry.TryGetGatheringNode(payload.ActiveActivityId, out GatheringNodeDefinition gatheringNode))
                     {
                         LootProjection projection = CalculateGatheringProjection(ref payload, gatheringNode, stretchSeconds, Random.Shared);
                         slotDrops += projection.Drops;
@@ -737,14 +740,34 @@ namespace FolkIdle.Server.Engine
         /// loop only asks where the character is now and spends the rest of the
         /// window there: another fight one monster down, or the fishing spot.
         /// Without a rule the first leg is the whole window, exactly as before.
-        /// Bounded by MaxAutomationLegs - the ladder has 25 rungs.
+        /// The fishing order comes back (AutomationRules.AdvanceFishingErrand),
+        /// so a window can alternate; the bound is MaxAutomationLegs - the
+        /// ladder has 25 rungs - plus two legs for every stint it can hold.
         /// </remarks>
         internal static List<OfflineLeg> ProjectCombatLegs(ref TickStatePayload payload, long elapsedSeconds, Random rng)
         {
             var legs = new List<OfflineLeg>(1);
             long remainingSeconds = elapsedSeconds;
-            for (int leg = 0; leg < MaxAutomationLegs && remainingSeconds > 0; leg++)
+            const int StintSeconds = AutomationRules.FishingStintTicks / 10;
+            long maxLegs = MaxAutomationLegs + 2 * (elapsedSeconds / StintSeconds + 1);
+            for (int leg = 0; leg < maxLegs && remainingSeconds > 0; leg++)
             {
+                if (ContentRegistry.TryGetGatheringNode(payload.ActiveActivityId, out GatheringNodeDefinition fishingNode))
+                {
+                    // Up to the end of this stint, then the live tick's own
+                    // question: back to the fight, or fish on. An order's
+                    // fishing with no monster behind it has no end to wait for.
+                    long fishing = payload.OrderReturnMonsterId > 0
+                        ? Math.Min(remainingSeconds, Math.Max(1L, StintSeconds - payload.OrderFishingTicks / 10))
+                        : remainingSeconds;
+                    LootProjection haul = CalculateGatheringProjection(ref payload, fishingNode, fishing, rng);
+                    StockCatch(ref payload, haul.MaterialDeltas);
+                    legs.Add(new OfflineLeg { Projection = haul, IsGathering = true, ActivityId = fishingNode.ActivityId, Seconds = fishing });
+                    remainingSeconds -= fishing;
+                    AutomationRules.AdvanceFishingErrand(ref payload, (int)Math.Min(fishing * 10L, int.MaxValue));
+                    continue;
+                }
+
                 long activityBefore = payload.ActiveActivityId;
                 LootProjection projection = CalculateCombatProjection(ref payload, remainingSeconds, out long secondsFought);
                 if (!projection.IsValid)
@@ -758,23 +781,21 @@ namespace FolkIdle.Server.Engine
                 {
                     break;
                 }
-
-                if (ContentRegistry.TryGetGatheringNode(payload.ActiveActivityId, out GatheringNodeDefinition fishingNode))
-                {
-                    if (remainingSeconds > 0)
-                    {
-                        legs.Add(new OfflineLeg
-                        {
-                            Projection = CalculateGatheringProjection(ref payload, fishingNode, remainingSeconds, rng),
-                            IsGathering = true,
-                            ActivityId = fishingNode.ActivityId,
-                            Seconds = remainingSeconds,
-                        });
-                    }
-                    break;
-                }
             }
             return legs;
+        }
+
+        /// <summary>The order's catch into the larder, best food first; what is left in the haul goes to the chest.</summary>
+        private static void StockCatch(ref TickStatePayload payload, Dictionary<string, long> haul)
+        {
+            if (payload.OrderReturnMonsterId <= 0) return;
+            var fish = new List<(string BaseId, int ItemId)>();
+            foreach (string baseId in haul.Keys)
+            {
+                if (ContentRegistry.TryGetItemDefinitionByBaseId(baseId, out var item) && FoodRegistry.IsFood(item.Id)) fish.Add((baseId, item.Id));
+            }
+            fish.Sort((x, y) => FoodRegistry.GetTier(y.ItemId).CompareTo(FoodRegistry.GetTier(x.ItemId)));
+            foreach (var (baseId, itemId) in fish) haul[baseId] = AutomationRules.StockCatch(ref payload, itemId, haul[baseId]);
         }
 
         /// <summary>

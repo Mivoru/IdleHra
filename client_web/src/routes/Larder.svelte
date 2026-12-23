@@ -226,11 +226,11 @@
         <button onclick={() => requestScreen('gathering')}>Go fishing</button>
       </div>
     {:else}
-      <!-- An order sent this character fishing and nothing brings it back by
-           itself; once there is food again, the next step is one press. -->
-      {#if Number(snap?.ActivityHaltReason) === 6 && slots.some((s) => Number(s.count) > 0)}
+      <!-- The order goes back to the fight by itself after half an hour; a
+           player who has just loaded food need not wait for it. -->
+      {#if [6, 8].includes(Number(snap?.ActivityHaltReason)) && slots.some((s) => Number(s.count) > 0)}
         <div class="empty back" data-testid="larder-back-to-fight">
-          <p class="dim">The larder is stocked. Your character is still fishing.</p>
+          <p class="dim">The larder is stocked. Your character is fishing by order; you can send it back now.</p>
           <button onclick={() => requestScreen('combat')}>Back to the fight</button>
         </div>
       {/if}

@@ -90,6 +90,11 @@ namespace FolkIdle.Server.Domain.Combat
             // through this same method.
             payload.ActivityHaltReason = Network.ActivityHaltReason.None;
 
+            // A new activity is a new decision: the fishing order's errand is
+            // over. AutomationRules sets these again when IT is the one moving.
+            payload.OrderReturnMonsterId = 0;
+            payload.OrderFishingTicks = 0;
+
             payload.IsDirty = true;
         }
 
@@ -163,6 +168,7 @@ namespace FolkIdle.Server.Domain.Combat
                 }
 
                 requesting.ActiveActivityId = targetActivityId;
+                requesting.OrderReturnMonsterId = 0;
                 await db.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return Network.CommandResultCode.Success;
@@ -232,6 +238,8 @@ namespace FolkIdle.Server.Domain.Combat
             Swap(ref payload.ActivityHaltReason, ref parked.ActivityHaltReason);
             // Task 85: a character's rules go where the character goes.
             Swap(ref payload.AutomationRules, ref parked.AutomationRules);
+            Swap(ref payload.OrderReturnMonsterId, ref parked.OrderReturnMonsterId);
+            Swap(ref payload.OrderFishingTicks, ref parked.OrderFishingTicks);
 
             // Modul: per-character equipment. Gear and its derived totals travel
             // with the character, or every slot would fight in slot 1's armour.
@@ -449,6 +457,7 @@ namespace FolkIdle.Server.Domain.Combat
             {
                 RefreshRestingHealth(ref payload);
                 RunGatheringTick(ref payload, in gatheringNode, localDropMultiplier);
+                AutomationRules.AdvanceFishingErrand(ref payload, 1);
                 return;
             }
 

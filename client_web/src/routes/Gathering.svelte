@@ -349,7 +349,7 @@
       {/if}
       {#if chosen && chosen.halt !== 0 && HALT_REASONS[chosen.halt]}
         <p class="halt">{HALT_REASONS[chosen.halt]}</p>
-        {#if chosen.halt === 6}
+        {#if chosen.halt === 6 || chosen.halt === 8}
           <!-- Modul: the two presses that line names, beside it. -->
           <div class="halt-actions">
             <button class="primary" data-testid="gathering-halt-larder" onclick={() => requestScreen('larder')}>Stock the larder</button>

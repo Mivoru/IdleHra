@@ -62,9 +62,18 @@ namespace FolkIdle.Server.Network
         // The character died and the rule sent it one monster down the ladder.
         public const byte AutomationSteppedDown = 7;
 
+        // Fishing by order, and the catch is in, but no fight it may go back
+        // to is one it would survive (or that the food would carry), so it
+        // fishes on. Asked again after every stint.
+        public const byte AutomationStaysFishing = 8;
+
+        // Back from the water, but against something easier than the monster it
+        // left, because that one would kill it now.
+        public const byte AutomationReturnedEasier = 9;
+
         /// <summary>A reason that reports a rule acting rather than a stop.</summary>
         public static bool IsStandingNote(byte reason) =>
-            reason == OutOfFood || reason == AutomationFishing || reason == AutomationSteppedDown;
+            reason == OutOfFood || (reason >= AutomationFishing && reason <= AutomationReturnedEasier);
     }
 
     // Modul: larder. Per-slot cap on stocked food. Chosen so a slot count
