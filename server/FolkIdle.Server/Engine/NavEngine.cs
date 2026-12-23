@@ -17,7 +17,7 @@ namespace FolkIdle.Server.Engine
     public enum NavResearchResult { Started, Finished, Unknown, Busy, NotEnoughGold, NothingToFinish, Maxed, NotOpen }
     public enum NavFrameResult { Bought, Unknown, Owned, NotEnoughSouls, NotReached }
 
-    /// <summary>Gold and diamonds a Nav write owes, added after its transaction (NavEngine.ApplyPayoutAsync).</summary>
+    /// <summary>Gold and diamonds a Nav write owes, added at the end of its transaction (NavEngine.ApplyPayoutAsync).</summary>
     public readonly record struct NavPayout(long Gold, int Diamonds)
     {
         public static NavPayout None => default;
@@ -262,8 +262,8 @@ namespace FolkIdle.Server.Engine
 
             row.LastRunJson = JsonSerializer.Serialize(ViewOf(run, rewards, record, loot));
             await db.SaveChangesAsync();
-            await tx.CommitAsync();
             await ApplyPayoutAsync(db, playerId, payout);
+            await tx.CommitAsync();
 
             // News, after the commit so a rolled-back run never reaches chat:
             // a new Veles beaten (a record that crosses a 25th depth) or a
@@ -277,7 +277,7 @@ namespace FolkIdle.Server.Engine
         /// Pays depths <paramref name="from"/>..<paramref name="to"/> of a Circle
         /// (NavRules.DepthRewardFor): stages the chests and adds the tickets on
         /// the locked row's transaction, and returns the gold and diamonds for
-        /// ApplyPayoutAsync to add after the commit. One summary line.
+        /// ApplyPayoutAsync to add before the commit. One summary line.
         /// </summary>
         public static async Task<NavPayout> PayDepthsAsync(FolkIdleDbContext db, NavProgress row, int circle, int from, int to,
             long hourlyIncome, DateTime utcNow, List<string> lines, bool skipLegacyChests = false, NavLoot? loot = null)
@@ -350,27 +350,35 @@ namespace FolkIdle.Server.Engine
         }
 
         /// <summary>
-        /// Gold and diamonds move in the database after the Nav transaction
-        /// commits - the commodity and player rows are the checkpoint's too, and
-        /// a serialisable read of them would fail the descent on a conflict. The
+        /// Gold and diamonds move in the Nav transaction, as its last writes. The
         /// caller tells the live session (ReloadState, BillingSync).
         /// </summary>
+        /// <remarks>
+        /// Modul: IN THE TRANSACTION, NOT AFTER IT (2026-12-23). This ran after
+        /// the commit that marks the depths as paid, so a stop between the two
+        /// left them paid and the wallet empty, with nothing that remembered it.
+        /// It was kept outside because these rows are the checkpoint's too and a
+        /// conflict would fail the descent. A conflict rolls the whole descent
+        /// back, so the routes run it again (TransientDbConflict) instead.
+        /// The player row goes before the gold row: the checkpoint locks them in
+        /// that order, and the other one could deadlock against it.
+        /// </remarks>
         public static async Task ApplyPayoutAsync(FolkIdleDbContext db, long playerId, NavPayout payout)
         {
-            if (payout.Gold > 0)
-            {
-                await CommodityLedger.AddAsync(db, playerId, "gold", payout.Gold);
-                await GoldLedger.RecordIncomeAsync(db, playerId, GoldIncomeSource.Nav, payout.Gold);
-                await db.SaveChangesAsync();
-            }
             if (payout.Diamonds > 0)
             {
-                // The diamond ledger's label is transaction-local (DiamondLedger), and this runs after the commit.
+                // The diamond ledger's label is transaction-local (DiamondLedger), so a caller without one gets its own.
                 await using var own = db.Database.CurrentTransaction == null ? await db.Database.BeginTransactionAsync() : null;
                 await DiamondLedger.LabelAsync(db, DiamondLedger.Nav);
                 await db.PlayerRecords.Where(p => p.Id == playerId)
                     .ExecuteUpdateAsync(u => u.SetProperty(p => p.PremiumDiamonds, p => p.PremiumDiamonds + payout.Diamonds));
                 if (own != null) await own.CommitAsync();
+            }
+            if (payout.Gold > 0)
+            {
+                await CommodityLedger.AddAsync(db, playerId, "gold", payout.Gold);
+                await GoldLedger.RecordIncomeAsync(db, playerId, GoldIncomeSource.Nav, payout.Gold);
+                await db.SaveChangesAsync();
             }
         }
 
@@ -386,8 +394,8 @@ namespace FolkIdle.Server.Engine
             if (row == null) { await tx.SafeRollbackAsync(); return (lines, NavPayout.None); }
             var payout = await PayBacklogAsync(db, row, hourlyIncome, utcNow, lines);
             await db.SaveChangesAsync();
-            await tx.CommitAsync();
             await ApplyPayoutAsync(db, playerId, payout);
+            await tx.CommitAsync();
             return (lines, payout);
         }
 

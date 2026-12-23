@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -41,7 +42,8 @@ namespace FolkIdle.Server.Network
                     var notices = await RetryOnFreshContextAsync("Nav week settle",
                         fresh => NavEngine.SettleWeekAsync(fresh, playerId, now, GameClock.UtcNow));
                     // Depths reached before every depth paid: once, here or on the next descent.
-                    var (backlog, backPayout) = await NavEngine.SettleBacklogAsync(db, playerId, GameClock.UtcNow);
+                    var (backlog, backPayout) = await RetryOnFreshContextAsync("Nav back-pay",
+                        fresh => NavEngine.SettleBacklogAsync(fresh, playerId, GameClock.UtcNow));
                     notices.AddRange(backlog);
                     await NotifyNavPayoutAsync(db, playerId, backPayout);
                     var row = await NavEngine.LoadAsync(db, playerId, now);
@@ -90,7 +92,7 @@ namespace FolkIdle.Server.Network
                     if (!SlotHoldsCharacter(snapshot.Value.Payload, slot)) { await WriteJsonAsync(context, new { Result = NavDescendResult.NoCharacter.ToString() }); return true; }
 
                     var bench = await NavEngine.LoadBenchAsync(db, playerId);
-                    var (result, run, _, payout, view) = await NavEngine.DescendAsync(db, playerId, snapshot.Value.Payload, slot, circle, now, GameClock.UtcNow, Random.Shared.Next(), bench);
+                    var (result, run, _, payout, view) = await DescendWithRetryAsync(playerId, snapshot.Value.Payload, slot, circle, now, bench);
                     await NotifyNavPayoutAsync(db, playerId, payout);
                     if (result == NavDescendResult.Ran) FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.NavDescent);
                     await WriteJsonAsync(context, new { Result = result.ToString(), Run = run == null ? null : view });
@@ -130,7 +132,22 @@ namespace FolkIdle.Server.Network
                     // The cap is generous: the Well's top level holds 18 charges.
                     while (runs < MaxDescentsPerBatch)
                     {
-                        var (result, run, rewards, runPayout, view) = await NavEngine.DescendAsync(db, playerId, snapshot.Value.Payload, slot, circle, now, GameClock.UtcNow, Random.Shared.Next(), bench);
+                        NavDescendResult result;
+                        NavRunResult? run;
+                        List<string> rewards;
+                        NavPayout runPayout;
+                        object? view;
+                        try
+                        {
+                            (result, run, rewards, runPayout, view) = await DescendWithRetryAsync(playerId, snapshot.Value.Payload, slot, circle, now, bench);
+                        }
+                        catch (Exception ex) when (runs > 0)
+                        {
+                            // The runs before this one are committed and paid: report
+                            // them. This one rolled back and kept its charge.
+                            Console.WriteLine($"Nav batch for player {playerId} stopped after {runs} runs: {ex.Message}");
+                            break;
+                        }
                         if (runs == 0) first = result;
                         if (result != NavDescendResult.Ran || run == null) break;
                         runs++;
@@ -252,6 +269,19 @@ namespace FolkIdle.Server.Network
         // never written. The dev fixture has not beaten Malakor; exercise.mjs
         // opens it here, as it opens the dungeon (_devDungeonBossMask).
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> _devNavOpen = new();
+
+        /// <summary>
+        /// One descent, run again when it loses a race with a checkpoint. The
+        /// seed is drawn once, so a second attempt is the same run and not a new
+        /// roll of the dice.
+        /// </summary>
+        private Task<(NavDescendResult Result, NavRunResult? Run, List<string> Rewards, NavPayout Payout, object? View)> DescendWithRetryAsync(
+            long playerId, TickStatePayload payload, int slot, int circle, long now, IReadOnlyList<NavRules.Spirit> bench)
+        {
+            int seed = Random.Shared.Next();
+            return RetryOnFreshContextAsync("Nav descent",
+                fresh => NavEngine.DescendAsync(fresh, playerId, payload, slot, circle, now, GameClock.UtcNow, seed, bench));
+        }
 
         /// <summary>Open for this player right now; offline counts as closed (spending needs the live mask).</summary>
         /// <summary>Safety cap on one descend-all batch; the most charges a player can hold is 18.</summary>

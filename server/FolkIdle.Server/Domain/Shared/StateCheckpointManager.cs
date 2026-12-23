@@ -305,6 +305,20 @@ namespace FolkIdle.Server.Domain.Shared
         }
 
         /// <summary>
+        /// Runs <paramref name="write"/> in this player's checkpoint queue: after
+        /// every checkpoint requested before the call, before every one requested
+        /// after it. False when the writer has stopped and nothing will run.
+        /// </summary>
+        /// <remarks>
+        /// Modul: FOR A WRITE THAT CARRIES A VALUE THE CHECKPOINT ALSO WRITES. The
+        /// checkpoint saves such a value as an absolute, so a write beside the
+        /// queue can be undone by an older snapshot or overtaken by a newer one.
+        /// The delegate answers for its own failures.
+        /// </remarks>
+        internal bool RequestOrderedWrite(long playerId, Func<Task> write)
+            => Writer.Enqueue(new FlushJob { Kind = FlushJobKind.Write, PlayerId = playerId, Then = write });
+
+        /// <summary>
         /// Completes once every checkpoint already queued for this player has
         /// finished. A login awaits it before reading the database.
         /// </summary>
