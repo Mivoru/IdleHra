@@ -24,6 +24,8 @@
   import {
     buildFusionRows,
     copiesShort,
+    FIRST_FUSING_FORGE_LEVEL,
+    forgeTooSmallToFuse,
     formatProgressPct,
     fusionFeeCeiling,
     piecesFor,
@@ -204,6 +206,7 @@
   // first unmet one is printed under it, in the order a player meets them.
   const fuseBlocked = $derived.by((): string | null => {
     if (forgeLevel === 0) return 'Build a Forge in your village first.';
+    if (forgeTooSmallToFuse(forgeLevel)) return `Fusion needs a level ${FIRST_FUSING_FORGE_LEVEL} Forge.`;
     if (fusionTarget === 0) return 'Choose the item to upgrade.';
     if (fusionSacOne === 0 || fusionSacTwo === 0) return 'Choose two matching items to fuse into it.';
     if (atMaxTier) return 'That item is already at the highest rarity the Forge can make.';
@@ -764,6 +767,15 @@
   <section class="panel">
     <h2>Fusion</h2>
 
+    <!-- Above the list, so an empty chest says it too. -->
+    {#if forgeTooSmallToFuse(forgeLevel)}
+      <p class="forgelimit small" data-testid="forge-too-small">
+        A level {forgeLevel} Forge cannot fuse anything yet: the smallest fusion
+        makes rarity {FIRST_FUSING_FORGE_LEVEL}, and the Forge must be at least that level.
+        Upgrade it to level {FIRST_FUSING_FORGE_LEVEL} in your village.
+        <button class="btn-sm" onclick={() => requestScreen('village')}>Open Village</button>
+      </p>
+    {/if}
     {#if forgeLevel === 0}
       <p class="warn">
         Fusion needs a Forge in your village. Build one, then come back.
@@ -794,7 +806,7 @@
           aria-label="Find an item to fuse"
         />
       {/if}
-      {#if forgeLimited > 0}
+      {#if forgeLimited > 0 && !forgeTooSmallToFuse(forgeLevel)}
         <p class="forgelimit small" data-testid="forge-level-limit">
           {forgeLimited === 1 ? 'One item is' : `${forgeLimited} items are`} ready for a fusion above what
           your Forge (level {forgeLevel}) can make. Upgrade it to fuse them.

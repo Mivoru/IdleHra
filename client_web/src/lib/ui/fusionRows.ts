@@ -20,6 +20,17 @@ export function fusionFeeCeiling(currentTier: number): number {
   return currentTier >= DEMONIC_TIER ? fee * TOP_TIER_FEE_MULTIPLIER : fee;
 }
 
+/**
+ * The first Forge level that can fuse. A fusion makes at least rarity 2 and the
+ * Forge's level has to reach it (ClientCommandValidator.ValidateForgeSplicingRequest).
+ */
+export const FIRST_FUSING_FORGE_LEVEL = 2;
+
+/** A Forge that is built and still cannot fuse anything. */
+export function forgeTooSmallToFuse(level: number): boolean {
+  return level > 0 && level < FIRST_FUSING_FORGE_LEVEL;
+}
+
 /** RarityTier.Demonic. */
 export const DEMONIC_TIER = 12;
 /** ForgeSplicingEngine.TopTierFeeMultiplier - fusions out of Demonic and Godly cost double (2026-11-21). */

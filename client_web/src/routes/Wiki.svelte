@@ -826,7 +826,7 @@
           <h3 id="fusion">Fusion</h3>
           <ul class="styled-list">
             <li>A target plus <strong>two sacrifices</strong> becomes the target one rarity tier higher. The last two steps take more: four pieces in all out of Demonic, five out of Godly.</li>
-            <li><strong>Your Forge building's level is the ceiling.</strong> A level 5 Forge cannot produce anything above rarity 5, and this is the reason most refused fusions are refused.</li>
+            <li><strong>Your Forge building's level is the ceiling.</strong> A level 5 Forge cannot produce anything above rarity 5, and this is the reason most refused fusions are refused. A level 1 Forge cannot fuse anything yet: the smallest fusion makes rarity 2.</li>
             <li>Nothing currently equipped — on any of your characters — may be a target or a sacrifice.</li>
             <li>Rarity {MAX_QUALITY_TIER} is the top. An item already there is refused for that reason, not for the Forge level.</li>
           </ul>
