@@ -907,9 +907,10 @@ namespace FolkIdle.Server.Domain.Combat
         // One query for all six slots instead of one per slot - six sequential
         // round trips per character, times three characters, on every login was
         // not worth the marginally simpler code.
-        public static async Task<(EquippedAffixTotals Totals, EquippedSetIds SetIds)> ComputeEquippedTotalsAsync(FolkIdleDbContext db, CharacterRecord character)
+        public static async Task<(EquippedAffixTotals Totals, EquippedSetIds SetIds)> ComputeEquippedTotalsAsync(
+            FolkIdleDbContext db, CharacterRecord character, EquipmentInstance? borrowed = null)
         {
-            var (totals, setIds) = await ComputeGearTotalsAsync(db, character);
+            var (totals, setIds) = await ComputeGearTotalsAsync(db, character, borrowed);
 
             // Modul: the character's pet rides the same totals as its gear, so
             // every path that already reads them - live, offline, the world
@@ -929,7 +930,8 @@ namespace FolkIdle.Server.Domain.Combat
             return (totals, setIds);
         }
 
-        private static async Task<(EquippedAffixTotals Totals, EquippedSetIds SetIds)> ComputeGearTotalsAsync(FolkIdleDbContext db, CharacterRecord character)
+        private static async Task<(EquippedAffixTotals Totals, EquippedSetIds SetIds)> ComputeGearTotalsAsync(
+            FolkIdleDbContext db, CharacterRecord character, EquipmentInstance? borrowed)
         {
             EquippedAffixTotals totals = default;
             EquippedSetIds setIds = default;
@@ -943,7 +945,7 @@ namespace FolkIdle.Server.Domain.Combat
             long amuletId = character.EquippedAmuletId ?? 0L;
             long ringId = character.EquippedRingId ?? 0L;
 
-            if (weaponId == 0L && helmetId == 0L && chestId == 0L && glovesId == 0L && leggingsId == 0L && bootsId == 0L && amuletId == 0L && ringId == 0L)
+            if (weaponId == 0L && helmetId == 0L && chestId == 0L && glovesId == 0L && leggingsId == 0L && bootsId == 0L && amuletId == 0L && ringId == 0L && borrowed == null)
             {
                 return (totals, setIds);
             }
@@ -952,6 +954,10 @@ namespace FolkIdle.Server.Domain.Combat
                 .AsNoTracking()
                 .Where(e => e.Id == weaponId || e.Id == helmetId || e.Id == chestId || e.Id == glovesId || e.Id == leggingsId || e.Id == bootsId || e.Id == amuletId || e.Id == ringId)
                 .ToListAsync();
+            // Modul: a piece nobody here owns, for the Market's preview
+            // (GearPreview.WearListedAsync). It lives in another table with
+            // ids of its own, so it is added as a row and never by id.
+            if (borrowed != null) worn.Add(borrowed);
 
             for (int i = 0; i < worn.Count; i++)
             {
@@ -999,7 +1005,8 @@ namespace FolkIdle.Server.Domain.Combat
                 // Resolved by slot rather than by guessing, so a matching set
                 // counts once per piece actually worn.
                 int pieceSlotIndex =
-                      piece.Id == weaponId ? SlotWeapon
+                      ReferenceEquals(piece, borrowed) ? ResolveSlotIndex(piece.BaseItemId)
+                    : piece.Id == weaponId ? SlotWeapon
                     : piece.Id == helmetId ? SlotHelmet
                     : piece.Id == chestId ? SlotChest
                     : piece.Id == glovesId ? SlotGloves

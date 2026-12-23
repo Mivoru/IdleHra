@@ -3,7 +3,7 @@
   // Says nothing for somebody who is not fighting, or when the server cannot
   // answer: the base-stat line beside it is still there.
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchGearPreview, queryKeys } from '../net/rest';
+  import { fetchGearPreview, fetchListingPreview, queryKeys } from '../net/rest';
   import { isCombatActivity } from './slots';
   import { playerState } from '../stores/game';
   import { previewLine, type PreviewLine } from './gearPreview';
@@ -11,13 +11,16 @@
 
   let {
     slot,
-    pieceId,
+    pieceId = 0,
+    listingId = 0,
     monsterName,
     line = $bindable(null),
   }: {
     /** 1-based character slot. */
     slot: number;
-    pieceId: number;
+    pieceId?: number;
+    /** Instead of pieceId: a Market listing, by its order. */
+    listingId?: number;
     monsterName: (id: number) => string | undefined;
     /** The answer, for a caller whose button depends on it. */
     line?: PreviewLine | null;
@@ -32,17 +35,19 @@
   );
 
   const preview = createQuery(() => ({
-    queryKey: queryKeys.gearPreview(slot - 1, monsterId, [pieceId]),
-    queryFn: () => fetchGearPreview(slot - 1, monsterId, [pieceId]),
-    enabled: monsterId > 0 && pieceId > 0,
+    queryKey: listingId > 0
+      ? queryKeys.listingPreview(slot - 1, monsterId, listingId)
+      : queryKeys.gearPreview(slot - 1, monsterId, [pieceId]),
+    queryFn: () => (listingId > 0 ? fetchListingPreview(slot - 1, monsterId, listingId) : fetchGearPreview(slot - 1, monsterId, [pieceId])),
+    enabled: monsterId > 0 && (pieceId > 0 || listingId > 0),
     staleTime: 30_000,
     retry: false,
   }));
   const answer = $derived.by(() => {
     // An old answer after a failed read would describe other gear.
     if (preview.isError) return null;
-    const piece = preview.data?.Pieces.find((p) => p.Id === pieceId);
-    return preview.data && piece ? previewLine(preview.data.Now, piece.Fight, larderEmpty) : null;
+    const fight = listingId > 0 ? preview.data?.Listing : preview.data?.Pieces.find((p) => p.Id === pieceId)?.Fight;
+    return preview.data && fight ? previewLine(preview.data.Now, fight, larderEmpty) : null;
   });
   $effect(() => {
     line = answer;

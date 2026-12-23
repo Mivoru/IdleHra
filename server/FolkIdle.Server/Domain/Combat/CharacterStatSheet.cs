@@ -275,10 +275,10 @@ namespace FolkIdle.Server.Domain.Combat
             var terms = SimulationEngine.GatherSpeedTermsFor(ref payload, profession);
             var row = new StatSheetRow
             {
-                Key = $"gather_speed_{profession}", Label = $"{name} speed", Value = terms.TotalPct, Unit = "pct",
+                Key = $"gather_speed_{profession}", Label = $"{name} speed", Value = terms.ExactTotalPct, Unit = "pct",
                 Note = (profession == 3 ? "By hand, no tool" : $"Tool +{GatheringToolEngine.GetToolSpeedBonusPct(terms.ToolTier)}%") + $", mastery {terms.MasteryLevel} +{GatheringToolEngine.GetMasterySpeedBonusPct(terms.MasteryLevel)}%"
                     + (terms.VillageLevel > 0 ? $", village +{terms.VillageLevel * GatheringToolEngine.VillageYieldBonusPctPerLevel}%" : string.Empty)
-                    + (terms.ExtraPct != 0 ? $", then x{(100 + Math.Max(GatheringToolEngine.MinExtraSpeedPct, terms.ExtraPct)) / 100.0:0.00} from the tool's affix, tree, bloodline, traits and pet" : string.Empty)
+                    + (terms.ExtraPct != 0 ? $", then x{(100 + Math.Max(GatheringToolEngine.MinExtraSpeedPct, terms.ExtraPct)) / 100.0:0.00} from the tool's affix, tree, bloodline, traits, pet, potion, inheritance and the Logistics achievement" : string.Empty)
                     + ". A harvest never takes under 0.2 s.",
             };
 

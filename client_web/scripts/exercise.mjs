@@ -1391,6 +1391,16 @@ page.on('request', (r) => {
   if (r.url().includes('/api/v1/market/history')) marketHistoryUrls.push(r.url());
 });
 if (want('market')) {
+  // A listing is compared against the running fight, and the section before may
+  // have left everybody gathering.
+  await go('Combat');
+  const anyFight = page.getByRole('button', { name: 'Fight', exact: true }).first();
+  await anyFight.waitFor({ timeout: 8000 }).catch(() => {});
+  if ((await page.getByRole('button', { name: 'Stop fighting' }).count()) === 0) {
+    await anyFight.click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+  }
+
 await go('Market');
 {
   const before = await page.evaluate(() => document.body.innerText);
@@ -1565,6 +1575,15 @@ await go('Market');
         affixText || 'no affix line',
       );
 
+      // The same row says what the piece would do to the running fight.
+      const fightLine = page.locator('.all-affixes').getByTestId('fight-preview');
+      await fightLine.waitFor({ timeout: 6000 }).catch(() => {});
+      record(
+        'a market listing says what it would do to the current fight',
+        /^Against .+: .+/.test((await fightLine.innerText().catch(() => '')).trim()),
+        (await fightLine.innerText().catch(() => 'no line (is slot 1 fighting?)')).trim(),
+      );
+
       if ((await ordersSeg.count()) > 0) await ordersSeg.click();
       const orderRow = page.locator(`[data-testid="market-order"][data-order-id="${listedOrder.OrderId}"]`);
       await orderRow.waitFor({ timeout: 10000 }).catch(() => {});
@@ -1602,6 +1621,37 @@ await go('Market');
       // If the UI path failed, still put the piece back so the fixture is whole.
       if (!gone) await apiPost('/api/v1/market/cancel', { OrderId: listedOrder.OrderId });
     }
+  }
+
+  // The set planner sends its missing pieces here, and switching the filter off
+  // brings the whole book back (the filtered list was once kept for both).
+  await go('Character');
+  await page.getByRole('tab', { name: 'Gear' }).first().click();
+  const planner = page.getByTestId('set-planner-toggle');
+  await planner.waitFor({ timeout: 8000 }).catch(() => {});
+  if ((await planner.getAttribute('aria-expanded').catch(() => null)) === 'false') await planner.click();
+  const toMarket = page.getByTestId('set-planner-market');
+  const setChoices = page.locator('[data-testid="set-planner-sets"] button');
+  await setChoices.first().waitFor({ timeout: 8000 }).catch(() => {});
+  for (let i = 0; i < (await setChoices.count()) && (await toMarket.count()) === 0; i++) await setChoices.nth(i).click();
+  if ((await toMarket.count()) === 0) {
+    skip('the set planner opens the Market on its missing pieces', 'no set has a missing piece');
+  } else {
+    const asked = page.waitForRequest((r) => /market\/listings.*baseItemIds=/.test(r.url()), { timeout: 8000 }).then(() => true).catch(() => false);
+    await toMarket.click();
+    const narrowedToSet = await asked;
+    const chip = page.getByTestId('market-set-chip');
+    await chip.waitFor({ timeout: 8000 }).catch(() => {});
+    const on = await chip.getAttribute('aria-pressed').catch(() => null);
+    await chip.click().catch(() => {});
+    await page.waitForTimeout(1500);
+    const total = Number((await apiGet('/api/v1/market/listings?pageIndex=0&pageSize=24'))?.TotalCount ?? -1);
+    const head = (await page.locator('[data-testid="market-buy"] .head').innerText().catch(() => '')).replace(/\D/g, '');
+    record(
+      'the set planner opens the Market on its missing pieces',
+      narrowedToSet && on === 'true' && Number(head) === total,
+      `asked for the pieces: ${narrowedToSet}, chip on: ${on}, after switching it off: ${head} of ${total} listings`,
+    );
   }
 
   const buySeg = page.getByTestId('market-seg-buy');
@@ -2511,6 +2561,43 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
   const canCraft = (await craftBtn.count()) > 0;
   record('the crafting screen offers a direct Craft button', canCraft);
 
+  // Modul: A MISSING MATERIAL LEADS TO ITS NODE (2026-12-23). Opens and closes
+  // the source, follows the link, and comes back: nothing is gathered, crafted
+  // or spent. Batch 10 of a locked top-tier tool is short on any account.
+  {
+    const name = 'a missing ingredient opens its source and leads to that node';
+    const unfold = page.getByRole('button', { name: /^Show locked recipes/ });
+    const unfolded = (await unfold.count()) > 0;
+    if (unfolded) await unfold.click();
+    const toggle = page.locator('[data-material-source]').first();
+    if ((await toggle.count()) === 0) {
+      skip(name, 'the fixture is short of no ingredient');
+      if (unfolded) await page.getByRole('button', { name: /^Hide locked recipes/ }).click();
+    } else {
+      const material = await toggle.getAttribute('data-material-source');
+      const panel = page.getByTestId('material-source');
+      await toggle.click();
+      const opened = (await panel.count()) === 1 && (await toggle.getAttribute('aria-expanded')) === 'true';
+      await toggle.click();
+      const closed = (await panel.count()) === 0 && (await toggle.getAttribute('aria-expanded')) === 'false';
+      await toggle.click();
+      const link = panel.locator('button[data-node-id]').first();
+      const node = await link.getAttribute('data-node-id', { timeout: 3000 }).catch(() => null);
+      await link.click({ timeout: 3000 }).catch(() => {});
+      await page.locator('.sought').waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(700);
+      const landed = await page.evaluate(() => {
+        const row = document.querySelector('.sought');
+        const box = row?.getBoundingClientRect();
+        return { node: row?.getAttribute('data-node-row') ?? null, seen: Boolean(box && box.top >= 0 && box.bottom <= window.innerHeight) };
+      });
+      record(name, opened && closed && node !== null && landed.node === node && landed.seen,
+        `${material}: opened ${opened}, closed ${closed}, wanted node ${node}, Gathering shows ${landed.node}, on the glass ${landed.seen}`);
+      await go('Crafting');
+      await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
+    }
+  }
+
   if (canCraft) {
     // Task 101: the batch is a "Make 1 / Make 10" toggle, and the number is
     // on every Craft button.
@@ -3312,6 +3399,56 @@ await go('Chest');
 // above has reached that worker. A line stuck on "after your next kill" after
 // minutes of fighting means the odds snapshot was never written.
 }
+// --- a finished set ----------------------------------------------------------
+// The last piece of a full set comes off and goes back on. What was worn at
+// sign-in is not news, so the page is loaded again in between, with this
+// device's memory of having told the player cleared.
+if (want('set-complete')) {
+  const name = 'putting on the last piece of a set is celebrated, once';
+  const worn = async () => ((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? []).filter((e) => e.EquippedByCharacterSlot === 0);
+  const sets = (await apiGet('/api/v1/sets/sources').catch(() => null)) ?? [];
+  const before = await worn();
+  const full = sets.find((s) => s.Pieces.length > 0 && s.Pieces.every((p) => before.some((e) => e.BaseItemId === p.BaseItemId)));
+  const piece = full && before.find((e) => e.BaseItemId === full.Pieces[0].BaseItemId);
+  if (!piece) {
+    skip(name, 'the first character wears no full set');
+  } else {
+    const gear = async () => {
+      await go('Character');
+      await page.getByRole('tab', { name: 'Gear' }).first().click();
+      await page.locator(`.gearslot[data-slot-index="${piece.EquippedInSlotIndex}"]`).first().click();
+    };
+    const until = async (on) => {
+      for (let i = 0; i < 12 && (await worn()).some((e) => e.Id === piece.Id) !== on; i++) await page.waitForTimeout(500);
+    };
+    const wear = async () => {
+      await gear();
+      await page.getByTestId('equip-picker').locator(`button[data-piece-id="${piece.Id}"]`).first().click({ timeout: 6000 }).catch(() => {});
+      const card = page.getByTestId('set-complete');
+      await card.waitFor({ timeout: 6000 }).catch(() => {});
+      const text = (await card.innerText({ timeout: 500 }).catch(() => '')).replace(/\s+/g, ' ').trim();
+      await until(true);
+      return text;
+    };
+    const takeOff = async () => {
+      await gear();
+      await page.getByTestId('equip-picker').getByTestId('take-off').click({ timeout: 6000 }).catch(() => {});
+      await until(false);
+      await page.waitForTimeout(700);
+    };
+    await takeOff();
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('folkidle.setComplete.')).forEach((k) => localStorage.removeItem(k)));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(2500);
+    const first = await wear();
+    await page.waitForTimeout(4500);
+    await takeOff();
+    const second = await wear();
+    const back = (await worn()).some((e) => e.Id === piece.Id);
+    record(name, /set complete/i.test(first) && second === '' && back, `first "${first}", again "${second}", worn again ${back}`);
+  }
+}
+
 if (want('wiki')) {
 await go('Wiki');
 {
@@ -3374,7 +3511,7 @@ await go('Wiki');
   record(
     'the item database says which monsters drop a piece, and which are crafted',
     dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
-    `${dropped.length} dropped, ${saidSources.length - dropped.length} tools, e.g. ${dropped[0]}`,
+    `${dropped.length} dropped, ${saidSources.length - dropped.length} crafted, gathered or owned from the start, e.g. ${dropped[0]}`,
   );
 }
 

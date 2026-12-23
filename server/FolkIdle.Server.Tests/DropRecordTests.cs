@@ -388,7 +388,7 @@ namespace FolkIdle.Server.Tests
 
         /// <summary>
         /// "Grep for a WRITER as well as a reader": every file that creates an
-        /// EquipmentInstances row must call DropRecord, or be one of the four
+        /// EquipmentInstances row must call DropRecord, or be one of those
         /// deliberately excluded (DropRecord.cs says why).
         /// </summary>
         [Fact]
@@ -399,7 +399,7 @@ namespace FolkIdle.Server.Tests
             Assert.NotNull(dir);
             string serverRoot = Path.Combine(dir!.FullName, "FolkIdle.Server");
 
-            string[] excluded = { "MarketEscrowEngine.cs", "MarketOrderBookEngine.cs", "MailboxAndBankEngine.cs", "StarterEquipmentGrant.cs", "DevFixtureSeeder.cs" };
+            string[] excluded = { "MarketEscrowEngine.cs", "MarketOrderBookEngine.cs", "MailboxAndBankEngine.cs", "StarterEquipmentGrant.cs", "DevFixtureSeeder.cs", "GearPreview.cs" };
             string dropRecordSource = File.ReadAllText(Path.Combine(serverRoot, "Engine", "DropRecord.cs"));
             var creation = new Regex(@"EquipmentInstances\.Add\(|new (Models\.)?EquipmentInstance\b");
 

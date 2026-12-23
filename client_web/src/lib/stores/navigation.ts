@@ -31,6 +31,9 @@ export interface ScreenRequest {
   /** The set planner's set the hunt came from, so Combat can offer the way
    *  back to it. Only read together with focusMonsterId. */
   returnToSet?: number;
+  /** Set when Gathering should open on one node (a missing material's source:
+   *  see lib/ui/materialSources.ts). */
+  focusNodeId?: number;
   /** Bumped per request so identical destinations still fire. */
   nonce: number;
 }
@@ -43,7 +46,7 @@ export const screenRequest = { subscribe: requests.subscribe };
 
 export function requestScreen(
   screen: string,
-  options: { focusEquipmentId?: number; tab?: string; focusMonsterId?: number; returnToSet?: number } = {},
+  options: { focusEquipmentId?: number; tab?: string; focusMonsterId?: number; returnToSet?: number; focusNodeId?: number } = {},
 ): void {
   nonce += 1;
   requests.set({ screen, nonce, ...options });

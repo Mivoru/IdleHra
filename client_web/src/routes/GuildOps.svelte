@@ -3,6 +3,7 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { RANK_NAMES, RANK_WARDEN } from '../lib/ui/guildRanks';
+  import { DEPOSIT_DESTINATIONS, OPEN_DESTINATIONS, isDestinationOpen, type DepositDest } from '../lib/ui/guildDeposits';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
   import PlayerTitle from '../lib/ui/PlayerTitle.svelte';
   import { profileLink } from '../lib/ui/profileLink';
@@ -43,6 +44,7 @@
   import { invalidateOwnedItems, invalidateGuildMembership } from '../lib/net/queryClient';
   import { loadContent, prettifyBaseId, type ContentRegistry } from '../lib/net/content';
   import Bar from '../lib/ui/Bar.svelte';
+  import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
   import Money from '../lib/ui/Money.svelte';
@@ -272,7 +274,7 @@
     fetchGuildDepot,
     donateToGuildDepot,
     activateGuildBuff,
-    enabled: hasGuild,
+    enabled: hasGuild && isDestinationOpen('depot'),
   }));
 
   // Modul: MATERIALS ONLY. The depot takes stackable materials; the equipment
@@ -438,12 +440,7 @@
 
   // Modul: task 107. One destination choice replaces three buttons. The three
   // calls are unchanged - only which one a tap reaches is.
-  type DepositDest = 'depot' | 'chain' | 'treasury';
-  const DEPOSIT_DESTINATIONS: { key: DepositDest; label: string; hint: string }[] = [
-    { key: 'depot', label: 'Depot', hint: 'Fills the requirements listed above. The material leaves your backpack for good.' },
-    { key: 'chain', label: 'Chain', hint: 'Feeds the logistics production bar instead of the requirements.' },
-    { key: 'treasury', label: 'Treasury', hint: 'Pays for buffs and earns weekly ranking points. Buff materials only.' },
-  ];
+  // Which ones are offered is guildDeposits.ts: Depot and Chain are hidden.
   let depositDest = $state<DepositDest>('treasury');
 
   const canDeposit = $derived(
@@ -537,6 +534,11 @@
     return depot?.[baseId] ?? 0;
   }
 
+  /** One path's price against the DEPOT's stock, not the player's own. */
+  function buffCosts(wood: string, ore: string, rare = false) {
+    return [wood, ore].map((id) => ({ id, rare, held: getDepotQty(id), need: BUFF_COST_PER_MAT }));
+  }
+
   function canActivateTierPath(tierDef: typeof BUFF_TIERS[0], path: 'common' | 'rare'): boolean {
     const wood = path === 'rare' ? tierDef.rareWood : tierDef.commonWood;
     const ore  = path === 'rare' ? tierDef.rareOre  : tierDef.commonOre;
@@ -556,6 +558,13 @@
     }
   }
 </script>
+
+{#snippet buffLine(l: ReturnType<typeof buffCosts>[number])}
+  <span class="mat-req">
+    <span class="mat-name" class:rare-mat={l.rare} data-name>{prettifyBaseId(l.id)}</span>
+    <span class="mat-stock" class:mat-ok={l.held >= l.need} class:mat-low={l.held < l.need}>{formatNumber(l.held)} / {formatNumber(l.need)}</span>
+  </span>
+{/snippet}
 
 <ScreenBanner art="banner_guild" line="A clan is stronger than its strongest." />
 
@@ -723,18 +732,7 @@
                     <span class="tier-label">T{td.tier}<br><span class="dim tiny">{td.region}</span></span>
 
                     <div class="buff-path">
-                      <div class="mat-req">
-                        <span class="mat-name">{prettifyBaseId(td.commonWood)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.commonWood) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.commonWood) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.commonWood))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
-                      <div class="mat-req">
-                        <span class="mat-name">{prettifyBaseId(td.commonOre)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.commonOre) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.commonOre) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.commonOre))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
+                      <MaterialCosts lines={buffCosts(td.commonWood, td.commonOre)} line={buffLine} layout="stack" />
                       <button
                         class="tiny-btn"
                         disabled={myRole < 1 || !canActivateTierPath(td, 'common')}
@@ -743,18 +741,7 @@
                     </div>
 
                     <div class="buff-path rare">
-                      <div class="mat-req">
-                        <span class="mat-name rare-mat">{prettifyBaseId(td.rareWood)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.rareWood) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.rareWood) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.rareWood))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
-                      <div class="mat-req">
-                        <span class="mat-name rare-mat">{prettifyBaseId(td.rareOre)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.rareOre) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.rareOre) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.rareOre))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
+                      <MaterialCosts lines={buffCosts(td.rareWood, td.rareOre, true)} line={buffLine} layout="stack" />
                       <button
                         class="tiny-btn rare-btn"
                         disabled={myRole < 1 || !canActivateTierPath(td, 'rare')}
@@ -771,15 +758,17 @@
     </section>
 
     <section class="panel">
-      <h2>Depot &amp; donations</h2>
+      <h2>Donations</h2>
 
       {#if statistics.isPending}
         <Skeleton />
       {:else if statistics.isError && statistics.data === undefined}
         <QueryError query={statistics} what="your guild membership" />
       {:else if !hasGuild}
-        <p class="dim">Join a guild to use its depot.</p>
+        <p class="dim">Join a guild to donate to it.</p>
       {:else}
+        <!-- The list is what a Depot gift fills, so it goes with that choice. -->
+        {#if isDestinationOpen('depot')}
         <p class="dim small">
           Per-material stock against what the guild needs. Depositing moves the
           material out of your backpack permanently.
@@ -808,6 +797,7 @@
               </li>
             {/each}
           </ul>
+        {/if}
         {/if}
 
         <h3>Gold</h3>
@@ -858,9 +848,10 @@
              item (GuildDepotBalances is keyed on ItemDefinitionId) and only
              the buff set. Four of the twenty used to be uncatalogued - see the
              note by BUFF_MATERIAL_IDS. -->
+        {#if OPEN_DESTINATIONS.length > 1}
         <div class="dest" role="radiogroup" aria-label="Deposit to">
           <span class="dim tiny">Deposit to</span>
-          {#each DEPOSIT_DESTINATIONS as d (d.key)}
+          {#each OPEN_DESTINATIONS as d (d.key)}
             <button
               type="button"
               role="radio"
@@ -871,6 +862,7 @@
             >{d.label}</button>
           {/each}
         </div>
+        {/if}
         <button class="deposit-go" disabled={!canDeposit} onclick={depositSelected}>
           Deposit to {DEPOSIT_DESTINATIONS.find((d) => d.key === depositDest)?.label}
         </button>
@@ -942,9 +934,7 @@
          knowingly.
 
          NOTE the Logistics section below is inside this hidden panel too, so
-         the "To chain" button in the visible Depot feeds a production bar
-         players cannot see. That is a real inconsistency, not part of the
-         hold - see the 2026-09-01 handoff. -->
+         the Chain gift that feeds it is hidden with it (guildDeposits.ts). -->
     <section class="panel" style="display:none;">
       <h2>Raid</h2>
 
@@ -1151,6 +1141,7 @@
     border-color: var(--accent);
   }
   .deposit-go {
+    margin-top: 0.5rem;
     width: 100%;
   }
 

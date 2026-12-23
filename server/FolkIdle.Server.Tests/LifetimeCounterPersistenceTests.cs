@@ -75,6 +75,32 @@ namespace FolkIdle.Server.Tests
         }
 
         /// <summary>
+        /// Two sessions of six potions are twelve, and earn the ten-potion
+        /// tier neither session reaches alone. The row was written and read by
+        /// name, but the login query left it out (2026-12-23).
+        /// </summary>
+        [Fact]
+        public async Task PotionsDrunkAccumulateAcrossSessions()
+        {
+            const long playerId = 950_116_003L;
+            await SeedAsync(playerId);
+            var checkpoints = new StateCheckpointManager(_fixture.ServiceProvider);
+            for (int session = 0; session < 2; session++)
+            {
+                var payload = await checkpoints.LoadPlayerState(playerId);
+                payload.LifetimePotionsDrunk += 6;
+                payload.IsDirty = true;
+                Assert.True(await checkpoints.FlushState(payload));
+            }
+
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var row = await db.PlayerLifetimeAchievements.AsNoTracking()
+                .FirstAsync(a => a.PlayerId == playerId && a.AchievementId == AchievementMilestones.AlchemistAchievementId);
+            Assert.Equal(12L, row.CurrentProgress);
+            Assert.Equal(2, row.CompletedTier);
+        }
+
+        /// <summary>
         /// A payload loaded before the row last moved must not write its
         /// smaller count back over the newer one.
         /// </summary>

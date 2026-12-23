@@ -4,20 +4,27 @@
   // so "where do I get another one of these" ended in a search. The list is
   // the server's own drop tables read backwards (SetSourceCatalog.
   // MonstersByBaseId); each name opens that monster's card on Combat.
+  // A gathered material names its node instead (materialSources.ts), and the
+  // link opens Gathering on that row.
   import { createQuery } from '@tanstack/svelte-query';
   import { authedGet } from '../net/auth';
   import { monsterName, type ContentRegistry } from '../net/content';
   import { huntMonster } from './hunt';
+  import { locationName } from './locations';
+  import { goToNode, materialNodes } from './materialSources';
   import { resolveSlotIndex } from './slots';
 
-  let { registry, baseId }: { registry: ContentRegistry; baseId: string } = $props();
+  let { registry, baseId }: { registry: ContentRegistry | null; baseId: string } = $props();
 
   const FIRST_TOOL_SLOT = 8;
+
+  const nodes = $derived(materialNodes(baseId));
 
   const sources = createQuery(() => ({
     queryKey: ['itemSources'],
     queryFn: () => authedGet<Record<string, number[]>>('/api/v1/items/sources'),
     staleTime: Infinity,
+    enabled: nodes.length === 0,
   }));
   const monsters = $derived(sources.data?.[baseId] ?? []);
   // The three normal_* tools are what a new character starts with (StarterEquipmentGrant).
@@ -26,7 +33,14 @@
   );
 </script>
 
-{#if sources.isError && resolveSlotIndex(baseId) < FIRST_TOOL_SLOT}
+{#if nodes.length > 0}
+  <span class="dim tiny source" data-testid="item-sources">
+    {#each nodes as node (node.activityId)}
+      <span>{node.profession}{node.rare ? ', a rare find' : ''} in</span>
+      <button type="button" class="link" data-node-id={node.activityId} onclick={() => goToNode(node.activityId)}>{locationName(node.location)}</button>
+    {/each}
+  </span>
+{:else if sources.isError && resolveSlotIndex(baseId) < FIRST_TOOL_SLOT}
   <span class="dim tiny source">Could not load where it drops.</span>
 {:else if monsters.length > 0}
   <span class="dim tiny source" data-testid="item-sources">
@@ -60,7 +74,7 @@
     text-underline-offset: 0.15em;
   }
 
-  @media (max-width: 40rem) {
+  @media (max-width: 40rem), (pointer: coarse) {
     .link {
       min-height: 44px;
     }

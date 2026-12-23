@@ -10,6 +10,15 @@
 import type { CraftingRecipe } from '../net/rest';
 import { TOOL_TIERS } from './wikiData';
 import { prettifyBaseId } from '../net/content';
+import type { CostLine } from './materialSources';
+
+/** What `units` of a recipe cost, one line per material it really uses. */
+export function recipeCosts(recipe: CraftingRecipe, units: number): CostLine[] {
+  const lines: CostLine[] = [];
+  if (recipe.Mat1Id !== 0) lines.push({ id: recipe.Mat1BaseItemId, held: Number(recipe.Mat1CurrentStock), need: Number(recipe.Mat1Count) * units });
+  if (recipe.Mat2Id !== 0) lines.push({ id: recipe.Mat2BaseItemId, held: Number(recipe.Mat2CurrentStock), need: Number(recipe.Mat2Count) * units });
+  return lines;
+}
 
 export type RecipeGroup = 'ready' | 'missing' | 'locked';
 

@@ -22,6 +22,7 @@
   import MonumentGlyph from './MonumentGlyph.svelte';
   import DisabledReason from './DisabledReason.svelte';
   import DetailSheet from './DetailSheet.svelte';
+  import MaterialCosts from './MaterialCosts.svelte';
 
   // Any command result invalidates every query (processCommandResults), so the
   // panel refetches by itself the moment a deposit is answered.
@@ -190,6 +191,13 @@
           </button>
         {/each}
       </div>
+      <!-- Modul: beside the buttons, not on them: with none held the Deposit
+           button is disabled, and a disabled button takes no tap. -->
+      <MaterialCosts
+        lines={[{ id: work.LogItem, held: work.HeldLog, need: 1 }, { id: work.OreItem, held: work.HeldOre, need: 1 }].filter((l) => l.held < l.need)}
+      >
+        {#snippet line(l)}<span class="tiny dim">Where to get <span data-name>{prettifyBaseId(l.id)}</span></span>{/snippet}
+      </MaterialCosts>
     {/if}
 
     <ol class="stages" aria-label="Stages of {work.Name}">

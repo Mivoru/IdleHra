@@ -16,6 +16,7 @@
   import LootReveal from './LootReveal.svelte';
   import PetFound from './PetFound.svelte';
   import VictoryCard from './VictoryCard.svelte';
+  import SetComplete from './SetComplete.svelte';
   import DeathCard from './DeathCard.svelte';
   import SeasonalFightWindow from './SeasonalFightWindow.svelte';
   import ChatDock from './ChatDock.svelte';
@@ -64,6 +65,7 @@
      victory and death cards in DOM order, so either of those paints on top. -->
 <PetFound />
 <VictoryCard />
+<SetComplete />
 <DeathCard />
 <!-- The Cailleach's fight: opened from the World Boss screen, outlives a change of screen. -->
 <SeasonalFightWindow />

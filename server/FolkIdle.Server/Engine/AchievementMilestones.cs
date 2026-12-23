@@ -254,6 +254,17 @@ namespace FolkIdle.Server.Engine
             return total;
         }
 
+        /// <summary>The gathering speed, in percent, that this many lifetime harvests has earned.</summary>
+        public static int LogisticsSpeedBonusPct(long lifetimeHarvests)
+            => GetStatBonusForTiersCrossed(LogisticsAchievementId, 0, EvaluateLogisticsTier(lifetimeHarvests));
+
+        /// <summary>Harvests left to the next Logistics tier, or 0 when every tier is done.</summary>
+        public static long HarvestsToNextLogisticsTier(long lifetimeHarvests)
+        {
+            long target = GetNextTierTarget(LogisticsAchievementId, EvaluateLogisticsTier(lifetimeHarvests));
+            return target > 0 ? target - lifetimeHarvests : 0L;
+        }
+
         public static long GetNextTierTarget(int achievementId, int completedTier)
         {
             if (achievementId == MonsterKillAchievementId)

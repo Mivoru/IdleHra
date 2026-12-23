@@ -33,33 +33,61 @@ namespace FolkIdle.Server.Domain.Combat
                 .Where(e => pieceIds.Contains(e.Id) && e.PlayerId == playerId)
                 .Select(e => new { e.Id, e.BaseItemId })
                 .ToListAsync();
-            var draft = new CharacterRecord
-            {
-                Id = character.Id,
-                EquippedWeaponId = character.EquippedWeaponId,
-                EquippedHelmetId = character.EquippedHelmetId,
-                EquippedChestId = character.EquippedChestId,
-                EquippedGlovesId = character.EquippedGlovesId,
-                EquippedLeggingsId = character.EquippedLeggingsId,
-                EquippedBootsId = character.EquippedBootsId,
-                EquippedAmuletId = character.EquippedAmuletId,
-                EquippedRingId = character.EquippedRingId,
-            };
-            foreach (var piece in pieces)
-            {
-                switch (EquipmentSlotEngine.ResolveSlotIndex(piece.BaseItemId))
-                {
-                    case EquipmentSlotEngine.SlotWeapon: draft.EquippedWeaponId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotHelmet: draft.EquippedHelmetId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotChest: draft.EquippedChestId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotGloves: draft.EquippedGlovesId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotLeggings: draft.EquippedLeggingsId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotBoots: draft.EquippedBootsId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotAmulet: draft.EquippedAmuletId = piece.Id; break;
-                    case EquipmentSlotEngine.SlotRing: draft.EquippedRingId = piece.Id; break;
-                }
-            }
+            var draft = DraftOf(character);
+            foreach (var piece in pieces) Put(draft, piece.BaseItemId, piece.Id);
             return await EquipmentSlotEngine.ComputeEquippedTotalsAsync(db, draft);
+        }
+
+        /// <summary>
+        /// The same for a piece still on the Market: null when the listing is
+        /// no longer open to this player, or is not something worn in a fight.
+        /// </summary>
+        public static async Task<(EquippedAffixTotals Totals, EquippedSetIds SetIds)?> WearListedAsync(
+            FolkIdleDbContext db, CharacterRecord character, long orderId, bool quarantined)
+        {
+            var listed = await (
+                from order in db.MarketOrderRecords.AsNoTracking()
+                join piece in db.MarketEquipmentInstances.AsNoTracking() on order.EquipmentInstanceId equals piece.Id
+                where order.Id == orderId && order.Status == 0 && order.OrderType == "SELL" && order.IsQuarantined == quarantined
+                select new { piece.BaseItemId, piece.QualityTier, piece.AffixPayload }).FirstOrDefaultAsync();
+            if (listed == null || EquipmentSlotEngine.ResolveSlotIndex(listed.BaseItemId) is < 0 or > EquipmentSlotEngine.SlotRing) return null;
+
+            var draft = DraftOf(character);
+            Put(draft, listed.BaseItemId, null);
+            return await EquipmentSlotEngine.ComputeEquippedTotalsAsync(db, draft, new EquipmentInstance
+            {
+                BaseItemId = listed.BaseItemId,
+                QualityTier = listed.QualityTier,
+                AffixPayload = listed.AffixPayload,
+            });
+        }
+
+        private static CharacterRecord DraftOf(CharacterRecord character) => new()
+        {
+            Id = character.Id,
+            EquippedWeaponId = character.EquippedWeaponId,
+            EquippedHelmetId = character.EquippedHelmetId,
+            EquippedChestId = character.EquippedChestId,
+            EquippedGlovesId = character.EquippedGlovesId,
+            EquippedLeggingsId = character.EquippedLeggingsId,
+            EquippedBootsId = character.EquippedBootsId,
+            EquippedAmuletId = character.EquippedAmuletId,
+            EquippedRingId = character.EquippedRingId,
+        };
+
+        private static void Put(CharacterRecord draft, string baseItemId, long? id)
+        {
+            switch (EquipmentSlotEngine.ResolveSlotIndex(baseItemId))
+            {
+                case EquipmentSlotEngine.SlotWeapon: draft.EquippedWeaponId = id; break;
+                case EquipmentSlotEngine.SlotHelmet: draft.EquippedHelmetId = id; break;
+                case EquipmentSlotEngine.SlotChest: draft.EquippedChestId = id; break;
+                case EquipmentSlotEngine.SlotGloves: draft.EquippedGlovesId = id; break;
+                case EquipmentSlotEngine.SlotLeggings: draft.EquippedLeggingsId = id; break;
+                case EquipmentSlotEngine.SlotBoots: draft.EquippedBootsId = id; break;
+                case EquipmentSlotEngine.SlotAmulet: draft.EquippedAmuletId = id; break;
+                case EquipmentSlotEngine.SlotRing: draft.EquippedRingId = id; break;
+            }
         }
     }
 }

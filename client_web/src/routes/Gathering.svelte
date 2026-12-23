@@ -16,6 +16,8 @@
   import { workersOf, workerName, describeJob, kindTakenBy, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { screenRequest, requestScreen } from '../lib/stores/navigation';
+  import { takeNodeRequest } from '../lib/ui/materialSources';
+  import { harvestTicks, MIN_GATHER_TICKS } from '../lib/ui/gatherTicks';
   import { nodeYieldBaseId, nodeRareBaseId, masteryXpForLevel } from '../lib/ui/gatheringNodes';
 
   let registry = $state<ContentRegistry | null>(null);
@@ -114,6 +116,38 @@
     });
   });
 
+  // Modul: OPENED ON ONE NODE (2026-12-23) - a missing material's source link.
+  // Lands after Game's screen swap has scrolled the new screen to the top, with
+  // the same two frames and second look Combat's showHunted needs. Focus goes
+  // to Gather, or to the row when Gather is locked or already working. Nothing
+  // is started.
+  let pendingNode = $state(0);
+  let soughtNode = $state(0);
+  $effect(() => {
+    const wanted = takeNodeRequest($screenRequest);
+    if (wanted) pendingNode = wanted;
+  });
+  $effect(() => {
+    const id = pendingNode;
+    if (!id || !registry || !snap) return;
+    pendingNode = 0;
+    soughtNode = id;
+    const row = () => document.querySelector<HTMLElement>(`[data-node-row="${id}"]`);
+    void tick()
+      .then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      .then(() => {
+        const el = row();
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        (el.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? el).focus({ preventScroll: true });
+        setTimeout(() => {
+          const again = row();
+          const box = again?.getBoundingClientRect();
+          if (again && box && (box.top < 0 || box.bottom > window.innerHeight)) again.scrollIntoView({ block: 'center' });
+        }, 500);
+      });
+  });
+
   const MASTERY_TRACKS = [
     { id: 0, name: 'Woodcutting' },
     { id: 1, name: 'Mining' },
@@ -180,12 +214,7 @@
   // a player with mastery 20 and a tier 5 tool was told a node took 12 seconds
   // when it took 7.5 - the rate was wrong for everyone except a brand new
   // account, and wrong in the direction that hides progress.
-  //
-  // The logistics achievement's percentage reduction is applied server-side
-  // after these and is not carried on any packet, so the number below is a
-  // floor on the real speed rather than an exact figure - stated in the UI
-  // rather than quietly presented as exact.
-  const MIN_GATHER_TICKS = 2;
+  // The arithmetic is lib/ui/gatherTicks.ts, on the server's own speed row.
 
   // Mirrors GatheringToolEngine.GetMasterySpeedBonusPct: 40 * sqrt(level),
   // where it used to be a flat 10% a level with no ceiling. Shown in the
@@ -220,8 +249,7 @@
   function effectiveTicks(node: GatheringNodeDefinition): number | null {
     const speedPct = speedPctFor(node.ProfessionType);
     if (speedPct === null) return null;
-    const ticks = Math.floor((node.BaseTickThreshold * 100) / (100 + speedPct));
-    return Math.max(MIN_GATHER_TICKS, ticks);
+    return harvestTicks(node.BaseTickThreshold, speedPct);
   }
 
   function secondsPerUnit(node: GatheringNodeDefinition): string {
@@ -360,7 +388,13 @@
             {@const locked = isLocked(node)}
             {@const yieldId = nodeYieldBaseId(node.ActivityId)}
             {@const working = activeActivity === node.ActivityId}
-            <li class:current={working} class:locked>
+            <li
+              class:current={working}
+              class:locked
+              class:sought={soughtNode === node.ActivityId}
+              data-node-row={node.ActivityId}
+              tabindex="-1"
+            >
               <span class="what">
                 {#if yieldId}<span class="iconframe"><ItemIcon baseItemId={yieldId} name={prettifyBaseId(yieldId)} size="sm" /></span>{/if}
                 <span class="whattext">
@@ -452,9 +486,9 @@
           </div>
         </dl>
         <p class="dim small">
-          The time per unit already counts your tool, mastery and village
-          buildings. The server also applies a logistics bonus this screen
-          cannot see, so the real speed is this or better. 0.2s is the floor
+          The time per unit already counts everything that speeds you up: tool,
+          mastery, village buildings, and bonuses such as the Logistics
+          achievement. 0.2s is the floor
           for any node - one marked "(max)" will not get faster with mastery or
           a better tool; a higher node will. Each node also has a one-in-ten
           rare find. Monoliths are a guild upgrade, so they move without you
@@ -597,6 +631,12 @@
 
   .nodes li.current {
     background: var(--tint-selected);
+  }
+
+  /* The row a missing material's link led to. */
+  .nodes li.sought {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
 
   /* Modul: the node rows were a flex line, and a two-word location name

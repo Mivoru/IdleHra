@@ -154,6 +154,7 @@ namespace FolkIdle.Server.Network
 
             int slot = 0, monsterId = 0;
             var pieceIds = new List<long>();
+            long listingId = 0;
             try
             {
                 using var parsed = JsonDocument.Parse(await ReadBodyAsync(context));
@@ -165,6 +166,7 @@ namespace FolkIdle.Server.Network
                     if (root.TryGetProperty("Pieces", out var p) && p.ValueKind == JsonValueKind.Array)
                         foreach (var e in p.EnumerateArray().Take(Domain.Combat.GearPreview.MaxPieces))
                             if (e.ValueKind == JsonValueKind.Number && e.TryGetInt64(out long id) && id > 0) pieceIds.Add(id);
+                    if (root.TryGetProperty("Listing", out var l) && l.ValueKind == JsonValueKind.Number) l.TryGetInt64(out listingId);
                 }
             }
             catch (JsonException) { context.Response.StatusCode = 400; return; }
@@ -219,7 +221,23 @@ namespace FolkIdle.Server.Network
                 payload.CachedSetIds = setIds;
                 pieces.Add(new { Id = id, Fight = Fight(in payload) });
             }
-            await WriteJsonAsync(context, new { MonsterId = monsterId, Now = Fight(in live), Pieces = pieces });
+
+            // One Market listing, by its order: the piece is not the asker's,
+            // so it is answered apart from the owned ones.
+            HuntingEstimateResponse? listing = null;
+            if (listingId > 0)
+            {
+                bool quarantined = await db.PlayerRecords.AsNoTracking()
+                    .Where(r => r.Id == playerId).Select(r => r.IsQuarantined || r.Quarantine_Active).SingleOrDefaultAsync();
+                if (await Domain.Combat.GearPreview.WearListedAsync(db, character, listingId, quarantined) is { } worn)
+                {
+                    var payload = live;
+                    payload.CachedAffixTotals = worn.Totals;
+                    payload.CachedSetIds = worn.SetIds;
+                    listing = Fight(in payload);
+                }
+            }
+            await WriteJsonAsync(context, new { MonsterId = monsterId, Now = Fight(in live), Pieces = pieces, Listing = listing });
         }
 
         /// <summary>

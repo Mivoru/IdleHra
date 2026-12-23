@@ -149,7 +149,7 @@ export const VILLAGE_BUILDINGS: readonly {
     costKind: 'service',
     cap: null,
     effect:
-      'Its level is the rarity ceiling for fusion. A level 5 Forge fuses up to rarity 5 and refuses anything above, which is the single most common reason a fusion is turned down. Caps at 14, the highest rarity: levels 13 and 14 open the last two. Four Demonic make a Godly and five Godly a Transcendent, each at double the usual fee.',
+      'Its level is the rarity ceiling for fusion. A level 5 Forge fuses up to rarity 5 and refuses anything above, which is the single most common reason a fusion is turned down. A level 1 Forge cannot fuse anything: the smallest fusion makes rarity 2. Caps at 14, the highest rarity: levels 13 and 14 open the last two. Four Demonic make a Godly and five Godly a Transcendent, each at double the usual fee.',
     source: 'ForgeSplicingEngine, ClientCommandValidator.ValidateForgeSplicingRequest',
   },
   {
@@ -384,7 +384,7 @@ export function masterySpeedPct(level: number): number {
 /** GatheringToolEngine.VillageYieldBonusPctPerLevel. */
 export const VILLAGE_SPEED_PCT_PER_LEVEL = 5;
 /** GatheringToolEngine.MinRequiredTicks - ten ticks is one second. */
-export const MIN_GATHER_TICKS = 2;
+export { MIN_GATHER_TICKS } from './gatherTicks';
 
 // ---------------------------------------------------------------------------
 // The Long Game
@@ -782,7 +782,7 @@ export const DAILY_LOGIN_WEEK: readonly LoginWeekRow[] = [
 /** The day-7 diamonds, quoted in the Diamonds section. */
 export const DAILY_LOGIN_DAY7_DIAMONDS = DAILY_LOGIN_WEEK[6].diamonds;
 
-/** AchievementMilestones. Four achievements; three of them tier I-IV. */
+/** AchievementMilestones.cs, held to its tables by serverMirrors.test.ts. */
 export const ACHIEVEMENTS: readonly {
   name: string;
   metric: string;
@@ -799,20 +799,26 @@ export const ACHIEVEMENTS: readonly {
     name: 'Treasury',
     // Task 79: it counted gold HELD, which rewarded hoarding.
     metric: 'Gold spent, in total (tiers already paid stay paid)',
-    thresholds: '100k / 5M / 100M / 2.5B',
-    rewards: '10 / 50 / 250 / 1,000 diamonds',
+    thresholds: '100k / 1M / 5M / 25M / 100M / 500M / 2.5B',
+    rewards: '5 / 15 / 15 / 40 / 40 / 100 / 100 diamonds',
   },
   {
     name: 'Master Smith',
     metric: 'Fusions, then the highest rarity ever fused',
-    thresholds: '50 / 500 fusions, then rarity 10 / rarity 14',
-    rewards: '15 / 75 / 200 / 1,500 diamonds',
+    thresholds: '50 / 200 / 500 fusions, then rarity 10 / 12 / 14',
+    rewards: '5 / 15 / 15 / 40 / 40 / 100 diamonds',
   },
   {
     name: 'Logistics',
     metric: 'Harvests completed, on any character, online or away',
     thresholds: '10k / 100k / 1M / 10M',
-    rewards: '10 / 50 / 200 / 800 diamonds, and +1 / +2 / +4 / +8% gathering speed permanently',
+    rewards: '5 / 15 / 40 / 100 diamonds, and +1 / +2 / +4 / +8% gathering speed permanently',
+  },
+  {
+    name: 'Alchemist',
+    metric: 'Potions drunk, from the shelf or by auto-drink',
+    thresholds: '1 / 10 / 50 / 250',
+    rewards: '5 / 15 / 40 / 100 diamonds',
   },
 ];
 

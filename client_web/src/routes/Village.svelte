@@ -34,6 +34,7 @@
   import QueryError from '../lib/ui/QueryError.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import VillageMap from '../lib/village/VillageMap.svelte';
+  import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import BuildingCard from '../lib/village/BuildingCard.svelte';
   import { linkFor, type CardAnchor, type CardData, type MapMark } from '../lib/village/buildingLinks';
   import { requestScreen } from '../lib/stores/navigation';
@@ -82,6 +83,11 @@
 
   function lineName(line: VillageQuoteLine): string {
     return line.ItemId === 'gold' ? 'gold' : prettifyBaseId(line.ItemId);
+  }
+
+  /** A quote's lines as the building card and the list row both draw them. */
+  function costsOf(lines: VillageQuoteLine[]) {
+    return lines.map((line) => ({ id: line.ItemId, name: lineName(line), held: heldOf(line), need: line.Quantity }));
   }
 
   function shortfall(lines: VillageQuoteLine[] | null): string | null {
@@ -340,9 +346,7 @@
       state: row.state,
       blocked: row.blocked,
       cappedLabel: cappedLabel(row.building.id, row.level, row.ceiling),
-      lines: row.lines
-        ? row.lines.map((line) => ({ id: line.ItemId, name: lineName(line), held: heldOf(line), need: line.Quantity }))
-        : null,
+      lines: row.lines ? costsOf(row.lines) : null,
       missing: row.missing,
       run: mapBuilding[row.building.id] ?? null,
       queuedAt: queuePlace(row.building.id),
@@ -607,16 +611,18 @@
                  and the most valuable one, the Forge, gates fusion rarity
                  without ever saying so. -->
             <span class="what dim tiny">{row.building.what}</span>
-            <span class="cost tiny">
+            <div class="cost tiny">
               {#if row.blocked !== null}
                 <span class="dim">{row.blocked}</span>
               {:else if row.lines}
-                {#each row.lines as line (line.ItemId)}
-                  <span class="line" class:short={heldOf(line) < line.Quantity}>
-                    {formatNumber(Math.min(heldOf(line), line.Quantity))}/{formatNumber(line.Quantity)}
-                    {lineName(line)}
-                  </span>
-                {/each}
+                <MaterialCosts lines={costsOf(row.lines)}>
+                  {#snippet line(l)}
+                    <span class="line" class:short={l.held < l.need}>
+                      {formatNumber(Math.min(l.held, l.need))}/{formatNumber(l.need)}
+                      <span data-name>{l.name}</span>
+                    </span>
+                  {/snippet}
+                </MaterialCosts>
               {:else}
                 <span class="dim">...</span>
               {/if}
@@ -633,7 +639,7 @@
                       : null)}
                 />
               {/if}
-            </span>
+            </div>
           </li>
         {/each}
       </ul>

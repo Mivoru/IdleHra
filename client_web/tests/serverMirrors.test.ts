@@ -1190,4 +1190,20 @@ describe('display names and odds the client copies by hand', () => {
       expect(RARITY_DROP_SHARE[tier], `tier ${tier} ${RARITY_TIER_NAMES[tier]}`).toBeCloseTo(weights[tier] / total, 12);
     }
   });
+
+  it('achievements: the Wiki quotes the diamonds the server pays', () => {
+    const server = read(serverRoot, 'Engine', 'AchievementMilestones.cs');
+    const paid = (table: string) => {
+      const list = server.match(new RegExp(`int\\[\\] ${table}Rewards = \\{([^}]*)\\}`))?.[1];
+      if (!list) throw new Error(`could not find ${table}Rewards - the pattern needs updating, not deleting`);
+      return list
+        .split(',')
+        .map((tier) => num(server, new RegExp(`const int ${tier.trim()} = (\\d+);`), tier.trim()))
+        .join(' / ');
+    };
+    const quoted = (name: string) => wiki.ACHIEVEMENTS.find((a) => a.name === name)?.rewards.split(' diamonds')[0];
+    for (const [name, table] of [['Treasury', 'Treasury'], ['Master Smith', 'Forging'], ['Logistics', 'Logistics'], ['Alchemist', 'Alchemist']]) {
+      expect(quoted(name), name).toBe(paid(table));
+    }
+  });
 });

@@ -16,6 +16,8 @@
   import { readPref, writePref } from '../net/prefs';
   import { setGoals, goalFor, writeGoal, plannerFocus } from './setGoal';
   import { huntMonster } from './hunt';
+  import { requestScreen } from '../stores/navigation';
+  import { marketSetTab } from './marketSet';
   import type { SetSources } from './setSources';
   import {
     planAll,
@@ -342,6 +344,11 @@
           {#if fromBag.length > 1}
             <button class="tiny-btn primary" data-testid="set-planner-wear-all" disabled={sending} onclick={() => wearAll(fromBag)}>
               Wear all {fromBag.length} from your bag
+            </button>
+          {/if}
+          {#if shown.missing > 0}
+            <button class="tiny-btn" data-testid="set-planner-market" onclick={() => requestScreen('market', { tab: marketSetTab(shown.set.SetId) })}>
+              Look for {shown.missing === 1 ? 'the missing piece' : `the ${shown.missing} missing pieces`} on the Market
             </button>
           {/if}
           {#if shown.bag > 0 || shown.elsewhere > 0}

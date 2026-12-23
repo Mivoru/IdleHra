@@ -684,6 +684,21 @@ function showAchievementCards(cards: AchievementToast[]): void {
   });
 }
 
+/** A full armour set, on the deed's own card (SetComplete.svelte finds the moment). */
+export function showSetComplete(family: string, setId: number, characterSlot: number): void {
+  showAchievementCards([
+    {
+      id: ++toastSequence,
+      achievementId: 0,
+      title: `${family} set`,
+      tier: 0,
+      tierLabel: '',
+      reward: 'Every bonus step is active.',
+      set: { setId, characterSlot },
+    },
+  ]);
+}
+
 export function dismissAchievementToast(id: number): void {
   achievementToasts.update((list) => list.filter((toast) => toast.id !== id));
 }

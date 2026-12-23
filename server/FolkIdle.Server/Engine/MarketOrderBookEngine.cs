@@ -126,6 +126,12 @@ namespace FolkIdle.Server.Engine
             /// gear" means the Scorched Wasteland set, not a Rare.
             /// </summary>
             public System.Collections.Generic.HashSet<int> RegionTiers = new();
+
+            /// <summary>
+            /// Exact items to include, for "the pieces my set still needs".
+            /// Empty means every item.
+            /// </summary>
+            public System.Collections.Generic.List<string> BaseItemIds = new();
             public int MinQualityTier;
             public int MaxQualityTier = 13;
             public bool IsQuarantined;
@@ -213,6 +219,11 @@ namespace FolkIdle.Server.Engine
             {
                 string needle = query.BaseItemId.Trim();
                 rows = rows.Where(o => EF.Functions.ILike(o.BaseItemId, "%" + needle + "%"));
+            }
+
+            if (query.BaseItemIds.Count > 0)
+            {
+                rows = rows.Where(o => query.BaseItemIds.Contains(o.BaseItemId));
             }
 
             // The slot and tier filters are the "helmet / leggings / melee

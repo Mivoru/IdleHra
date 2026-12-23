@@ -11,6 +11,17 @@
   // be looked at. Sharing a component would have made both worse.
   import { achievementToasts, dismissAchievementToast, offlineSummary } from '../stores/game';
   import { requestScreen } from '../stores/navigation';
+  import { selectedCharacterSlot } from '../stores/selectedCharacter';
+  import type { AchievementToast } from '../stores/achievementToasts';
+  import { focusPlanner } from './setGoal';
+
+  function open(toast: AchievementToast): void {
+    if (!toast.set) return openBook(toast.id);
+    dismissAchievementToast(toast.id);
+    selectedCharacterSlot.set(toast.set.characterSlot);
+    requestScreen('character', { tab: 'gear' });
+    focusPlanner(toast.set.setId);
+  }
 
   // Task 109: the card is a way in, not only a notice - it opens the Book of
   // Deeds (Progress, Goals tab), where the deed and its next tier live.
@@ -52,8 +63,8 @@
 
       <!-- The seal's bare "III" said nothing on its own; the title carries
            the tier in words. -->
-      <button class="body" type="button" onclick={() => openBook(toast.id)} aria-label="Open the Book of Deeds: {toast.title}">
-        <span class="eyebrow">Deed accomplished</span>
+      <button class="body" type="button" onclick={() => open(toast)} data-testid={toast.set ? 'set-complete' : undefined} aria-label="{toast.set ? 'Open the set planner' : 'Open the Book of Deeds'}: {toast.title}">
+        <span class="eyebrow">{toast.set ? 'Set complete' : 'Deed accomplished'}</span>
         <strong class="title">{toast.title}{toast.tierLabel ? ` - tier ${toast.tierLabel}` : ''}</strong>
         {#if toast.reward}<span class="reward">{toast.reward}</span>{/if}
       </button>
