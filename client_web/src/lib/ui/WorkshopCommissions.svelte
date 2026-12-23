@@ -31,6 +31,7 @@
   import { affixLabel, toDisplayAffixes } from './affixes';
   import { rarityColor, rarityName } from './rarity';
   import Bar from './Bar.svelte';
+  import MaterialCosts from './MaterialCosts.svelte';
 
   const client = useQueryClient();
   const workshop = createQuery(() => ({ queryKey: queryKeys.workshop, queryFn: fetchWorkshop }));
@@ -221,11 +222,14 @@
         takes {duration(chosenRegion.DurationSeconds)}.
       </p>
       <div class="mats" data-testid="workshop-cost">
-        {#each chosenRegion.Cost as line (line.ItemId)}
-          <span class:short={line.Held < line.Quantity}>
-            {prettifyBaseId(line.ItemId)} {formatNumber(line.Held)}/{formatNumber(line.Quantity)}
-          </span>
-        {/each}
+        <MaterialCosts lines={chosenRegion.Cost.map((c) => ({ id: c.ItemId, held: c.Held, need: c.Quantity }))} layout="stack">
+          {#snippet line(l)}
+            <span class:short={l.held < l.need}>
+              <span data-name>{prettifyBaseId(l.id)}</span>
+              {formatNumber(l.held)}/{formatNumber(l.need)}
+            </span>
+          {/snippet}
+        </MaterialCosts>
       </div>
 
       <p class="dim tiny label">Piece</p>
@@ -350,8 +354,6 @@
   }
 
   .mats {
-    display: grid;
-    gap: 0.1rem;
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
     color: var(--text-dim);
