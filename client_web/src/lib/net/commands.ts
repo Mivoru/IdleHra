@@ -1700,14 +1700,14 @@ export const BUILDINGS: readonly {
     name: 'Lumberjack',
     stateField: 'LumberjackLevel',
     costKind: 'production',
-    what: 'Produces wood on its own, and speeds up your own woodcutting by 5% a level.',
+    what: 'Produces logs on its own, and speeds up your own woodcutting by 5% a level.',
   },
   {
     id: 7,
     name: 'Mine',
     stateField: 'MineLevel',
     costKind: 'production',
-    what: 'Produces iron on its own, and speeds up your own mining by 5% a level.',
+    what: 'Produces ore on its own, and speeds up your own mining by 5% a level.',
   },
   {
     id: 8,

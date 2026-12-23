@@ -8233,7 +8233,7 @@ await go('Ancestors');
     const members = await hallNow();
     const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
     const slotOne = members.find((m) => m.PlayableSlot === 0);
-    const best = members.filter((m) => m.AgePhase >= 1).sort((a, b) => total(b) - total(a))[0];
+    const best = members.filter((m) => m.AgePhase >= 1 && !m.IsAway).sort((a, b) => total(b) - total(a))[0];
     const expected = Boolean(slotOne && best && best.CharacterId !== slotOne.CharacterId && total(best) - total(slotOne) >= 8);
     const nudge = page.getByTestId('hall-bench-nudge');
     const shown = (await nudge.count()) > 0;
@@ -8805,6 +8805,45 @@ await go('Ancestors');
   } else {
     record('the tree marks the Head, and "The Head" stands it in the middle', false, hh ? 'no "The Head" button' : 'no household');
   }
+}
+
+// --- The family's next step (2026-12-23) ------------------------------------
+// Navigation only, spends nothing: Breeding lights the step the server's own
+// answers call for, and the Hall offers somebody in a slot the other open ones.
+{
+  // Earlier steps swap slots over REST, behind the screen's back, and the Hall
+  // is cached: read it afresh, or the card offers the slots of a moment ago.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Breeding');
+  const path = page.getByTestId('bloodline-path');
+  await path.waitFor({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const hall = await apiGet('/api/v1/ancestors/hall').catch(() => null);
+  const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
+  const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
+  const members = hall?.Members ?? [];
+  const one = members.find((m) => m.PlayableSlot === 0);
+  const top = Math.max(0, ...members.filter((m) => m.AgePhase >= 1 && !m.IsAway).map(total));
+  const now = Date.now() / 1000;
+  const adults = roster.filter((c) => c.AgePhase >= 1);
+  const want = one && top - total(one) >= 8 ? 'field'
+    : adults.length > 0 && adults.every((c) => c.BreedingCooldownEndEpoch > now) ? 'rest' : 'marry';
+  const lit = await path.getAttribute('data-next').catch(() => null);
+  record('Breeding lights the next step the family is really at', hall !== null && lit === want, `lit ${lit}, want ${want}`);
+
+  await path.getByRole('button', { name: 'Hall', exact: true }).click().catch(() => {});
+  const row = page.locator(`.panel li[data-character-id="${one?.CharacterId}"] button.open`);
+  await row.waitFor({ timeout: 8000 }).catch(() => {});
+  await row.click().catch(() => {});
+  const sheet = page.getByTestId('hall-sheet');
+  await sheet.waitFor({ timeout: 4000 }).catch(() => {});
+  const offered = await sheet.locator('.field-slot').allInnerTexts().catch(() => []);
+  const open = Array.from({ length: hall?.PlayableSlots ?? 0 }, (_, i) => String(i + 1)).filter((s) => s !== '1');
+  record('the Hall offers whoever is in slot 1 the other open slots', (await sheet.count()) > 0 && offered.map((t) => t.trim()).join() === open.join(),
+    `offered ${offered.join() || 'none'}, open ${open.join() || 'none'}`);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
 }
 
 // --- Blood goals (1.154.0, 2026-12-20) ---------------------------------------
@@ -9931,6 +9970,43 @@ if (want('new-player')) {
     else {
       if (introLevel === null && await fresh.getByTestId('event-intro-close').waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) introLevel = level;
       record(name, introLevel !== null && introLevel >= 2, `level ${level}, opened at ${introLevel}`);
+    }
+  }
+
+  // The boss card names why the first fight is lost and leads somewhere. A new
+  // account is the one that is sure to be too weak for its first boss. It only
+  // looks and navigates: nothing is worn, drunk or fought. [boss-advice]
+  if (registered) {
+    const name = 'a boss that is too strong says why, and its first step leads to its screen';
+    await (await navButton(fresh, 'Combat')).click();
+    const row = fresh.locator('[data-monster-id="95"] button.row').first();
+    const region = fresh.getByTestId('region-toggle-1');
+    await region.waitFor({ timeout: 10000 }).catch(() => {});
+    if ((await region.getAttribute('aria-expanded').catch(() => null)) === 'false') await region.click();
+    if ((await row.getAttribute('aria-expanded', { timeout: 10000 }).catch(() => null)) === 'false') await row.click();
+    const boss = (await freshApi('/api/v1/combat/projection?slot=0'))?.Monsters?.find((m) => m.MonsterId === 95);
+    if (!boss) record(name, false, 'the server sent no estimate for the first boss');
+    else if (boss.CanDamage && boss.FirstWin === 'Likely') skip(name, 'the new account already beats its first boss');
+    else {
+      const card = fresh.getByTestId('boss-advice');
+      await card.waitFor({ timeout: 15000 }).catch(() => {});
+      const trouble = await card.getAttribute('data-trouble', { timeout: 2000 }).catch(() => null);
+      const fits = !boss.CanDamage ? trouble === 'harmless'
+        : boss.FirstWin === 'FoodRunsOut' ? trouble === 'food'
+        : trouble === 'survival' || trouble === 'slow';
+      const steps = await card.locator('li').count().catch(() => 0);
+      const first = card.locator('li').first();
+      const kind = await first.getAttribute('data-advice', { timeout: 2000 }).catch(() => null);
+      // Each kind of step, and something only its screen draws.
+      const lands = {
+        larder: '[data-testid="potion-shelf"]', wear: '[data-guide="slot-0"]',
+        set: '[data-testid="set-planner"]', fuse: '[data-testid="forge-tab-fusion"][aria-selected="true"]',
+      }[kind];
+      await first.locator('button').click({ timeout: 5000 }).catch(() => {});
+      const arrived = lands !== undefined
+        && await fresh.locator(lands).first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record(name, fits && steps >= 1 && steps <= 3 && arrived,
+        `server ${boss.FirstWin}, card ${trouble}, ${steps} steps, first "${kind}" ${arrived ? 'arrived' : 'did not arrive'}`);
     }
   }
 

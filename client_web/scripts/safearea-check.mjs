@@ -399,7 +399,11 @@ for (const screen of SCREENS) {
     }
   }
 
+  // Modul: THE INSETS GO BACK WITH THE SIZE. Landscape's 44px side bands stayed
+  // on the upright phone, which no device does: the header lost 88px, the wallet
+  // pushed Menu off the glass and the check died on the next screen.
   await page.setViewportSize({ width: 390, height: 844 });
+  await applyInsets(PORTRAIT);
 }
 
 console.log(`\n${checked} screen/orientation pairs checked, ${failures} with findings`);

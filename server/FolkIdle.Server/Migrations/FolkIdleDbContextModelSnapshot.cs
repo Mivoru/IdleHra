@@ -322,6 +322,9 @@ namespace FolkIdle.Server.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<int>("OrderReturnMonsterId")
+                        .HasColumnType("integer");
+
                     b.Property<long>("PlayerId")
                         .HasColumnType("bigint");
 

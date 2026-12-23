@@ -66,14 +66,14 @@
   const journey = createQuery(() => ({ queryKey: queryKeys.journey, queryFn: fetchJourney, refetchInterval: 120_000 }));
   const road = $derived(journey.data ?? []);
 
-  // ActivityHaltReason: 1 out of food, 2 died, 6 the order sent it fishing.
+  // ActivityHaltReason: 1 out of food, 2 died, 8 fishing on by order because
+  // no fight is safe.
   // The ones a player can fix with one press; the rest (quarantine, no
   // character) are explained on the screen the halt badge already points at.
-  // 6 is still earning, but it stays fishing until the larder is refilled -
-  // the first step back to the fight is the same as for 1.
+  // 6 needs nothing: the order goes back to the fight by itself.
   const HALT_FIX: Record<number, { label: string; screen: string }> = {
     1: { label: 'Stock the larder', screen: 'larder' },
-    6: { label: 'Stock the larder', screen: 'larder' },
+    8: { label: 'Pick an easier fight', screen: 'combat' },
     2: { label: 'Back to the fight', screen: 'combat' },
   };
 

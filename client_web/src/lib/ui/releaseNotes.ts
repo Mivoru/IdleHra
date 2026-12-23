@@ -35,6 +35,44 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.171.0',
+    date: '2026-12-23',
+    headline: 'Nights are for fighting again.',
+    sections: [
+      {
+        title: 'Fish when the larder runs dry',
+        items: [
+          'The order now brings your character back. It fishes for half an hour, puts the catch into the larder and returns to the monster it left, as often as it takes, watched or away.',
+          'It checks the fight first. If your monster would kill the character now, it takes an easier one and tries yours again after the next trip. If nothing is safe, it stays at the water and says so.',
+          'Fishing you chose yourself is left alone, and that catch still goes to your chest.',
+        ],
+      },
+      {
+        title: 'Fights you can read',
+        items: [
+          'Your character closes in, the monster reels, and every hit, miss and block has its own number.',
+          'A beaten monster falls apart before the next one steps in, and a boss gets a proper ending.',
+        ],
+      },
+      {
+        title: 'What to do next',
+        items: [
+          'A boss that is too strong says what is missing - survival, damage, time or food - and leads you to what helps.',
+          'Combat marks the best gold beside the best XP, and says when a region pays only half XP.',
+          'The Lumberjack and the Mine say what they make now and what comes after the next upgrade.',
+        ],
+      },
+      {
+        title: 'Family, pets and expeditions',
+        items: [
+          'Your first child can take a place in play: anyone standing in a slot can now swap with another.',
+          'Breeding lights the step to take, and expeditions say why nobody can go.',
+          'The pet window opens in full on a phone, and an empty place tells you when a pet is resting.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.170.0',
     date: '2026-12-23',
     headline: 'The first morning.',

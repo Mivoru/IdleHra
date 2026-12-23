@@ -588,6 +588,9 @@
       : null,
   );
 
+  /** Owned pets following nobody: an empty tile says so, or their bonus goes unused unseen. */
+  const restingPets = $derived((pets.data?.Pets ?? []).filter((p) => p.Owned && !p.CharacterId).length);
+
   // Modul: ALL ELEVEN, in slot order - the eight combat slots, then the three
   // tools, which land on the grid's third row on their own. Every list in this
   // codebase that stopped at eight was a bug (root CLAUDE.md).
@@ -971,7 +974,7 @@
               class:open={pickerSlot === PET_PICKER}
               data-testid="pet-slot"
               data-pet={petOf?.Id ?? ''}
-              aria-label={petOf ? `Pet: ${petOf.Name}` : 'Pet: empty'}
+              aria-label={petOf ? `Pet: ${petOf.Name}` : restingPets > 0 ? `Pet: empty, ${restingPets} resting` : 'Pet: empty'}
               aria-expanded={pickerSlot === PET_PICKER}
               onclick={() => (pickerSlot = pickerSlot === PET_PICKER ? -1 : PET_PICKER)}
             >
@@ -981,13 +984,26 @@
                 <span class="gearname" class:pet-rare-name={isRarePet(petOf)}>{petOf.Name}</span>
               {:else}
                 <span class="empty" aria-hidden="true">+</span>
-                <span class="gearname dim">empty</span>
+                {#if restingPets > 0}
+                  <span class="gearname accent" data-testid="pet-slot-resting">{restingPets} resting</span>
+                {:else}
+                  <span class="gearname dim">empty</span>
+                {/if}
               {/if}
             </button>
           </div>
 
           {#if pickerSlot === PET_PICKER}
-            <PetPanel characterId={selected?.id ?? null} onClose={() => (pickerSlot = -1)} />
+            <!-- In a sheet on a phone, like the gear picker below and for the
+                 same reason: the Pet tile is the grid's last, so inline the
+                 panel opened under the tab bar. -->
+            {#if $isNarrow}
+              <DetailSheet title="Pet" onClose={() => (pickerSlot = -1)} testid="pet-sheet">
+                <PetPanel characterId={selected?.id ?? null} onClose={() => (pickerSlot = -1)} inSheet />
+              </DetailSheet>
+            {:else}
+              <PetPanel characterId={selected?.id ?? null} onClose={() => (pickerSlot = -1)} />
+            {/if}
           {:else if pickerSlot >= 0}
             <!-- Modul: A PHONE GETS THE PICKER IN A SHEET (task 138, audit C-2).
                  Inline, it opened BELOW the eleven-slot grid - off the bottom
@@ -1633,6 +1649,10 @@
     font-size: var(--fs-xs);
     color: var(--text-dim);
     line-height: 1.1;
+  }
+
+  .gearname.accent {
+    color: var(--accent);
   }
 
   .petart {

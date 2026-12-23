@@ -335,7 +335,7 @@
 
   .entry.silhouette .trait,
   .entry.silhouette .desc {
-    opacity: 0.6;
+    opacity: 0.85;
   }
 
   .entry.flaw {

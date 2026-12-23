@@ -22,7 +22,9 @@
   // running behind it. An idle game whose whole promise is that it runs
   // without you must not fence the player inside a tutorial.
   import { createQuery } from '@tanstack/svelte-query';
-  import { queryKeys, fetchStatistics } from '../net/rest';
+  import { queryKeys, fetchStatistics, fetchBreedingRoster } from '../net/rest';
+  import { playerState } from '../stores/game';
+  import { seenExplanations } from '../stores/tutorialSeen';
   import { requestScreen, currentScreen } from '../stores/navigation';
   import { guidedShowing } from '../stores/guided';
   import {
@@ -44,12 +46,25 @@
     refetchInterval: 120_000,
   }));
 
+  // A child still growing up is on the roster and not on the packet. Asked only
+  // while its explanation is unread and the Breeding Grounds stand; the key is
+  // the Breeding screen's, which refetches it after a birth.
+  const roster = createQuery(() => ({
+    queryKey: queryKeys.breedingRoster,
+    queryFn: fetchBreedingRoster,
+    staleTime: 60_000,
+    enabled: Number($playerState?.BreedingLevel ?? 0) >= 1 && !$seenExplanations.has('first_child'),
+  }));
+
   // Modul: pushed on every settle, INCLUDING a failure. Null facts hold the
   // baseline back on purpose (see tutorial.ts), so an endpoint that is down
   // would otherwise freeze onboarding entirely rather than degrade it.
   $effect(() => {
     if (statistics.isPending) return;
-    setOnboardingFacts({ hasGuild: (statistics.data?.GuildName ?? '') !== '' });
+    setOnboardingFacts({
+      hasGuild: (statistics.data?.GuildName ?? '') !== '',
+      childGrowing: (roster.data ?? []).some((c) => c.AgePhase === 0),
+    });
   });
 
   const cue = $derived($onboardingCue);

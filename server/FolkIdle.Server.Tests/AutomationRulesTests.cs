@@ -192,6 +192,8 @@ namespace FolkIdle.Server.Tests
         {
             Assert.True(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.AutomationFishing));
             Assert.True(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.AutomationSteppedDown));
+            Assert.True(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.AutomationStaysFishing));
+            Assert.True(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.AutomationReturnedEasier));
             Assert.True(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.OutOfFood));
             Assert.False(Network.ActivityHaltReason.IsStandingNote(Network.ActivityHaltReason.Died));
         }

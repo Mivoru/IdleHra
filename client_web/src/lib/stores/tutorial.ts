@@ -119,7 +119,7 @@ export function unskipTutorial(): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Guild membership, supplied by whoever is already fetching it.
+ * Guild membership (and a growing child), supplied by whoever is already fetching it.
  *
  * Modul: there is no guild id on StateUpdate - see the comment on
  * OnboardingFacts. Rather than add a wire field to a packet already near its
@@ -134,7 +134,7 @@ const facts = writable<OnboardingFacts | null>(null);
 
 export function setOnboardingFacts(next: OnboardingFacts): void {
   const previous = get(facts);
-  if (previous && previous.hasGuild === next.hasGuild) return;
+  if (previous && previous.hasGuild === next.hasGuild && previous.childGrowing === next.childGrowing) return;
   facts.set(next);
 }
 

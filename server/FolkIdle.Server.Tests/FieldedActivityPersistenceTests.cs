@@ -156,6 +156,41 @@ namespace FolkIdle.Server.Tests
         }
 
         /// <summary>
+        /// The monster the fishing order goes back to is durable with the
+        /// activity, or closing the page at the water would leave the character
+        /// there for good; and it is cleared when the errand ends.
+        /// </summary>
+        [Fact]
+        public async Task TheFishingErrandSurvivesARelogin_AndEndsDurably()
+        {
+            const long playerId = 950_025_006L;
+            const long FishingSpot = 3001L;
+            var first = Guid.NewGuid();
+            var second = Guid.NewGuid();
+            await SeedAsync(playerId,
+                new CharacterRecord { Id = first, PlayerId = playerId, AgePhase = 1, SlotIndex = 0, ActiveActivityId = 1001L },
+                new CharacterRecord { Id = second, PlayerId = playerId, AgePhase = 1, SlotIndex = 1, ActiveActivityId = FieldMouse });
+            var checkpoints = new StateCheckpointManager(_fixture.ServiceProvider);
+
+            var live = await checkpoints.LoadPlayerState(playerId);
+            live.Slot2Activity.ActiveActivityId = FishingSpot;
+            live.Slot2Activity.OrderReturnMonsterId = (int)FieldMouse;
+            Assert.True(await checkpoints.FlushState(live));
+
+            var relogin = await checkpoints.LoadPlayerState(playerId);
+            Assert.Equal((int)FieldMouse, relogin.Slot2Activity.OrderReturnMonsterId);
+            Assert.Equal(Network.ActivityHaltReason.AutomationFishing, relogin.Slot2Activity.ActivityHaltReason);
+            Assert.Equal(0, relogin.OrderReturnMonsterId);
+
+            // The player keeps it at the same water: only the errand changes.
+            relogin.Slot2Activity.OrderReturnMonsterId = 0;
+            Assert.True(await checkpoints.FlushState(relogin));
+            var after = await checkpoints.LoadPlayerState(playerId);
+            Assert.Equal(FishingSpot, after.Slot2Activity.ActiveActivityId);
+            Assert.Equal(0, after.Slot2Activity.OrderReturnMonsterId);
+        }
+
+        /// <summary>
         /// The same guard as slot 1, at rank 2: a stale payload naming a
         /// character that has since moved out of slot 2 writes nothing.
         /// </summary>
