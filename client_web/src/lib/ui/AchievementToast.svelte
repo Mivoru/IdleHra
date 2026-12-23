@@ -249,6 +249,7 @@
     /* A button that reads as the card's text, not as a control on it. */
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 0;
     color: inherit;
     font: inherit;

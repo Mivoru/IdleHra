@@ -1329,7 +1329,7 @@
 
   .filters button {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.3rem;
     font-size: 0.82rem;
     color: var(--text-dim);
@@ -1513,8 +1513,11 @@
     display: block;
     width: 100%;
     text-align: left;
-    background: transparent;
+    /* The box around it is the frame: app.css's carved button edge drew a
+       second one inside. */
+    background: none;
     border: 0;
+    box-shadow: none;
     padding: 0;
     cursor: pointer;
     font: inherit;

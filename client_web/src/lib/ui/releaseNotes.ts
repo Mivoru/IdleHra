@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.165.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Look',
+        items: [
+          'Quieter screens on a phone: panels lost their corner brackets and stitched edge, so the titles and what is in them stand out.',
+          'Names and "More" links no longer sit in a faint box, and the folded lists in the Chest have one frame instead of two.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.164.0',
     date: '2026-12-23',
     sections: [

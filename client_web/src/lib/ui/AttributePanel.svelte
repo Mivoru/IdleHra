@@ -266,7 +266,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 5.5rem;
+    flex: none;
+    white-space: nowrap;
     padding: 0.35rem 0.7rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
@@ -345,6 +346,7 @@
     padding: 0.25rem 0;
     background: none;
     border: none;
+    box-shadow: none;
     border-top: 1px solid var(--border);
     text-align: left;
     cursor: pointer;

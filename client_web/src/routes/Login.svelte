@@ -383,6 +383,7 @@
   .link {
     background: none;
     border: none;
+    box-shadow: none;
     padding: 0.2rem;
     font: inherit;
     font-size: 0.8rem;

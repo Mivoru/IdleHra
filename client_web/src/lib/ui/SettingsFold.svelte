@@ -103,6 +103,7 @@
     padding: 0.2rem 0;
     background: none;
     border: none;
+    box-shadow: none;
     border-radius: var(--radius);
     font: inherit;
     color: inherit;

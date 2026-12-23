@@ -321,6 +321,7 @@
     text-align: left;
     background: none;
     border: none;
+    box-shadow: none;
     padding: 0;
     color: inherit;
     font: inherit;

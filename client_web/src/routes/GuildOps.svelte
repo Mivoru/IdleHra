@@ -1105,6 +1105,7 @@
     width: 100%;
     background: none;
     border: none;
+    box-shadow: none;
     color: inherit;
     font: inherit;
     text-align: left;
@@ -1468,6 +1469,7 @@
   .name-link {
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 0 0.15rem;
     min-height: 44px;
     /* Modul: a three-letter name is still a thumb's width (check:touch caught "dev" at 28px). */

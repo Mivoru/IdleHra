@@ -2697,3 +2697,19 @@ video::-webkit-media-controls-start-playback-button {
   display: none !important;
   -webkit-appearance: none;
 }
+
+/* Modul: QUIETER PANELS ON A PHONE (visual direction 2026-12-22, item 3). A
+   card is the width of the screen there, so its four brackets and stitched hem
+   stood at both edges of every section and outweighed the title they framed.
+   The section's top rule and tint stay: they are what orients. The layers are
+   emptied through their own variables, on .panel so that a theme's or an
+   event's corners go too. */
+@media (max-width: 40rem) {
+  .panel {
+    --corner-tl: none;
+    --corner-tr: none;
+    --corner-bl: none;
+    --corner-br: none;
+    --stitch: none;
+  }
+}
