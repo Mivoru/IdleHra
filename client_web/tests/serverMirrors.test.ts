@@ -54,6 +54,7 @@ import { APTITUDE_LABELS } from '../src/lib/ui/aptitudes';
 import { AFFIX_RARITY_NAMES } from '../src/lib/ui/affixes';
 import { RARITY_TIER_NAMES, RARITY_DROP_SHARE, MAX_QUALITY_TIER } from '../src/lib/ui/rarity';
 import { readFileSync } from 'node:fs';
+import { ROSTER_SLOTS } from '../src/lib/ui/familyNext';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -139,6 +140,11 @@ describe('the numbers the client mirrors still match the server', () => {
   // price (AffixRerollEngine.GoldCostFor); the region table's remaining copy is
   // the Wiki's, compared in wiki.test.ts. The rarity factor is new and is
   // compared here, entry by entry.
+  it('the roster slots a newborn fills before the bench', () => {
+    const slots = read(serverRoot, 'Domain', 'Combat', 'CharacterSlotEngine.cs');
+    expect(ROSTER_SLOTS).toBe(num(slots, /MaxCharacterSlots = (\d+);/, 'MaxCharacterSlots'));
+  });
+
   it('expeditions: the third slot level and the bought-slot cap', () => {
     const rules = read(serverRoot, 'Engine', 'ExpeditionRules.cs');
     expect(EXPEDITION_THIRD_SLOT_GROUNDS).toBe(num(rules, /ThirdSlotGroundsLevel = (\d+);/, 'ThirdSlotGroundsLevel'));

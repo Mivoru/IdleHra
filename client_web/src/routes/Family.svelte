@@ -41,7 +41,7 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
   import BloodCollection from '../lib/ui/BloodCollection.svelte';
-  import { screenRequest } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest } from '../lib/stores/navigation';
 
   const UP = 3;
   const DOWN = 2;
@@ -147,6 +147,15 @@
   }
 </script>
 
+{#snippet firstChild()}
+  <!-- Modul: a new account's family is its two founders, so the tree was two
+       cards and no word of how it grows. -->
+  <p class="first-child small" data-testid="family-first-child">
+    <span class="dim">No child yet. Marry two people and the tree grows its next generation.</span>
+    <button type="button" class="small" onclick={() => requestScreen('breeding')}>Open Breeding</button>
+  </p>
+{/snippet}
+
 {#snippet card(node: FamilyNode, isFocus: boolean)}
   <button
     type="button"
@@ -233,7 +242,9 @@
       {/if}
     {:else if (summary.data?.Members ?? 0) === 0}
       <p class="dim" data-testid="family-empty">No births are recorded yet. A child bred from now on starts the chronicle.</p>
+      {@render firstChild()}
     {:else if view === 'tree'}
+      {#if summary.data?.DeepestGeneration === 0}{@render firstChild()}{/if}
       {#if focus.isPending}
         <Skeleton rows={5} variant="row" />
       {:else if focus.isError || !layout || !focusNode}
@@ -374,6 +385,19 @@
 {/if}
 
 <style>
+  .first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.8rem;
+    margin: 0 0 0.6rem;
+  }
+
+  .first-child button {
+    flex-shrink: 0;
+  }
+
   .wrap {
     padding: 1rem;
     display: grid;

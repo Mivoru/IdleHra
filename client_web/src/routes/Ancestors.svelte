@@ -42,6 +42,7 @@
   import { commandInFlight } from '../lib/ui/commandInFlight';
   import { APTITUDES } from '../lib/ui/aptitudes';
   import { splitHall, claimedCount, hallBadge, aptitudeTotal } from '../lib/ui/hallSections';
+  import { betterThanPlayed, slotsToMoveTo } from '../lib/ui/familyNext';
   import { confirmByServer, ConfirmTracker } from '../lib/ui/hallConfirm';
 
   const client = useQueryClient();
@@ -66,19 +67,8 @@
   // accounts were checked afterwards and do field bred characters - this is
   // for whoever does not.) The nudge names the strongest grown member when it
   // clearly beats whoever stands in slot 1 (8+ points of total).
-  const BENCH_NUDGE_GAP = 8;
-  const slotOne = $derived(members.find((m) => m.PlayableSlot === 0));
-  const bestAdult = $derived(
-    members
-      .filter((m) => m.AgePhase >= 1)
-      .reduce<HallMember | undefined>((best, m) => (!best || aptitudeTotal(m) > aptitudeTotal(best) ? m : best), undefined),
-  );
-  const benchNudge = $derived(
-    slotOne && bestAdult && bestAdult.CharacterId !== slotOne.CharacterId
-      && aptitudeTotal(bestAdult) - aptitudeTotal(slotOne) >= BENCH_NUDGE_GAP
-      ? { best: bestAdult, playing: slotOne }
-      : null,
-  );
+  // The rule is familyNext.ts's: Breeding's "next step" points here by it.
+  const benchNudge = $derived(betterThanPlayed(members));
 
   // Modul: BETTER BLOOD THAN WHAT IS MARKED (2026-11-13). Marked members carry
   // first, so a better child bred after the marks were set is cut at the
@@ -222,7 +212,7 @@
 </script>
 
 {#snippet row(m: HallMember)}
-  {@const badge = hallBadge(m)}
+  {@const badge = hallBadge(m, data?.PlayableSlots)}
   <li data-character-id={m.CharacterId} data-would-carry={m.WouldCarry}>
     <button type="button" class="open" onclick={() => (sheetId = m.CharacterId)} aria-label="{nameOf(m)}: details">
       <RaceIcon raceId={m.RaceId} />
@@ -342,7 +332,7 @@
 
     {#if benchNudge}
       <p class="bench-nudge" data-testid="hall-bench-nudge">
-        <strong>Your best blood is on the bench.</strong>
+        <strong>Your best blood is not in slot 1.</strong>
         {nameOf(benchNudge.best)} has an aptitude total of <strong>{aptitudeTotal(benchNudge.best)}</strong>;
         {nameOf(benchNudge.playing)}, playing in slot 1, has {aptitudeTotal(benchNudge.playing)}. Aptitudes only
         count on the character who plays - tap
@@ -503,7 +493,8 @@
 
 {#if sheetMember && data}
   {@const m = sheetMember}
-  {@const badge = hallBadge(m)}
+  {@const badge = hallBadge(m, data.PlayableSlots)}
+  {@const moves = slotsToMoveTo(m, data.PlayableSlots)}
   <DetailSheet title={nameOf(m)} onClose={() => (sheetId = null)} testid="hall-sheet">
     <div class="sheet-head">
       <RaceIcon raceId={m.RaceId} />
@@ -545,14 +536,20 @@
          under it - the same defect that made the Breeding pickers unreliable in
          the APK. -->
     <div class="sheet-actions">
-      {#if m.PlayableSlot >= 0}
+      <!-- Modul: SOMEBODY IN A SLOT CAN MOVE TO ANOTHER (2026-12-23). This
+           showed only "In slot 3" for them, and a new account's first child is
+           born INTO slot 3 (NextFreeSlotIndex), so the child the birth banner
+           sends here to be fielded had no button at all. The server always
+           allowed the swap (HallOfAncestorsEngine.AssignSlotAsync). -->
+      {#if m.PlayableSlot >= 0 && m.PlayableSlot < data.PlayableSlots}
         <span class="fielded">In slot {m.PlayableSlot + 1}</span>
-      {:else if m.IsAway}
+      {/if}
+      {#if m.IsAway}
         <span class="dim small" data-testid="hall-away">Away on an expedition - back when it returns.</span>
-      {:else}
+      {:else if moves.length > 0}
         <span class="field" role="group" aria-label="Field {nameOf(m)} into a slot">
-          <span class="dim small">Field into slot</span>
-          {#each Array(data.PlayableSlots) as _, slot (slot)}
+          <span class="dim small">{m.PlayableSlot >= 0 ? 'Swap into slot' : 'Field into slot'}</span>
+          {#each moves as slot (slot)}
             <button type="button" class="field-slot" onclick={() => field(m, slot)}>{slot + 1}</button>
           {/each}
         </span>

@@ -86,8 +86,12 @@ export type HallBadge =
  * never read as safe - "Kept" on a row the cull deletes was the defect - so it
  * outranks everything else.
  */
-export function hallBadge(m: HallRankable & { PlayableSlot: number }): HallBadge {
+export function hallBadge(m: HallRankable & { PlayableSlot: number }, playableSlots = Infinity): HallBadge {
   if (m.IsKept && !m.WouldCarry) return { kind: 'over-cap', text: 'Kept - over the cap' };
+  // Modul: a newborn takes the lowest free index, so the first child of a new
+  // account stands in slot 3 long before the Town Hall opens it. "In slot 3"
+  // read as "playing".
+  if (m.PlayableSlot >= playableSlots) return { kind: 'bench', text: `Slot ${m.PlayableSlot + 1} not open yet` };
   if (m.PlayableSlot >= 0) return { kind: 'slot', text: `In slot ${m.PlayableSlot + 1}` };
   if (m.IsMainCharacter) return { kind: 'first', text: 'First character' };
   return m.WouldCarry ? { kind: 'bench', text: 'Bench' } : { kind: 'lost', text: 'Lost at rebirth' };

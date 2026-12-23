@@ -19,9 +19,11 @@
   interface Props {
     characterId: string | null;
     onClose: () => void;
+    /** Drawn inside a DetailSheet, which brings its own title and Close. */
+    inSheet?: boolean;
   }
 
-  const { characterId, onClose }: Props = $props();
+  const { characterId, onClose, inSheet = false }: Props = $props();
 
   const client = useQueryClient();
   const pets = createQuery(() => ({ queryKey: petKeys.all, queryFn: fetchPets }));
@@ -37,6 +39,8 @@
   );
   const others = $derived(owned.filter((p) => p.Id !== mine?.Id));
   const monsterCount = $derived((pets.data?.Pets ?? []).filter((p) => p.Source === PET_SOURCE.Monster).length);
+  // What a pet is worth, before the first one: three from the server's list.
+  const samples = $derived((pets.data?.Pets ?? []).filter((p) => p.Source === PET_SOURCE.Monster).slice(0, 3));
   const nameOf = (id: string | null) => pets.data?.Characters.find((c) => c.Id === id)?.Name ?? 'someone';
   // The shop sells while the event runs and through its grace days.
   const shopOpen = $derived(Number($playerState?.SeasonalEventPhase ?? 0) !== EVENT_PHASE.None);
@@ -62,11 +66,13 @@
   }
 </script>
 
-<div class="picker" data-testid="pet-panel">
-  <header>
-    <strong>Pet</strong>
-    <button class="tiny-btn" onclick={onClose}>Close</button>
-  </header>
+<div class="picker" class:in-sheet={inSheet} data-testid="pet-panel">
+  {#if !inSheet}
+    <header>
+      <strong>Pet</strong>
+      <button class="tiny-btn" onclick={onClose}>Close</button>
+    </header>
+  {/if}
 
   {#if pets.isError}
     <QueryError query={pets} what="your pets" />
@@ -94,6 +100,9 @@
       </div>
     {/if}
 
+    {#if !mine && others.some((p) => !p.CharacterId)}
+      <p class="dim tiny" data-testid="pet-resting-hint">A resting pet gives nothing. Tap one and its bonus counts for this character.</p>
+    {/if}
     {#if others.length > 0}
       <ul class="choices" data-testid="pet-choices">
         {#each others as pet (pet.Id)}
@@ -119,6 +128,12 @@
         {monsterCount} pets, and seasonal events sell and hide more. Each follows one character, gives it a bonus,
         and stays yours for good.
       </p>
+      {#if samples.length > 0}
+        <p class="tiny" data-testid="pet-samples">
+          <span class="dim">For example:</span>
+          {#each samples as pet, i (pet.Id)}{i > 0 ? ', ' : ' '}{pet.Name} <span class="bonus">{pet.Bonuses.join(' · ')}</span>{/each}
+        </p>
+      {/if}
       {#if shopOpen}
         <button type="button" class="tiny-btn" onclick={() => requestScreen('event')} data-testid="pet-shop">
           Open the event shop
@@ -139,6 +154,13 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
     background: var(--bg);
+  }
+
+  .picker.in-sheet {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    background: none;
   }
 
   .slots {

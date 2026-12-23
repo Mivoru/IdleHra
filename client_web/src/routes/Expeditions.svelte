@@ -8,7 +8,7 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import ScreenIntro from '../lib/ui/ScreenIntro.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { queryKeys, fetchExpeditions, startExpedition, claimExpedition, buyExpeditionSlot, type ExpeditionCandidate } from '../lib/net/rest';
+  import { queryKeys, fetchAncestorsHall, fetchExpeditions, startExpedition, claimExpedition, buyExpeditionSlot, type ExpeditionCandidate } from '../lib/net/rest';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { EXPEDITION_GOLD_AT_12H_PCT, EXPEDITION_SILVER_AT_8H_PCT } from '../lib/net/commands';
@@ -18,6 +18,7 @@
   import { requestScreen } from '../lib/stores/navigation';
   import { noteExpeditions } from '../lib/stores/expeditions';
   import { raceName } from '../lib/ui/races';
+  import { nextReturnEpoch, nobodyToSend, ROSTER_SLOTS } from '../lib/ui/familyNext';
   import Skeleton from '../lib/ui/Skeleton.svelte';
 
   const client = useQueryClient();
@@ -59,6 +60,17 @@
   const data = $derived(board.data ?? null);
   $effect(() => noteExpeditions(board.data));
   const freeSlots = $derived(data ? data.Slots - data.Active.length : 0);
+  // Why nobody can go, when nobody can (familyNext.ts). The Hall is read only
+  // then: the board lists who may leave and never says who may not.
+  const nobody = $derived(data !== null && data.Slots > 0 && data.Candidates.length === 0);
+  const hall = createQuery(() => ({
+    queryKey: queryKeys.ancestorsHall,
+    queryFn: fetchAncestorsHall,
+    enabled: nobody,
+    refetchInterval: 60_000,
+  }));
+  const whyNobody = $derived(data ? nobodyToSend(data, hall.data?.Members) : null);
+  const nextReturn = $derived(data ? nextReturnEpoch(data, nowSeconds) : null);
   const picked = $derived<ExpeditionCandidate | undefined>(data?.Candidates.find((c) => c.CharacterId === pickedId));
   const provisionCost = $derived(data?.ProvisionCosts?.[data.Durations.indexOf(pickedHours)] ?? 0);
   const provisionPct = $derived(data?.ProvisionUpgradePct ?? 0);
@@ -260,9 +272,34 @@
 
     <h3>Send someone</h3>
     {#if freeSlots <= 0}
-      <p class="dim">Every slot is in use. Claim a returned expedition to free one.</p>
+      <p class="dim" data-testid="expedition-full">
+        Every slot is in use.
+        {#if returnedCount > 0}Claim a returned expedition to free one.
+        {:else if nextReturn !== null}The next one is back in {formatDuration(nextReturn - nowSeconds)}.{/if}
+      </p>
     {:else if data.Candidates.length === 0}
-      <p class="dim">No grown ancestor is free on the bench. Breed, or bench someone in the Hall.</p>
+      <div class="nobody" data-testid="expedition-nobody" data-why={whyNobody?.kind}>
+        {#if whyNobody?.kind === 'growing'}
+          <p class="dim">
+            {whyNobody.names.length === 1 ? `${whyNobody.names[0]} is` : `${whyNobody.names.length} children are`} still growing up, and can
+            go once grown: within an hour of birth.
+          </p>
+        {:else if whyNobody?.kind === 'away'}
+          <p class="dim">
+            Everyone on the bench is already out.
+            {#if returnedCount > 0}Claim a returned expedition to send them again.
+            {:else if nextReturn !== null}The next one is back in {formatDuration(nextReturn - nowSeconds)}.{/if}
+          </p>
+        {:else if whyNobody?.kind === 'no-bench'}
+          <p class="dim">
+            Nobody is on the bench. The first {ROSTER_SLOTS} of your family stand in the character slots and stay home;
+            everyone bred after them can travel once grown.
+          </p>
+          <button type="button" data-testid="expedition-breed" onclick={() => requestScreen('breeding')}>Open Breeding</button>
+        {:else}
+          <p class="dim">No grown ancestor is free on the bench right now.</p>
+        {/if}
+      </div>
     {:else}
       <div class="send">
         <!-- Buttons, not a <select>: the list refetches, and Android's native
@@ -304,6 +341,12 @@
 </div>
 
 <style>
+  .nobody {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: start;
+  }
+
   /* Centred on a wide screen (owner, 2026-11-14: it sat against the left edge). */
   .exp-wrap {
     max-width: var(--page-reading);
