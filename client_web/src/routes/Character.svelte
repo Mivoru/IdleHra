@@ -88,6 +88,9 @@
   import { setGoals, goalFor, goalPlan, focusPlanner, plannerFocus } from '../lib/ui/setGoal';
   import { huntMonster, huntReason, huntTieNote, recommendHunt, type HuntPick } from '../lib/ui/hunt';
   import { regionLockReason } from '../lib/ui/regionLock';
+  import { gearFromTab, regionToShop, type GearTrip } from '../lib/ui/gearPath';
+  import GearSources from '../lib/ui/GearSources.svelte';
+  import GearTripBar from '../lib/ui/GearTripBar.svelte';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
   // Recipes carry no id of their own on the wire - the crafting activity id is
@@ -431,6 +434,13 @@
   $effect(() => {
     const asked = takeRequestedTab($screenRequest, 'character');
     if (asked === 'gear') tab = asked;
+    // The Market, the Workshop or the boss card names a slot: open it.
+    const path = gearFromTab(asked);
+    if (path) {
+      trip = path;
+      tab = 'gear';
+      pickerSlot = path.slot;
+    }
     if (tab !== null || !snap) return;
     tab = attributePoints > 0 && Number(snap.EquippedWeaponId) > 0 ? 'attributes' : 'gear';
   });
@@ -549,6 +559,12 @@
 
   // Which slot the picker is open on, or -1 for closed.
   let pickerSlot = $state(-1);
+
+  // The slot another screen sent the player to, and the boss it is for, if any.
+  let trip = $state<GearTrip | null>(null);
+  // "Where to get a better one", folded by the player for one slot; until they
+  // choose, it is open exactly when the chest holds nothing better.
+  let sourcesPick = $state<{ slot: number; open: boolean } | null>(null);
 
   // Modul: THE FIGHT, NOT THE BASE STATS (2026-12-23). The rows at the top of
   // the list are asked about on the server: the same fight, with the piece on
@@ -669,6 +685,11 @@
             {@const candidates = candidatesBySlot.get(pickerSlot) ?? []}
             {@const elsewhere = wornElsewhereBySlot.get(pickerSlot) ?? []}
             {@const picked = pickerRows(candidates)}
+            {@const chestHelps = picked.rows.some(({ piece }) => {
+              const versus = compareCandidate(registry, piece, worn, pickerSlot);
+              return versus !== null && isUpgrade(versus) && !vaultLocked(piece) && moveBlock(piece) === null;
+            })}
+            {@const sourcesOpen = sourcesPick?.slot === pickerSlot ? sourcesPick.open : inventory.data !== undefined && !chestHelps}
             <div class="picker" data-testid="equip-picker" data-slot-index={pickerSlot}>
               {#if !inSheet}
                 <header>
@@ -683,6 +704,21 @@
                   <button class="tiny-btn" data-testid="take-off" data-piece-id={worn.Id} onclick={() => unequip(pickerSlot)}>Take off</button>
                 </div>
                 <Affixes affixes={worn.Affixes} baseItemId={worn.BaseItemId} qualityTier={worn.QualityTier} />
+              {/if}
+
+              <button
+                class="tiny-btn sources-toggle"
+                aria-expanded={sourcesOpen}
+                data-testid="gear-sources-toggle"
+                onclick={() => (sourcesPick = { slot: pickerSlot, open: !sourcesOpen })}
+              >Where to get a better one <span aria-hidden="true">{sourcesOpen ? '▴' : '▾'}</span></button>
+              {#if sourcesOpen}
+                <GearSources
+                  slot={pickerSlot}
+                  characterSlot={selected.slot}
+                  region={regionToShop(pickerSlot, unlockedRegion)}
+                  bossId={trip?.bossId ?? 0}
+                />
               {/if}
 
               {#if candidates.length === 0 && elsewhere.length === 0}
@@ -886,6 +922,10 @@
         <span class="g-rest">No set goal yet · choose one in the set planner</span>
         <span class="g-go" aria-hidden="true">›</span>
       </button>
+    {/if}
+
+    {#if trip && trip.bossId > 0}
+      <GearTripBar {trip} person={selected ? personName(selected.id, selected.raceId) : ''} />
     {/if}
 
     <div class="tabs" role="tablist" aria-label="Character">
@@ -1731,6 +1771,10 @@
   .wornrow button,
   .choices li button {
     flex-shrink: 0;
+  }
+
+  .sources-toggle {
+    margin-top: 0.4rem;
   }
 
   .wornrow {

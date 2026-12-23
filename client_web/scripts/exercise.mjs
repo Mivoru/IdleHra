@@ -1687,6 +1687,58 @@ await go('Market');
     );
   }
 
+  // A gear slot leads to the Market and to the Workshop with the slot already
+  // chosen, and each leads back to that slot. Nothing is bought or ordered.
+  {
+    const HELMET = 1;
+    const openHelmet = async () => {
+      await go('Character');
+      await page.getByRole('tab', { name: 'Gear' }).first().click();
+      if ((await page.getByTestId('equip-picker').count()) === 0) await page.locator(`button.gearslot[data-slot-index="${HELMET}"]`).click();
+      const toggle = page.getByTestId('gear-sources-toggle');
+      await toggle.waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'false') await toggle.click();
+    };
+    await openHelmet();
+    const deepest = Number((await apiGet('/api/v1/workshop'))?.HighestUnlockedRegion ?? 0);
+    const asked = page
+      .waitForRequest((r) => new RegExp(`market/listings.*slotIndexes=${HELMET}&tiers=${deepest}&.*pageIndex=0`).test(r.url()), { timeout: 8000 })
+      .then(() => true)
+      .catch(() => false);
+    await page.getByTestId('gear-to-market').click({ timeout: 5000 }).catch(() => {});
+    await page.getByTestId('market-buy').waitFor({ timeout: 8000 }).catch(() => {});
+    const narrowedToSlot = await asked;
+    await page.waitForTimeout(1500);
+    const ownIds = new Set(((await apiGet('/api/v1/market/mine')) ?? []).map((o) => o.OrderId));
+    const served = (await apiGet(`/api/v1/market/listings?slotIndexes=${HELMET}&tiers=${deepest}&pageIndex=0&pageSize=24`))?.Listings ?? [];
+    const ownServed = served.filter((l) => ownIds.has(l.OrderId)).length;
+    const buttons = await page.locator('[data-testid="market-buy"] .cards').getByRole('button', { name: 'Buy', exact: true }).count();
+    const yours = await page.getByTestId('listing-own').count();
+    await page.getByTestId('gear-trip-back').click({ timeout: 5000 }).catch(() => {});
+    const backOnSlot = await page.getByTestId('equip-picker').waitFor({ timeout: 8000 }).then(() => page.getByTestId('equip-picker').getAttribute('data-slot-index')).catch(() => null);
+    record(
+      'a gear slot opens the Market on that slot and region, and the way back opens the slot',
+      narrowedToSlot && yours === ownServed && buttons === served.length - ownServed && Number(backOnSlot) === HELMET,
+      `filtered: ${narrowedToSlot}, ${served.length} listed, own ${ownServed} marked ${yours}, Buy on ${buttons}, back on slot ${backOnSlot}`,
+    );
+
+    await openHelmet();
+    await page.getByTestId('gear-to-workshop').click({ timeout: 5000 }).catch(() => {});
+    const pieces = page.locator('[data-testid="workshop-pieces"] button.chip');
+    const chosenPiece = page.locator('[data-testid="workshop-pieces"] button.on');
+    await chosenPiece.first().waitFor({ timeout: 10000 }).catch(() => {});
+    const chosenName = (await chosenPiece.first().innerText({ timeout: 2000 }).catch(() => '')).trim();
+    const offered = await pieces.count();
+    const wholeRegion = (await apiGet('/api/v1/workshop'))?.Regions.find((r) => r.Region === deepest)?.Pieces.length ?? 0;
+    record(
+      'a gear slot opens a commission with the region and the piece already chosen',
+      chosenName !== '' && offered > 0 && offered < wholeRegion,
+      `"${chosenName}" chosen, ${offered} buttons for ${wholeRegion} pieces of region ${deepest}`,
+    );
+    await go('Market');
+  }
+
   const buySeg = page.getByTestId('market-seg-buy');
   if ((await buySeg.count()) > 0) await buySeg.click();
 }
@@ -2544,6 +2596,37 @@ await openCommissions();
       enabled && collectedLine && !!made && made.QualityTier >= region.FloorTier && `${affix}@1` in (made.Affixes ?? {}),
       made ? `T${made.QualityTier} ${Object.keys(made.Affixes ?? {}).join(', ')}` : `nothing new of ${piece.BaseItemId}`,
     );
+
+    // The collected piece can be put on right there. Then what was worn goes
+    // back on, or the slot is emptied, so the piece can be binned below.
+    if (made) {
+      const wearHere = page.getByTestId('new-piece-wear').first();
+      const person = Number(await wearHere.getAttribute('data-person-slot', { timeout: 8000 }).catch(() => 0));
+      const slotOf = async () => ((await apiGet('/api/v1/player/inventory'))?.Equipment ?? []);
+      const wornBefore = await slotOf();
+      await wearHere.click({ timeout: 5000 }).catch(() => {});
+      await page.locator('[data-testid="new-piece"][data-worn="true"]').waitFor({ timeout: 8000 }).catch(() => {});
+      const now = (await slotOf()).find((e) => e.Id === made.Id);
+      record(
+        'a collected commission can be worn right there',
+        person > 0 && now?.EquippedByCharacterSlot === person - 1,
+        `asked for person ${person}, worn by ${Number(now?.EquippedByCharacterSlot ?? -2) + 1}`,
+      );
+      if (now && now.EquippedByCharacterSlot >= 0) {
+        const old = wornBefore.find((e) => e.EquippedByCharacterSlot === now.EquippedByCharacterSlot && e.EquippedInSlotIndex === now.EquippedInSlotIndex);
+        await go('Character');
+        await page.locator(`[data-person-slot="${person}"]`).click({ timeout: 5000 }).catch(() => {});
+        await page.getByRole('tab', { name: 'Gear' }).first().click();
+        await page.locator(`button.gearslot[data-slot-index="${now.EquippedInSlotIndex}"]`).click();
+        const oldRow = page.locator(`[data-testid="equip-picker"] button[data-piece-id="${old?.Id ?? 0}"]`);
+        await oldRow.waitFor({ timeout: 3000 }).catch(() => {});
+        await ((await oldRow.count()) > 0 ? oldRow : page.getByTestId('take-off')).click();
+        await page.waitForTimeout(2000);
+        await page.locator('[data-person-slot="1"]').click({ timeout: 3000 }).catch(() => {});
+        await go('Crafting');
+        await openCommissions();
+      }
+    }
 
     // Restore: bin the piece; the refund already put the stock back.
     if (made) await apiPost('/api/v1/chest/discard', { equipmentId: made.Id });

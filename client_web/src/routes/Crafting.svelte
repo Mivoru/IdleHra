@@ -15,7 +15,8 @@
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import { commandInFlight } from '../lib/ui/commandInFlight';
-  import { requestScreen } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest, takeRequestedTab } from '../lib/stores/navigation';
+  import { gearFromTab, type GearTrip } from '../lib/ui/gearPath';
   import { workersOf, workerName, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import Bar from '../lib/ui/Bar.svelte';
@@ -170,6 +171,14 @@
   // a guest nine lines of locked prose, for the fixture the recipes started
   // below 850 px.
   let tab = $state<'recipes' | 'commissions'>('recipes');
+  // A gear slot or a boss sent the player here for one piece (gearPath.ts).
+  let trip = $state<GearTrip | null>(null);
+  $effect(() => {
+    const asked = gearFromTab(takeRequestedTab($screenRequest, 'crafting'));
+    if (!asked) return;
+    trip = asked;
+    tab = 'commissions';
+  });
 </script>
 
 {#snippet card(recipe: CraftingRecipe)}
@@ -257,7 +266,7 @@
   {#if tab === 'commissions'}
     <!-- Task 83: the Workshop's commissions - one region piece at a rarity
          floor, for materials and hours. -->
-    <WorkshopCommissions />
+    <WorkshopCommissions {trip} />
   {:else}
   <section class="panel">
     <div class="head">
