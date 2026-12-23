@@ -2477,6 +2477,10 @@ await openCommissions();
     const heldBefore = Object.fromEntries(region.Cost.map((l) => [l.ItemId, l.Held]));
 
     const regionChip = panel.locator('button.chip', { hasText: /^\s*Region 1\s*$/ });
+    // Wait for the chips: the panel opens on the DEEPEST region, and a count
+    // taken before they were drawn left it there - too dear for the fixture, so
+    // the button stayed shut (2026-12-23, and likely the RC run named below).
+    if ((view.Regions ?? []).filter((r) => r.Unlocked).length > 1) await regionChip.first().waitFor({ timeout: 8000 }).catch(() => {});
     if ((await regionChip.count()) > 0) await regionChip.first().click();
     await panel.locator('[data-testid="workshop-pieces"] button').first().click();
     await panel.locator('[data-testid="workshop-affixes"] button').first().click();
@@ -2629,6 +2633,38 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
       await go('Crafting');
       await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
     }
+  }
+
+  // Modul: AND WHAT IT IS FOR (2026-12-23). The numbers under a Chest material
+  // must be the server's own prices. Opens, reads, follows one link, returns.
+  {
+    const name = 'a material in the Chest says what asks for it, at the server\'s price, and leads there';
+    await go('Chest');
+    await page.locator('button', { hasText: /^Materials/ }).first().click().catch(() => {});
+    const row = page.locator('[data-row-toggle="birch_log"]');
+    if (!(await row.waitFor({ timeout: 6000 }).then(() => true).catch(() => false))) {
+      skip(name, 'no Birch Log in the Chest');
+    } else {
+      await row.click();
+      const uses = page.getByTestId('material-uses');
+      await uses.locator('[data-use]').first().waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => document.querySelector('[data-testid="material-uses"]')?.getAttribute('aria-busy') === 'false', null, { timeout: 8000 }).catch(() => {});
+      const workshop = await apiGet('/api/v1/workshop').catch(() => null);
+      const price = workshop?.Regions?.find((x) => x.Region === 1)?.Cost?.find((l) => l.ItemId === 'birch_log')?.Quantity ?? null;
+      const line = await uses.locator('li', { has: page.locator('[data-use="commission-1"]') }).innerText({ timeout: 3000 }).catch(() => '');
+      const shown = Number((line.split('\n').pop() ?? '').split('·')[0].replace(/[^0-9]/g, ''));
+      // On the glass, not under the next row: the row's full height once hid it.
+      const seen = await uses.locator('[data-use]').first().evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.left + 5, b.top + b.height / 2));
+      }).catch(() => false);
+      await uses.locator('[data-use="commission-1"]').click({ timeout: 3000 }).catch(() => {});
+      const landed = await page.getByRole('tab', { name: 'Recipes' }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+      record(name, price !== null && shown === price && seen && landed, `shown ${shown}, server ${price}, visible ${seen}, Crafting opened ${landed}`);
+    }
+    await go('Crafting');
+    await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
   }
 
   if (canCraft) {

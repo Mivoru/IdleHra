@@ -35,6 +35,22 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.173.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Tap a material in the Chest or on the Gathering screen to see what it is for: buildings, recipes, commissions and Great Works, how much each asks, and how much you are short.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['Names of locked gathering places no longer break into single letters.'],
+      },
+    ],
+  },
+  {
     version: '1.172.0',
     date: '2026-12-23',
     sections: [
