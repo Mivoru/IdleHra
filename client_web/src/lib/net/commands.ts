@@ -1668,7 +1668,7 @@ export const BUILDINGS: readonly {
     name: 'Forge',
     stateField: 'ForgeLevel',
     costKind: 'service',
-    what: 'Its level is the rarity ceiling for fusion: a level 5 Forge can fuse up to rarity 5 and no further.',
+    what: 'Its level is the rarity ceiling for fusion: a level 5 Forge can fuse up to rarity 5 and no further. At level 1 it cannot fuse anything yet - the smallest fusion makes rarity 2, so it needs level 2.',
   },
   {
     id: 2,

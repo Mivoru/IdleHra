@@ -149,7 +149,7 @@ export const VILLAGE_BUILDINGS: readonly {
     costKind: 'service',
     cap: null,
     effect:
-      'Its level is the rarity ceiling for fusion. A level 5 Forge fuses up to rarity 5 and refuses anything above, which is the single most common reason a fusion is turned down. Caps at 14, the highest rarity: levels 13 and 14 open the last two. Four Demonic make a Godly and five Godly a Transcendent, each at double the usual fee.',
+      'Its level is the rarity ceiling for fusion. A level 5 Forge fuses up to rarity 5 and refuses anything above, which is the single most common reason a fusion is turned down. A level 1 Forge cannot fuse anything: the smallest fusion makes rarity 2. Caps at 14, the highest rarity: levels 13 and 14 open the last two. Four Demonic make a Godly and five Godly a Transcendent, each at double the usual fee.',
     source: 'ForgeSplicingEngine, ClientCommandValidator.ValidateForgeSplicingRequest',
   },
   {
@@ -384,7 +384,7 @@ export function masterySpeedPct(level: number): number {
 /** GatheringToolEngine.VillageYieldBonusPctPerLevel. */
 export const VILLAGE_SPEED_PCT_PER_LEVEL = 5;
 /** GatheringToolEngine.MinRequiredTicks - ten ticks is one second. */
-export const MIN_GATHER_TICKS = 2;
+export { MIN_GATHER_TICKS } from './gatherTicks';
 
 // ---------------------------------------------------------------------------
 // The Long Game

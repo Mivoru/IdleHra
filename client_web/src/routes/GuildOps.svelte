@@ -3,6 +3,7 @@
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
   import { formatNumber } from '../lib/ui/format';
   import { RANK_NAMES, RANK_WARDEN } from '../lib/ui/guildRanks';
+  import { DEPOSIT_DESTINATIONS, OPEN_DESTINATIONS, isDestinationOpen, type DepositDest } from '../lib/ui/guildDeposits';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
   import PlayerTitle from '../lib/ui/PlayerTitle.svelte';
   import { profileLink } from '../lib/ui/profileLink';
@@ -273,7 +274,7 @@
     fetchGuildDepot,
     donateToGuildDepot,
     activateGuildBuff,
-    enabled: hasGuild,
+    enabled: hasGuild && isDestinationOpen('depot'),
   }));
 
   // Modul: MATERIALS ONLY. The depot takes stackable materials; the equipment
@@ -439,12 +440,7 @@
 
   // Modul: task 107. One destination choice replaces three buttons. The three
   // calls are unchanged - only which one a tap reaches is.
-  type DepositDest = 'depot' | 'chain' | 'treasury';
-  const DEPOSIT_DESTINATIONS: { key: DepositDest; label: string; hint: string }[] = [
-    { key: 'depot', label: 'Depot', hint: 'Fills the requirements listed above. The material leaves your backpack for good.' },
-    { key: 'chain', label: 'Chain', hint: 'Feeds the logistics production bar instead of the requirements.' },
-    { key: 'treasury', label: 'Treasury', hint: 'Pays for buffs and earns weekly ranking points. Buff materials only.' },
-  ];
+  // Which ones are offered is guildDeposits.ts: Depot and Chain are hidden.
   let depositDest = $state<DepositDest>('treasury');
 
   const canDeposit = $derived(
@@ -762,15 +758,17 @@
     </section>
 
     <section class="panel">
-      <h2>Depot &amp; donations</h2>
+      <h2>Donations</h2>
 
       {#if statistics.isPending}
         <Skeleton />
       {:else if statistics.isError && statistics.data === undefined}
         <QueryError query={statistics} what="your guild membership" />
       {:else if !hasGuild}
-        <p class="dim">Join a guild to use its depot.</p>
+        <p class="dim">Join a guild to donate to it.</p>
       {:else}
+        <!-- The list is what a Depot gift fills, so it goes with that choice. -->
+        {#if isDestinationOpen('depot')}
         <p class="dim small">
           Per-material stock against what the guild needs. Depositing moves the
           material out of your backpack permanently.
@@ -799,6 +797,7 @@
               </li>
             {/each}
           </ul>
+        {/if}
         {/if}
 
         <h3>Gold</h3>
@@ -849,9 +848,10 @@
              item (GuildDepotBalances is keyed on ItemDefinitionId) and only
              the buff set. Four of the twenty used to be uncatalogued - see the
              note by BUFF_MATERIAL_IDS. -->
+        {#if OPEN_DESTINATIONS.length > 1}
         <div class="dest" role="radiogroup" aria-label="Deposit to">
           <span class="dim tiny">Deposit to</span>
-          {#each DEPOSIT_DESTINATIONS as d (d.key)}
+          {#each OPEN_DESTINATIONS as d (d.key)}
             <button
               type="button"
               role="radio"
@@ -862,6 +862,7 @@
             >{d.label}</button>
           {/each}
         </div>
+        {/if}
         <button class="deposit-go" disabled={!canDeposit} onclick={depositSelected}>
           Deposit to {DEPOSIT_DESTINATIONS.find((d) => d.key === depositDest)?.label}
         </button>
@@ -933,9 +934,7 @@
          knowingly.
 
          NOTE the Logistics section below is inside this hidden panel too, so
-         the "To chain" button in the visible Depot feeds a production bar
-         players cannot see. That is a real inconsistency, not part of the
-         hold - see the 2026-09-01 handoff. -->
+         the Chain gift that feeds it is hidden with it (guildDeposits.ts). -->
     <section class="panel" style="display:none;">
       <h2>Raid</h2>
 

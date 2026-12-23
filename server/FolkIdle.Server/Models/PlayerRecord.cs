@@ -622,7 +622,8 @@ namespace FolkIdle.Server.Models
 
         // Modul: Logistics achievement family's stackable claim reward
         // (Phase: Full-Stack Production Polish, Part 2.3) - cumulative flat
-        // percent reduction applied to gathering-node tick thresholds,
+        // percent of gathering speed, summed with the other extras in
+        // SimulationEngine.GatherSpeedTermsFor,
         // granted alongside PremiumDiamonds each time a Logistics tier is
         // crossed (see AchievementMilestones.LogisticsStatBonusRewards and
         // StateCheckpointManager.EvaluateAndAwardTierAsync). Never resets -

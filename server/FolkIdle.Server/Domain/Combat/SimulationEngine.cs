@@ -2942,6 +2942,15 @@ namespace FolkIdle.Server.Domain.Combat
         internal readonly record struct GatherSpeedTerms(int MasteryLevel, int ToolTier, int VillageLevel, int ExtraPct)
         {
             public int TotalPct => GatheringToolEngine.TotalSpeedBonusPct(MasteryLevel, ToolTier, VillageLevel, ExtraPct);
+
+            /// <summary>
+            /// TotalPct with its fraction, for the screen: divided into a
+            /// node's ticks it gives the tick's own answer, where the whole
+            /// percent could be one tick slow.
+            /// </summary>
+            public double ExactTotalPct =>
+                (100.0 + GatheringToolEngine.CoreSpeedBonusPct(MasteryLevel, ToolTier, VillageLevel))
+                * (100 + Math.Max(GatheringToolEngine.MinExtraSpeedPct, ExtraPct)) / 100.0 - 100.0;
         }
 
         /// <summary>What one harvest rolls: the roll count in percent, and luck's flat weight.</summary>

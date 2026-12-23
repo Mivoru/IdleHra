@@ -17,6 +17,7 @@
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { screenRequest, requestScreen } from '../lib/stores/navigation';
   import { takeNodeRequest } from '../lib/ui/materialSources';
+  import { harvestTicks, MIN_GATHER_TICKS } from '../lib/ui/gatherTicks';
   import { nodeYieldBaseId, nodeRareBaseId, masteryXpForLevel } from '../lib/ui/gatheringNodes';
 
   let registry = $state<ContentRegistry | null>(null);
@@ -213,12 +214,7 @@
   // a player with mastery 20 and a tier 5 tool was told a node took 12 seconds
   // when it took 7.5 - the rate was wrong for everyone except a brand new
   // account, and wrong in the direction that hides progress.
-  //
-  // The logistics achievement's percentage reduction is applied server-side
-  // after these and is not carried on any packet, so the number below is a
-  // floor on the real speed rather than an exact figure - stated in the UI
-  // rather than quietly presented as exact.
-  const MIN_GATHER_TICKS = 2;
+  // The arithmetic is lib/ui/gatherTicks.ts, on the server's own speed row.
 
   // Mirrors GatheringToolEngine.GetMasterySpeedBonusPct: 40 * sqrt(level),
   // where it used to be a flat 10% a level with no ceiling. Shown in the
@@ -253,8 +249,7 @@
   function effectiveTicks(node: GatheringNodeDefinition): number | null {
     const speedPct = speedPctFor(node.ProfessionType);
     if (speedPct === null) return null;
-    const ticks = Math.floor((node.BaseTickThreshold * 100) / (100 + speedPct));
-    return Math.max(MIN_GATHER_TICKS, ticks);
+    return harvestTicks(node.BaseTickThreshold, speedPct);
   }
 
   function secondsPerUnit(node: GatheringNodeDefinition): string {
@@ -491,9 +486,9 @@
           </div>
         </dl>
         <p class="dim small">
-          The time per unit already counts your tool, mastery and village
-          buildings. The server also applies a logistics bonus this screen
-          cannot see, so the real speed is this or better. 0.2s is the floor
+          The time per unit already counts everything that speeds you up: tool,
+          mastery, village buildings, and bonuses such as the Logistics
+          achievement. 0.2s is the floor
           for any node - one marked "(max)" will not get faster with mastery or
           a better tool; a higher node will. Each node also has a one-in-ten
           rare find. Monoliths are a guild upgrade, so they move without you
