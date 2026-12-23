@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CombatEventFlag, CombatEventKind, type CombatLogLine } from '../src/lib/stores/combatLog';
 import {
-  beatFor, BOSS_DEATH_MS, BOSS_FANFARE_MS, createBeatGate, createDeathGate, MIN_BEAT_MS, MIN_DEATH_MS, newsSince,
+  beatFor, createBeatGate, createDeathGate, MIN_BEAT_MS, MIN_DEATH_MS, newsSince,
 } from '../src/lib/ui/heroScene';
 import { arrival } from '../src/lib/ui/sceneMotion';
 
@@ -79,29 +79,16 @@ describe('what the feed said since the last look', () => {
 });
 
 describe('which deaths are played', () => {
-  const MOUSE = 91;
-  const WOLF = 95;
-
   it('drops a kill inside the last one, and never plays it later', () => {
     const gate = createDeathGate();
-    expect(gate.pass(MOUSE, 0)).toBe('kill');
-    expect(gate.pass(MOUSE, MIN_DEATH_MS - 1)).toBeNull();
-    expect(gate.pass(MOUSE, MIN_DEATH_MS)).toBe('kill');
+    expect(gate.pass(0)).toBe(true);
+    expect(gate.pass(MIN_DEATH_MS - 1)).toBe(false);
+    expect(gate.pass(MIN_DEATH_MS)).toBe(true);
   });
 
-  it('a boss gets its own ending at once, and an ordinary kill does not cut it short', () => {
-    const gate = createDeathGate();
-    gate.pass(MOUSE, 0);
-    expect(gate.pass(WOLF, 1)).toBe('boss');
-    expect(gate.pass(MOUSE, BOSS_DEATH_MS)).toBeNull();
-    expect(gate.pass(MOUSE, 1 + BOSS_DEATH_MS)).toBe('kill');
-  });
-
-  it('farming a boss celebrates once in a while, not every time', () => {
-    const gate = createDeathGate();
-    expect(gate.pass(WOLF, 0)).toBe('boss');
-    expect(gate.pass(WOLF, 5000)).toBe('kill');
-    expect(gate.pass(WOLF, BOSS_FANFARE_MS)).toBe('boss');
+  it('never writes that a boss was beaten: farming one named a kill in ten', () => {
+    const death = readFileSync(resolve(__dirname, '..', 'src', 'lib', 'ui', 'MonsterDeath.svelte'), 'utf8');
+    expect(death).not.toMatch(/boss defeated/i);
   });
 });
 

@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.171.1',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Better',
+        items: [
+          'A beaten monster turns to dust and blows away, instead of breaking into squares.',
+          'The "Boss defeated" sign is gone. The first win over a boss keeps its card.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.171.0',
     date: '2026-12-23',
     headline: 'Nights are for fighting again.',
