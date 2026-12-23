@@ -8811,6 +8811,11 @@ await go('Ancestors');
 // Navigation only, spends nothing: Breeding lights the step the server's own
 // answers call for, and the Hall offers somebody in a slot the other open ones.
 {
+  // Earlier steps swap slots over REST, behind the screen's back, and the Hall
+  // is cached: read it afresh, or the card offers the slots of a moment ago.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
   await go('Breeding');
   const path = page.getByTestId('bloodline-path');
   await path.waitFor({ timeout: 10000 }).catch(() => {});
