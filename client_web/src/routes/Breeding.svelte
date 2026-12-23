@@ -33,6 +33,7 @@
     setAncestorKept,
   } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
+  import { APTITUDES as APTITUDE_VALUES } from '../lib/ui/aptitudes';
   import AptitudePanel from '../lib/ui/AptitudePanel.svelte';
   import BloodlinePath from '../lib/ui/BloodlinePath.svelte';
   import ChildForecast from '../lib/ui/ChildForecast.svelte';
@@ -63,7 +64,13 @@
 
   // The loop around this screen (BloodlinePath): who is growing and who
   // carries come from the Hall, the bloodline ceiling from the rebirth preview.
-  const hall = createQuery(() => ({ queryKey: queryKeys.ancestorsHall, queryFn: fetchAncestorsHall }));
+  const hall = createQuery(() => ({
+    queryKey: queryKeys.ancestorsHall,
+    queryFn: fetchAncestorsHall,
+    // A child grows up while the player looks at this screen; the server
+    // settles it when the Hall is read, so read it again while one is growing.
+    refetchInterval: (query) => (query.state.data?.Members.some((m) => m.AgePhase === 0) ? 60_000 : false),
+  }));
   const rebirth = createQuery(() => ({ queryKey: queryKeys.rebirthPreview, queryFn: fetchRebirthPreview }));
 
   // Blood goals (1.154.0): the account's goal trait marks its carriers in both
@@ -402,6 +409,9 @@
   <ScreenBanner art="banner_breeding" line="Every child carries the best of two lines." />
   <BloodlinePath
     hall={hall.data}
+    roster={candidates}
+    {breedingLevel}
+    {nowSeconds}
     newcomers={newcomers.length}
     ceilingNow={rebirth.data?.BloodlineCeilingNow ?? null}
     ceilingAfter={rebirth.data?.BloodlineCeilingAfter ?? null}
@@ -419,14 +429,6 @@
         What you breed into the <strong>Hall of Ancestors</strong> is what
         survives a rebirth; levels, gear, gold and the village folk do not.
       </p>
-
-      {#if breedingLevel === 0}
-        <p class="warn">
-          You have no <strong>Breeding Grounds</strong>. Build it in your village
-          and any grown adult can marry &mdash; there is no level requirement.
-          <button type="button" class="inline-go" onclick={() => requestScreen('village')}>Village</button>
-        </p>
-      {/if}
 
       <!-- Modul: the pickers below say "You have no characters" and "Nobody to
            choose from" when their lists are empty - which a failed request also
@@ -625,8 +627,7 @@
           <div>
             <strong>{bornChild.Name || 'A child'} is born</strong>
             <span class="dim tiny">
-              Strength {bornChild.AptitudeStrength} &middot; Skill {bornChild.AptitudeSkill} &middot;
-              Endurance {bornChild.AptitudeEndurance} &middot; Fortune {bornChild.AptitudeFortune}{#if bornChild.IsEpicMutation}
+              {APTITUDE_VALUES.map((a) => `${a.name} ${a.of(bornChild)}`).join(' · ')}{#if bornChild.IsEpicMutation}
                 &middot; <span class="epic">epic</span>{/if}
             </span>
             <span class="dim tiny">They grow up on their own within an hour. Field them in the Hall of Ancestors to play them.</span>

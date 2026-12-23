@@ -11,45 +11,66 @@
   // Every count is the server's: Hall members' AgePhase, PlayableSlot and
   // WouldCarry (the cull's own verdict, never recomputed here) and the rebirth
   // preview's bloodline ceiling.
-  import type { HallSnapshot } from '../net/rest';
+  //
+  // Modul: THE LIT STEP IS THE ONE TO TAKE (2026-12-23). Step 1 was lit for
+  // ever: with no Grounds built, with everybody resting, and with a stronger
+  // child already grown. familyNext.ts picks it.
+  import type { BreedingCandidate, HallSnapshot } from '../net/rest';
+  import { familyStep, memberName, minutesLabel } from './familyNext';
+  import { aptitudeTotal } from './hallSections';
   import { requestScreen } from '../stores/navigation';
 
   interface Props {
     hall: HallSnapshot | undefined;
+    roster: readonly BreedingCandidate[];
+    breedingLevel: number;
+    nowSeconds: number;
     newcomers: number;
     ceilingNow: number | null;
     ceilingAfter: number | null;
     capped: boolean;
   }
 
-  const { hall, newcomers, ceilingNow, ceilingAfter, capped }: Props = $props();
+  const { hall, roster, breedingLevel, nowSeconds, newcomers, ceilingNow, ceilingAfter, capped }: Props = $props();
 
   /** AGE_PHASES in ui/slots.ts: 0 is Child. */
   const CHILD = 0;
 
   const members = $derived(hall?.Members ?? []);
   const growing = $derived(members.filter((m) => m.AgePhase === CHILD));
+  const next = $derived(familyStep(breedingLevel, members, roster, nowSeconds));
   const carried = $derived(members.filter((m) => m.WouldCarry).length);
 </script>
 
-<nav class="path panel" aria-label="The bloodline, step by step" data-testid="bloodline-path">
+<nav class="path panel" aria-label="The bloodline, step by step" data-testid="bloodline-path" data-next={next.kind}>
   <ol>
-    <li class="step now">
+    <li class="step" class:now={next.kind === 'marry' || next.kind === 'build'}>
       <span class="num" aria-hidden="true">1</span>
       <div class="body">
         <strong>Marry</strong>
         <span class="dim tiny">
-          {newcomers > 0 ? `${newcomers} in the village to choose from` : 'Pick a hero and a partner below'}
+          {#if breedingLevel <= 0}
+            Build the Breeding Grounds first; then any grown adult can marry
+          {:else if next.kind === 'rest'}
+            Every adult is resting or away. {next.name} is free first, in {minutesLabel(next.minutes)}
+          {:else}
+            {newcomers > 0 ? `${newcomers} in the village to choose from` : 'Pick a hero and a partner below'}
+          {/if}
         </span>
       </div>
+      {#if breedingLevel <= 0}
+        <button type="button" class="go" data-testid="path-village" onclick={() => requestScreen('village')}>Village</button>
+      {/if}
     </li>
-    <li class="step">
+    <li class="step" class:now={next.kind === 'field'}>
       <span class="num" aria-hidden="true">2</span>
       <div class="body">
         <strong>Raise</strong>
-        <span class="dim tiny">
+        <span class="dim tiny" data-testid="path-raise">
           <!-- Children grow up on their own since 2026-11-13 (ChildGrowth). -->
-          {#if growing.length > 0}
+          {#if next.kind === 'field'}
+            {memberName(next.best)} is grown, aptitudes {aptitudeTotal(next.best)} against {aptitudeTotal(next.playing)} in slot 1. Field them
+          {:else if growing.length > 0}
             {growing.length} growing up - grown within an hour of birth
           {:else}
             A child grows up on its own within an hour
@@ -117,10 +138,6 @@
   .step.now {
     border-color: var(--brass-lit, var(--accent));
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--brass-lit, #d8b45a) 35%, transparent) inset;
-  }
-
-  .step.todo {
-    border-color: var(--warn);
   }
 
   .num {

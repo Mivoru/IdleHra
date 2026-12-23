@@ -8233,7 +8233,7 @@ await go('Ancestors');
     const members = await hallNow();
     const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
     const slotOne = members.find((m) => m.PlayableSlot === 0);
-    const best = members.filter((m) => m.AgePhase >= 1).sort((a, b) => total(b) - total(a))[0];
+    const best = members.filter((m) => m.AgePhase >= 1 && !m.IsAway).sort((a, b) => total(b) - total(a))[0];
     const expected = Boolean(slotOne && best && best.CharacterId !== slotOne.CharacterId && total(best) - total(slotOne) >= 8);
     const nudge = page.getByTestId('hall-bench-nudge');
     const shown = (await nudge.count()) > 0;
@@ -8805,6 +8805,40 @@ await go('Ancestors');
   } else {
     record('the tree marks the Head, and "The Head" stands it in the middle', false, hh ? 'no "The Head" button' : 'no household');
   }
+}
+
+// --- The family's next step (2026-12-23) ------------------------------------
+// Navigation only, spends nothing: Breeding lights the step the server's own
+// answers call for, and the Hall offers somebody in a slot the other open ones.
+{
+  await go('Breeding');
+  const path = page.getByTestId('bloodline-path');
+  await path.waitFor({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const hall = await apiGet('/api/v1/ancestors/hall').catch(() => null);
+  const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
+  const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
+  const members = hall?.Members ?? [];
+  const one = members.find((m) => m.PlayableSlot === 0);
+  const top = Math.max(0, ...members.filter((m) => m.AgePhase >= 1 && !m.IsAway).map(total));
+  const now = Date.now() / 1000;
+  const adults = roster.filter((c) => c.AgePhase >= 1);
+  const want = one && top - total(one) >= 8 ? 'field'
+    : adults.length > 0 && adults.every((c) => c.BreedingCooldownEndEpoch > now) ? 'rest' : 'marry';
+  const lit = await path.getAttribute('data-next').catch(() => null);
+  record('Breeding lights the next step the family is really at', hall !== null && lit === want, `lit ${lit}, want ${want}`);
+
+  await path.getByRole('button', { name: 'Hall', exact: true }).click().catch(() => {});
+  const row = page.locator(`.panel li[data-character-id="${one?.CharacterId}"] button.open`);
+  await row.waitFor({ timeout: 8000 }).catch(() => {});
+  await row.click().catch(() => {});
+  const sheet = page.getByTestId('hall-sheet');
+  await sheet.waitFor({ timeout: 4000 }).catch(() => {});
+  const offered = await sheet.locator('.field-slot').allInnerTexts().catch(() => []);
+  const open = Array.from({ length: hall?.PlayableSlots ?? 0 }, (_, i) => String(i + 1)).filter((s) => s !== '1');
+  record('the Hall offers whoever is in slot 1 the other open slots', (await sheet.count()) > 0 && offered.map((t) => t.trim()).join() === open.join(),
+    `offered ${offered.join() || 'none'}, open ${open.join() || 'none'}`);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
 }
 
 // --- Blood goals (1.154.0, 2026-12-20) ---------------------------------------

@@ -96,12 +96,16 @@
         </div>
         <p class="why dim tiny">
           {heroName} {r.ParentHero} &middot; {partnerName} {r.ParentPartner}
-          &middot; the top is worth +{r.worth.toFixed(1)}%
+          &middot; at best +{r.worth.toFixed(1)}%: {r.blurb.toLowerCase()}
           {#if r.AtCeiling}&middot; <span class="cap">held by the ceiling</span>{/if}
         </p>
       </li>
     {/each}
   </ul>
+
+  <p class="dim tiny" data-testid="child-worth-note">
+    An aptitude counts on whoever plays: once the child is grown, field them in the Hall.
+  </p>
 
   <div class="legend dim tiny" aria-hidden="true">
     <span><i class="key key-hero"></i>{heroName}</span>
