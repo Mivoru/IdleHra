@@ -37,6 +37,7 @@
   import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import BuildingCard from '../lib/village/BuildingCard.svelte';
   import { linkFor, type CardAnchor, type CardData, type MapMark } from '../lib/village/buildingLinks';
+  import { productionNote } from '../lib/ui/wikiData';
   import { requestScreen } from '../lib/stores/navigation';
   import { screenLocks } from '../lib/stores/tutorial';
 
@@ -333,6 +334,12 @@
     ),
   );
 
+  /** What a building does, with what a producer makes now and at its next step. */
+  function whatOf(building: (typeof BUILDINGS)[number], level: number): string {
+    const note = productionNote(building.id, level);
+    return note ? `${building.what} ${note}` : building.what;
+  }
+
   const card = $derived.by((): CardData | null => {
     const row = rows.find((r) => r.building.id === selectedId);
     if (!row) return null;
@@ -340,7 +347,7 @@
     return {
       id: row.building.id,
       name: row.building.name,
-      what: row.building.what,
+      what: whatOf(row.building, row.level),
       level: row.level,
       ceiling: row.ceiling,
       state: row.state,
@@ -610,7 +617,7 @@
                  gamble with an invisible price against an unexplained benefit -
                  and the most valuable one, the Forge, gates fusion rarity
                  without ever saying so. -->
-            <span class="what dim tiny">{row.building.what}</span>
+            <span class="what dim tiny">{whatOf(row.building, row.level)}</span>
             <div class="cost tiny">
               {#if row.blocked !== null}
                 <span class="dim">{row.blocked}</span>

@@ -118,7 +118,7 @@ the earliest in this list wins, and the rest wait their turn.
 | `town_hall` | Town Hall | `max(ForgeLevel, InnLevel, BreedingLevel, LumberjackLevel, MineLevel, WarehouseLevel) >= 2 + TownHallLevel * 2` | village | A building has hit the Town Hall ceiling. Every non-structural building is capped at `2 + Town Hall level × 2`, so the Town Hall is the only way the rest of the village grows. |
 | `guild` | Guilds | *(not on the packet — see §5)* `statistics.GuildName !== ''` | guildops | You are in a guild. Donating materials to the depot raises guild buff tiers, and an active buff applies to every member — including you, offline. |
 | `breeding` | Breeding | `BreedingLevel >= 1` | breeding | The Breeding Grounds are built. Pairing two characters — or a character and a villager — produces a child that inherits aptitudes, and rarer races come out of exactly this. |
-| `first_child` | Breeding | `ActiveChildMaturationMs > 0` | breeding | A child is maturing. It is playable once it grows up; the Inn's level shortens the wait, and until then it occupies one of your character slots. |
+| `first_child` | Breeding | *(not on the packet)* a child on the breeding roster, `AgePhase === 0` | breeding | A child is growing up. It grows up on its own within an hour of its birth, even while you are away. Once grown, it can have children of its own. |
 | `world_boss` | World Boss | `WorldBossEventState === 1` | worldboss | A world boss is up. Everyone hits the same health bar and the rewards scale with your share — attempts are limited, and an attack with an empty larder is discarded silently. |
 | `deeds` | Deeds & Seals | `AchievementTierTotal >= 1` | progression | The Book of Deeds tracks what you have done across every season. Finishing a chapter earns a **Seal**, and each Seal is +2 skill points every season from now on — permanently. |
 | `ancestors` | Hall of Ancestors | `max(Slot1_AgePhase, Slot2_AgePhase, Slot3_AgePhase) >= 2` | ancestors | One of your characters is ageing. Levels, gear and gold all reset at the end of a season; the Hall of Ancestors is the short list of people who carry through, and anyone not marked is culled. |
@@ -135,10 +135,10 @@ having nothing that teaches it.
   existing.** A fresh account has `TownHallLevel = 0` and a ceiling of 2, so
   "the Town Hall exists" would fire on the first packet and teach nothing. The
   moment worth explaining is the one where an upgrade gets refused.
-- **`first_child` uses `ActiveChildMaturationMs`, not `Slot2_CharacterId`.**
-  The character id being non-empty is a lasting fact; the maturation timer is
-  the actual moment of breeding, and it keeps `first_child` distinct from
-  `breeding`.
+- **`first_child` asks the breeding roster, not the packet.** It used
+  `ActiveChildMaturationMs`, which nothing on the server ever sets, so it could
+  not fire. The packet's age phases cover only the three playable slots, and a
+  newborn usually lands past them.
 - **`ancestors` fires on age phase, not on a second character.** `AGE_PHASES`
   is `Child / Adult / Veteran / Elder`, so `>= 2` is "someone is getting old",
   which is exactly when the rollover cull stops being abstract.

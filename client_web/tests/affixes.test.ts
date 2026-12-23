@@ -271,8 +271,15 @@ describe('describeBossGearRequirement', () => {
     expect(describeBossGearRequirement(5)).toContain('affixes');
   });
 
-  it('warns that the previous region is not enough, which is the whole wall', () => {
-    expect(describeBossGearRequirement(5).toLowerCase()).toContain('previous region');
+  it('says a higher level wins with less, and never that older gear cannot', () => {
+    for (const region of [1, 2, 3, 4, 5]) {
+      const text = describeBossGearRequirement(region);
+      expect(text).toContain('A higher level wins with less');
+      expect(text).not.toMatch(/will not survive/);
+    }
+    expect(describeBossGearRequirement(5)).toContain('previous region');
+    // Region 1 has no region before it.
+    expect(describeBossGearRequirement(1)).not.toContain('previous region');
   });
 });
 

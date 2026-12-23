@@ -5,25 +5,37 @@
   // Character, Chest, Forge and Village know it between them. This reads the
   // same data (bossPrep.ts) and gives each kind of gap one button to the
   // screen that closes it. It says nothing about winning: that verdict is the
-  // server's and stands on the card itself.
+  // server's and stands on the card itself. While that verdict is a loss, the
+  // card also names what helps against the reason for it (bossAdvice).
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchInventory, queryKeys, type WornPiece } from '../net/rest';
+  import { fetchInventory, fetchRecipes, queryKeys, type HuntingEstimate, type WornPiece } from '../net/rest';
   import { requestScreen, setPendingFocusEquipment } from '../stores/navigation';
   import QueryError from './QueryError.svelte';
   import { AFFIX_RARITY_NAMES } from './affixes';
   import { rarityName } from './rarity';
-  import { bossPrep, slotsAt, type PrepSlot } from './bossPrep';
+  import { focusPlanner } from './setGoal';
+  import { fetchSetSources, setSourceKeys } from './setSources';
+  import { bossAdvice, bossPrep, bossTrouble, slotsAt, type AdviceStep, type BossTrouble, type PrepSlot } from './bossPrep';
 
   interface Props {
     region: number;
     worn: readonly WornPiece[];
     regionTierOf: (baseItemId: string) => number;
     forgeLevel: number;
+    /** "needs 50 Vigour" for a piece this character cannot wear yet, else null. */
+    unmet: (baseItemId: string) => string | null;
     /** The monster of this region to fight for gear, when Combat has a pick. */
     hunt?: { name: string; go: () => void } | null;
+    /** The server's estimate of this boss; null while there is none. */
+    estimate?: HuntingEstimate | null;
+    /** BaseIds: the combat potion at work, and the one on the shelf. */
+    activePotion?: string | null;
+    shelfPotion?: string | null;
+    /** The fight that levels fastest, when Combat has a pick. */
+    train?: { name: string; go: () => void } | null;
   }
 
-  const { region, worn, regionTierOf, forgeLevel, hunt = null }: Props = $props();
+  const { region, worn, regionTierOf, forgeLevel, unmet, hunt = null, estimate = null, activePotion = null, shelfPotion = null, train = null }: Props = $props();
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
   const prep = $derived(bossPrep(region, worn, inventory.data?.Equipment ?? [], regionTierOf));
@@ -31,6 +43,66 @@
   const fuse = $derived(slotsAt(prep, 'fuse'));
   const find = $derived(slotsAt(prep, 'find'));
   const affix = $derived(slotsAt(prep, 'affix'));
+
+  const trouble = $derived(estimate ? bossTrouble(estimate, region) : null);
+  const needsAdvice = $derived(trouble !== null);
+  const sets = createQuery(() => ({ queryKey: setSourceKeys.all, queryFn: fetchSetSources, staleTime: 60 * 60_000, enabled: needsAdvice }));
+  const recipes = createQuery(() => ({ queryKey: queryKeys.recipes, queryFn: fetchRecipes, staleTime: 60_000, enabled: needsAdvice }));
+  // Every query settled first: a list that reorders under a thumb is a wrong tap.
+  const advice = $derived.by((): AdviceStep[] => {
+    if (!trouble || !inventory.data || sets.isPending || recipes.isPending) return [];
+    return bossAdvice(trouble, {
+      region,
+      prep,
+      worn,
+      bag: inventory.data.Equipment ?? [],
+      sets: sets.data ?? [],
+      forgeLevel,
+      potionsOwned: [
+        ...(inventory.data.Stacks ?? []).filter((s) => s.Quantity > 0).map((s) => s.ItemId),
+        ...(shelfPotion ? [shelfPotion] : []),
+      ],
+      activePotion,
+      recipes: recipes.data?.Recipes ?? [],
+      playerLevel: recipes.data?.PlayerLevel ?? 0,
+      unmet,
+    });
+  });
+
+  const REASON: Record<BossTrouble, string> = {
+    food: 'You can win this, but your food runs out first.',
+    harmless: 'Your hits do not hurt it yet. You need more damage.',
+    slow: 'You survive, but the fight takes too long. You need more damage.',
+    survival: 'It is likely to kill you before you win. You need to survive longer.',
+  };
+
+  /** The button of a step: its word and where it leads; null when there is nowhere to send them. */
+  function linkOf(step: AdviceStep): { label: string; go: () => void } | null {
+    switch (step.kind) {
+      case 'larder':
+        return { label: 'Larder', go: () => requestScreen('larder') };
+      case 'fish':
+        return { label: 'Fishing', go: () => requestScreen('gathering', { tab: 'Fishing' }) };
+      case 'wear':
+        return { label: 'Gear', go: () => requestScreen('character', { tab: 'gear' }) };
+      case 'fuse':
+        return { label: 'Forge', go: () => toForge('fusion', step.pieceId) };
+      case 'set':
+        return {
+          label: 'See the set',
+          go: () => {
+            focusPlanner(step.setId);
+            requestScreen('character', { tab: 'gear' });
+          },
+        };
+      case 'potion':
+        return step.owned
+          ? { label: 'Potions', go: () => requestScreen('larder') }
+          : { label: 'Crafting', go: () => requestScreen('crafting') };
+      case 'levels':
+        return train ? { label: train.name, go: train.go } : null;
+    }
+  }
 
   const names = (slots: PrepSlot[]) => slots.map((s) => s.label).join(', ');
   const withTier = (slots: PrepSlot[]) => slots.map((s) => `${s.label} (${rarityName(s.tier)})`).join(', ');
@@ -40,6 +112,27 @@
     requestScreen('forge', { tab });
   }
 </script>
+
+{#snippet adviceRow(step: AdviceStep)}
+  {@const link = linkOf(step)}
+  <li data-advice={step.kind}>
+    <span>{step.text}</span>
+    {#if link}<button class="btn-sm" onclick={link.go}>{link.label}</button>{/if}
+  </li>
+{/snippet}
+
+{#if trouble && advice.length > 0}
+  <div class="prep" data-testid="boss-advice" data-trouble={trouble}>
+    <h4>{REASON[trouble]}</h4>
+    <ul>{@render adviceRow(advice[0])}</ul>
+    {#if advice.length > 1}
+      <p class="dim tiny or">Or:</p>
+      <ul>
+        {#each advice.slice(1) as step (step.kind)}{@render adviceRow(step)}{/each}
+      </ul>
+    {/if}
+  </div>
+{/if}
 
 <div class="prep" data-testid="boss-prep" data-region={region} data-ready={prep.ready}>
   <h4>Your gear for this boss: {prep.ready} of {prep.of} ready</h4>
@@ -101,6 +194,10 @@
 
   h4 {
     margin: 0 0 0.35rem;
+  }
+
+  .or {
+    margin: 0.3rem 0;
   }
 
   ul {

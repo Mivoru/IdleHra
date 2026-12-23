@@ -9934,6 +9934,43 @@ if (want('new-player')) {
     }
   }
 
+  // The boss card names why the first fight is lost and leads somewhere. A new
+  // account is the one that is sure to be too weak for its first boss. It only
+  // looks and navigates: nothing is worn, drunk or fought. [boss-advice]
+  if (registered) {
+    const name = 'a boss that is too strong says why, and its first step leads to its screen';
+    await (await navButton(fresh, 'Combat')).click();
+    const row = fresh.locator('[data-monster-id="95"] button.row').first();
+    const region = fresh.getByTestId('region-toggle-1');
+    await region.waitFor({ timeout: 10000 }).catch(() => {});
+    if ((await region.getAttribute('aria-expanded').catch(() => null)) === 'false') await region.click();
+    if ((await row.getAttribute('aria-expanded', { timeout: 10000 }).catch(() => null)) === 'false') await row.click();
+    const boss = (await freshApi('/api/v1/combat/projection?slot=0'))?.Monsters?.find((m) => m.MonsterId === 95);
+    if (!boss) record(name, false, 'the server sent no estimate for the first boss');
+    else if (boss.CanDamage && boss.FirstWin === 'Likely') skip(name, 'the new account already beats its first boss');
+    else {
+      const card = fresh.getByTestId('boss-advice');
+      await card.waitFor({ timeout: 15000 }).catch(() => {});
+      const trouble = await card.getAttribute('data-trouble', { timeout: 2000 }).catch(() => null);
+      const fits = !boss.CanDamage ? trouble === 'harmless'
+        : boss.FirstWin === 'FoodRunsOut' ? trouble === 'food'
+        : trouble === 'survival' || trouble === 'slow';
+      const steps = await card.locator('li').count().catch(() => 0);
+      const first = card.locator('li').first();
+      const kind = await first.getAttribute('data-advice', { timeout: 2000 }).catch(() => null);
+      // Each kind of step, and something only its screen draws.
+      const lands = {
+        larder: '[data-testid="potion-shelf"]', wear: '[data-guide="slot-0"]',
+        set: '[data-testid="set-planner"]', fuse: '[data-testid="forge-tab-fusion"][aria-selected="true"]',
+      }[kind];
+      await first.locator('button').click({ timeout: 5000 }).catch(() => {});
+      const arrived = lands !== undefined
+        && await fresh.locator(lands).first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      record(name, fits && steps >= 1 && steps <= 3 && arrived,
+        `server ${boss.FirstWin}, card ${trouble}, ${steps} steps, first "${kind}" ${arrived ? 'arrived' : 'did not arrive'}`);
+    }
+  }
+
   await context.close();
 }
 

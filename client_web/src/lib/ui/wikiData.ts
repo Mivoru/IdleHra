@@ -23,6 +23,7 @@
 // `src/routes/*.svelte` are the same set, so a new screen cannot ship
 // undocumented and unnoticed.
 
+import { prettifyBaseId } from '../net/content';
 import {
   villageGoldCost,
   villageMaterialCost,
@@ -181,7 +182,7 @@ export const VILLAGE_BUILDINGS: readonly {
     costKind: 'production',
     cap: null,
     effect:
-      'Produces (level + 1) x 100 logs an hour while you are away, and speeds up your own woodcutting by 5% a level. A tenth of the output arrives as the tier\'s rare log.',
+      `Produces (level + 1) x 100 logs an hour, and speeds up your own woodcutting by 5% a level. A tenth of the output arrives as the tier's rare log. ${productionLadder('log')}`,
     source: 'OfflineSimulationEngine.GrantVillagePassiveProductionAsync, GatheringToolEngine',
   },
   {
@@ -190,7 +191,7 @@ export const VILLAGE_BUILDINGS: readonly {
     costKind: 'production',
     cap: null,
     effect:
-      'The same, for ore: (level + 1) x 100 an hour, +5% mining speed a level, a tenth of it the tier\'s rare ore.',
+      `The same, for ore: (level + 1) x 100 an hour, +5% mining speed a level, a tenth of it the tier's rare ore. ${productionLadder('ore')}`,
     source: 'OfflineSimulationEngine.GrantVillagePassiveProductionAsync, GatheringToolEngine',
   },
   {
@@ -212,6 +213,33 @@ export const VILLAGE_BUILDINGS: readonly {
     source: 'VillageManagementEngine.ShrineBonusPct, SimulationEngine.EffectiveMilliAttackFor / EffectiveMaxMilliHpFor',
   },
 ];
+
+const PRODUCER_MATERIAL: Readonly<Record<number, 'log' | 'ore'>> = { 5: 'log', 7: 'ore' };
+
+/**
+ * What the Lumberjack or the Mine makes at this level, and where that changes;
+ * null for every other building. Modul: SAID BEFORE THE UPGRADE (2026-12-23).
+ * GetTierMaterials(level) is what the building PRODUCES as well as what it
+ * costs, so level 5 ends birch and starts willow, and nothing said so.
+ */
+export function productionNote(buildingId: number, level: number): string | null {
+  const kind = PRODUCER_MATERIAL[buildingId];
+  if (!kind) return null;
+  const tier = villageTierIndex(level);
+  const now = prettifyBaseId(VILLAGE_TIER_MATERIALS[tier][kind]);
+  const next = VILLAGE_TIER_MATERIALS[tier + 1];
+  if (level < 1) return `At level 1 it starts making ${now}.`;
+  if (!next) return `Makes ${now}.`;
+  return `Makes ${now}. From level ${(tier + 1) * 5} it makes ${prettifyBaseId(next[kind])} instead.`;
+}
+
+/** "Levels 1-4 make Birch Log, 5-9 Willow Log, ..." for the Wiki. */
+function productionLadder(kind: 'log' | 'ore'): string {
+  const steps = VILLAGE_TIER_MATERIALS.map(
+    (t, i) => `${i === 0 ? '1-4 make' : t.levels.replace('+', '')} ${prettifyBaseId(t[kind])}`,
+  );
+  return `Each step replaces the one before: levels ${steps.join(', ')}.`;
+}
 
 /**
  * VillageManagementEngine.QuoteUpgrade, one row. Every building costs logs and

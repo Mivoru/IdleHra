@@ -41,7 +41,7 @@ import {
 /**
  * The facts a moment needs that are NOT on the state packet.
  *
- * Modul: exactly one of these exists, and it exists under protest. There is no
+ * Modul: two of these exist, and both exist under protest. There is no
  * guild id on StateUpdate at all - GuildCombatVanguardPoints and its siblings
  * are written only during a war, and GuildLogisticsLevel only by a depot
  * notification, so every guild field on the wire reads zero for a member who
@@ -54,9 +54,14 @@ import {
 export interface OnboardingFacts {
   /** fetchStatistics().GuildName !== '' - see above. */
   hasGuild: boolean;
+  /**
+   * Somebody on the breeding roster is still a child. Most children are born
+   * past the three playable slots, so the packet's age phases miss them.
+   */
+  childGrowing: boolean;
 }
 
-export const NO_FACTS: OnboardingFacts = { hasGuild: false };
+export const NO_FACTS: OnboardingFacts = { hasGuild: false, childGrowing: false };
 
 export type DiscoveryId =
   | 'gathering'
@@ -298,14 +303,15 @@ const DISCOVERIES: readonly DiscoveryRule[] = [
     id: 'first_child',
     system: 'Breeding',
     screen: 'breeding',
-    title: 'A child is on the way',
-    // Modul: the maturation timer, not Slot2_CharacterId. A non-empty
-    // character id is a lasting fact that would collide with 'breeding'; the
-    // timer is the actual moment of breeding.
-    reached: (s) => Number(s.ActiveChildMaturationMs) > 0,
+    title: 'A child is growing up',
+    // Modul: THE CHILD ITSELF, NOT ActiveChildMaturationMs (2026-12-23). The
+    // server only ever counts that timer down and nothing sets it, so this
+    // could never fire. ChildGrowth makes a child an adult an hour after its
+    // birth, working or not, and the Inn has no part in it.
+    reached: (_s, facts) => facts.childGrowing,
     body:
-      'It is playable once it grows up, and it occupies one of your character slots until ' +
-      'then. A higher Inn level shortens the wait.',
+      'It grows up on its own within an hour of its birth, even while you are away. ' +
+      'Once grown, it can have children of its own.',
   },
   {
     id: 'world_boss',
