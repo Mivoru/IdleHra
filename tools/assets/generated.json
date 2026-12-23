@@ -11428,6 +11428,315 @@
       "estimatedUsd": 0.067,
       "seconds": 7,
       "at": "2026-12-20T17:47:54.782Z"
+    },
+    {
+      "id": "region_scene_4",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Frozen Peaks: a high snowy mountain pass in cold blue light, deep snow on the ground, ice-covered rocks and hanging icicles at the edges, frosted pines, jagged white summits behind, pale northern lights in a dark blue sky, a half-buried standing stone with frost. Everything clearly covered in snow and ice. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_4.jpg",
+      "bytes": 2371471,
+      "usage": {
+        "promptTokenCount": 446,
+        "candidatesTokenCount": 1288,
+        "totalTokenCount": 1734,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 188
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 19,
+      "at": "2026-12-23T21:14:51.847Z"
+    },
+    {
+      "id": "region_scene_1",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Sunlit Plains: rolling golden-green meadow in warm golden light just before sunset, tall grass and wild flowers at the edges, a split wooden fence, a lone old oak, birch trees, distant wheat fields and a tiny thatched village with smoke, wide amber sky with soft clouds. Clearly a sunny open grassland, not a forest. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_1.jpg",
+      "bytes": 2409124,
+      "usage": {
+        "promptTokenCount": 486,
+        "candidatesTokenCount": 1316,
+        "totalTokenCount": 1802,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 228
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 22,
+      "at": "2026-12-23T21:15:28.684Z"
+    },
+    {
+      "id": "region_scene_2",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Whispering Woods: an ancient dense forest in cool green and teal twilight, huge mossy trunks with roots, thorny vines at the edges, pale mist between the trees, a few faint glowing mushrooms, a carved wooden Slavic idol overgrown with moss at the far end of a narrow path. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_2.jpg",
+      "bytes": 2506971,
+      "usage": {
+        "promptTokenCount": 476,
+        "candidatesTokenCount": 1335,
+        "totalTokenCount": 2079,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 218
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 268,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 19,
+      "at": "2026-12-23T21:15:47.466Z"
+    },
+    {
+      "id": "region_scene_3",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Scorched Wasteland: a burnt desert of cracked ochre and rust ground, black volcanic rocks at the edges with thin glowing ember cracks, dry thorn bushes, bleached ribs of a giant beast half in sand, heat haze, a smoking volcano on the horizon under a dusty orange sky. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_3.jpg",
+      "bytes": 2198940,
+      "usage": {
+        "promptTokenCount": 477,
+        "candidatesTokenCount": 1301,
+        "totalTokenCount": 1778,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 219
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 19,
+      "at": "2026-12-23T21:16:05.987Z"
+    },
+    {
+      "id": "region_scene_4",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Frozen Peaks: a high snowy mountain pass in cold blue light, deep blue-grey snow in shadow on the ground, ice-covered rocks and hanging icicles at the edges, frosted pines, jagged white summits behind, pale northern lights in a dark blue sky, a half-buried standing stone with frost. Everything clearly covered in snow and ice. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_4.jpg",
+      "bytes": 2263882,
+      "usage": {
+        "promptTokenCount": 489,
+        "candidatesTokenCount": 1293,
+        "totalTokenCount": 1782,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 231
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 18,
+      "at": "2026-12-23T21:16:23.772Z"
+    },
+    {
+      "id": "region_scene_5",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "Shadow Citadel: the forecourt of a black ruined fortress at night, broken gothic towers and a huge gate with a faint sickly violet glow far behind, cracked dark paving, leaning gravestones and iron spikes at the edges, torn banners, cold violet and crimson light, low fog. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/region_scene_5.jpg",
+      "bytes": 1861338,
+      "usage": {
+        "promptTokenCount": 475,
+        "candidatesTokenCount": 1291,
+        "totalTokenCount": 1766,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 217
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 20,
+      "at": "2026-12-23T21:16:44.161Z"
+    },
+    {
+      "id": "moment_set_complete",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A complete suit of folk-hero armour standing together as one trophy: helmet, mail and breastplate, gloves, leggings, boots, sword, amulet and ring arranged on a carved wooden stand inside a small shrine, warm brass light from above, embroidered red Slavic cloth behind. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/moment_set_complete.jpg",
+      "bytes": 708342,
+      "usage": {
+        "promptTokenCount": 391,
+        "candidatesTokenCount": 1301,
+        "totalTokenCount": 1692,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 133
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 12,
+      "at": "2026-12-23T21:16:56.617Z"
+    },
+    {
+      "id": "moment_level_milestone",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A carved wooden Slavic pillar crowned with a sun wheel, golden light breaking over its top at dawn, wheat and ribbons tied around it, a path of stone steps leading up to it. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/moment_level_milestone.jpg",
+      "bytes": 629912,
+      "usage": {
+        "promptTokenCount": 373,
+        "candidatesTokenCount": 1288,
+        "totalTokenCount": 1850,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 115
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 189,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 16,
+      "at": "2026-12-23T21:17:12.447Z"
+    },
+    {
+      "id": "moment_birth",
+      "kind": "image",
+      "provider": "gemini",
+      "model": "gemini-3-pro-image",
+      "prompt": "A carved wooden cradle beside a warm hearth at night, an embroidered folk blanket, a protective herb wreath and small wooden charms hanging above it, soft golden light, a tender quiet mood. The cradle's inside is covered by the blanket. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition.",
+      "file": "tools/assets/staging/moment_birth.jpg",
+      "bytes": 715529,
+      "usage": {
+        "promptTokenCount": 384,
+        "candidatesTokenCount": 1320,
+        "totalTokenCount": 1893,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 126
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 258
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1120
+          }
+        ],
+        "thoughtsTokenCount": 189,
+        "serviceTier": "standard"
+      },
+      "estimatedUsd": 0.134,
+      "seconds": 11,
+      "at": "2026-12-23T21:17:23.509Z"
     }
   ]
 }
