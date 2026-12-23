@@ -454,6 +454,10 @@
     min-width: 0;
   }
 
+  .build > p {
+    margin: 0;
+  }
+
   /* Modul: AN EMPTY SLOT IS ONE LINE. Three empty cards - a name box, the
      word "Empty." and a button each - were the tallest thing on a phone's
      Attributes tab (about 480px of nothing saved yet). The name box and its
