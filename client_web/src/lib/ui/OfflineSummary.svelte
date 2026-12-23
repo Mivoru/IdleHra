@@ -90,6 +90,11 @@
     dismissOfflineSummary();
     requestScreen('larder');
   }
+
+  function openExpeditions() {
+    dismissOfflineSummary();
+    requestScreen('expeditions');
+  }
 </script>
 
 {#if summary}
@@ -115,6 +120,9 @@
           {#if story.best}<li data-testid="return-best">{story.best}</li>{/if}
           {#each story.household as line (line)}<li>{line}</li>{/each}
         </ul>
+        {#if (returned?.ExpeditionsReturned.length ?? 0) > 0}
+          <button data-testid="return-expeditions" onclick={openExpeditions}>Open Expeditions</button>
+        {/if}
       {/if}
 
       {#if summary.earnedNothing}

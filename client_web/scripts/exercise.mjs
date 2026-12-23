@@ -742,6 +742,16 @@ await page.waitForTimeout(4000);
     }
     record('a blow from the combat feed moves the hero', beat1 > beat0,
       `beat ${beat0} -> ${beat1}, motion ${await hero.getAttribute('data-motion').catch(() => '?')}`);
+
+    // The monster answers: it recoils from a hit and lunges when it swings.
+    const monster = page.getByTestId('combat-monster').first();
+    const seen = new Set();
+    for (let i = 0; i < 100 && !(seen.has('lunge') && (seen.has('struck') || seen.has('heavy'))); i++) {
+      seen.add(await monster.getAttribute('data-monster-motion').catch(() => 'gone'));
+      await page.waitForTimeout(100);
+    }
+    record('the monster recoils from a hit and lunges when it strikes',
+      seen.has('lunge') && (seen.has('struck') || seen.has('heavy')), [...seen].join(', '));
   }
 
   // Modul: THE FIGHT LOG HAS TO FILL, not merely render.
@@ -1039,6 +1049,21 @@ await go('Combat');
     // "Estimate:" prefix (the full sentence is the element's title).
     projection !== null && (projection.Monsters ?? []).length === 25 && shown > 0 && /XP\/h|cannot hurt/.test(firstLine),
     `${shown} rows; first: ${firstLine.slice(0, 110)}`,
+  );
+
+  // A boss never beaten answers for its first win, not for an hour of farming.
+  const guard = (projection?.Monsters ?? []).find((m) => m.CanDamage && m.FirstWin && m.FirstWin !== 'None');
+  const guardCard = page.locator(`[data-testid="combat-monster"][data-monster-id="${guard?.MonsterId ?? 0}"]`);
+  if (guard && (await guardCard.count()) === 0) {
+    await page.getByTestId(`region-toggle-${Math.floor((guard.MonsterId - 91) / 5) + 1}`).click().catch(() => {});
+    await guardCard.waitFor({ timeout: 5000 }).catch(() => {});
+  }
+  const guardText = (await guardCard.count()) > 0 ? (await guardCard.innerText()).replace(/\s+/g, ' ') : '';
+  const expected = { Likely: /for the first win \(about/, FoodRunsOut: /needs more food for the first win/, Unlikely: /too strong for you yet/ };
+  record(
+    'an unbeaten boss says whether its first win is ready',
+    guard === undefined || (expected[guard.FirstWin]?.test(guardText) ?? false),
+    guard ? `${guard.FirstWin}: ${guardText.slice(0, 110)}` : 'every boss has fallen',
   );
 }
 
@@ -3342,10 +3367,10 @@ await go('Wiki');
   );
 
   // The item database says where each piece comes from (2026-12-22).
-  const sourceLines = page.getByTestId('wiki-item-source');
+  const sourceLines = page.getByTestId('item-sources');
   await sourceLines.first().waitFor({ timeout: 10000 }).catch(() => {});
   const saidSources = await sourceLines.allInnerTexts();
-  const dropped = saidSources.filter((t) => /^Drops from /.test(t));
+  const dropped = saidSources.filter((t) => /^Drops from\s/.test(t));
   record(
     'the item database says which monsters drop a piece, and which are crafted',
     dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
@@ -4402,6 +4427,16 @@ await go('The Delve');
 
       // --- the Deepest board shows the record, on the screen -----------------
       await go('Leaderboards');
+      // The playtest bots stand on the board as bots: every one the server
+      // lists is drawn, named "Bot", and holds no rank.
+      const bots = (await apiGet('/api/v1/leaderboard/bots'))?.Entries ?? null;
+      await page.waitForTimeout(1500);
+      const botRows = await page.getByTestId('bot-row').allInnerTexts();
+      record(
+        'the bots on the standing board are named as bots and hold no rank',
+        bots !== null && botRows.length === bots.length && botRows.every((t) => /Bot /.test(t) && !/^\s*\d/.test(t)),
+        `${botRows.length} rows, server ${bots?.length ?? 'no answer'}`,
+      );
       await page.getByRole('tab', { name: /^Deepest/i }).first().click();
       await page.waitForTimeout(1500);
       const board = (await apiGet('/api/v1/leaderboard/deepest'))?.Entries ?? [];
@@ -6456,6 +6491,14 @@ await go('Character');
           await page.waitForTimeout(400);
         }
         const same = page.locator(`[data-testid="equip-picker"] button[data-piece-id="${after}"]`);
+        // What the picker says a piece would do must be what it then does: the
+        // projection with it "on", against the projection once it is worn.
+        const previewOf = async (pieces) =>
+          (await apiPost('/api/v1/combat/gear-preview', { Slot: 0, MonsterId: 97, Pieces: pieces }).catch(() => null)) ?? {};
+        const promised = await previewOf([Number(after)]);
+        const fightLines = page.getByTestId('candidate-fight');
+        await fightLines.first().waitFor({ timeout: 8000 }).catch(() => {});
+        const shownLines = await fightLines.allInnerTexts();
         await ((await same.count()) > 0 ? same : wear).first().click().catch(() => {});
         let restored = await waitWorn('filled', '');
         // Modul: ONE RETRY, because a miss here is not a local failure. It left
@@ -6484,6 +6527,16 @@ await go('Character');
           }
         }
         record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}${why ? ` - ${why}` : ''}`);
+        // Only when the SAME piece went back on: another one is another answer.
+        if (restored && (await wornId()) === String(after)) {
+          await page.waitForTimeout(700);
+          const kept = await previewOf([]);
+          const said = promised.Pieces?.[0]?.Fight?.SecondsPerKill ?? -1;
+          const is = kept.Now?.SecondsPerKill ?? -2;
+          record('the picker says what a piece would do to a fight, and that is what it does',
+            shownLines.length > 0 && said > 0 && Math.abs(said - is) <= Math.max(0.2, is * 0.03) && Math.abs((promised.Now?.SecondsPerKill ?? is) - is) > 0.2,
+            `bare ${promised.Now?.SecondsPerKill}s, promised ${said}s, then ${is}s a kill; "${shownLines[0] ?? 'no line'}"`);
+        }
       }
     }
   }
@@ -6540,6 +6593,27 @@ await go('Chest');
 
   // --- task 99: rows that say what the piece is ------------------------------
   //
+  // A dropped piece names its monsters, and the name leads to that card.
+  {
+    const dropped = page.locator('.row[data-equipment-id]').filter({ hasNotText: /Axe|Pickaxe|Rod/ }).first();
+    if ((await dropped.count()) > 0) {
+      await dropped.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+      const link = page.locator('[data-testid="item-sources"] button').first();
+      await link.waitFor({ timeout: 8000 }).catch(() => {});
+      const wanted = await link.getAttribute('data-monster-id', { timeout: 2000 }).catch(() => null);
+      const from = await link.innerText({ timeout: 2000 }).catch(() => '');
+      await link.click({ timeout: 4000 }).catch(() => {});
+      await page.locator('.hunted').first().waitFor({ timeout: 8000 }).catch(() => {});
+      const reached = await page.evaluate(() => document.querySelector('.hunted')?.getAttribute('data-monster-id') ?? null);
+      record('a piece in the Chest leads to a monster that drops it', wanted !== null && reached === wanted, `${from}: wanted ${wanted}, Combat shows ${reached}`);
+      await go('Chest');
+      await page.waitForTimeout(600);
+    } else {
+      skip('a piece in the Chest leads to a monster that drops it', 'no dropped piece in the bag');
+    }
+  }
+
   // Inspect is the FIRST menu item and opens the Forge's Affixes panel for
   // that piece - addressed by id, so a refetch cannot swap the piece under the
   // check. Closed again afterwards so the screen is as it was found.
@@ -7729,6 +7803,32 @@ await go('Progress');
 // card whose button renders but goes nowhere is this project's oldest bug.
 }
 if (want('home')) {
+  // Home leads to the boss that opens the next region, and its card counts
+  // the fighter's gear. The stored choice of unfolded regions is cleared
+  // first: that is the account on which the region folded away again as soon
+  // as the estimates arrived, taking the card with it.
+  await page.evaluate(() => localStorage.removeItem('folkidle.combat.openRegions'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Home');
+  const toBoss = page.getByTestId('home-boss').first();
+  if (await toBoss.waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) {
+    const wornNow = (await apiGet('/api/v1/player/worn').catch(() => null))?.Pieces ?? [];
+    await toBoss.click();
+    const prep = page.getByTestId('boss-prep').first();
+    await prep.waitFor({ timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(3000);
+    const ready = Number(await prep.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+    const steps = await prep.locator('li').count().catch(() => 0);
+    const slotsWorn = new Set(wornNow.filter((p) => p.SlotIndex < 8).map((p) => p.SlotIndex)).size;
+    record('Home opens the next boss, and its card counts the gear that is ready',
+      (await prep.isVisible().catch(() => false)) && ready >= 0 && ready <= slotsWorn && (ready === 8 || steps > 0),
+      `ready ${ready} of ${slotsWorn} worn, ${steps} steps`);
+  } else {
+    skip('Home opens the next boss, and its card counts the gear that is ready', 'no boss on the next-unlock line');
+  }
+
 await go('Home');
 {
   await page.waitForFunction(() => /Right now/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});

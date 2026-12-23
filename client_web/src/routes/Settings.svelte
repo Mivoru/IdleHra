@@ -1138,6 +1138,7 @@
     margin: 0 0 0.6rem;
     background: none;
     border: none;
+    box-shadow: none;
     padding: 0.3rem 0;
     font-size: 0.82rem;
     color: var(--text-dim);

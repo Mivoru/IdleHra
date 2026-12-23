@@ -116,6 +116,7 @@
   .name-link {
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 0;
     min-height: 44px;
     /* Modul: a three-letter name is still a thumb's width (check:touch caught "dev" at 28px). */

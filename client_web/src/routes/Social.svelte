@@ -187,6 +187,7 @@
     margin-right: auto;
     background: none;
     border: none;
+    box-shadow: none;
     color: var(--text);
     display: inline-flex;
     align-items: center;

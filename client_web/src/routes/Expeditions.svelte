@@ -16,6 +16,7 @@
   import { connection } from '../lib/net/connection';
   import { pushLocalNotice } from '../lib/stores/game';
   import { requestScreen } from '../lib/stores/navigation';
+  import { noteExpeditions } from '../lib/stores/expeditions';
   import { raceName } from '../lib/ui/races';
   import Skeleton from '../lib/ui/Skeleton.svelte';
 
@@ -56,6 +57,7 @@
   });
 
   const data = $derived(board.data ?? null);
+  $effect(() => noteExpeditions(board.data));
   const freeSlots = $derived(data ? data.Slots - data.Active.length : 0);
   const picked = $derived<ExpeditionCandidate | undefined>(data?.Candidates.find((c) => c.CharacterId === pickedId));
   const provisionCost = $derived(data?.ProvisionCosts?.[data.Durations.indexOf(pickedHours)] ?? 0);
@@ -211,7 +213,8 @@
     <p class="warn">Could not load the expeditions.</p>
     <button class="retry" onclick={() => board.refetch()}>Retry</button>
   {:else if data.Slots === 0}
-    <p class="warn">Expeditions open with the Breeding Grounds in your village.</p>
+    <p class="warn">Expeditions open with the Breeding Grounds in your
+      <button type="button" class="inline-link" onclick={() => requestScreen('village')}>village</button>.</p>
   {:else}
     <p class="tiny" data-testid="expedition-tally">
       {data.Claimed ?? 0} expeditions done{#if data.NextTitle}&nbsp;&middot; the title <strong>{data.NextTitle}</strong> at {data.NextTitleAt}{:else}&nbsp;&middot; every expedition title earned{/if}

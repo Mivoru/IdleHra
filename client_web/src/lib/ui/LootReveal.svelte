@@ -29,6 +29,8 @@
   import { REVEAL_VISIBLE_MS } from './lootFeel';
   import Burst from './Burst.svelte';
   import ItemIcon from './ItemIcon.svelte';
+  import FightPreview from './FightPreview.svelte';
+  import type { PreviewLine } from './gearPreview';
 
   let registry = $state<ContentRegistry | null>(null);
   onMount(async () => {
@@ -52,6 +54,10 @@
   }));
   const cmp = $derived(def && drop && worn.data ? compareDrop(registry, def.BaseId, drop.qualityTier, worn.data.Pieces) : null);
   const req = $derived(def ? dropRequirement(registry, def.BaseId, $playerState ?? {}) : null);
+
+  // The fight's verdict wins over the base stats': affixes and sets count there.
+  let fightLine = $state<PreviewLine | null>(null);
+  const better = $derived(fightLine ? fightLine.tone === 'better' : cmp !== null && isUpgrade(cmp));
 
   let held = $state(false);
   $effect(() => {
@@ -95,17 +101,20 @@
              to read. The rarity is carried by the card instead - its edge,
              its wash and the burst - and the name gets a dark rim. -->
         <p class="name" style="color: {rarityColor(drop.qualityTier)}">{itemName(registry, drop.itemId)}</p>
+        {#if drop.instanceId > 0 && owner && cmp && cmp.slotIndex < 8}
+          <FightPreview slot={owner.slot} pieceId={drop.instanceId} monsterName={(id) => registry?.monsters.get(id)?.Name} bind:line={fightLine} />
+        {/if}
         {#if cmp}
-          <p class="cmp" class:up={isUpgrade(cmp)}>
+          <p class="cmp" class:up={!fightLine && isUpgrade(cmp)}>
             {comparisonLine(cmp)}{#if req && !req.met}<span class="unmet"> · {req.text}</span>{/if}
           </p>
         {/if}
       </div>
       <div class="actions">
         {#if drop.instanceId > 0}
-          <!-- Filled only when the comparison says it is better: a filled Wear
+          <!-- Filled only when the fight (or, unasked, the base stats) says it is better: a filled Wear
                next to "same base stats" pushed a sidegrade (task 109). -->
-          <button class:primary={cmp !== null && isUpgrade(cmp)} disabled={req !== null && !req.met} onclick={wear}>Wear</button>
+          <button class:primary={better} disabled={req !== null && !req.met} onclick={wear}>Wear</button>
         {/if}
         <button class="close" aria-label="Close" onclick={dismissLootReveal}>×</button>
       </div>

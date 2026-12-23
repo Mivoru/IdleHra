@@ -9,19 +9,20 @@ const line = (id: number, kind: number, flags = 0): CombatLogLine => ({
 });
 
 describe('a blow, as the two portraits play it', () => {
-  it('the hero swings at a hit and at a miss; the monster recoils only from a hit', () => {
+  it('the hero swings at a hit and at a miss; the monster recoils from a hit, further from a critical one', () => {
     expect(beatFor(CombatEventKind.PlayerHit, 0)).toEqual({ hero: 'lunge', monster: 'struck' });
-    expect(beatFor(CombatEventKind.PlayerHit, CombatEventFlag.Crit)).toEqual({ hero: 'lunge', monster: 'struck' });
+    expect(beatFor(CombatEventKind.PlayerHit, CombatEventFlag.Crit)).toEqual({ hero: 'lunge', monster: 'heavy' });
     expect(beatFor(CombatEventKind.PlayerMiss, 0)).toEqual({ hero: 'lunge', monster: null });
   });
 
   it('the hero flinches when hit, and guards when the hit was blocked', () => {
-    expect(beatFor(CombatEventKind.MonsterHit, 0)).toEqual({ hero: 'flinch', monster: null });
-    expect(beatFor(CombatEventKind.MonsterHit, CombatEventFlag.Blocked)).toEqual({ hero: 'guard', monster: null });
+    expect(beatFor(CombatEventKind.MonsterHit, 0)).toEqual({ hero: 'flinch', monster: 'lunge' });
+    expect(beatFor(CombatEventKind.MonsterHit, CombatEventFlag.Blocked)).toEqual({ hero: 'guard', monster: 'lunge' });
+    expect(beatFor(CombatEventKind.MonsterMiss, 0)).toEqual({ hero: null, monster: 'lunge' });
   });
 
-  it('a monster miss, lifesteal and a kill move neither portrait here', () => {
-    for (const kind of [CombatEventKind.MonsterMiss, CombatEventKind.Lifesteal, CombatEventKind.Kill, 99]) {
+  it('lifesteal and a kill move neither portrait here', () => {
+    for (const kind of [CombatEventKind.Lifesteal, CombatEventKind.Kill, 99]) {
       expect(beatFor(kind, 0)).toEqual({ hero: null, monster: null });
     }
   });

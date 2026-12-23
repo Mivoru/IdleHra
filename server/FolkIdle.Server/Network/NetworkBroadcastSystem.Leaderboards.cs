@@ -314,6 +314,35 @@ namespace FolkIdle.Server.Network
             }
         }
 
+        private async Task HandleBotStanding(HttpListenerContext context)
+        {
+            try
+            {
+                if (await TryResolveAuthenticatedPlayerAsync(context.Request) <= 0)
+                {
+                    context.Response.StatusCode = 401;
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var rows = await FolkIdle.Server.Domain.Social.PlaytestBots.TopAsync(db);
+
+                context.Response.StatusCode = 200;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Entries = rows });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Bot standing error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
         private async Task HandleDeepestLeaderboard(HttpListenerContext context)
         {
             try

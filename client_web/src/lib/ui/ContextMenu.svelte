@@ -149,6 +149,8 @@
   button {
     background: transparent;
     border: none;
+    box-shadow: none;
+    background-image: none;
     color: inherit;
     text-align: left;
     padding: 0.5rem 1rem;

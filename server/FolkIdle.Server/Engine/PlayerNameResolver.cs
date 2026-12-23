@@ -34,12 +34,20 @@ namespace FolkIdle.Server.Engine
 
         private static readonly ConcurrentDictionary<long, string> _cache = new();
 
+        // The playtest bots met so far (PlaytestBots): named "Bot ..." wherever
+        // the game talks about them, so nobody takes one for a player.
+        private static readonly ConcurrentDictionary<long, byte> _bots = new();
+
+        /// <summary>Whether this account is a playtest bot, without touching the database.</summary>
+        public static bool IsKnownBot(long playerId) => _bots.ContainsKey(playerId);
+
         /// <summary>
         /// Falls back to "Player #id" rather than to an empty string: a line
         /// reading "found a Mythic Iron Helm" with nobody in it is worse than
         /// one naming a number.
         /// </summary>
-        public static string Fallback(long playerId) => $"Player #{playerId}";
+        public static string Fallback(long playerId)
+            => _bots.ContainsKey(playerId) ? Domain.Social.PlaytestBots.NameFor(playerId) : $"Player #{playerId}";
 
         /// <summary>
         /// The name if it is already known, without touching the database.
@@ -85,9 +93,12 @@ namespace FolkIdle.Server.Engine
         /// Populated on hydration, so the tick-side callers hit the cache
         /// rather than the fallback.
         /// </summary>
-        public static void Remember(long playerId, string? username)
+        public static void Remember(long playerId, string? username, bool isTest = false)
         {
-            if (playerId > 0 && !string.IsNullOrWhiteSpace(username)) _cache[playerId] = username!;
+            if (playerId <= 0) return;
+            if (Domain.Social.PlaytestBots.IsBot(isTest, username)) _bots[playerId] = 1;
+            else _bots.TryRemove(playerId, out _);
+            if (!string.IsNullOrWhiteSpace(username)) _cache[playerId] = username!;
         }
     }
 }

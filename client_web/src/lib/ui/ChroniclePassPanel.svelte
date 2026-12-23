@@ -551,6 +551,7 @@
   .link {
     background: none;
     border: none;
+    box-shadow: none;
     padding: 0;
     min-height: 44px;
     text-decoration: underline;

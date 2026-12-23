@@ -17,7 +17,7 @@
   import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
   import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, setSwapNote, splitOwned } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
-  import { requestScreen } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest, takeRequestedTab } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
   import { unopenedChests } from '../lib/stores/cosmeticChests';
   import { createQuery } from '@tanstack/svelte-query';
@@ -27,6 +27,8 @@
   import {
     queryKeys,
     fetchInventory,
+    fetchGearPreview,
+    GEAR_PREVIEW_PIECES,
     fetchRecipes,
     fetchBreedingRoster,
     fetchCombatProjection,
@@ -57,6 +59,8 @@
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import { pickerRows } from '../lib/ui/equipPicker';
+  import { previewLine } from '../lib/ui/gearPreview';
+  import { bestPick } from '../lib/ui/huntingEstimate';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import PetPanel from '../lib/ui/PetPanel.svelte';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
@@ -411,6 +415,8 @@
   // EquippedWeaponId is the wire's, i.e. the active character's, who is also
   // the one the switcher opens on.
   $effect(() => {
+    const asked = takeRequestedTab($screenRequest, 'character');
+    if (asked === 'gear') tab = asked;
     if (tab !== null || !snap) return;
     tab = attributePoints > 0 && Number(snap.EquippedWeaponId) > 0 ? 'attributes' : 'gear';
   });
@@ -530,6 +536,41 @@
   // Which slot the picker is open on, or -1 for closed.
   let pickerSlot = $state(-1);
 
+  // Modul: THE FIGHT, NOT THE BASE STATS (2026-12-23). The rows at the top of
+  // the list are asked about on the server: the same fight, with the piece on
+  // (gearPreview.ts). The fight is the one this person is in, else the best
+  // one open to them. Tools (slots 8-10) fight nothing, so they are not asked.
+  const larderEmpty = $derived(
+    snap ? Number(snap.Food1_Count) + Number(snap.Food2_Count) + Number(snap.Food3_Count) === 0 : false,
+  );
+  const previewMonsterId = $derived.by(() => {
+    if (!registry || !selected) return 0;
+    if (isCombatActivity(selected.activity)) return selected.activity;
+    const open = new Set(registry.regions.slice(0, unlockedRegion).flatMap((r) => r.map((m) => m.Id)));
+    const best = bestPick(projection.data?.Monsters ?? [], (id) => open.has(id), !larderEmpty);
+    return best ?? registry.regions[0]?.[0]?.Id ?? 0;
+  });
+  const previewIds = $derived(
+    pickerSlot >= 0 && pickerSlot < 8
+      ? pickerRows(candidatesBySlot.get(pickerSlot) ?? [], GEAR_PREVIEW_PIECES).rows.map((r) => r.piece.Id)
+      : [],
+  );
+  const gearPreview = createQuery(() => {
+    const slot = Math.max(0, (selected?.slot ?? 1) - 1);
+    return {
+      queryKey: queryKeys.gearPreview(slot, previewMonsterId, previewIds),
+      queryFn: () => fetchGearPreview(slot, previewMonsterId, previewIds),
+      enabled: $connectionStatus.phase === 'live' && previewMonsterId > 0 && previewIds.length > 0 && !projection.isPending,
+      staleTime: 30_000,
+      retry: false,
+    };
+  });
+  const previewById = $derived.by(() => {
+    const answer = gearPreview.data;
+    if (!answer) return new Map<number, ReturnType<typeof previewLine>>();
+    return new Map(answer.Pieces.map((p) => [p.Id, previewLine(answer.Now, p.Fight, larderEmpty)]));
+  });
+
   // Modul: THE PET IS A SLOT (owner, 2026-10-10: "I don't see any empty item
   // slot for pet"). It used to be a line under the set bonuses, shown only once
   // a pet was owned, so a player looking at the gear grid for where a pet goes
@@ -635,6 +676,7 @@
                     {@const versus = compareCandidate(registry, candidate, worn, pickerSlot)}
                     {@const setNote = setSwapNote(setSources.data ?? [], [...selectedWornBaseIds], worn?.BaseItemId ?? null, candidate.BaseItemId)}
                     {@const affixLine = summarizeAffixes(candidate.Affixes, 2)}
+                    {@const fightLine = previewById.get(candidate.Id)}
                     <li>
                       <ItemIcon baseItemId={candidate.BaseItemId} name={prettifyBaseId(candidate.BaseItemId)} qualityTier={candidate.QualityTier} size="sm" />
                       <span class="cname">
@@ -660,8 +702,13 @@
                              loot row's own measure - base ATK/DEF by quality and
                              the rarity step - and its first affixes, so two
                              same-named pieces stop looking identical. -->
+                        {#if fightLine}
+                          <span class="versus" class:better={fightLine.tone === 'better'} class:worse={fightLine.tone === 'worse'} data-testid="candidate-fight" data-tone={fightLine.tone}>Against {registry?.monsters.get(previewMonsterId)?.Name ?? 'the same monster'}: {fightLine.text}</span>
+                        {/if}
+                        <!-- Its colour is a verdict on base stats alone, so
+                             it is dropped once the fight has been compared. -->
                         {#if versus}
-                          <span class="versus" class:better={isUpgrade(versus)} data-testid="candidate-versus">{comparisonLine(versus)}</span>
+                          <span class="versus" class:better={!fightLine && isUpgrade(versus)} data-testid="candidate-versus">{comparisonLine(versus)}</span>
                         {/if}
                         {#if setNote}
                           <span class="versus" class:better={!setNote.loses} class:worse={setNote.loses} data-testid="candidate-set-note">{setNote.text}</span>

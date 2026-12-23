@@ -48,7 +48,7 @@
   import Affixes from '../lib/ui/Affixes.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
 
-  import { takePendingFocusEquipment } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest, takePendingFocusEquipment, takeRequestedTab } from '../lib/stores/navigation';
   import { questSpotlight } from '../lib/stores/questSpotlight';
   import { familiesQuery, indexFamilies, boostedValue, FAMILY_COLOR } from '../lib/ui/affixFamilies';
   import { commandResults } from '../lib/stores/game';
@@ -564,6 +564,11 @@
     }
   }
   let tab = $state<ForgeTab>(readTab());
+  // The boss card sends a player to one half of the Forge (BossPrep.svelte).
+  $effect(() => {
+    const asked = takeRequestedTab($screenRequest, 'forge');
+    if (asked === 'fusion' || asked === 'affixes') tab = asked;
+  });
   $effect(() => {
     try {
       localStorage.setItem(TAB_STORAGE_KEY, tab);
@@ -761,8 +766,8 @@
 
     {#if forgeLevel === 0}
       <p class="warn">
-        Fusion needs a Forge in your village. Build one under
-        <strong>Village</strong>, then come back.
+        Fusion needs a Forge in your village. Build one, then come back.
+        <button class="btn-sm" onclick={() => requestScreen('village')}>Open Village</button>
       </p>
     {:else if forge.isError && forge.data === undefined}
       <!-- Modul: "Nothing to fuse yet" is a claim about the chest; a failed
@@ -792,7 +797,8 @@
       {#if forgeLimited > 0}
         <p class="forgelimit small" data-testid="forge-level-limit">
           {forgeLimited === 1 ? 'One item is' : `${forgeLimited} items are`} ready for a fusion above what
-          your Forge (level {forgeLevel}) can make. Upgrade the Forge in your <strong>Village</strong> to fuse them.
+          your Forge (level {forgeLevel}) can make. Upgrade it to fuse them.
+          <button class="btn-sm" data-testid="forge-to-village" onclick={() => requestScreen('village')}>Open Village</button>
         </p>
       {/if}
       <ul class="fuserows" data-testid="fusion-rows">

@@ -32,6 +32,8 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
+    ['combat', 'gearPreview', slot, monsterId, ...pieces] as const,
   characterStats: (slot: number) => ['character', 'stats', slot] as const,
   friends: ['social', 'friends'] as const,
   conversations: ['social', 'conversations'] as const,
@@ -49,6 +51,7 @@ export const queryKeys = {
   chronicle: ['meta', 'chronicle'] as const,
   leaderboard: ['meta', 'leaderboard'] as const,
   guildLeaderboard: ['meta', 'leaderboard', 'guilds'] as const,
+  botStanding: ['meta', 'leaderboard', 'bots'] as const,
   deepestBoard: ['meta', 'leaderboard', 'deepest'] as const,
   lifeRecordBoard: ['meta', 'leaderboard', 'lives'] as const,
   bloodlineWeekBoard: ['meta', 'leaderboard', 'bloodline'] as const,
@@ -1669,6 +1672,20 @@ export interface LeaderboardEntry {
   WeeklyDiamonds: number;
 }
 
+/** A playtest bot beside the board (PlaytestBots on the server): no rank and no prize. */
+export interface BotStandingRow {
+  PlayerId: number;
+  Name: string;
+  Level: number;
+  HardestMonsterId: number;
+  HardestMonsterName: string;
+  KillsOfHardest: number;
+}
+
+export function fetchBotStanding(): Promise<BotStandingRow[]> {
+  return authedGet<{ Entries: BotStandingRow[] }>('/api/v1/leaderboard/bots').then((r) => r?.Entries ?? []);
+}
+
 export function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
   return authedGet<LeaderboardEntry[]>('/api/v1/leaderboard/global');
 }
@@ -3284,6 +3301,13 @@ export interface HuntingEstimate {
   FoodLastsSeconds?: number;
   /** An empty larder sends the character fishing instead of on to its death. */
   FishesWhenFoodRunsOut?: boolean;
+  /**
+   * The one fight that opens the next region, for an unbeaten region boss;
+   * 'None' for everything else. Absent on an older server.
+   */
+  FirstWin?: 'None' | 'Likely' | 'FoodRunsOut' | 'Unlikely';
+  /** How long that fight takes when it runs badly; 0 when it is not won. */
+  FirstWinSeconds?: number;
 }
 
 export interface CombatProjection {
@@ -3294,6 +3318,25 @@ export interface CombatProjection {
 /** 409 when there is no live session to project from - the caller shows nothing. */
 export function fetchCombatProjection(slot = 0): Promise<CombatProjection> {
   return authedGet<CombatProjection>(`/api/v1/combat/projection?slot=${slot}`);
+}
+
+/** The server answers for this many pieces at once (GearPreview.MaxPieces). */
+export const GEAR_PREVIEW_PIECES = 8;
+
+export interface GearPreview {
+  MonsterId: number;
+  Now: HuntingEstimate;
+  /** Each owned piece asked about, worn by itself in place of that slot's. */
+  Pieces: { Id: number; Fight: HuntingEstimate }[];
+}
+
+/** The same fight before and after wearing a piece, projected by the server. 409 without a live session. */
+export function fetchGearPreview(slot: number, monsterId: number, pieces: readonly number[]): Promise<GearPreview | null> {
+  return authedPost<GearPreview>('/api/v1/combat/gear-preview', {
+    Slot: slot,
+    MonsterId: monsterId,
+    Pieces: pieces.slice(0, GEAR_PREVIEW_PIECES),
+  });
 }
 
 // ---------------------------------------------------------------------------

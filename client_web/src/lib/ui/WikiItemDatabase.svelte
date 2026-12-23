@@ -1,9 +1,10 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import type { ContentRegistry } from '../net/content';
-  import { monsterName, prettifyBaseId } from '../net/content';
+  import { prettifyBaseId } from '../net/content';
   import { authedGet } from '../net/auth';
   import ItemIcon from './ItemIcon.svelte';
+  import ItemSources from './ItemSources.svelte';
   import { EQUIPMENT_SLOTS, resolveSlotIndex } from './slots';
 
   let { registry }: { registry: ContentRegistry } = $props();
@@ -16,24 +17,12 @@
     return EQUIPMENT_SLOTS.find((s) => s.index === index)?.label ?? 'Other';
   };
 
-  // Modul: WHERE IT COMES FROM is the question people bring to an item list.
-  // The server reads its own drop tables the other way round
-  // (SetSourceCatalog.MonstersByBaseId); the client keeps no copy of the deal.
+  // The same cached query ItemSources reads, kept here to say once that it failed.
   const sources = createQuery(() => ({
     queryKey: ['itemSources'],
     queryFn: () => authedGet<Record<string, number[]>>('/api/v1/items/sources'),
     staleTime: Infinity,
   }));
-
-  const FIRST_TOOL_SLOT = 8;
-
-  function sourceLine(baseId: string): string {
-    const monsters = sources.data?.[baseId];
-    if (monsters?.length) return `Drops from ${monsters.map((id) => monsterName(registry, id)).join(', ')}`;
-    if (resolveSlotIndex(baseId) < FIRST_TOOL_SLOT) return '';
-    // The three normal_* tools are what a new character starts with (StarterEquipmentGrant).
-    return baseId.startsWith('normal_') ? 'You start with one' : 'Crafted in the Workshop';
-  }
 
   const allItems = $derived(Array.from(registry.items.values()));
 
@@ -88,9 +77,7 @@
               <span class="stat gold">{item.BaseValueGold}g</span>
             {/if}
           </div>
-          {#if sourceLine(item.BaseId)}
-            <span class="dim tiny source" data-testid="wiki-item-source">{sourceLine(item.BaseId)}</span>
-          {/if}
+          <ItemSources {registry} baseId={item.BaseId} />
         </div>
       </div>
     {/each}
@@ -150,9 +137,6 @@
      grid cell and there is nothing wrong with two lines. */
   .info strong {
     overflow-wrap: anywhere;
-  }
-  .source {
-    margin-top: 0.25rem;
   }
   .stats {
     display: flex;

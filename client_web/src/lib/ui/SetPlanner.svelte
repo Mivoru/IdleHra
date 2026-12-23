@@ -370,6 +370,7 @@
     padding: 0.4rem 0.6rem;
     background: none;
     border: none;
+    box-shadow: none;
     color: inherit;
     text-align: left;
     cursor: pointer;

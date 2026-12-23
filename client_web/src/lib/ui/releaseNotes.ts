@@ -35,6 +35,114 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.168.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Getting around',
+        items: [
+          'A piece in your Chest names the monsters that drop it. Tap a name to open that fight. The Wiki item list does the same.',
+          'The Chest and the rare drop card also say what a piece would do to your current fight.',
+          'Expeditions wear a dot when somebody is back with a chest, and the welcome back window opens them.',
+          'The Codex leads to each monster you can fight, and the Forge leads to your Village when it needs an upgrade.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.167.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Gear',
+        items: [
+          'Choosing a piece on Character shows what it would do to your fight: how long a kill takes, how much food it eats, and whether you still survive. Affixes and set bonuses count.',
+          'Green now means better in that fight, not just more base attack or defence.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.166.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Combat',
+        items: [
+          'The card of a region boss you have not beaten shows how many of your 8 pieces are ready, and what to do about the others: wear one from your chest, fuse, find or reroll. Each has a button to the right place.',
+          'Home and the death card lead straight to that list.',
+          'Fixed: the way from the set planner to a monster could close its region again before you saw the card.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.165.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Look',
+        items: [
+          'Quieter screens on a phone: panels lost their corner brackets and stitched edge, so the titles and what is in them stand out.',
+          'Names and "More" links no longer sit in a faint box, and the folded lists in the Chest have one frame instead of two.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.164.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Combat',
+        items: [
+          'Your character stands in the fight as a whole figure, larger than before, instead of a small round picture.',
+          'The monster fights back in the picture too: it lunges when it strikes, and a critical hit pushes it further than a normal one.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.163.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'The test characters that play by themselves are visible now. They stand on the leaderboard beside the players and their finds appear in News, always named "Bot". They hold no rank and win no prize.',
+          'Only a player can be the first in the world to beat a boss.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.162.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'More room on a phone',
+        items: [
+          'The event shop button stands on Home and in the More menu instead of on every screen. A waiting present puts a dot on More.',
+          'A hint you have seen stays on Home and no longer covers the bottom of every other screen.',
+          'With nobody fighting, the top of Combat scrolls away with the list, so more monsters fit on the screen.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.161.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Clearer',
+        items: [
+          'A boss you have never beaten now says whether you are ready for that first win: enough food, not enough food, or too strong for you yet. Before, it only said whether your food lasts a whole hour of fighting.',
+          'When a boss is too strong and the best XP is in an older region, Combat also marks the fight that drops the gear that boss asks for.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.160.0',
     date: '2026-12-22',
     sections: [

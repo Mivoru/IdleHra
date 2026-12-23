@@ -363,6 +363,8 @@
   .back-btn {
     background: transparent;
     border: none;
+    box-shadow: none;
+    background-image: none;
     color: var(--text);
     font-size: 1.5rem;
     cursor: pointer;
@@ -446,6 +448,8 @@
     gap: 0.2rem;
     background: transparent;
     border: 0;
+    box-shadow: none;
+    background-image: none;
     padding: 0;
     min-width: 44px;
     min-height: 44px;
@@ -518,6 +522,8 @@
   .name-btn {
     background: transparent;
     border: 0;
+    box-shadow: none;
+    background-image: none;
     color: var(--text);
     text-align: left;
     padding: 0 0.25rem;

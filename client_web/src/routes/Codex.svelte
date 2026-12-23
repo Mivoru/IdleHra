@@ -8,6 +8,7 @@
   import { loadContent, REGION_COUNT, type ContentRegistry } from '../lib/net/content';
   import { playerState } from '../lib/stores/game';
   import Bar from '../lib/ui/Bar.svelte';
+  import { huntMonster } from '../lib/ui/hunt';
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
@@ -21,6 +22,7 @@
   });
 
   const snap = $derived($playerState);
+  const unlockedRegion = $derived(Number(snap?.HighestUnlockedRegion) || 1);
   const byMonster = $derived(new Map((codex.data ?? []).map((e) => [e.MonsterId, e])));
 
   // Modul: region completion is a BITMASK on the hot path - bit `region`
@@ -154,9 +156,12 @@
                 <div class="dim tiny next">next level at {formatNumber(entry.NextLevelKills)}</div>
               {/if}
               <div class="dim tiny stats">
-                {formatNumber(monster.MaxHp)} HP &middot;
+                <span>{formatNumber(monster.MaxHp)} HP &middot;
                 {formatNumber(monster.AttackPower)} atk &middot;
-                {formatNumber(monster.BaseXpReward)} xp
+                {formatNumber(monster.BaseXpReward)} xp</span>
+                {#if regionIndex < unlockedRegion}
+                  <button type="button" class="hunt" data-testid="codex-hunt" data-monster-id={monster.Id} aria-label={`Show ${monster.Name} on Combat`} onclick={() => huntMonster(monster.Id, 0)}>Fight on Combat</button>
+                {/if}
               </div>
             </li>
           {/each}
@@ -266,7 +271,28 @@
   }
 
   .stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 0.6rem;
     margin-top: 0.2rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A 44px target that does not make the row taller. */
+  .hunt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -12px 0;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
 </style>

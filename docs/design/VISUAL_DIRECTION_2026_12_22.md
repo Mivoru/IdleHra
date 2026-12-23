@@ -16,7 +16,7 @@ phone had. Now Alegreya (headings) and Nunito Sans (text, numbers), bundled,
 with Czech letters. 46 hand-written sizes under 12 px went up to the floor and
 a test keeps them there. Danger as text passes 4.5:1.
 
-## 2. Less chrome on a phone (S-M, client)
+## 2. Less chrome on a phone - BUILT (1.162.0)
 
 The top bar, the garland, the event pill, "Do this next" and the tab bar take
 about 230 of 844 px before a screen begins. Modern mobile games keep the frame
@@ -36,13 +36,15 @@ Most screens open with several panels of equal weight. Give each one hero
 block (Combat has it: the fight) and make the rest visibly quieter: no corner
 brackets, no dashed top edge, no gradient. Start with Home, Chest, Character.
 
-## 4. A fight that moves (M, client and art)
+## 4. A fight that moves - BUILT (1.164.0)
 
-The hero and the monster are still pictures under floating numbers. Cheapest
-first: a short lunge on a hit, a recoil and flash on being hit, a slow
-breathing scale at rest - CSS transforms on the pictures that exist, driven by
-the combat event feed, off under reduced motion and inside the `check:perf`
-budget. Sprite sheets only if that is not enough.
+This section first said the fight stood still. That was wrong: the hero's
+lunge, flinch and guard, the monster's recoil and flash, the blade marks and
+the death dissolve all existed and all follow the combat event feed. What was
+missing, and is built now: the monster lunges when it strikes, a critical hit
+pushes it further, both breathe while they stand, and the hero is a whole
+figure instead of a 62 px round portrait that cut off its shield. Off under
+reduced motion. Main thread 18.4% busy before and 18.7% after, throttled 4x.
 
 ## 5. Moments worth a pause (S each)
 

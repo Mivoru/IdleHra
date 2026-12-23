@@ -1853,6 +1853,22 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // What wearing a piece would do to a fight, before it is worn.
+            if (requestPath == "/api/v1/combat/gear-preview" && context.Request.HttpMethod == "POST")
+            {
+                try
+                {
+                    await HandleGearPreview(context);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Gear preview error: {ex}");
+                    context.Response.StatusCode = 500;
+                }
+                context.Response.Close();
+                return;
+            }
+
             // Every stat of one character and the cap it runs into; see
             // CharacterStatSheet. Read-only, from the same live snapshot.
             if (requestPath == "/api/v1/character/stats" && context.Request.HttpMethod == "GET")
@@ -2558,6 +2574,13 @@ namespace FolkIdle.Server.Network
             if (requestPath == "/api/v1/worldboss/board" && context.Request.HttpMethod == "GET")
             {
                 await HandleWorldBossBoard(context);
+                return;
+            }
+
+            // The playtest bots beside the standing board: no rank, no prize.
+            if (requestPath == "/api/v1/leaderboard/bots" && context.Request.HttpMethod == "GET")
+            {
+                await HandleBotStanding(context);
                 return;
             }
 
@@ -3403,6 +3426,10 @@ namespace FolkIdle.Server.Network
             public double FoodPerHour { get; set; }
             public int FoodLastsSeconds { get; set; }
             public bool FishesWhenFoodRunsOut { get; set; }
+
+            /// <summary>FirstWinOutlook by name; "None" for everything but an unbeaten region boss.</summary>
+            public string FirstWin { get; set; } = "None";
+            public int FirstWinSeconds { get; set; }
         }
 
         private sealed class CombatProjectionResponse

@@ -49,6 +49,19 @@ export function requestScreen(
   requests.set({ screen, nonce, ...options });
 }
 
+let takenTabNonce = 0;
+
+/**
+ * The tab a request asked `screen` to open on, the first time it is asked; null
+ * otherwise. Once, because the store keeps its last request: a player who comes
+ * back to the screen by hand gets the tab they left it on.
+ */
+export function takeRequestedTab(request: ScreenRequest | null, screen: string): string | null {
+  if (!request || request.screen !== screen || !request.tab || request.nonce === takenTabNonce) return null;
+  takenTabNonce = request.nonce;
+  return request.tab;
+}
+
 /**
  * The screen on show, published by App.svelte.
  *

@@ -111,7 +111,12 @@ namespace FolkIdle.Server.Tests
                 engine.StartCron();
 
                 var deadline = DateTime.UtcNow.AddSeconds(30);
+                // The rows are written one by one: the materials first, then a
+                // row per piece. Reading at the first row sometimes landed in
+                // between and found no equipment, so wait until a whole poll
+                // passes with nothing added.
                 List<PendingGrant> rows = new();
+                int previous = 0;
                 while (DateTime.UtcNow < deadline)
                 {
                     await Task.Delay(1000);
@@ -119,7 +124,8 @@ namespace FolkIdle.Server.Tests
                     rows = await check.PendingGrants.AsNoTracking()
                         .Where(g => g.PlayerId == player.Id)
                         .ToListAsync();
-                    if (rows.Count > 0) break;
+                    if (rows.Count > 0 && rows.Count == previous) break;
+                    previous = rows.Count;
                 }
 
                 Assert.NotEmpty(rows);

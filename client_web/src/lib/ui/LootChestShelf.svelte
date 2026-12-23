@@ -190,6 +190,7 @@
 {/if}
 
 <style>
+  .shelf { margin-bottom: 1rem; }
   .shelf h2 { margin: 0 0 8px; font-size: 1rem; }
   .tiers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   /* Modul: a wrapping row, not a grid with an `auto` actions column. With

@@ -50,6 +50,7 @@
   .more {
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 0 0.25rem;
     color: var(--accent);
     font-size: inherit;

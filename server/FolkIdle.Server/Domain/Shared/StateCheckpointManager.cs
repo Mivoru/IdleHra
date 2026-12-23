@@ -777,7 +777,7 @@ namespace FolkIdle.Server.Domain.Shared
             // cache nobody fills answers "Player #123" forever. Hydration
             // already has the row in hand, and every player who can trigger an
             // announcement has been hydrated to get there.
-            Engine.PlayerNameResolver.Remember(playerId, player?.Username);
+            Engine.PlayerNameResolver.Remember(playerId, player?.Username, player?.IsTest ?? false);
 
             if (player == null)
             {

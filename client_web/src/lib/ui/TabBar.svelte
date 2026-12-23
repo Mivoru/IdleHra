@@ -22,7 +22,10 @@
   import MailBadge from './MailBadge.svelte';
   import { unopenedChests } from '../stores/cosmeticChests';
   import { dungeonTicketsFull } from '../stores/dungeonTickets';
+  import { expeditionReturned } from '../stores/expeditions';
   import { isAutomationNote } from './slots';
+  import { createQuery } from '@tanstack/svelte-query';
+  import { fetchSeasonalEvent, seasonalEventKeys } from '../net/seasonalEvent';
 
   interface Props {
     current: string;
@@ -67,7 +70,14 @@
   // Task 95: the sheet's own wants - skill points to spend - dot the More tab;
   // unclaimed mail rides on it as a count (MailBadge below).
   // A gate full of tickets dots it too: the Dungeon lives in the sheet.
-  const moreAlert = $derived((snap ? Number(snap.AvailableSkillPoints) > 0 : false) || $dungeonTicketsFull);
+  // So does the event's present: its door is in the sheet on every screen but
+  // Home. The same cached query EventChip reads, so no request of its own.
+  const eventId = $derived(Number(snap?.SeasonalEventId ?? 0));
+  const event = createQuery(() => ({ queryKey: seasonalEventKeys.all, queryFn: fetchSeasonalEvent, enabled: eventId > 0 }));
+  const giftWaiting = $derived(
+    eventId > 0 && !event.isError && event.data?.Id === eventId && event.data.Gift?.Open === true && event.data.Gift.Opened === false,
+  );
+  const moreAlert = $derived((snap ? Number(snap.AvailableSkillPoints) > 0 : false) || $dungeonTicketsFull || $expeditionReturned || giftWaiting);
 
   function alertFor(key: string): boolean {
     if (key === 'combat') return combatAlert;

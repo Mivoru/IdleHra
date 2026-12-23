@@ -1548,6 +1548,7 @@
   .name-link {
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 0;
     min-height: 44px;
     min-width: 0;

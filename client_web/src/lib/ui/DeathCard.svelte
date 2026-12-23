@@ -19,6 +19,8 @@
   import { onMount } from 'svelte';
   import { loadContent, monsterName, type ContentRegistry } from '../net/content';
   import { requestScreen } from '../stores/navigation';
+  import { huntMonster } from './hunt';
+  import { bossRegionOf } from './victories';
   import Modal from './Modal.svelte';
   import MonsterPortrait from './MonsterPortrait.svelte';
 
@@ -59,6 +61,13 @@
     const offset = id - 91;
     if (offset < 0 || offset >= 25 || offset % 5 === 0) return 0;
     return id - 1;
+  });
+
+  // A region boss that has never fallen is a wall sized for a set of gear, so
+  // "better gear" has an exact answer, and its card holds it (BossPrep.svelte).
+  const unbeatenBoss = $derived.by(() => {
+    const region = bossRegionOf(death?.monsterId ?? 0);
+    return region > 0 && (Number(snap?.DefeatedRegionBossMask ?? 0) & (1 << (region - 1))) === 0;
   });
 
   function refight(monsterId: number) {
@@ -110,6 +119,11 @@
           <strong>Your larder is empty.</strong> Auto-eat is what heals you mid-fight;
           without it the deeper monsters of a region will keep doing this.
         </p>
+      {:else if unbeatenBoss}
+        <p class="cause soft">
+          It has never fallen to you, so it is far stronger than it will be
+          afterwards. Its card shows how your gear compares.
+        </p>
       {:else}
         <p class="cause soft">
           You still have {larderBites} bite{larderBites === 1 ? '' : 's'} of food. If
@@ -130,7 +144,20 @@
             Fill the larder
           </button>
         {:else if death.monsterId > 0}
-          <button class="primary" data-testid="death-again" onclick={() => refight(death.monsterId)}>
+          {#if unbeatenBoss}
+            <button
+              class="primary"
+              data-testid="death-prepare"
+              onclick={() => {
+                const boss = death.monsterId;
+                dismissDeath();
+                huntMonster(boss, 0);
+              }}
+            >
+              Check your gear
+            </button>
+          {/if}
+          <button class:primary={!unbeatenBoss} data-testid="death-again" onclick={() => refight(death.monsterId)}>
             Again
           </button>
           {#if easierId > 0}

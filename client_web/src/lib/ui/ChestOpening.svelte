@@ -524,6 +524,7 @@
     aspect-ratio: 1;
     padding: 0;
     border: 0;
+    box-shadow: none;
     background: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;

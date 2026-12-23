@@ -23,7 +23,7 @@
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
-  import { bestPick, estimateLine, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
+  import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -34,12 +34,13 @@
   import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground, raceIcon } from '../lib/ui/sprites';
-  import { beatFor, createBeatGate, unplayedLine, type HeroMotion } from '../lib/ui/heroScene';
+  import { beatFor, createBeatGate, unplayedLine, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
   import { onMount, tick, untrack } from 'svelte';
-  import { goalDropLabel, huntNotice, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
+  import BossPrep from '../lib/ui/BossPrep.svelte';
+  import { goalDropLabel, huntNotice, huntMonster, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
   import { focusPlanner, goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
   import { setSourceKeys, fetchSetSources } from '../lib/ui/setSources';
-  import { playerState, visualState, connectionStatus, damageEvents, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
+  import { playerState, visualState, connectionStatus, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
   import {
     loadContent,
     itemName,
@@ -155,7 +156,13 @@
   //
   // Only slot 1 fights on the live tick, so only its feed exists; another
   // slot's portrait stands still, as its health bar does.
+  //
+  // The monster moves on the same beats as the hero. Its recoil used to follow
+  // the floating numbers, which also carry the damage the HERO takes, so it
+  // jerked at its own blows; and the push went towards the hero.
   let struck = $state(false);
+  let monsterMotion = $state<MonsterMotion>(null);
+  let monsterBeat = $state(0);
   let heroMotion = $state<HeroMotion>(null);
   let heroBeat = $state(0);
   let lastPlayedId = 0;
@@ -172,8 +179,12 @@
       heroMotion = beat.hero;
       heroBeat++;
     }
-    if (beat.monster) struck = true;
-    if (!beat.monster) return;
+    if (beat.monster) {
+      monsterMotion = beat.monster;
+      monsterBeat++;
+    }
+    if (beat.monster !== 'struck' && beat.monster !== 'heavy') return;
+    struck = true;
     const handle = setTimeout(() => (struck = false), 120);
     return () => clearTimeout(handle);
   });
@@ -375,39 +386,12 @@
   );
   const stalled = $derived(deployedTo !== null && activeMonster === null);
 
-  // Modul: a brief shake on the monster portrait when a hit lands, and a flare
-  // on the panel when a level is gained.
-  //
-  // Driven off the damage feed and the level number rather than off a timer,
-  // so they fire exactly when the thing they describe happened. Both are keyed
-  // to a counter that the CSS animation restarts from, which is how you replay
-  // an animation in Svelte without removing and re-adding the node.
-  let hitPulse = $state(0);
+  // Modul: a flare on the panel when a level is gained, driven off the level
+  // number rather than off a timer. Keyed to a counter that the CSS animation
+  // restarts from, which is how you replay an animation in Svelte without
+  // removing and re-adding the node.
   let levelPulse = $state(0);
   let lastSeenLevel = 0;
-
-  // Modul: keyed on the newest event ID, not on the array being non-empty.
-  //
-  // `damageEvents` is rewritten by the render loop every time it prunes an
-  // expired number - roughly sixty times a second - so "the array has items"
-  // fires continuously. An earlier version incremented on that, which
-  // re-created the portrait node sixty times a second and starved the main
-  // thread badly enough that the rest of the app stopped responding: the
-  // health bar froze and every other screen failed to load. The symptom
-  // looked nothing like an animation bug.
-  //
-  // The highest id only moves when a hit actually lands, which is the event
-  // this is meant to reflect.
-  let lastHitId = 0;
-
-  $effect(() => {
-    const events = $damageEvents;
-    const newest = events.length > 0 ? events[events.length - 1].id : 0;
-    if (newest > lastHitId) {
-      lastHitId = newest;
-      hitPulse++;
-    }
-  });
 
   $effect(() => {
     const level = snap?.CurrentLevel ?? 0;
@@ -576,7 +560,12 @@
     }
     const monster = content.regions[place.region - 1].find((m) => m.Id === id);
     if (!monster) return;
-    if (!shownRegions.includes(place.region)) setOpenRegions([...shownRegions, place.region]);
+    // Pinned even when it is on show already: with no stored choice the list
+    // shows a DEFAULT region, which moves to the best fight's as soon as the
+    // estimates arrive - and took the card the player was sent to with it.
+    if (openRegions === null || !openRegions.includes(place.region)) {
+      setOpenRegions([...new Set([...shownRegions, place.region])]);
+    }
     huntedId = id;
     if (selectedMonsterId !== id) void selectMonster(monster);
     if (notice) pushLocalNotice(notice, 'info');
@@ -647,6 +636,23 @@
     return bossGearProgress(unlockedRegion, worn.data.Pieces, (id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1);
   });
 
+  // The other recommendation: where the gear for the next boss drops, when the
+  // best XP is in an older region (gearPick).
+  const gearMonster = $derived.by((): MonsterDefinition | null => {
+    const region = registry?.regions[unlockedRegion - 1];
+    const boss = region?.find((m) => bossRegionOf(m.Id) > 0);
+    if (!region || !boss) return null;
+    const id = gearPick(
+      estimates,
+      { monsterIds: region.map((m) => m.Id), bossId: boss.Id },
+      wallProgress,
+      bestMonster?.Id ?? null,
+      !larderEmpty,
+    );
+    return region.find((m) => m.Id === id) ?? null;
+  });
+  const waitingBoss = $derived(registry?.regions[unlockedRegion - 1]?.find((m) => bossRegionOf(m.Id) > 0) ?? null);
+
   // The first-clear multipliers as a range, for the rules paragraph - read
   // from the mirrored tables (serverMirrors.test.ts) rather than written in
   // words that can go stale, which is what "five times its health and twice
@@ -715,7 +721,7 @@
        because the number is small and the moment is not. -->
   {#key levelPulse}
   <aside class="side" aria-label="Your fight">
-    <section class="strip" class:level-flare={levelPulse > 0} data-testid="combat-status">
+    <section class="strip" class:at-rest={!activeMonster && !stalled} class:level-flare={levelPulse > 0} data-testid="combat-status">
       <h2 class="sr-only">Combat</h2>
 
       {#if contentError}
@@ -846,11 +852,13 @@
           <span class="target" data-testid="fight-target">Fighting {fightName}</span>
         </div>
         <div class="stage">
-          <!-- Keyed on the pulse counter so the animation restarts on every
-               hit; without the key Svelte reuses the node and the animation
-               only ever plays once. -->
-          {#key hitPulse}
-            <span class="monster-hit">
+          <!-- Keyed on the beat counter so the animation restarts on every
+               blow; without the key Svelte reuses the node and the animation
+               only ever plays once. The breath is outside the key, so a blow
+               does not restart it. -->
+          <span class="breath" data-testid="combat-monster" data-monster-motion={monsterMotion ?? 'idle'} data-monster-beat={monsterBeat}>
+          {#key monsterBeat}
+            <span class="monster-move {monsterMotion ?? ''}">
               <span class="struckwrap" class:struck class:dying>
                 <MonsterPortrait
                   monsterId={activeMonster.Id}
@@ -861,6 +869,7 @@
               </span>
             </span>
           {/key}
+          </span>
           <!-- The mark the blow leaves, drawn over the monster it landed on.
                Shape by weapon family; a crit crosses it, a Double Strike
                flashes. Outside the shake, so the mark stays where it hit. -->
@@ -1002,6 +1011,7 @@
                   <span class="place-tags">
                     {#if holdsFight}<span class="chip fighting-tag">fighting</span>{/if}
                     {#if holdsBest}<span class="chip bestpick">best XP/h</span>{/if}
+                    {#if gearMonster && regionNo === unlockedRegion}<span class="chip gearpick" data-testid="region-gear-{regionNo}">boss gear</span>{/if}
                     {#if holdsGoal}<span class="chip goal-tag" data-testid="region-goal-{regionNo}">goal set</span>{/if}
                   </span>
                 {/if}
@@ -1044,6 +1054,14 @@
                 {/if}
               </p>
             {/if}
+            {#if gearMonster && waitingBoss && wallProgress && regionNo === unlockedRegion}
+              <p class="gear-advice" data-testid="gear-advice">
+                {waitingBoss.Name} asks for gear from here, {rarityName(wallProgress.tier)} or better: you wear
+                <strong>{wallProgress.meets} of {wallProgress.of}</strong>.
+                {gearMonster.Name} is the best fight for it.
+                <button class="btn-sm" data-testid="gear-advice-boss" onclick={() => huntMonster(waitingBoss.Id, 0)}>What is missing</button>
+              </p>
+            {/if}
             <ul class="monsters" class:locked={regionNo > unlockedRegion}>
               {#each region as monster}
                 {@const bossRegion = bossRegionOf(monster.Id)}
@@ -1073,6 +1091,7 @@
                         {#if firstClear}<span class="chip firstclear">first clear</span>{/if}
                         {#if verdict}<span class="chip verdict {verdict.tone}">{verdict.text}</span>{/if}
                         {#if best}<span class="chip bestpick" data-testid="combat-best-chip">best XP/h</span>{/if}
+                        {#if gearMonster?.Id === monster.Id}<span class="chip gearpick" data-testid="combat-gear-chip">boss gear</span>{/if}
                       </span>
                       <!-- Modul: WHAT IT PAYS IS THE LOUD HALF (design wave 2).
                            The row was one grey line of eight figures, and the
@@ -1089,7 +1108,7 @@
                         {/if}
                         <span class="dim">
                           <span class:firstclear-num={firstClear}>{formatNumber(shownMaxHp(monster))} HP</span>
-                          · {formatNumber(monster.BaseXpReward)} XP{#if est && est.CanDamage}
+                          · {formatNumber(monster.BaseXpReward)} XP{#if est && est.CanDamage}{' '}
                             · {killTimeText(est)} a kill{/if}
                         </span>
                         {#if est && !est.CanDamage}
@@ -1146,6 +1165,18 @@
                           {firstClearAttackMultiplier(bossRegion)}x damage until it falls once,
                           then it drops to its normal stats for good. {describeBossGearRequirement(bossRegion)}
                         </p>
+                        {#if worn.data && registry}
+                          {@const content = registry}
+                          <BossPrep
+                            region={bossRegion}
+                            worn={worn.data.Pieces}
+                            regionTierOf={(id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1}
+                            forgeLevel={Number(snap?.ForgeLevel ?? 0)}
+                            hunt={gearMonster && bossRegion === unlockedRegion
+                              ? { name: gearMonster.Name, go: () => huntMonster(gearMonster.Id, 0) }
+                              : null}
+                          />
+                        {/if}
                         {#if wallTemplateFor(bossRegion, buildTemplates)}
                           {@const wall = wallTemplateFor(bossRegion, buildTemplates)!}
                           <!-- P1-2: the advisor names the measured template for
@@ -1351,15 +1382,16 @@
     bottom: 0.25rem;
     z-index: 1;
     pointer-events: none;
+    transform-origin: 50% 100%;
+    animation: folk-breath 3.4s ease-in-out infinite;
   }
 
   .hero-art {
     display: block;
-    width: clamp(3.5rem, 16vw, 8rem);
+    width: clamp(5.5rem, 25vw, 7.75rem);
     height: auto;
-    border-radius: 50%;
-    border: 2px solid rgba(0, 0, 0, 0.55);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    /* The whole figure, as the monster stands: a round frame cut its shield. */
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
     transform-origin: 50% 100%;
   }
 
@@ -1567,6 +1599,13 @@
     box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
   }
 
+  /* Pinned while there is a fight to watch. With nobody fighting it held 200
+     of a phone's 844px over the very list the player was choosing from. */
+  .strip.at-rest {
+    position: static;
+    box-shadow: none;
+  }
+
   .strip p {
     margin: 0;
   }
@@ -1655,7 +1694,8 @@
       top: calc(var(--sa-top) + var(--sticky-header-h, 0px) + 0.5rem);
     }
 
-    .strip {
+    .strip,
+    .strip.at-rest {
       position: static;
       box-shadow: none;
     }
@@ -1969,6 +2009,17 @@
     border-color: #d4a12c;
   }
 
+  /* The second recommendation is outlined: one filled chip on the screen. */
+  .chip.gearpick {
+    color: var(--good);
+  }
+
+  .gear-advice {
+    margin: 0 0 0.6rem;
+    font-size: var(--fs-note);
+    line-height: 1.4;
+  }
+
   .monsters li.best {
     border-color: #d4a12c;
     box-shadow: inset 3px 0 0 #d4a12c;
@@ -2115,29 +2166,63 @@
   /* Owner, 2026-10-28: the shake was too sharp. A softer recoil now - one
      small push away from the blow and an eased settle, no rotation - so it
      reads as being struck rather than as the sprite glitching. */
-  .monster-hit {
+  /* The hero stands on the left, so a blow pushes to the right and the
+     monster's own swing leans to the left. A critical hit pushes further and
+     settles longer; it does not shake. */
+  .monster-move {
     display: inline-block;
+    transform-origin: 50% 100%;
+  }
+
+  .monster-move.struck {
     animation: monster-hit 320ms cubic-bezier(0.25, 0.8, 0.35, 1);
   }
 
+  .monster-move.heavy {
+    animation: monster-heavy 460ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .monster-move.lunge {
+    animation: monster-lunge 300ms cubic-bezier(0.3, 0, 0.3, 1);
+  }
+
   @keyframes monster-hit {
-    0% {
-      transform: none;
-    }
-    25% {
-      transform: translate(-3px, 1px) scale(0.985);
-    }
-    60% {
-      transform: translate(1.5px, 0) scale(1);
-    }
-    100% {
-      transform: none;
-    }
+    0%, 100% { transform: none; }
+    25% { transform: translate(4px, 1px) scale(0.985); }
+    60% { transform: translate(-1px, 0) scale(1); }
+  }
+
+  @keyframes monster-heavy {
+    0%, 100% { transform: none; }
+    22% { transform: translate(12px, 2px) scale(0.96); }
+    65% { transform: translate(-2px, 0) scale(1); }
+  }
+
+  /* A short lean back, then in: the lean is what makes it read as a swing. */
+  @keyframes monster-lunge {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(3px) scale(0.99); }
+    55% { transform: translate(-14px, 3px) scale(1.045); }
+  }
+
+  /* Both fighters breathe while they stand: from the feet up, out of step.
+     Transform only. */
+  .breath {
+    display: inline-block;
+    transform-origin: 50% 100%;
+    animation: folk-breath 4.2s ease-in-out infinite;
+  }
+
+  @keyframes folk-breath {
+    0%, 100% { transform: none; }
+    50% { transform: scale(1.006, 1.016); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .monster-hit {
-      animation: none;
+    .breath,
+    .hero-wrap,
+    .monster-move {
+      animation: none !important;
     }
   }
 

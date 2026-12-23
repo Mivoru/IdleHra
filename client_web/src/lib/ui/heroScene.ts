@@ -9,7 +9,7 @@
 import { CombatEventFlag, CombatEventKind, type CombatLogLine } from '../stores/combatLog';
 
 export type HeroMotion = 'lunge' | 'flinch' | 'guard' | null;
-export type MonsterMotion = 'struck' | null;
+export type MonsterMotion = 'struck' | 'heavy' | 'lunge' | null;
 
 export interface SceneBeat {
   hero: HeroMotion;
@@ -19,17 +19,20 @@ export interface SceneBeat {
 /**
  * One blow, as the two portraits play it. The hero lunges when it swings (a
  * miss is still a swing), flinches when hit, and raises a guard when the hit
- * was blocked. The monster recoils only from a hit that landed. A kill plays
+ * was blocked. The monster recoils from a hit that landed, further from a
+ * critical one, and lunges when it swings - also when it misses. A kill plays
  * through killPulse (the death fade), lifesteal through the health bar.
  */
 export function beatFor(kind: number, flags: number): SceneBeat {
   switch (kind) {
     case CombatEventKind.PlayerHit:
-      return { hero: 'lunge', monster: 'struck' };
+      return { hero: 'lunge', monster: (flags & CombatEventFlag.Crit) !== 0 ? 'heavy' : 'struck' };
     case CombatEventKind.PlayerMiss:
       return { hero: 'lunge', monster: null };
     case CombatEventKind.MonsterHit:
-      return { hero: (flags & CombatEventFlag.Blocked) !== 0 ? 'guard' : 'flinch', monster: null };
+      return { hero: (flags & CombatEventFlag.Blocked) !== 0 ? 'guard' : 'flinch', monster: 'lunge' };
+    case CombatEventKind.MonsterMiss:
+      return { hero: null, monster: 'lunge' };
     default:
       return { hero: null, monster: null };
   }

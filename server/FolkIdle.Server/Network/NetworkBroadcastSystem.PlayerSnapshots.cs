@@ -98,22 +98,7 @@ namespace FolkIdle.Server.Network
                     {
                         var e = Domain.Combat.HuntingProjection.Project(
                             in payload, id, snapshot.Value.GlobalXpMultiplier, snapshot.Value.ActiveGlobalEventId);
-                        body.Monsters.Add(new HuntingEstimateResponse
-                        {
-                            MonsterId = e.MonsterId,
-                            CanDamage = e.CanDamage,
-                            SecondsPerKill = Math.Round(e.SecondsPerKill, 1),
-                            SecondsPerKillLow = Math.Round(e.SecondsPerKillLow, 1),
-                            SecondsPerKillHigh = Math.Round(e.SecondsPerKillHigh, 1),
-                            XpPerHour = e.XpPerHour,
-                            GoldPerHour = e.GoldPerHour,
-                            SurvivesWithFood = e.SurvivesWithFood,
-                            SurvivesWithoutFood = e.SurvivesWithoutFood,
-                            KillsBeforeDeathWithoutFood = e.KillsBeforeDeathWithoutFood,
-                            FoodPerHour = Math.Round(e.FoodPerHour, 1),
-                            FoodLastsSeconds = e.FoodLastsSeconds,
-                            FishesWhenFoodRunsOut = e.FishesWhenFoodRunsOut,
-                        });
+                        body.Monsters.Add(ToResponse(in e));
                     }
                     _projectionCache[(playerId, slot)] = (DateTime.UtcNow, body);
                 }
@@ -129,6 +114,112 @@ namespace FolkIdle.Server.Network
             }
 
             context.Response.Close();
+        }
+
+        private static HuntingEstimateResponse ToResponse(in Domain.Combat.HuntingEstimate e) => new()
+        {
+            MonsterId = e.MonsterId,
+            CanDamage = e.CanDamage,
+            SecondsPerKill = Math.Round(e.SecondsPerKill, 1),
+            SecondsPerKillLow = Math.Round(e.SecondsPerKillLow, 1),
+            SecondsPerKillHigh = Math.Round(e.SecondsPerKillHigh, 1),
+            XpPerHour = e.XpPerHour,
+            GoldPerHour = e.GoldPerHour,
+            SurvivesWithFood = e.SurvivesWithFood,
+            SurvivesWithoutFood = e.SurvivesWithoutFood,
+            KillsBeforeDeathWithoutFood = e.KillsBeforeDeathWithoutFood,
+            FoodPerHour = Math.Round(e.FoodPerHour, 1),
+            FoodLastsSeconds = e.FoodLastsSeconds,
+            FishesWhenFoodRunsOut = e.FishesWhenFoodRunsOut,
+            FirstWin = e.FirstWin.ToString(),
+            FirstWinSeconds = e.FirstWinSeconds,
+        };
+
+        /// <summary>
+        /// POST /api/v1/combat/gear-preview { Slot, MonsterId, Pieces: [ids] }:
+        /// the fight with one monster as the character stands, and again with
+        /// each of those pieces put on by itself. Reads only.
+        ///
+        /// Modul: BOUNDED, because the picker asks it every time it opens: one
+        /// monster and at most eight pieces, against the advisor's twenty-five
+        /// monsters. "Now" is projected here from the same snapshot rather than
+        /// taken from the advisor, whose answer may be a minute old - a
+        /// comparison of two moments would invent a difference.
+        /// 409 NoSession without a running session.
+        /// </summary>
+        private async Task HandleGearPreview(HttpListenerContext context)
+        {
+            long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+            if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+            int slot = 0, monsterId = 0;
+            var pieceIds = new List<long>();
+            try
+            {
+                using var parsed = JsonDocument.Parse(await ReadBodyAsync(context));
+                var root = parsed.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    if (root.TryGetProperty("Slot", out var s) && s.ValueKind == JsonValueKind.Number) s.TryGetInt32(out slot);
+                    if (root.TryGetProperty("MonsterId", out var m) && m.ValueKind == JsonValueKind.Number) m.TryGetInt32(out monsterId);
+                    if (root.TryGetProperty("Pieces", out var p) && p.ValueKind == JsonValueKind.Array)
+                        foreach (var e in p.EnumerateArray().Take(Domain.Combat.GearPreview.MaxPieces))
+                            if (e.ValueKind == JsonValueKind.Number && e.TryGetInt64(out long id) && id > 0) pieceIds.Add(id);
+                }
+            }
+            catch (JsonException) { context.Response.StatusCode = 400; return; }
+            if (slot < 0 || slot > 2 || monsterId < ContentRegistry.FirstCanonicalMonsterId || monsterId > ContentRegistry.Monsters.Length)
+            {
+                context.Response.StatusCode = 400;
+                return;
+            }
+
+            if (_playerSessionRegistry == null) { context.Response.StatusCode = 503; return; }
+            var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
+            _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
+            var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
+            var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
+            if (snapshot == null)
+            {
+                // Not WriteJsonAsync: it answers 200.
+                context.Response.StatusCode = 409;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Reason = "NoSession" });
+                return;
+            }
+
+            var live = snapshot.Value.Payload;
+            Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref live, slot);
+            Guid characterId = slot switch { 1 => live.Slot2_CharacterId, 2 => live.Slot3_CharacterId, _ => live.Slot1_CharacterId };
+
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+            var character = await db.CharacterRecords.AsNoTracking().FirstOrDefaultAsync(c => c.Id == characterId && c.PlayerId == playerId);
+            if (character == null) { context.Response.StatusCode = 404; return; }
+
+            // Only what the player owns is answered for; the rest is left out.
+            var owned = await db.EquipmentInstances.AsNoTracking()
+                .Where(e => pieceIds.Contains(e.Id) && e.PlayerId == playerId)
+                .Select(e => e.Id)
+                .ToListAsync();
+
+            HuntingEstimateResponse Fight(in TickStatePayload payload)
+            {
+                var e = Domain.Combat.HuntingProjection.Project(
+                    in payload, monsterId, snapshot.Value.GlobalXpMultiplier, snapshot.Value.ActiveGlobalEventId);
+                return ToResponse(in e);
+            }
+
+            var pieces = new List<object>();
+            foreach (long id in owned)
+            {
+                var payload = live;
+                var (totals, setIds) = await Domain.Combat.GearPreview.WearAsync(db, character, playerId, new[] { id });
+                payload.CachedAffixTotals = totals;
+                payload.CachedSetIds = setIds;
+                pieces.Add(new { Id = id, Fight = Fight(in payload) });
+            }
+            await WriteJsonAsync(context, new { MonsterId = monsterId, Now = Fight(in live), Pieces = pieces });
         }
 
         /// <summary>

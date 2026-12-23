@@ -198,6 +198,7 @@
     margin: -0.5rem -0.6rem 0 0;
     background: none;
     border: none;
+    box-shadow: none;
     color: var(--text-dim);
     font-size: 1.4rem;
     line-height: 1;

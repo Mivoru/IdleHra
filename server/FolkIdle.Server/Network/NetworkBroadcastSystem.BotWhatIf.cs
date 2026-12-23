@@ -36,8 +36,8 @@ namespace FolkIdle.Server.Network
         /// A copy of the server's formula in the bot would be a second source
         /// of truth; this asks the one the tick uses. It changes nothing: the
         /// payload is a snapshot copy and the gear totals are computed from a
-        /// detached character record. Dev only because a player's screens do
-        /// not offer it - it is a measuring tool, not a feature.
+        /// detached character record. A player gets one narrow question of this
+        /// kind, HandleGearPreview; the free-form version stays a measuring tool.
         /// </summary>
         private async Task HandleDevProjectionWhatIf(HttpListenerContext context, long playerId)
         {
@@ -104,38 +104,8 @@ namespace FolkIdle.Server.Network
                 }
                 if (character != null && scenario.TryGetProperty("Wear", out var wear) && wear.ValueKind == JsonValueKind.Array)
                 {
-                    var ids = wear.EnumerateArray().Select(e => e.TryGetInt64(out long v) ? v : 0).Where(v => v > 0).Take(8).ToList();
-                    var pieces = await db.EquipmentInstances.AsNoTracking()
-                        .Where(e => ids.Contains(e.Id) && e.PlayerId == playerId)
-                        .Select(e => new { e.Id, e.BaseItemId })
-                        .ToListAsync();
-                    var draft = new CharacterRecord
-                    {
-                        Id = character.Id,
-                        EquippedWeaponId = character.EquippedWeaponId,
-                        EquippedHelmetId = character.EquippedHelmetId,
-                        EquippedChestId = character.EquippedChestId,
-                        EquippedGlovesId = character.EquippedGlovesId,
-                        EquippedLeggingsId = character.EquippedLeggingsId,
-                        EquippedBootsId = character.EquippedBootsId,
-                        EquippedAmuletId = character.EquippedAmuletId,
-                        EquippedRingId = character.EquippedRingId,
-                    };
-                    foreach (var piece in pieces)
-                    {
-                        switch (EquipmentSlotEngine.ResolveSlotIndex(piece.BaseItemId))
-                        {
-                            case EquipmentSlotEngine.SlotWeapon: draft.EquippedWeaponId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotHelmet: draft.EquippedHelmetId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotChest: draft.EquippedChestId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotGloves: draft.EquippedGlovesId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotLeggings: draft.EquippedLeggingsId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotBoots: draft.EquippedBootsId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotAmulet: draft.EquippedAmuletId = piece.Id; break;
-                            case EquipmentSlotEngine.SlotRing: draft.EquippedRingId = piece.Id; break;
-                        }
-                    }
-                    var (totals, setIds) = await EquipmentSlotEngine.ComputeEquippedTotalsAsync(db, draft);
+                    var ids = wear.EnumerateArray().Select(e => e.TryGetInt64(out long v) ? v : 0).Where(v => v > 0).Take(GearPreview.MaxPieces).ToList();
+                    var (totals, setIds) = await GearPreview.WearAsync(db, character, playerId, ids);
                     payload.CachedAffixTotals = totals;
                     payload.CachedSetIds = setIds;
                 }
@@ -145,20 +115,7 @@ namespace FolkIdle.Server.Network
                     Monsters = monsterIds.Select(id =>
                     {
                         var e = HuntingProjection.Project(in payload, id, snapshot.Value.GlobalXpMultiplier, snapshot.Value.ActiveGlobalEventId);
-                        return new HuntingEstimateResponse
-                        {
-                            MonsterId = e.MonsterId,
-                            CanDamage = e.CanDamage,
-                            SecondsPerKill = Math.Round(e.SecondsPerKill, 1),
-                            SecondsPerKillLow = Math.Round(e.SecondsPerKillLow, 1),
-                            SecondsPerKillHigh = Math.Round(e.SecondsPerKillHigh, 1),
-                            XpPerHour = e.XpPerHour,
-                            GoldPerHour = e.GoldPerHour,
-                            SurvivesWithFood = e.SurvivesWithFood,
-                            SurvivesWithoutFood = e.SurvivesWithoutFood,
-                            KillsBeforeDeathWithoutFood = e.KillsBeforeDeathWithoutFood,
-                            FoodPerHour = Math.Round(e.FoodPerHour, 1),
-                        };
+                        return ToResponse(in e);
                     }).ToList(),
                 });
             }
