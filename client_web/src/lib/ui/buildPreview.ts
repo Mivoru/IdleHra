@@ -110,18 +110,38 @@ export interface SwitchSteps {
   /** Sends the respec and the spends; a reason when refused before sending. */
   sendAttributes: () => string | null;
   sleep: (ms: number) => Promise<void>;
+  /** Puts the saved gear on and answers what stayed behind; absent when there is none to put on. */
+  gear?: () => Promise<{ Reason: string | null; skipped: string[] }>;
 }
 
 export interface SwitchResult {
   ok: boolean;
-  /** What did and did not change, for the player. '' when ok. */
+  /** What did and did not change, for the player. When ok: '' or the pieces that stayed behind. */
   message: string;
 }
 
 const POLL_MS = 200;
 const POLLS = 40;
 
+/**
+ * Modul: GEAR LAST. A piece can ask for the attributes this very build places,
+ * so it goes on after them; and when they fail, the gear is left alone and the
+ * message says so.
+ */
 export async function switchBuild(s: SwitchSteps): Promise<SwitchResult> {
+  const numbers = await switchNumbers(s);
+  if (!s.gear) return numbers;
+  if (!numbers.ok) return /^Nothing was changed|Nothing was changed\.$/.test(numbers.message) ? numbers : { ok: false, message: `${numbers.message} Your gear was not changed.` };
+  try {
+    const { Reason, skipped } = await s.gear();
+    if (Reason) return { ok: false, message: `Your attributes and skill tree are set, but your gear was not changed. ${Reason}` };
+    return { ok: true, message: skipped.length > 0 ? `Not put on: ${skipped.join(', ')}.` : '' };
+  } catch {
+    return { ok: false, message: 'Your attributes and skill tree are set, but the server did not answer about your gear. Check it on the Gear tab.' };
+  }
+}
+
+async function switchNumbers(s: SwitchSteps): Promise<SwitchResult> {
   const fail = (message: string): SwitchResult => ({ ok: false, message });
   if (!s.online()) return fail('You are not connected right now. Nothing was changed.');
 

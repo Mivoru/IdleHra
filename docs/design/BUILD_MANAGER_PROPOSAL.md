@@ -1,6 +1,14 @@
 # Build Manager: a proposal
 
-Status: **step 1 (the preview of "Use") is built, without the projected fight: no player endpoint projects one for other attributes. Steps 2 and 3 are proposals.** Written 2026-12-23 against `main` at `d034580e`.
+Status: **steps 1 and 2 are built, without the projected fight in the preview: no player endpoint projects one for other attributes. Step 3 is a proposal.** Written 2026-12-23 against `main` at `d034580e`.
+
+As built, step 2 differs from the text below in three places. The gear belongs
+to a *place* on the roster, not a person, because gear stays with the place when
+a successor takes it. An empty slot in the build leaves what is worn alone. Up
+to two pets are saved, and each moves in its own step after the gear. The
+migration adds three columns (`GearItems`, `PetIds`, `GearPosition`), and a
+build saved before it holds no gear until it is saved again. The warning before
+salvage and fusion is not built.
 
 ## What exists
 
@@ -10,8 +18,8 @@ A player can keep three saved builds (`BuildPresetEngine`, `BuildPresetsPanel.sv
 |---|---|---|---|
 | Combat half of the skill tree, with its keystone | yes | yes, free | world boss, dungeon |
 | Four attributes | yes | yes, by the ordinary respec | no |
-| Worn gear (8 combat slots) | no | no | no |
-| Active pet | no | no | no |
+| Worn gear (8 combat slots) | yes | yes | no |
+| Pets | yes | yes | no |
 | Potion shelf | no | no | no |
 
 The set planner (`setPlanner.ts`) already knows which owned pieces make a set,

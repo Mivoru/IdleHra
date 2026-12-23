@@ -9,12 +9,17 @@
     fights with the build's tree while your live tree stays the farming one.
     Only the tree is bound; the attributes are applied here with the ordinary
     respec and spend commands, because the tick owns them.
+
+    Gear and pets (2026-12-23): Save also keeps what the shown person wears and
+    who follows them, and Use puts it back. A build from a template, or one saved
+    before that, holds none and leaves the gear alone. See buildGear.ts.
   */
   import {
     fetchBuildPresets,
     saveBuildPreset,
     deleteBuildPreset,
     applyBuildPresetTree,
+    applyBuildPresetGear,
     bindBuildPreset,
     fetchSkillTreeDefinition,
     fetchSkillTreeState,
@@ -25,6 +30,9 @@
   } from '../net/rest';
   import { applyAttributeSplit, attributePool, planAttributes, templateValues } from './buildTemplates';
   import { attributeChanges, cannotGoBackOn, switchBuild, treeChange, type TreeChange, type WornGear } from './buildPreview';
+  import { gearPlan, gearWaits, putGearOn, shortList } from './buildGear';
+  import { queryClient, invalidateOwnedItems } from '../net/queryClient';
+  import { petKeys } from '../net/pets';
   import { connectionStatus } from '../stores/game';
   import { ATTRIBUTES, respecAttributes, spendAttributePoint } from '../net/commands';
   import { formatNumber } from './format';
@@ -36,12 +44,17 @@
     values,
     unspent,
     worn,
+    person,
+    nameOf,
     onnotice,
   }: {
     values: Record<Key, number>;
     unspent: number;
     /** What all characters wear; null while it cannot be read. Attributes are the account's. */
     worn: WornGear[] | null;
+    /** Whose gear and pets a save keeps: the person shown on this screen. */
+    person: { id: string; name: string } | null;
+    nameOf: (characterId: string) => string;
     onnotice: (message: string, kind?: 'info' | 'error') => void;
   } = $props();
 
@@ -81,12 +94,20 @@
 
   /** Using the build would change nothing - also when it is scaled down to the points held. */
   function isCurrent(p: BuildPreset): boolean {
-    return p.TreeMatches && attributeChanges(p, values, unspent, ATTRIBUTES).length === 0;
+    return p.TreeMatches && attributeChanges(p, values, unspent, ATTRIBUTES).length === 0 && !gearWaits(p.Gear);
   }
 
   function summary(p: BuildPreset): string {
     const keystone = p.Keystone ? ` · ${p.Keystone}` : '';
     return ATTRIBUTES.map((a) => `${a.label} ${formatNumber(p[a.key] ?? 0)}`).join(' · ') + ` · tree ${formatNumber(p.PointsSpent)} pts${keystone}`;
+  }
+
+  function gearSummary(p: BuildPreset): string {
+    if (!p.Gear) return 'No gear saved.';
+    const count = p.Gear.Pieces.length;
+    const pets = p.Gear.Pets.map((x) => x.Name);
+    const who = p.Gear.CharacterId ? `${nameOf(p.Gear.CharacterId) || 'Character'}: ` : '';
+    return `${who}${count} piece${count === 1 ? '' : 's'} of gear${pets.length > 0 ? ` · ${pets.join(', ')}` : ''}`;
   }
 
   function bound(p: BuildPreset, flag: number): boolean {
@@ -97,10 +118,10 @@
     if (busy) return;
     busy = true;
     try {
-      const saved = await saveBuildPreset(slot, names[slot] ?? '', { ...values });
+      const saved = await saveBuildPreset(slot, names[slot] ?? '', { ...values }, person?.id);
       if (saved) {
         names[slot] = saved.Name;
-        onnotice(`Saved "${saved.Name}".`, 'info');
+        onnotice(saved.Gear && person ? `Saved "${saved.Name}" with what ${person.name} wears.` : `Saved "${saved.Name}".`, 'info');
       } else onnotice('The build could not be saved.', 'error');
       await load();
     } catch {
@@ -206,6 +227,19 @@
     void focusIn(slot, '[data-use]');
   }
 
+  const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+  async function wearGear(slot: number, puts: string[]) {
+    try {
+      const { Reason, Gear } = await putGearOn(() => applyBuildPresetGear(slot), puts, sleep);
+      return { Reason, skipped: gearPlan(Gear)?.skips ?? [] };
+    } finally {
+      // Also after a lost answer: the pieces may well be on.
+      invalidateOwnedItems(queryClient);
+      void queryClient.invalidateQueries({ queryKey: petKeys.all });
+    }
+  }
+
   /** The attributes go through the ordinary respec and spend commands only - see buildTemplates.ts. */
   async function apply(p: BuildPreset) {
     if (busy) return;
@@ -214,6 +248,7 @@
     previewSlot = 0;
     try {
       const target = planAttributes(p, values, unspent, ATTRIBUTES).result;
+      const puts = gearPlan(p.Gear)?.puts ?? [];
       const result = await switchBuild({
         online: () => $connectionStatus.phase === 'live',
         treeNeeded: !p.TreeMatches,
@@ -223,10 +258,11 @@
         read: () => values,
         sendAttributes: () =>
           applyAttributeSplit(p, values, unspent, ATTRIBUTES, { respec: respecAttributes, spend: spendAttributePoint }),
-        sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+        sleep,
+        gear: puts.length > 0 ? () => wearGear(p.Slot, puts) : undefined,
       });
       if (!result.ok) failure = { slot: p.Slot, message: result.message };
-      onnotice(result.ok ? `Switched to "${p.Name}".` : result.message, result.ok ? 'info' : 'error');
+      onnotice(result.ok ? `Switched to "${p.Name}".${result.message ? ` ${result.message}` : ''}` : result.message, result.ok ? 'info' : 'error');
       await load();
     } finally {
       busy = false;
@@ -239,7 +275,7 @@
   <header>
     <h3>Builds</h3>
     <p class="dim tiny">
-      Save your attributes and skill tree as a build and switch between builds for free. Bind a build to the world boss
+      Save your attributes, skill tree, worn gear and pets as a build and switch between builds for free. Bind a build to the world boss
       or the dungeon and that fight uses its skill tree, while your current tree keeps farming.
     </p>
     <!-- P1-2: what applying costs, in one line. The attribute respec is free by
@@ -264,6 +300,7 @@
           />
           {#if p}
             <p class="dim tiny">{summary(p)}</p>
+            <p class="dim tiny" data-testid="build-gear-summary">{gearSummary(p)}</p>
             {#if switching === slot}
               <p class="tiny" role="status">Switching…</p>
             {:else if isCurrent(p)}
@@ -320,6 +357,7 @@
 {#snippet preview(p: BuildPreset)}
   {@const plan = planAttributes(p, values, unspent, ATTRIBUTES)}
   {@const changes = attributeChanges(p, values, unspent, ATTRIBUTES)}
+  {@const gear = gearPlan(p.Gear)}
   {@const stuck = worn ? cannotGoBackOn(worn, values, plan.result, ATTRIBUTES) : []}
   <div class="preview" role="group" aria-label={`What changes with ${p.Name}`} data-testid="build-preview">
     <h4 tabindex="-1">What will change</h4>
@@ -351,6 +389,12 @@
           <dd>{previewTree.keystoneFrom || 'None'} → {previewTree.keystoneTo || 'None'}</dd>
         {/if}
       {/if}
+      {#if gear}
+        <dt>Puts on</dt>
+        <dd data-testid="build-puts-on">
+          {#if gear.puts.length > 0}{(p.Gear?.CharacterId && nameOf(p.Gear.CharacterId)) || 'Character'}: {gear.puts.join(', ')}{:else}Nothing new{/if}
+        </dd>
+      {/if}
     </dl>
     {#if plan.scaled}
       <p class="tiny warn">You have fewer attribute points than this build was saved with, so each one is lowered to fit.</p>
@@ -358,7 +402,11 @@
     {#if plan.left > 0 && changes.length > 0}
       <p class="tiny">{formatNumber(plan.left)} attribute point{plan.left === 1 ? '' : 's'} will be left to place.</p>
     {/if}
-    <p class="dim tiny">Your gear and pet stay as they are.</p>
+    {#if !gear}
+      <p class="dim tiny">This build holds no gear, so your gear and pet stay as they are.</p>
+    {:else if gear.skips.length > 0}
+      <p class="tiny warn" data-testid="build-gear-skips">Stays off: {shortList(gear.skips)}.</p>
+    {/if}
     {#if stuck.length > 0}
       <p class="tiny warn" data-testid="build-gear-warning">
         Worn gear keeps working, but once off, these cannot go back on with this build:

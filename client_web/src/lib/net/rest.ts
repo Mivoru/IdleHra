@@ -3545,6 +3545,26 @@ export interface BuildPreset {
   Keystone?: string;
   /** BUILD_ACTIVITY flags: the activities that fight with this build's tree. */
   BoundActivities?: number;
+  /** The saved gear and pets as they stand now; null when the build holds none. */
+  Gear?: BuildGear | null;
+}
+
+/** One saved piece (BuildGearEngine on the server). BaseItemId is '' once it is gone. */
+export interface BuildGearPiece {
+  Slot: number;
+  ItemId: number;
+  BaseItemId: string;
+  QualityTier: number;
+  State: string;
+}
+
+export interface BuildGear {
+  /** The fielded place it was saved from, 0 is the first. */
+  Position: number;
+  /** Who stands there now; null when nobody does. */
+  CharacterId: string | null;
+  Pieces: BuildGearPiece[];
+  Pets: { Slot: number; PetId: string; Name: string; State: string }[];
 }
 
 /** Activities a build can be bound to (SkillLoadoutEngine.Activity on the server). */
@@ -3592,9 +3612,18 @@ export async function saveBuildPreset(
   slot: number,
   name: string,
   attributes: Record<'STR' | 'DEX' | 'CON' | 'LCK', number>,
+  /** Whose worn gear and pets to save with it; none when left out. */
+  gearOf?: string,
 ): Promise<BuildPreset | null> {
-  const res = await authedPost<{ Preset: BuildPreset | null }>('/api/v1/skilltree/presets/save', { Slot: slot, Name: name, ...attributes });
+  const res = await authedPost<{ Preset: BuildPreset | null }>('/api/v1/skilltree/presets/save', { Slot: slot, Name: name, ...attributes, CharacterId: gearOf });
   return res?.Preset ?? null;
+}
+
+/** Puts the build's saved gear and pets on; Gear says what became of each piece. */
+export async function applyBuildPresetGear(slot: number): Promise<{ Reason: string | null; Gear: BuildGear | null }> {
+  const res = await authedPost<{ Reason: string | null; Gear: BuildGear | null }>('/api/v1/skilltree/presets/gear', { Slot: slot });
+  if (!res) throw new AuthError('POST /api/v1/skilltree/presets/gear answered nothing', 500);
+  return res;
 }
 
 export async function deleteBuildPreset(slot: number): Promise<boolean> {

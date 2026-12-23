@@ -1151,6 +1151,8 @@
           values={{ STR: attributeValue('STR'), DEX: attributeValue('DEX'), CON: attributeValue('CON'), LCK: attributeValue('LCK') }}
           unspent={attributePoints}
           worn={wornByAnyone}
+          person={selected ? { id: selected.id, name: personName(selected.id, selected.raceId) } : null}
+          nameOf={(id) => personName(id, people.find((c) => c.id === id)?.raceId ?? 0)}
           onnotice={(message, kind) => pushLocalNotice(message, kind ?? 'error')}
         />
       </section>

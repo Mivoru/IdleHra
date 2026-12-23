@@ -34,7 +34,7 @@ namespace FolkIdle.Server.Network
             finally { context.Response.Close(); }
         }
 
-        /// <summary>POST { Slot, Name, STR, DEX, CON, LCK }: saves the current build under the slot.</summary>
+        /// <summary>POST { Slot, Name, STR, DEX, CON, LCK, CharacterId? }: saves the current build under the slot, with that person's gear and pets.</summary>
         private async Task HandleBuildPresetSave(HttpListenerContext context)
         {
             try
@@ -44,6 +44,7 @@ namespace FolkIdle.Server.Network
 
                 int slot, str, dex, con, lck;
                 string? name;
+                Guid? gearOf;
                 try
                 {
                     string body = await ReadBodyAsync(context);
@@ -55,11 +56,12 @@ namespace FolkIdle.Server.Network
                     con = IntOf(root, "CON");
                     lck = IntOf(root, "LCK");
                     name = root.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    gearOf = root.TryGetProperty("CharacterId", out var ch) && ch.ValueKind == JsonValueKind.String && Guid.TryParse(ch.GetString(), out var g) ? g : null;
                 }
                 catch (JsonException) { context.Response.StatusCode = 400; return; }
                 if (!BuildPresetRules.IsSlot(slot)) { context.Response.StatusCode = 400; return; }
 
-                var saved = await new BuildPresetEngine(_serviceProvider, _playerSessionRegistry).SaveAsync(playerId, slot, name, str, dex, con, lck);
+                var saved = await new BuildPresetEngine(_serviceProvider, _playerSessionRegistry).SaveAsync(playerId, slot, name, str, dex, con, lck, gearOf);
                 await WriteJsonAsync(context, new { Preset = saved });
             }
             catch (Exception ex)
@@ -126,6 +128,37 @@ namespace FolkIdle.Server.Network
             catch (Exception ex)
             {
                 Console.WriteLine($"Build preset apply error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally { context.Response.Close(); }
+        }
+
+        /// <summary>
+        /// POST { Slot }: puts the build's saved gear and pets on. What could not
+        /// go on is in the answer, piece by piece; a refusal of all of it answers
+        /// 200 with its Reason.
+        /// </summary>
+        private async Task HandleBuildPresetGear(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+                int slot;
+                try
+                {
+                    string body = await ReadBodyAsync(context);
+                    using var parsed = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                    slot = IntOf(parsed.RootElement, "Slot");
+                }
+                catch (JsonException) { context.Response.StatusCode = 400; return; }
+                if (!BuildPresetRules.IsSlot(slot)) { context.Response.StatusCode = 400; return; }
+
+                await WriteJsonAsync(context, await new BuildGearEngine(_serviceProvider, _playerSessionRegistry).ApplyAsync(playerId, slot));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Build preset gear error: {ex}");
                 context.Response.StatusCode = 500;
             }
             finally { context.Response.Close(); }
