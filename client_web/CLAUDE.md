@@ -3,6 +3,23 @@
 Loaded when working under `client_web/`. Cross-cutting rules, and the ones that
 must always be in view, stay in the root `CLAUDE.md`.
 
+## Running the exercise
+
+`npm run exercise:all` is the full run. It shares the sections of
+`exercise.mjs` over the dev stacks named in `client_web/exercise-stacks.local`
+(format in the header of `scripts/exercise-run.mjs`; without the file, one
+stack from the usual variables), repeats the sections with a failure once, and
+prints one result with failures first. "Passed on repeat" is a list to look
+at, not a pass: something in that check depends on timing or leftovers.
+`npm run exercise:all -- market,chest` runs those sections, and
+`EXERCISE_ONLY=market npm run exercise` still runs the plain script.
+
+Every run puts the fixture back first (`--seed-dev`, then
+`scripts/exercise-reset.mjs`), and tidies up between sections. The log lines
+`reset ...` and `tidy ...` say what was left behind: a section named there
+should clean up after itself. A section that needs another one's result goes
+in `TOGETHER` in `scripts/exercise-plan.mjs`.
+
 ## Rules that are load-bearing
 
 **A list of owned items must be windowed.** `EquipmentInstances` grows with
