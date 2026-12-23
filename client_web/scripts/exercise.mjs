@@ -1149,6 +1149,39 @@ await go('Combat');
       await stop.first().waitFor({ timeout: 10000 }).catch(() => {});
     }
   }
+
+  // --- the phone's one-line fight (2026-12-23) ---
+  // Scrolled past the strip, PinnedFighter stands under the header; picking a
+  // person on it picks them on the strip, and tapping the Combat tab again
+  // goes back to the top. Starts a fight only if nobody fights, and ends it.
+  {
+    const original = page.viewportSize();
+    let started = false;
+    if ((await stop.count()) === 0) {
+      const fight = await firstEnabledFight();
+      if (fight) await fight.click();
+      started = await stop.first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 700));
+    const line = page.getByTestId('combat-pinned');
+    const up = await line.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    const buttons = line.getByRole('button');
+    const before = up ? await buttons.evaluateAll((all) => all.findIndex((b) => b.getAttribute('aria-pressed') === 'true')) : -1;
+    const next = before === 0 ? 1 : 0;
+    let moved = count < 2;
+    if (up && count >= 2) {
+      await buttons.nth(next).click();
+      moved = await waitFor(async () => (await people.nth(next).getAttribute('aria-checked')) === 'true', 3000);
+      await buttons.nth(before).click();
+    }
+    record('a phone keeps the fight in one line, and it picks who fights', up && moved, up ? `picked ${next + 1}, back to ${before + 1}` : 'no pinned line');
+    await page.locator('[data-tab="combat"]').click();
+    const top = await waitFor(async () => (await page.evaluate(() => window.scrollY)) === 0, 4000);
+    record('the tab you are on takes you to its top', top && (await line.count()) === 0);
+    await page.setViewportSize(original);
+    if (started) await stop.first().click();
+  }
 }
 
 // --- forge: fusion and reroll ------------------------------------------------

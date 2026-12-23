@@ -30,8 +30,10 @@
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
   import { assignCharacterActivity, EMPTY_GUID } from '../lib/net/commands';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
-  import { workersOf, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
+  import { anyoneFights, workersOf, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
+  import PinnedFighter, { PINNED_FIGHTER_PX } from '../lib/ui/PinnedFighter.svelte';
+  import { isNarrow } from '../lib/ui/media';
   import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground, monsterIcon, raceIcon } from '../lib/ui/sprites';
@@ -624,6 +626,12 @@
     const stripBottom = () => {
       const strip = document.querySelector<HTMLElement>('[data-testid="combat-status"]');
       if (!strip) return 0;
+      // A phone pins the one-line PinnedFighter instead of the strip, and only
+      // while somebody fights; otherwise the header is all that stands there.
+      if ($isNarrow) {
+        const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+        return header + (someoneFights ? PINNED_FIGHTER_PX : 0);
+      }
       return (parseFloat(getComputedStyle(strip).top) || 0) + strip.offsetHeight;
     };
     const landOn = (el: HTMLElement) => {
@@ -741,6 +749,28 @@
 
   const materialDrops = $derived(dropPreview.filter((entry) => !entry.IsEquipment));
   const equipmentDrops = $derived(dropPreview.filter((entry) => entry.IsEquipment));
+
+  // Modul: WHEN THE STRIP HAS LEFT THE SCREEN (2026-12-23), so a phone can put
+  // PinnedFighter in its place. An attachment, not bind:this in an effect: the
+  // strip is inside {#key levelPulse}, so a level-up replaces the node and the
+  // observer has to follow the new one. An observer rather than a scroll
+  // handler, so scrolling itself runs no script.
+  let stripGone = $state(false);
+  // ANYONE's fight keeps the line up, not only the picked person's: picking
+  // somebody idle on it must not take away the button that picks back.
+  const someoneFights = $derived(anyoneFights(workers));
+  function watchStrip(node: HTMLElement) {
+    if (typeof IntersectionObserver !== 'function') return;
+    const headerBottom = Math.ceil(document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        stripGone = !entry.isIntersecting && entry.boundingClientRect.bottom <= headerBottom + 1;
+      },
+      { rootMargin: `-${headerBottom}px 0px 0px 0px` },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }
 </script>
 
 <!-- Modul: TASK 98 - THE ACTION BEFORE THE PROSE.
@@ -769,7 +799,7 @@
        because the number is small and the moment is not. -->
   {#key levelPulse}
   <aside class="side" aria-label="Your fight">
-    <section class="strip" class:at-rest={!activeMonster && !stalled} class:level-flare={levelPulse > 0} data-testid="combat-status">
+    <section class="strip" class:at-rest={!activeMonster && !stalled} class:level-flare={levelPulse > 0} data-testid="combat-status" {@attach watchStrip}>
       <h2 class="sr-only">Combat</h2>
 
       {#if contentError}
@@ -983,6 +1013,21 @@
     {/if}
   </aside>
   {/key}
+
+  {#if snap && $isNarrow && stripGone && someoneFights}
+    <PinnedFighter
+      {workers}
+      names={nameById}
+      selected={chosenSlot}
+      describe={jobOf}
+      onpick={(slot) => selectedCharacterSlot.set(slot)}
+      level={Number(snap.CurrentLevel)}
+      hp={shownPlayerHp}
+      maxHp={playerMaxHp}
+      xp={currentXp}
+      maxXp={Math.max(1, xpNeeded)}
+    />
+  {/if}
 
   <div class="main">
     <!-- Modul: SECOND, DIRECTLY UNDER THE FIGHT - and on a phone that is the
@@ -1590,6 +1635,16 @@
     border-radius: var(--radius);
     padding: 0.6rem 0.75rem;
     box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Modul: A PHONE PINS ONE LINE, NOT THIS STRIP (2026-12-23). 153px of it
+     stood under the header over the list being scrolled; PinnedFighter takes
+     over once the strip has left the screen. Same breakpoint as media.ts. */
+  @media (max-width: 40rem) {
+    .strip {
+      position: static;
+      box-shadow: none;
+    }
   }
 
   /* Pinned while there is a fight to watch. With nobody fighting it held 200

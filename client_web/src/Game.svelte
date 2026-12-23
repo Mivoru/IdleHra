@@ -1282,6 +1282,12 @@
       moreOpen={navOpen}
       onMore={() => setNavOpen(!navOpen)}
       onNavigate={(next) => {
+        // The tab you are already on takes you back to its top - what a phone
+        // player expects of it, and the way up from the end of a long list.
+        if (next === screen && !navOpen && !$chatDockOpen) {
+          window.scrollTo({ top: 0, behavior: motionMs(MOTION.screen) > 0 ? 'smooth' : 'auto' });
+          return;
+        }
         // A tab tapped under the open sheet or chat changes the screen, so
         // neither may stay on top of it.
         navOpen = false;
@@ -1345,13 +1351,23 @@
      (Expeditions, 2026-11-13) was cut to "Expedit" at 390px, and a tab
      nobody can see is a feature nobody finds. Community's four still fit
      on one line at the slimmer padding. */
+  /* 2026-12-23: the slimmer padding never applied - the plain .screen-tabs
+     button rule below has the same weight and comes later - so at 360px
+     Leaderboards stood on a second line, 49px over four screens. [role] is
+     what makes it win. */
   @media (max-width: 420px) {
+    .family {
+      padding: 0.6rem 0.6rem 0;
+    }
+    .crumbs {
+      margin-bottom: 0.2rem;
+    }
     .screen-tabs {
-      gap: 0.3rem;
+      gap: 0.25rem;
       flex-wrap: wrap;
       overflow-x: visible;
     }
-    .screen-tabs > button {
+    .screen-tabs > button[role='tab'] {
       padding: 0.4rem 0.6rem;
     }
   }

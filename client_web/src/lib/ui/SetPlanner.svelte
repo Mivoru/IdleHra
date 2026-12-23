@@ -132,8 +132,11 @@
       if (!root) return;
       // The Character screen's person switcher is sticky: without a margin
       // the planner's head would stop underneath it.
-      const sticky = document.querySelector('[data-testid="person-switcher"]');
-      root.style.scrollMarginTop = `${Math.round((sticky?.getBoundingClientRect().bottom ?? 0) + 8)}px`;
+      // Where it ends once PINNED, not where it is now: on a phone part of it
+      // slides under the header first (Character.svelte, .switcher.folds).
+      const sticky = document.querySelector<HTMLElement>('[data-testid="person-switcher"]');
+      const pinnedEnd = sticky ? (parseFloat(getComputedStyle(sticky).top) || 0) + sticky.offsetHeight : 0;
+      root.style.scrollMarginTop = `${Math.round(pinnedEnd + 8)}px`;
       root.scrollIntoView({ block: 'start', behavior });
     };
     void tick()

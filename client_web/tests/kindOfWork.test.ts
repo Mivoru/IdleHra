@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kindOfWork, isSameKindOfWork } from '../src/lib/ui/slots';
-import { kindTakenBy, lootOwner, slotBars, type Worker } from '../src/lib/ui/workers';
+import { anyoneFights, kindTakenBy, lootOwner, slotBars, type Worker } from '../src/lib/ui/workers';
 import { REBIRTH_CONFIRMATION_WORD } from '../src/lib/net/rest';
 
 // 2026-10-08: one character per kind of work. kindOfWork mirrors
@@ -80,5 +80,15 @@ describe('rebirth confirmation word', () => {
     const rules = readFileSync(join(here, '..', '..', 'server', 'FolkIdle.Server', 'Engine', 'RebirthRules.cs'), 'utf8');
     const match = rules.match(/ConfirmationWord = "([A-Z]+)"/);
     expect(match?.[1]).toBe(REBIRTH_CONFIRMATION_WORD);
+  });
+});
+
+describe('whether anyone fights (the phone\'s pinned line)', () => {
+  const at = (slot: number, activity: number) => ({ slot, id: `c${slot}`, raceId: 1, activity, halt: 0 });
+
+  it('counts a fight by somebody who is not picked, and only a fight', () => {
+    expect(anyoneFights([at(1, 0), at(2, 91)])).toBe(true);
+    expect(anyoneFights([at(1, 1001), at(2, 0)])).toBe(false);
+    expect(anyoneFights([])).toBe(false);
   });
 });
