@@ -226,6 +226,14 @@
         <button onclick={() => requestScreen('gathering')}>Go fishing</button>
       </div>
     {:else}
+      <!-- An order sent this character fishing and nothing brings it back by
+           itself; once there is food again, the next step is one press. -->
+      {#if Number(snap?.ActivityHaltReason) === 6 && slots.some((s) => Number(s.count) > 0)}
+        <div class="empty back" data-testid="larder-back-to-fight">
+          <p class="dim">The larder is stocked. Your character is still fishing.</p>
+          <button onclick={() => requestScreen('combat')}>Back to the fight</button>
+        </div>
+      {/if}
       {#if quickLoad}
         <button class="quickload" data-guide="larder-load" onclick={loadAll}>
           Load all {prettifyBaseId(quickLoad.food.baseId)} ({formatNumber(quickLoad.quantity)})
@@ -352,6 +360,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.8rem;
+  }
+
+  .empty.back {
+    margin-bottom: 0.6rem;
   }
 
   .empty p {

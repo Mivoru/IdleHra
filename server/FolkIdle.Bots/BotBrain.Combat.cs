@@ -540,7 +540,8 @@ namespace FolkIdle.Bots
 
             // A bot about to be away for hours with no fight that holds without
             // food: fish for the absence first (the food command loads it).
-            if (!_persona.AlwaysOn && !LeavingSoon && newRiver > 0 && !AnySafeFight() && larder + carried < AbsenceFood())
+            // Nobody tells a beginner to, so a beginner does not.
+            if (!_persona.AlwaysOn && !_persona.ReadsScreenOnly && !LeavingSoon && newRiver > 0 && !AnySafeFight() && larder + carried < AbsenceFood())
             {
                 StartTrip(new Trip(newRiver, "fishing (food for the time away)", 0, AbsenceFood(), Now, 60));
                 return newRiver;

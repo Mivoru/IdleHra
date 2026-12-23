@@ -6,7 +6,10 @@
   import { HALT_REASONS } from './slots';
   import { requestScreen } from '../stores/navigation';
   import Modal from './Modal.svelte';
-  import { fetchOfflineReturn, type OfflineReturn } from '../net/rest';
+  import { createQuery } from '@tanstack/svelte-query';
+  import { fetchInventory, fetchOfflineReturn, queryKeys, type OfflineReturn } from '../net/rest';
+  import { isFood } from '../net/content';
+  import { returnLarderLine } from './returnLarder';
   import { returnLines } from './returnLines';
 
   function duration(seconds: number): string {
@@ -56,6 +59,19 @@
 
     return { halt, larderBites, deployed, needsFood };
   });
+
+  // Asked only when the answer changes the line: an empty larder.
+  const chest = createQuery(() => ({
+    queryKey: queryKeys.inventory,
+    queryFn: fetchInventory,
+    enabled: summary !== null && rightNow?.larderBites === 0,
+  }));
+  const chestFood = $derived(
+    chest.data && !chest.isError ? chest.data.Stacks.filter((s) => isFood(s.ItemId)).reduce((n, s) => n + s.Quantity, 0) : null,
+  );
+  const larder = $derived(
+    rightNow ? returnLarderLine(rightNow.larderBites, Number(snap?.ActiveActivityId ?? 0), chestFood) : null,
+  );
 
   // Masterplan P1-3: the best find, the household news and the hours past the
   // limit, from GET /api/v1/offline/return. Asked twice: the away kills are
@@ -223,15 +239,8 @@
             </p>
           {/if}
 
-          {#if rightNow.larderBites === 0}
-            <p class="warn-line">
-              Your larder is empty, so you are fighting without healing. Fish,
-              then load food into Auto-Eat before you close the page.
-            </p>
-          {:else}
-            <p class="dim tiny">
-              Larder: {formatNumber(rightNow.larderBites)} bites left.
-            </p>
+          {#if larder}
+            <p class={larder.tone === 'warn' ? 'warn-line' : 'dim tiny'} data-testid="return-larder">{larder.text}</p>
           {/if}
 
           {#if rightNow.needsFood}

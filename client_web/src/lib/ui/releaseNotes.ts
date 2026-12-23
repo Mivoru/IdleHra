@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.170.0',
+    date: '2026-12-23',
+    headline: 'The first morning.',
+    sections: [
+      {
+        title: 'Better',
+        items: [
+          'If the larder ran dry while you were away, the welcome card says how much food waits in your chest, instead of telling a fishing character to go fishing.',
+          'Once the larder is stocked again, Auto-Eat offers the way back to the fight.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.169.0',
     date: '2026-12-23',
     sections: [
