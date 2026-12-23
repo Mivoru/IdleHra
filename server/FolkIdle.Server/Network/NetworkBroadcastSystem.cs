@@ -1853,6 +1853,22 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // What wearing a piece would do to a fight, before it is worn.
+            if (requestPath == "/api/v1/combat/gear-preview" && context.Request.HttpMethod == "POST")
+            {
+                try
+                {
+                    await HandleGearPreview(context);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Gear preview error: {ex}");
+                    context.Response.StatusCode = 500;
+                }
+                context.Response.Close();
+                return;
+            }
+
             // Every stat of one character and the cap it runs into; see
             // CharacterStatSheet. Read-only, from the same live snapshot.
             if (requestPath == "/api/v1/character/stats" && context.Request.HttpMethod == "GET")

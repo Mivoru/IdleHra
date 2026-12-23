@@ -35,6 +35,19 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.167.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Gear',
+        items: [
+          'Choosing a piece on Character shows what it would do to your fight: how long a kill takes, how much food it eats, and whether you still survive. Affixes and set bonuses count.',
+          'Green now means better in that fight, not just more base attack or defence.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.166.0',
     date: '2026-12-23',
     sections: [

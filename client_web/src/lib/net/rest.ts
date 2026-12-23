@@ -32,6 +32,8 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
+    ['combat', 'gearPreview', slot, monsterId, ...pieces] as const,
   characterStats: (slot: number) => ['character', 'stats', slot] as const,
   friends: ['social', 'friends'] as const,
   conversations: ['social', 'conversations'] as const,
@@ -3316,6 +3318,25 @@ export interface CombatProjection {
 /** 409 when there is no live session to project from - the caller shows nothing. */
 export function fetchCombatProjection(slot = 0): Promise<CombatProjection> {
   return authedGet<CombatProjection>(`/api/v1/combat/projection?slot=${slot}`);
+}
+
+/** The server answers for this many pieces at once (GearPreview.MaxPieces). */
+export const GEAR_PREVIEW_PIECES = 8;
+
+export interface GearPreview {
+  MonsterId: number;
+  Now: HuntingEstimate;
+  /** Each owned piece asked about, worn by itself in place of that slot's. */
+  Pieces: { Id: number; Fight: HuntingEstimate }[];
+}
+
+/** The same fight before and after wearing a piece, projected by the server. 409 without a live session. */
+export function fetchGearPreview(slot: number, monsterId: number, pieces: readonly number[]): Promise<GearPreview | null> {
+  return authedPost<GearPreview>('/api/v1/combat/gear-preview', {
+    Slot: slot,
+    MonsterId: monsterId,
+    Pieces: pieces.slice(0, GEAR_PREVIEW_PIECES),
+  });
 }
 
 // ---------------------------------------------------------------------------

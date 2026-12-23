@@ -6491,6 +6491,14 @@ await go('Character');
           await page.waitForTimeout(400);
         }
         const same = page.locator(`[data-testid="equip-picker"] button[data-piece-id="${after}"]`);
+        // What the picker says a piece would do must be what it then does: the
+        // projection with it "on", against the projection once it is worn.
+        const previewOf = async (pieces) =>
+          (await apiPost('/api/v1/combat/gear-preview', { Slot: 0, MonsterId: 97, Pieces: pieces }).catch(() => null)) ?? {};
+        const promised = await previewOf([Number(after)]);
+        const fightLines = page.getByTestId('candidate-fight');
+        await fightLines.first().waitFor({ timeout: 8000 }).catch(() => {});
+        const shownLines = await fightLines.allInnerTexts();
         await ((await same.count()) > 0 ? same : wear).first().click().catch(() => {});
         let restored = await waitWorn('filled', '');
         // Modul: ONE RETRY, because a miss here is not a local failure. It left
@@ -6519,6 +6527,16 @@ await go('Character');
           }
         }
         record('and wearing it again fills it', restored, `weapon instance now ${(await wornId()) || 'none'}${why ? ` - ${why}` : ''}`);
+        // Only when the SAME piece went back on: another one is another answer.
+        if (restored && (await wornId()) === String(after)) {
+          await page.waitForTimeout(700);
+          const kept = await previewOf([]);
+          const said = promised.Pieces?.[0]?.Fight?.SecondsPerKill ?? -1;
+          const is = kept.Now?.SecondsPerKill ?? -2;
+          record('the picker says what a piece would do to a fight, and that is what it does',
+            shownLines.length > 0 && said > 0 && Math.abs(said - is) <= Math.max(0.2, is * 0.03) && Math.abs((promised.Now?.SecondsPerKill ?? is) - is) > 0.2,
+            `bare ${promised.Now?.SecondsPerKill}s, promised ${said}s, then ${is}s a kill; "${shownLines[0] ?? 'no line'}"`);
+        }
       }
     }
   }
