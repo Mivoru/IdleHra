@@ -406,6 +406,9 @@ namespace FolkIdle.Server.Network
                     BaseItemId = baseItemId,
                     SlotIndices = slotIndices,
                     RegionTiers = regionTiers,
+                    // A set has five pieces; the cap only bounds the query.
+                    BaseItemIds = (query["baseItemIds"] ?? string.Empty)
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(16).ToList(),
                     MinQualityTier = minQualityTier,
                     MaxQualityTier = maxQualityTier,
                     IsQuarantined = isQuarantined,

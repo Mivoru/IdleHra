@@ -32,6 +32,8 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  listingPreview: (slot: number, monsterId: number, orderId: number) =>
+    ['combat', 'listingPreview', slot, monsterId, orderId] as const,
   gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
     ['combat', 'gearPreview', slot, monsterId, ...pieces] as const,
   characterStats: (slot: number) => ['character', 'stats', slot] as const,
@@ -625,6 +627,8 @@ export interface MarketBrowseFilters {
   baseItemId?: string;
   /** Equipment slot indices to include. Empty or omitted means every slot. */
   slotIndexes?: number[];
+  /** Exact items: the pieces a set still needs. */
+  baseItemIds?: readonly string[];
   /** Region tiers 1-5 (the LOCATION the gear belongs to, not its rarity). */
   tiers?: number[];
   minQualityTier?: number;
@@ -661,6 +665,7 @@ export function fetchMarketListings(filters: MarketBrowseFilters = {}): Promise<
     pageIndex: String(filters.pageIndex ?? 0),
     pageSize: String(filters.pageSize ?? 24),
   });
+  if (filters.baseItemIds?.length) query.set('baseItemIds', filters.baseItemIds.join(','));
   return authedGet<MarketBrowsePage>(`/api/v1/market/listings?${query}`);
 }
 
@@ -3328,6 +3333,8 @@ export interface GearPreview {
   Now: HuntingEstimate;
   /** Each owned piece asked about, worn by itself in place of that slot's. */
   Pieces: { Id: number; Fight: HuntingEstimate }[];
+  /** The fight in the Market piece asked about; null once it is sold. */
+  Listing?: HuntingEstimate | null;
 }
 
 /** The same fight before and after wearing a piece, projected by the server. 409 without a live session. */
@@ -3337,6 +3344,11 @@ export function fetchGearPreview(slot: number, monsterId: number, pieces: readon
     MonsterId: monsterId,
     Pieces: pieces.slice(0, GEAR_PREVIEW_PIECES),
   });
+}
+
+/** The same question about a piece still on the Market, by its order. */
+export function fetchListingPreview(slot: number, monsterId: number, orderId: number): Promise<GearPreview | null> {
+  return authedPost<GearPreview>('/api/v1/combat/gear-preview', { Slot: slot, MonsterId: monsterId, Listing: orderId });
 }
 
 // ---------------------------------------------------------------------------

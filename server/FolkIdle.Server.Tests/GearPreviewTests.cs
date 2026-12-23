@@ -66,6 +66,48 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(Text(update.SetIds), Text(preview.SetIds));
         }
 
+        // The listed piece has the worn hood's id on purpose: the two tables
+        // number their rows apart, and a match by id would dress the wrong slot.
+        [Theory]
+        [InlineData(0, "SELL", false, true)]
+        [InlineData(1, "SELL", false, false)]
+        [InlineData(0, "SELL", true, false)]
+        public async Task AnOpenListing_IsWhatOwningThePieceWouldGive(int status, string type, bool quarantined, bool answered)
+        {
+            long playerId = 970_023_010L + status + (quarantined ? 5 : 0);
+            var (characterId, worn, better) = await SeedAsync(playerId);
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            var character = await db.CharacterRecords.AsNoTracking().SingleAsync(c => c.Id == characterId);
+            var piece = new MarketEquipmentInstance { Id = worn, PlayerId = 970_023_003L, BaseItemId = Hood, QualityTier = 9, AffixPayload = "{\"max_hp_pct\":10}" };
+            db.MarketEquipmentInstances.Add(piece);
+            var order = new MarketOrderRecord { OrderType = type, Status = status, IsQuarantined = quarantined, BaseItemId = Hood, QualityTier = 9, Price = 10, EquipmentInstanceId = worn };
+            db.MarketOrderRecords.Add(order);
+            await db.SaveChangesAsync();
+
+            var listed = await GearPreview.WearListedAsync(db, character, order.Id, quarantined: false);
+
+            Assert.Equal(answered, listed.HasValue);
+            if (listed is not { } preview) return;
+            var owned = await GearPreview.WearAsync(db, character, playerId, new[] { better });
+            Assert.Equal(Text(owned.Totals), Text(preview.Totals));
+            Assert.Equal(Text(owned.SetIds), Text(preview.SetIds));
+        }
+
+        [Fact]
+        public async Task TheBrowser_ListsOnlyTheItemsAskedFor()
+        {
+            string[] ids = { "eq_test_a_helmet", "eq_test_b_helmet", "eq_test_ab_helmet" };
+            await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
+            foreach (string id in ids)
+                db.MarketOrderRecords.Add(new MarketOrderRecord { OrderType = "SELL", BaseItemId = id, QualityTier = 3, Price = 10 });
+            await db.SaveChangesAsync();
+
+            var query = new MarketOrderBookEngine.MarketBrowseQuery { BaseItemIds = { ids[0], ids[1] } };
+            var page = await MarketOrderBookEngine.BrowseActiveListingsAsync(db, query);
+
+            Assert.Equal(new[] { ids[0], ids[1] }, System.Linq.Enumerable.Order(System.Linq.Enumerable.Select(page.Listings, l => l.BaseItemId)));
+        }
+
         [Fact]
         public async Task APieceOfSomebodyElse_ChangesNothing()
         {

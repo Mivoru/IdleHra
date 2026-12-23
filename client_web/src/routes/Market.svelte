@@ -29,7 +29,7 @@
   import ItemBrowser from '../lib/ui/ItemBrowser.svelte';
   import Tabs from '../lib/ui/Tabs.svelte';
   import { rarityColor, rarityName, MAX_QUALITY_TIER } from '../lib/ui/rarity';
-  import { EQUIPMENT_SLOTS, resolveSlotIndex } from '../lib/ui/slots';
+  import { EQUIPMENT_SLOTS, isCombatActivity, resolveSlotIndex } from '../lib/ui/slots';
   import { locationName } from '../lib/ui/locations';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import { compareCandidate, comparisonLine, dropRequirement, isUpgrade } from '../lib/ui/lootCompare';
@@ -39,7 +39,13 @@
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import ConfirmButton from '../lib/ui/ConfirmButton.svelte';
   import { commandInFlight } from '../lib/ui/commandInFlight';
-  import { requestScreen } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest, takeRequestedTab } from '../lib/stores/navigation';
+  import FightPreview from '../lib/ui/FightPreview.svelte';
+  import { setSourceKeys, fetchSetSources } from '../lib/ui/setSources';
+  import { goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
+  import { setFromTab, wantedPieces } from '../lib/ui/marketSet';
+  import { familyLabel } from '../lib/ui/setPlanner';
+  import { workersOf } from '../lib/ui/workers';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
 
@@ -108,37 +114,61 @@
     return () => clearTimeout(debounceHandle);
   });
 
-  const listings = createQuery(() => ({
-    queryKey: [
-      'market',
-      debouncedText,
-      filterSlots.join(','),
-      filterTiers.join(','),
-      filterMinRarity,
-      filterMaxRarity,
+  // --- one set -------------------------------------------------------------
+  //
+  // The chip offers the set this character is after: the one the planner sent
+  // the player here for, else their goal. It filters by exact piece, and the
+  // list shrinks by itself as pieces are bought.
+  const buyer = $derived(workersOf($playerState).find((w) => w.slot === $selectedCharacterSlot) ?? null);
+  let askedSet = $state<number | null>(null);
+  let forSet = $state(false);
+  $effect(() => {
+    const asked = setFromTab(takeRequestedTab($screenRequest, 'market'));
+    if (asked === null) return;
+    askedSet = asked;
+    forSet = true;
+    seg = 'buy';
+    marketTab = 'equipment';
+    pageIndex = 0;
+  });
+  const setId = $derived(askedSet ?? (buyer ? goalFor($setGoals, buyer.id) : null));
+  const setSources = createQuery(() => ({
+    queryKey: setSourceKeys.all,
+    queryFn: fetchSetSources,
+    staleTime: 60 * 60_000,
+    enabled: setId !== null,
+  }));
+  // Without the catalogue there is no set to filter by, so there is no chip.
+  const setPlan = $derived(setSources.isError ? null : goalPlan(setId, setSources.data, inventory.data?.Equipment, $selectedCharacterSlot - 1));
+  const wanted = $derived(wantedPieces(setPlan));
+  const setFilter = $derived(forSet && wanted.length > 0 ? wanted : []);
+
+  // Modul: ONE OBJECT FOR THE KEY AND THE REQUEST. The fetcher used to read the
+  // filters again when it ran, a moment after the key was made. Arriving with a
+  // set to look for changes them in between, and the set's short list was then
+  // kept as the answer for the whole market.
+  const listings = createQuery(() => {
+    const filters = {
+      baseItemId: debouncedText,
+      baseItemIds: setFilter,
+      slotIndexes: filterSlots,
+      tiers: filterTiers,
+      minQualityTier: filterMinRarity,
+      maxQualityTier: filterMaxRarity,
       sortBy,
       descending,
       pageIndex,
-    ],
-    queryFn: () =>
-      fetchMarketListings({
-        baseItemId: debouncedText,
-        slotIndexes: filterSlots,
-        tiers: filterTiers,
-        minQualityTier: filterMinRarity,
-        maxQualityTier: filterMaxRarity,
-        sortBy,
-        descending,
-        pageIndex,
-        pageSize: PAGE_SIZE,
-      }),
-  }));
+      pageSize: PAGE_SIZE,
+    };
+    return { queryKey: ['market', 'listings', filters], queryFn: () => fetchMarketListings(filters) };
+  });
 
   const rows = $derived(listings.data?.Listings ?? []);
   const totalCount = $derived(listings.data?.TotalCount ?? 0);
   const pageCount = $derived(Math.max(1, Math.ceil(totalCount / PAGE_SIZE)));
 
   function resetFilters() {
+    forSet = false;
     filterText = '';
     filterSlots = [];
     filterTiers = [];
@@ -231,6 +261,9 @@
   const content = contentQuery;
   const registry = $derived(content.data ?? null);
 
+  /** The preview needs a fight to compare against (FightPreview.svelte). */
+  const canPreview = $derived(isCombatActivity(buyer?.activity ?? 0));
+
   /** The listing whose affixes are spelled out, by order id. */
   let openListing = $state<number | null>(null);
 
@@ -313,7 +346,7 @@
       (filterMinRarity > 0 ? 1 : 0) +
       (filterMaxRarity < MAX_QUALITY_TIER ? 1 : 0),
   );
-  const anyFilter = $derived(activeFilterCount > 0 || debouncedText.trim() !== '');
+  const anyFilter = $derived(activeFilterCount > 0 || setFilter.length > 0 || debouncedText.trim() !== '');
 
   function toggleSlot(index: number) {
     filterSlots = filterSlots.includes(index) ? filterSlots.filter((i) => i !== index) : [...filterSlots, index];
@@ -429,6 +462,18 @@
         Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
       </button>
     </div>
+    {#if setPlan && wanted.length > 0}
+      <button
+        class="setchip"
+        class:on={forSet}
+        aria-pressed={forSet}
+        data-testid="market-set-chip"
+        onclick={() => {
+          forSet = !forSet;
+          pageIndex = 0;
+        }}
+      >{familyLabel(setPlan.set.Family)} set: {wanted.length} {wanted.length === 1 ? 'piece' : 'pieces'} to find</button>
+    {/if}
     <div class="sortrow">
       <label class="sortlabel">
         <span>Sort:</span>
@@ -485,13 +530,13 @@
                 <RarityPip tier={listing.QualityTier} />
                 {rarityName(listing.QualityTier)} &middot; {slotLabel(listing.BaseItemId)}{mine.region > 0 ? ` · T${mine.region}` : ''}
               </span>
-              {#if summarizeAffixes(listing.Affixes)}
+              {#if summarizeAffixes(listing.Affixes) || (!mine.locked && canPreview)}
                 <button
                   class="affix-toggle"
                   aria-expanded={openListing === listing.OrderId}
                   onclick={() => (openListing = openListing === listing.OrderId ? null : listing.OrderId)}
                   data-testid="listing-affixes"
-                >{summarizeAffixes(listing.Affixes)}</button>
+                >{summarizeAffixes(listing.Affixes) || 'In your fight'}</button>
               {/if}
               {#if mine.versus}
                 <span class="tiny versus" class:better={isUpgrade(mine.versus)} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
@@ -521,9 +566,14 @@
                 Buy
               </button>
             {/if}
-            {#if openListing === listing.OrderId && listing.Affixes}
+            {#if openListing === listing.OrderId}
               <div class="all-affixes">
-                <Affixes affixes={listing.Affixes} baseItemId={listing.BaseItemId} qualityTier={listing.QualityTier} />
+                {#if listing.Affixes}
+                  <Affixes affixes={listing.Affixes} baseItemId={listing.BaseItemId} qualityTier={listing.QualityTier} />
+                {/if}
+                {#if !mine.locked}
+                  <FightPreview slot={$selectedCharacterSlot} listingId={listing.OrderId} monsterName={(id) => registry?.monsters.get(id)?.Name} />
+                {/if}
               </div>
             {/if}
           </li>
@@ -966,6 +1016,22 @@
   .filtersbtn.on {
     border-color: var(--brass-lit);
     font-weight: 700;
+  }
+
+  .setchip {
+    min-height: 44px;
+    margin: 0 0 0.4rem;
+    padding: 0.2rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font-size: var(--fs-meta);
+  }
+
+  .setchip.on {
+    border-color: var(--brass);
+    background: color-mix(in srgb, var(--brass) 14%, transparent);
   }
 
   .sortrow {

@@ -1565,6 +1565,15 @@ await go('Market');
         affixText || 'no affix line',
       );
 
+      // The same row says what the piece would do to the running fight.
+      const fightLine = page.locator('.all-affixes').getByTestId('fight-preview');
+      await fightLine.waitFor({ timeout: 6000 }).catch(() => {});
+      record(
+        'a market listing says what it would do to the current fight',
+        /^Against .+: .+/.test((await fightLine.innerText().catch(() => '')).trim()),
+        (await fightLine.innerText().catch(() => 'no line (is slot 1 fighting?)')).trim(),
+      );
+
       if ((await ordersSeg.count()) > 0) await ordersSeg.click();
       const orderRow = page.locator(`[data-testid="market-order"][data-order-id="${listedOrder.OrderId}"]`);
       await orderRow.waitFor({ timeout: 10000 }).catch(() => {});
@@ -1602,6 +1611,37 @@ await go('Market');
       // If the UI path failed, still put the piece back so the fixture is whole.
       if (!gone) await apiPost('/api/v1/market/cancel', { OrderId: listedOrder.OrderId });
     }
+  }
+
+  // The set planner sends its missing pieces here, and switching the filter off
+  // brings the whole book back (the filtered list was once kept for both).
+  await go('Character');
+  await page.getByRole('tab', { name: 'Gear' }).first().click();
+  const planner = page.getByTestId('set-planner-toggle');
+  await planner.waitFor({ timeout: 8000 }).catch(() => {});
+  if ((await planner.getAttribute('aria-expanded').catch(() => null)) === 'false') await planner.click();
+  const toMarket = page.getByTestId('set-planner-market');
+  const setChoices = page.locator('[data-testid="set-planner-sets"] button');
+  await setChoices.first().waitFor({ timeout: 8000 }).catch(() => {});
+  for (let i = 0; i < (await setChoices.count()) && (await toMarket.count()) === 0; i++) await setChoices.nth(i).click();
+  if ((await toMarket.count()) === 0) {
+    skip('the set planner opens the Market on its missing pieces', 'no set has a missing piece');
+  } else {
+    const asked = page.waitForRequest((r) => /market\/listings.*baseItemIds=/.test(r.url()), { timeout: 8000 }).then(() => true).catch(() => false);
+    await toMarket.click();
+    const narrowedToSet = await asked;
+    const chip = page.getByTestId('market-set-chip');
+    await chip.waitFor({ timeout: 8000 }).catch(() => {});
+    const on = await chip.getAttribute('aria-pressed').catch(() => null);
+    await chip.click().catch(() => {});
+    await page.waitForTimeout(1500);
+    const total = Number((await apiGet('/api/v1/market/listings?pageIndex=0&pageSize=24'))?.TotalCount ?? -1);
+    const head = (await page.locator('[data-testid="market-buy"] .head').innerText().catch(() => '')).replace(/\D/g, '');
+    record(
+      'the set planner opens the Market on its missing pieces',
+      narrowedToSet && on === 'true' && Number(head) === total,
+      `asked for the pieces: ${narrowedToSet}, chip on: ${on}, after switching it off: ${head} of ${total} listings`,
+    );
   }
 
   const buySeg = page.getByTestId('market-seg-buy');
