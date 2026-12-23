@@ -26,7 +26,8 @@
   } from '../net/rest';
   import { invalidateOwnedItems } from '../net/queryClient';
   import { prettifyBaseId } from '../net/content';
-  import { pushLocalNotice } from '../stores/game';
+  import { playerState, pushLocalNotice } from '../stores/game';
+  import { celebratePiece } from '../stores/moments';
   import { formatNumber } from './format';
   import { affixLabel, toDisplayAffixes } from './affixes';
   import { rarityColor, rarityName } from './rarity';
@@ -123,9 +124,15 @@
     if (working) return;
     working = true;
     try {
+      const before = client.getQueryData<{ Equipment?: { QualityTier: number }[] }>(queryKeys.inventory)?.Equipment;
       const view = await collectCommission();
       settle(view);
       if (view.Result === 'Ok' && view.Collected) {
+        // The rarest piece they own is a moment, not only a line of text.
+        if (before) {
+          const best = before.reduce((top, i) => Math.max(top, i.QualityTier), 0);
+          celebratePiece(Number($playerState?.PlayerId ?? 0), view.Collected.BaseItemId, view.Collected.QualityTier, best);
+        }
         pushLocalNotice(
           `${view.Collected.RarityName} ${prettifyBaseId(view.Collected.BaseItemId)} collected - it is in your chest.`,
           'info',

@@ -1,11 +1,11 @@
 <script lang="ts">
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
+  import MomentCard from '../lib/ui/MomentCard.svelte';
   import Money from '../lib/ui/Money.svelte';
   import { play } from '../lib/ui/audio';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { fly } from 'svelte/transition';
-  import { motionMs, MOTION } from '../lib/ui/motion';
-  import { playerState, pushLocalNotice } from '../lib/stores/game';
+  import { motionMs } from '../lib/ui/motion';
+  import { commandResults, playerState, pushLocalNotice } from '../lib/stores/game';
   import { requestScreen } from '../lib/stores/navigation';
   import {
     queryKeys,
@@ -33,6 +33,8 @@
     setAncestorKept,
   } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
+  import { backgroundUrl, raceIcon } from '../lib/ui/sprites';
+  import { spriteUrl } from '../lib/ui/spriteUrl';
   import { APTITUDES as APTITUDE_VALUES } from '../lib/ui/aptitudes';
   import AptitudePanel from '../lib/ui/AptitudePanel.svelte';
   import BloodlinePath from '../lib/ui/BloodlinePath.svelte';
@@ -340,11 +342,17 @@
 
   // A birth had no sound at all - the emotional centre of the long game
   // (AUDIO_REQUIREMENTS.md 3). Once per child, when the banner appears.
+  const CHILD_BORN = 35;
   let lastBornId = '';
+  let bornNode = $state<HTMLElement>();
   $effect(() => {
     if (!bornChild || bornChild.CharacterId === lastBornId) return;
     lastBornId = bornChild.CharacterId;
     play('childBorn');
+    // The card says it; the toast with the same news would stand on top of it.
+    commandResults.update((list) => list.filter((r) => r.code !== CHILD_BORN));
+    // On a phone the forecast above folds away and leaves the news off-screen.
+    requestAnimationFrame(() => bornNode?.scrollIntoView({ block: 'nearest', behavior: motionMs(1) ? 'smooth' : 'auto' }));
   });
 
   // Modul: KEEP THE CHILD AT BIRTH (2026-11-13). Marked members carry first,
@@ -623,26 +631,39 @@
       {/if}
 
       {#if bornChild}
-        <div class="born folk-sweep folk-glow" data-testid="born-banner" role="status" transition:fly={{ y: 12, duration: motionMs(MOTION.enter) }}>
-          <div>
-            <strong>{bornChild.Name || 'A child'} is born</strong>
-            <span class="dim tiny">
-              {APTITUDE_VALUES.map((a) => `${a.name} ${a.of(bornChild)}`).join(' · ')}{#if bornChild.IsEpicMutation}
-                &middot; <span class="epic">epic</span>{/if}
-            </span>
-            <span class="dim tiny">They grow up on their own within an hour. Field them in the Hall of Ancestors to play them.</span>
+        <!-- The same frame as every other moment (MomentCard), standing where
+             the Breed button was pressed, because it asks something. -->
+        <div class="born" bind:this={bornNode}>
+          <MomentCard
+            art={backgroundUrl('banner_breeding')}
+            picture={spriteUrl('Moments/birth.webp')}
+            look="inline"
+            eyebrow={bornChild.IsEpicMutation ? 'An epic child' : 'A new life'}
+            title="{bornChild.Name || 'A child'} is born"
+            testid="born-banner"
+          >
+            {#snippet subject()}
+              {@const face = raceIcon(bornChild.RaceId, bornChild.IsFemale)}
+              {#if face}<img class="born-face" src={face} alt="" decoding="async" />{/if}
+            {/snippet}
+            <p class="born-apts">
+              {#each APTITUDE_VALUES as a (a.name)}<span>{a.name} <strong>{a.of(bornChild)}</strong></span>{/each}
+            </p>
+            <p>They grow up on their own within an hour. Field them in the Hall of Ancestors to play them.</p>
             {#if bornSwap && bornKeptId !== bornChild.CharacterId}
-              <span class="dim tiny" data-testid="born-not-carried">
+              <p data-testid="born-not-carried">
                 Not among those who carry through a rebirth: {bornSwap.Name || 'a weaker member'} is marked to keep instead.
-              </span>
-              <button type="button" class="keep-born" data-testid="born-keep" onclick={keepBorn}>
-                Keep instead of {bornSwap.Name || 'them'}
-              </button>
+              </p>
             {:else if bornKeptId === bornChild.CharacterId}
-              <span class="dim tiny" data-testid="born-kept">Marked to keep - they carry through your next rebirth.</span>
+              <p data-testid="born-kept">Marked to keep - they carry through your next rebirth.</p>
             {/if}
-          </div>
-          <button type="button" onclick={() => requestScreen('ancestors')}>Hall of Ancestors</button>
+            {#snippet actions()}
+              {#if bornSwap && bornKeptId !== bornChild.CharacterId}
+                <button type="button" data-testid="born-keep" onclick={keepBorn}>Keep instead of {bornSwap.Name || 'them'}</button>
+              {/if}
+              <button type="button" onclick={() => requestScreen('ancestors')}>Hall of Ancestors</button>
+            {/snippet}
+          </MomentCard>
         </div>
       {/if}
     </section>
@@ -768,36 +789,31 @@
   }
 
   .born {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
     margin-top: 0.8rem;
-    padding: 0.7rem 0.8rem;
-    border-radius: var(--radius);
-    border: 1px solid var(--brass-lit, var(--accent));
-    background: color-mix(in srgb, var(--brass-lit, #d8b45a) 12%, var(--bg-panel));
-    box-shadow: 0 0 14px var(--glow-soft, transparent);
+    scroll-margin: 6rem;
   }
 
-  .born > div {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .born .tiny {
+  .born p {
     margin: 0;
   }
 
-  .born button {
-    min-height: 44px;
-    flex-shrink: 0;
+  .born-face {
+    width: 6.5rem;
+    height: 6.5rem;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
   }
 
-  .epic {
-    color: var(--brass-lit, var(--accent));
+  .born-apts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.2rem 1rem;
+  }
+
+  .born-apts strong {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
   }
 
   .selection {
@@ -949,11 +965,6 @@
     white-space: nowrap;
   }
 
-  .keep-born {
-    justify-self: start;
-    min-height: 44px;
-    margin-top: 0.3rem;
-  }
   /* Blood goals (1.154.0): the goal line under the pair, and its chip, which
      matches PersonPicker's "goal" mark. */
   .blood-goal-line {

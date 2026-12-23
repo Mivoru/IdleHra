@@ -193,7 +193,7 @@
 
 {#if snap}
   <div class="cards">
-    <section class="card">
+    <section class="card now">
       <h2>Right now</h2>
       <ul class="workers">
         {#each workers as worker (worker.slot)}
@@ -257,7 +257,7 @@
     </section>
 
     {#if goal}
-      <section class="card">
+      <section class="card goal">
         <h2>Closest goal</h2>
         <p class="goal-title"><strong>{goal.Title}</strong></p>
         <Bar
@@ -324,6 +324,44 @@
   h2 {
     margin: 0;
     font-size: 1.05rem;
+  }
+
+  /* Modul: ONE SUBJECT PER SCREEN (visual direction 2026-12-22, section 3).
+     Three cards of equal weight said three things at once. "Right now" is what
+     a session starts with, so it alone is a raised card with the section's
+     colour; the others are plain text under a hairline. */
+  .card.now {
+    border-top: 2px solid var(--section);
+    box-shadow: var(--shadow-md);
+    padding: 1.1rem 1.2rem;
+  }
+
+  .card.now h2 {
+    font-size: 1.35rem;
+  }
+
+  .card:not(.now) {
+    background: color-mix(in srgb, var(--bg-panel) 55%, transparent);
+    border-color: transparent;
+    border-top-color: var(--border);
+    border-radius: 0;
+  }
+
+  .card:not(.now) h2 {
+    font-size: 1rem;
+    color: var(--text-dim);
+  }
+
+  /* The road is the tall one: beside the other two rather than after them. */
+  @media (min-width: 56rem) {
+    .cards:has(.road) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-rows: auto 1fr;
+    }
+    .cards .road {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
   }
 
   .workers {

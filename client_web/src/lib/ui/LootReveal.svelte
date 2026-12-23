@@ -22,6 +22,7 @@
   import { queryKeys, fetchWorn } from '../net/rest';
   import { wearOn } from '../net/commands';
   import { lootOwner, workersOf } from './workers';
+  import { shownMoment } from '../stores/moments';
   import { selectedCharacterSlot } from '../stores/selectedCharacter';
   import { play } from './audio';
   import { rarityColor, rarityName } from './rarity';
@@ -75,7 +76,8 @@
   }
 </script>
 
-{#if drop}
+<!-- Never over a moment (Moments.svelte): the drop is in the loot log anyway. -->
+{#if drop && $shownMoment === null}
   {#key drop.id}
     <div
       class="reveal folk-sweep"

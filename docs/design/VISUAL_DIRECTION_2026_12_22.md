@@ -30,11 +30,17 @@ quiet and let one thing call. Proposal:
 Check: the free height on each screen before and after; onboarding still
 passes for a new guest.
 
-## 3. One subject per screen (M, client)
+## 3. One subject per screen - Home and Character BUILT (2026-12-23), Chest open
 
 Most screens open with several panels of equal weight. Give each one hero
 block (Combat has it: the fight) and make the rest visibly quieter: no corner
-brackets, no dashed top edge, no gradient. Start with Home, Chest, Character.
+brackets, no dashed top edge, no gradient.
+
+- Home: "Right now" is the raised card. The closest goal, the road and the
+  quest line are quiet, and on a desktop the tall road stands beside the other
+  two instead of leaving a hole under them.
+- Character: the gear keeps its frame; work, orders and stats are quiet.
+- Chest: not done.
 
 ## 4. A fight that moves - BUILT (1.164.0)
 
@@ -46,11 +52,24 @@ pushes it further, both breathe while they stand, and the hero is a whole
 figure instead of a 62 px round portrait that cut off its shield. Off under
 reduced motion. Main thread 18.4% busy before and 18.7% after, throttled 4x.
 
-## 5. Moments worth a pause (S each)
+## 5. Moments worth a pause - BUILT (2026-12-23)
 
-Level up, first boss win, a new region and a finished set deserve a full-width
-painted card once, with sound. Kills and ordinary drops stay quiet: a moment
-that comes every minute is noise.
+One card (`MomentCard.svelte`), one queue (`stores/moments.ts`): a painting, the
+subject, the words, one sound. It enters only for something that happens once.
+
+| Moment | When | Stays |
+|---|---|---|
+| First win over a region boss, with the region it opens | once a region | until closed |
+| Finished set | once per person and set, per device | 7 s |
+| A fused or commissioned piece, Legendary or rarer, rarer than any owned | once per rarity | 6 s |
+| Legendary deed | once | 7 s |
+| Every tenth level | once, also across rebirths | 2.6 s, one line |
+| Birth | on the Breeding screen, in the page | until the next |
+
+None of them dims the page or takes the focus. They take turns; a level never
+waits, and a boss goes before what waits. The ordinary level keeps its flare
+and chime on Combat, at most once in 30 seconds. Kills, drops and repeat boss
+wins stay quiet: a moment that comes every minute is noise.
 
 ## 6. Later
 

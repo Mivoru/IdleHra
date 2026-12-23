@@ -15,7 +15,7 @@
   import OfflineSummary from './OfflineSummary.svelte';
   import LootReveal from './LootReveal.svelte';
   import PetFound from './PetFound.svelte';
-  import VictoryCard from './VictoryCard.svelte';
+  import Moments from './Moments.svelte';
   import SetComplete from './SetComplete.svelte';
   import DeathCard from './DeathCard.svelte';
   import SeasonalFightWindow from './SeasonalFightWindow.svelte';
@@ -56,15 +56,13 @@
 <BigChestPrompt />
 
 <OfflineSummary />
-<!-- Modul: the two moments the game never marked - a first boss
-     clear and a death. Both are modal because both are things the
-     player must not miss while looking at another screen. -->
 <!-- Task 50: a Legendary+ drop, shown over any screen for a moment. -->
 <LootReveal />
 <!-- A pet that found the player - any source but the shop. Before the
      victory and death cards in DOM order, so either of those paints on top. -->
 <PetFound />
-<VictoryCard />
+<!-- First boss wins, finished sets, legendary deeds: one at a time. -->
+<Moments />
 <SetComplete />
 <DeathCard />
 <!-- The Cailleach's fight: opened from the World Boss screen, outlives a change of screen. -->
