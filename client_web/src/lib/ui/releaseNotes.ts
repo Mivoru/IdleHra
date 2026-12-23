@@ -35,6 +35,30 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.172.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Using a saved build first shows what will change: attributes, skill tree and keystone. It also names worn gear you could not put back on.',
+          'On a phone, tap the bottom tab you are already on to go back to the top.',
+        ],
+      },
+      {
+        title: 'Better',
+        items: [
+          'More room on a phone: during a fight, one slim line with your people and health stays in view while you scroll.',
+          'In the Chest, your items start higher up on a phone.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['A build is reported as switched only once the change has really happened.'],
+      },
+    ],
+  },
+  {
     version: '1.171.1',
     date: '2026-12-23',
     sections: [
