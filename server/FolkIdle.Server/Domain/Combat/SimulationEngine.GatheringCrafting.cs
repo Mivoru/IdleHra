@@ -137,7 +137,7 @@ namespace FolkIdle.Server.Domain.Combat
             {
                 payload.GatheringProgressTicks = 0;
                 payload.HarvestLoopCount++;
-                payload.LifetimeHarvests++;
+                CountHarvests(ref payload, 1);
 
                 // Modul: Scholar pays per harvest (ScholarRate, owner decision
                 // 2026-09-30): this harvest pays for one more with the crown's
@@ -309,8 +309,29 @@ namespace FolkIdle.Server.Domain.Combat
                 // Gatherer's Draught, the gathering potion slot (any profession).
                 + PotionRegistry.MagnitudeOf(payload.ActiveGatheringPotionId, PotionKind.Gatherer)
                 // The Gathering 5 inheritance milestone.
-                + InheritanceMilestones.GatherSpeedBonusPct(in payload);
+                + InheritanceMilestones.GatherSpeedBonusPct(in payload)
+                // The Logistics achievement, up to +15 (loaded at login, raised by CountHarvests).
+                + payload.CachedLogisticsGatheringSpeedBonusPct;
             return new GatherSpeedTerms(masteryLevel, toolTier, villageProductionLevel, extraPct);
+        }
+
+        /// <summary>
+        /// Counts completed harvests toward the Logistics achievement, and
+        /// raises its gathering speed the moment a tier is crossed.
+        /// </summary>
+        /// <remarks>
+        /// Modul: the checkpoint pays the tier into the player's row, but the
+        /// session only reads that row at login. The achievement toast fires at
+        /// once off LifetimeHarvests, so without this a player was told about
+        /// the speed and did not have it until they signed in again. Never
+        /// lowers the loaded figure: the row is what was really awarded.
+        /// </remarks>
+        internal static void CountHarvests(ref TickStatePayload payload, long harvests)
+        {
+            payload.LifetimeHarvests += harvests;
+            payload.CachedLogisticsGatheringSpeedBonusPct = Math.Max(
+                payload.CachedLogisticsGatheringSpeedBonusPct,
+                AchievementMilestones.LogisticsSpeedBonusPct(payload.LifetimeHarvests));
         }
 
         /// <summary>Mastery XP the profession still needs for its next level (at least 1).</summary>

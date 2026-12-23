@@ -1059,6 +1059,7 @@
             <li><strong>Your tool's tier</strong> — the table above.</li>
             <li><strong>Your tool's affixes</strong> — gathering speed rolls on tools and nothing else.</li>
             <li><strong>The village</strong> — the Lumberjack speeds woodcutting and the Mine speeds mining, +{VILLAGE_SPEED_PCT_PER_LEVEL}% a level each.</li>
+            <li><strong>The Logistics achievement</strong> — up to +15% on every profession, online and away.</li>
           </ul>
           <p class="dim tiny">
             Nothing can take a node below {MIN_GATHER_TICKS} ticks — a fifth of a

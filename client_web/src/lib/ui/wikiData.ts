@@ -384,7 +384,7 @@ export function masterySpeedPct(level: number): number {
 /** GatheringToolEngine.VillageYieldBonusPctPerLevel. */
 export const VILLAGE_SPEED_PCT_PER_LEVEL = 5;
 /** GatheringToolEngine.MinRequiredTicks - ten ticks is one second. */
-export const MIN_GATHER_TICKS = 2;
+export { MIN_GATHER_TICKS } from './gatherTicks';
 
 // ---------------------------------------------------------------------------
 // The Long Game

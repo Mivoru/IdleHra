@@ -616,18 +616,22 @@ namespace FolkIdle.Server.Engine
                     step = Math.Min(affordable, Math.Max(1L, actionsToNext));
                 }
 
+                // The Logistics tier speeds the node up from the harvest that
+                // earns it, as it does on the live tick - so a step ends there.
+                long harvestsToNextTier = AchievementMilestones.HarvestsToNextLogisticsTier(payload.LifetimeHarvests);
+                if (harvestsToNextTier > 0) step = Math.Min(step, harvestsToNextTier);
+
                 long rewardStep = ScholarRate.RewardUnits(rng, step, ScholarRate.BonusPermille(in payload));
                 ApplyGatheringMasteryXp(ref payload, node.ProfessionType, rewardStep * node.BaseMasteryXpReward);
+                // Completed harvests, as RunGatheringTick counts them (not the
+                // Scholar's paid extras) - the Logistics achievement's counter.
+                Domain.Combat.SimulationEngine.CountHarvests(ref payload, step);
                 allowedActions += step;
                 rewardActions += rewardStep;
                 remainingTicks -= step * requiredTicks;
             }
 
             OfflineEventCurrency(ref payload, Domain.Progression.SeasonalEventEarning.Source.Gather, rewardActions, elapsedSeconds);
-
-            // Completed harvests, as RunGatheringTick counts them (not the
-            // Scholar's paid extras) - the Logistics achievement's counter.
-            payload.LifetimeHarvests += allowedActions;
 
             LootTableEntry[] lootTable = ContentRegistry.GetLootTable(node.ActivityId).ToArray();
             if (allowedActions <= 0 || lootTable.Length == 0)
