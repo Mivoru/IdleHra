@@ -2047,7 +2047,7 @@
 
   .chip.bestpick {
     color: #1d1408;
-    background: linear-gradient(180deg, #ffe08a, #d4a12c);
+    background: #d4a12c linear-gradient(180deg, #ffe08a, #d4a12c);
     border-color: #d4a12c;
   }
 
