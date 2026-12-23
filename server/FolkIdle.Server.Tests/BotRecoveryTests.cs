@@ -91,6 +91,14 @@ namespace FolkIdle.Server.Tests
         public void AWaitingBossSendsTheBotAfterItsRegionsGear(int region, bool bossWaits, double regionXp, double bestXp, bool hunt)
             => Assert.Equal(hunt, BotRules.HuntForGear(region, bossWaits, regionXp, bestXp));
 
+        [Theory]
+        [InlineData(2, true, 2)]
+        [InlineData(2, false, 1)]
+        [InlineData(1, true, 1)]
+        [InlineData(1, false, 1)]
+        public void TheForgeWorksForTheWaitingBoss(int region, bool bossWaits, int oldest)
+            => Assert.Equal(oldest, BotRules.OldestRegionToFuse(region, bossWaits));
+
         [Fact]
         public void APileTheServerLeftAlone_IsPassedOver_UntilSomethingChanges()
         {

@@ -138,6 +138,15 @@ namespace FolkIdle.Bots
             => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
 
         /// <summary>
+        /// The oldest region whose spares are worth the Forge's fee. Before a
+        /// waiting boss it is that boss's own region: one idle bot paid
+        /// 730,000 gold for a region 1 wand while the region 2 boss waited for
+        /// region 2 gear (live bots, 2026-12-23).
+        /// </summary>
+        public static int OldestRegionToFuse(int region, bool bossWaits)
+            => bossWaits ? region : Math.Max(1, region - 1);
+
+        /// <summary>
         /// Whether a pile is worth another press: never pressed, or something
         /// changed since the server left it as it was.
         /// </summary>

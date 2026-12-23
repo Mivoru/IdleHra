@@ -509,8 +509,12 @@ namespace FolkIdle.Bots
                 Affixes = e.Obj("Affixes").ValueKind == JsonValueKind.Object ? e.Obj("Affixes").EnumerateObject().Select(p => p.Name).ToList() : new List<string>(),
             }).ToList();
 
-            var stack = owned.Where(e => !e.Worn && !e.Locked && ItemRegion(e.BaseId) >= region - 1 && e.Tier + 1 <= _state.ForgeLevel)
+            int waiting = RaceUnlockRegistry.GetRegionBossMonsterId(region);
+            int oldest = BotRules.OldestRegionToFuse(region, waiting > 0 && !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, waiting));
+            var stack = owned.Where(e => !e.Worn && !e.Locked && ItemRegion(e.BaseId) >= oldest && e.Tier + 1 <= _state.ForgeLevel)
                 .GroupBy(e => (e.BaseId, e.Tier)).Where(g => g.Count() >= FolkIdle.Server.Domain.Economy.ForgeSplicingEngine.PiecesFor(g.Key.Tier))
+                // The full fee: a luck discount only makes it cheaper than this.
+                .Where(g => _state.Gold >= FolkIdle.Server.Domain.Economy.ForgeSplicingEngine.FusionFee(g.Key.Tier, 0))
                 .Where(g => BotRules.PileWorthFusing(_pressedPiles.TryGetValue(g.Key, out var pressed) ? pressed : null, g.Count(), _state.Gold))
                 .OrderByDescending(g => ItemRegion(g.Key.BaseId)).ThenByDescending(g => g.Key.Tier).FirstOrDefault();
             if (stack != null)
