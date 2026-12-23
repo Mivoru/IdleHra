@@ -1179,13 +1179,14 @@ namespace FolkIdle.Server.Domain.Shared
                 .AsNoTracking()
                 .CountAsync(a => a.PlayerId == playerId && a.IsClaimed);
 
-            // Task 116: the two lifetime counters the checkpoint writes back to
+            // Task 116: the lifetime counters the checkpoint writes back to
             // these rows. Unloaded, every session restarted them at zero.
             var lifetimeProgress = await dbContext.PlayerLifetimeAchievements
                 .AsNoTracking()
                 .Where(a => a.PlayerId == playerId
                     && (a.AchievementId == AchievementMilestones.ForgingAchievementId
-                        || a.AchievementId == AchievementMilestones.LogisticsAchievementId))
+                        || a.AchievementId == AchievementMilestones.LogisticsAchievementId
+                        || a.AchievementId == AchievementMilestones.AlchemistAchievementId))
                 .Select(a => new { a.AchievementId, a.CurrentProgress })
                 .ToListAsync();
             long loadedForgeUpgrades = lifetimeProgress.FirstOrDefault(a => a.AchievementId == AchievementMilestones.ForgingAchievementId)?.CurrentProgress ?? 0L;

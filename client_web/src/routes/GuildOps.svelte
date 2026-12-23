@@ -1141,6 +1141,7 @@
     border-color: var(--accent);
   }
   .deposit-go {
+    margin-top: 0.5rem;
     width: 100%;
   }
 

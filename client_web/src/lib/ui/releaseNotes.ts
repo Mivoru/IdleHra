@@ -35,6 +35,33 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.169.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'The Market knows what you need',
+        items: [
+          'The set planner can look for your missing pieces on the Market, and your goal set is offered there as a filter.',
+          'Open a listing to see what the piece would do to the fight you are in, before you pay for it.',
+        ],
+      },
+      {
+        title: 'Where do I get that?',
+        items: ['Missing an ingredient or a building material? Tap it to see where it is gathered, and go straight there.'],
+      },
+      {
+        title: 'Promises kept',
+        items: [
+          'The Logistics achievement now really speeds up gathering, online and away, by up to 15%.',
+          'The Alchemist achievement remembers the potions you drank before. Its count used to start again at every sign-in.',
+          'The village and the Forge say that a level 1 Forge cannot fuse yet.',
+          'Guild gifts to the Depot and the Chain were always refused, so they are hidden for now. The Treasury works as before.',
+          'The Wiki lists the diamonds each achievement really pays.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.168.0',
     date: '2026-12-23',
     sections: [

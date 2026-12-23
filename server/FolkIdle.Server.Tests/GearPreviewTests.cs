@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using FolkIdle.Server.Domain.Combat;
@@ -27,12 +28,12 @@ namespace FolkIdle.Server.Tests
             ContentRegistry.Initialize();
         }
 
-        private async Task<(Guid Character, long Worn, long Better)> SeedAsync(long playerId)
+        private async Task<(Guid Character, long Worn, long Better)> SeedAsync(long playerId, long wornId = 0)
         {
             var id = Guid.NewGuid();
             await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
             db.PlayerRecords.Add(new PlayerRecord { Id = playerId, PlayerGuid = id, AuthenticatorToken = Guid.NewGuid(), CurrentLevel = 40 });
-            var worn = new EquipmentInstance { PlayerId = playerId, BaseItemId = Hood, QualityTier = 1, AffixPayload = "{}" };
+            var worn = new EquipmentInstance { Id = wornId, PlayerId = playerId, BaseItemId = Hood, QualityTier = 1, AffixPayload = "{}" };
             var better = new EquipmentInstance { PlayerId = playerId, BaseItemId = Hood, QualityTier = 9, AffixPayload = "{\"max_hp_pct\":10}" };
             db.EquipmentInstances.AddRange(worn, better);
             await db.SaveChangesAsync();
@@ -68,6 +69,7 @@ namespace FolkIdle.Server.Tests
 
         // The listed piece has the worn hood's id on purpose: the two tables
         // number their rows apart, and a match by id would dress the wrong slot.
+        // It is far above the sequences, which other tests in this database draw on.
         [Theory]
         [InlineData(0, "SELL", false, true)]
         [InlineData(1, "SELL", false, false)]
@@ -75,7 +77,7 @@ namespace FolkIdle.Server.Tests
         public async Task AnOpenListing_IsWhatOwningThePieceWouldGive(int status, string type, bool quarantined, bool answered)
         {
             long playerId = 970_023_010L + status + (quarantined ? 5 : 0);
-            var (characterId, worn, better) = await SeedAsync(playerId);
+            var (characterId, worn, better) = await SeedAsync(playerId, playerId);
             await using var db = await _fixture.DbContextFactory.CreateDbContextAsync();
             var character = await db.CharacterRecords.AsNoTracking().SingleAsync(c => c.Id == characterId);
             var piece = new MarketEquipmentInstance { Id = worn, PlayerId = 970_023_003L, BaseItemId = Hood, QualityTier = 9, AffixPayload = "{\"max_hp_pct\":10}" };
@@ -85,6 +87,9 @@ namespace FolkIdle.Server.Tests
             await db.SaveChangesAsync();
 
             var listed = await GearPreview.WearListedAsync(db, character, order.Id, quarantined: false);
+            db.MarketOrderRecords.Remove(order);
+            db.MarketEquipmentInstances.Remove(piece);
+            await db.SaveChangesAsync();
 
             Assert.Equal(answered, listed.HasValue);
             if (listed is not { } preview) return;
@@ -104,8 +109,9 @@ namespace FolkIdle.Server.Tests
 
             var query = new MarketOrderBookEngine.MarketBrowseQuery { BaseItemIds = { ids[0], ids[1] } };
             var page = await MarketOrderBookEngine.BrowseActiveListingsAsync(db, query);
+            await db.MarketOrderRecords.Where(o => ids.Contains(o.BaseItemId)).ExecuteDeleteAsync();
 
-            Assert.Equal(new[] { ids[0], ids[1] }, System.Linq.Enumerable.Order(System.Linq.Enumerable.Select(page.Listings, l => l.BaseItemId)));
+            Assert.Equal(new[] { ids[0], ids[1] }, page.Listings.Select(l => l.BaseItemId).Order());
         }
 
         [Fact]

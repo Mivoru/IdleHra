@@ -1391,6 +1391,16 @@ page.on('request', (r) => {
   if (r.url().includes('/api/v1/market/history')) marketHistoryUrls.push(r.url());
 });
 if (want('market')) {
+  // A listing is compared against the running fight, and the section before may
+  // have left everybody gathering.
+  await go('Combat');
+  const anyFight = page.getByRole('button', { name: 'Fight', exact: true }).first();
+  await anyFight.waitFor({ timeout: 8000 }).catch(() => {});
+  if ((await page.getByRole('button', { name: 'Stop fighting' }).count()) === 0) {
+    await anyFight.click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+  }
+
 await go('Market');
 {
   const before = await page.evaluate(() => document.body.innerText);
