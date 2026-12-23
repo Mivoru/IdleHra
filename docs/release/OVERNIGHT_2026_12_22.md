@@ -3,6 +3,30 @@
 What was done, what was measured, and what waits for the owner. Newest state;
 rewritten as work lands.
 
+## Night of 2026-12-23
+
+**1.160.0 is live** (main `034e3025`, app update `1.0.2536`). Nothing below is
+deployed. No migration in any of them. Merge in this order:
+
+| PR | Version | What |
+|---|---|---|
+| #566 | 1.161.0 | first-win verdict, gear advice on Combat |
+| #568 | 1.162.0 | phone layout |
+| #569 | 1.163.0 | bots visible with a BOT label |
+| #570 | 1.164.0 | weight and motion in the fight |
+| #571 | 1.165.0 | quieter panels |
+| #572 | 1.166.0 | the boss card says what your gear is missing |
+| #573 | 1.167.0 | what a piece does to your fight |
+| #574 | 1.168.0 | screens lead to each other |
+| #567 | none | bot fixes, by itself |
+
+CI: one failure on #572 was a loot test that read a batch half written. It was
+run again; the test is repaired in #574.
+
+Decisions that wait: `docs/roadmap/FOLKIDLE_COMPLETE_SYSTEM_ROADMAP.md`.
+
+The rest of this file is the state of the day before.
+
 ## Production
 
 **1.159.0 is live** since 2026-12-22 about 10:42 UTC (main `79d94178`, app
