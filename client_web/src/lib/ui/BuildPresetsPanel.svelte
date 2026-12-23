@@ -16,24 +16,32 @@
     deleteBuildPreset,
     applyBuildPresetTree,
     bindBuildPreset,
+    fetchSkillTreeDefinition,
+    fetchSkillTreeState,
     BUILD_ACTIVITY,
     type BuildActivityName,
     type BuildPreset,
     type BuildTemplate,
   } from '../net/rest';
-  import { applyAttributeSplit, attributePool, templateValues } from './buildTemplates';
+  import { applyAttributeSplit, attributePool, planAttributes, templateValues } from './buildTemplates';
+  import { attributeChanges, cannotGoBackOn, switchBuild, treeChange, type TreeChange, type WornGear } from './buildPreview';
+  import { connectionStatus } from '../stores/game';
   import { ATTRIBUTES, respecAttributes, spendAttributePoint } from '../net/commands';
   import { formatNumber } from './format';
+  import { tick } from 'svelte';
 
   type Key = 'STR' | 'DEX' | 'CON' | 'LCK';
 
   let {
     values,
     unspent,
+    worn,
     onnotice,
   }: {
     values: Record<Key, number>;
     unspent: number;
+    /** What all characters wear; null while it cannot be read. Attributes are the account's. */
+    worn: WornGear[] | null;
     onnotice: (message: string, kind?: 'info' | 'error') => void;
   } = $props();
 
@@ -49,15 +57,17 @@
     { key: 'dungeon', flag: BUILD_ACTIVITY.Dungeon, label: 'Dungeon' },
   ];
 
-  async function load() {
+  async function load(): Promise<BuildPreset[] | null> {
     try {
       const list = await fetchBuildPresets();
       maxSlots = list.MaxSlots;
       presets = list.Presets;
       templates = list.Templates ?? [];
       for (const p of list.Presets) if (names[p.Slot] === undefined) names[p.Slot] = p.Name;
+      return list.Presets;
     } catch {
       // The panel keeps what it showed; the next action asks again.
+      return null;
     } finally {
       loaded = true;
     }
@@ -69,8 +79,9 @@
   const slots = $derived(Array.from({ length: maxSlots }, (_, i) => i + 1));
   const bySlot = $derived(new Map(presets.map((p) => [p.Slot, p])));
 
-  function sameAttributes(p: BuildPreset): boolean {
-    return ATTRIBUTES.every((a) => (values[a.key] ?? 0) === (p[a.key] ?? 0));
+  /** Using the build would change nothing - also when it is scaled down to the points held. */
+  function isCurrent(p: BuildPreset): boolean {
+    return p.TreeMatches && attributeChanges(p, values, unspent, ATTRIBUTES).length === 0;
   }
 
   function summary(p: BuildPreset): string {
@@ -130,17 +141,6 @@
   }
 
   /**
-   * The attributes, through the ordinary respec and spend commands only - see
-   * buildTemplates.ts, where a test holds that no other path is used.
-   */
-  function applyAttributes(p: BuildPreset): string | null {
-    return applyAttributeSplit(p, values, unspent, ATTRIBUTES, {
-      respec: respecAttributes,
-      spend: spendAttributePoint,
-    });
-  }
-
-  /**
    * P1-2: a template fills an EMPTY slot with its split of this character's
    * points (and the current tree, as any save does). It applies nothing; "Use"
    * on the saved build does that, through the ordinary commands.
@@ -165,30 +165,77 @@
 
   const firstEmpty = $derived(slots.find((slot) => !bySlot.get(slot)) ?? 0);
 
+  // The slot whose "Use" is being looked at, and what its tree would change.
+  // null tree: the build's tree is already the live one. 'unknown': not readable.
+  let previewSlot = $state(0);
+  let previewTree = $state<TreeChange | null | 'unknown'>(null);
+  let switching = $state(0);
+  let failure = $state<{ slot: number; message: string } | null>(null);
+  let panel = $state<HTMLElement>();
+
+  async function focusIn(slot: number, selector: string) {
+    await tick();
+    panel?.querySelector<HTMLElement>(`[data-testid="build-slot-${slot}"] ${selector}`)?.focus();
+  }
+
+  async function openPreview(slot: number) {
+    if (busy) return;
+    busy = true;
+    failure = null;
+    try {
+      // Read again: the tree may have changed since the panel loaded.
+      const [list, state, definition] = await Promise.all([
+        load(),
+        fetchSkillTreeState().catch(() => null),
+        fetchSkillTreeDefinition().catch(() => null),
+      ]);
+      const p = (list ?? presets).find((x) => x.Slot === slot);
+      // The card itself says "This is your current build." or what it costs.
+      if (!p || isCurrent(p) || p.Affordable === false) return;
+      previewTree = p.TreeMatches ? null : state && definition ? treeChange(p, state, definition.Nodes) : 'unknown';
+      previewSlot = slot;
+    } finally {
+      busy = false;
+    }
+    if (previewSlot === slot) await focusIn(slot, '.preview h4');
+  }
+
+  function closePreview() {
+    const slot = previewSlot;
+    previewSlot = 0;
+    void focusIn(slot, '[data-use]');
+  }
+
+  /** The attributes go through the ordinary respec and spend commands only - see buildTemplates.ts. */
   async function apply(p: BuildPreset) {
     if (busy) return;
     busy = true;
+    switching = p.Slot;
+    previewSlot = 0;
     try {
-      if (!p.TreeMatches) {
-        const res = await applyBuildPresetTree(p.Slot, false);
-        if (res.Reason) {
-          onnotice(res.Reason, 'error');
-          await load();
-          return;
-        }
-      }
-      const attrNote = applyAttributes(p);
-      onnotice(attrNote ?? `Switched to "${p.Name}".`, attrNote ? 'error' : 'info');
+      const target = planAttributes(p, values, unspent, ATTRIBUTES).result;
+      const result = await switchBuild({
+        online: () => $connectionStatus.phase === 'live',
+        treeNeeded: !p.TreeMatches,
+        applyTree: () => applyBuildPresetTree(p.Slot, false),
+        treeIsBuilds: async () => (await load())?.find((x) => x.Slot === p.Slot)?.TreeMatches ?? null,
+        target,
+        read: () => values,
+        sendAttributes: () =>
+          applyAttributeSplit(p, values, unspent, ATTRIBUTES, { respec: respecAttributes, spend: spendAttributePoint }),
+        sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+      });
+      if (!result.ok) failure = { slot: p.Slot, message: result.message };
+      onnotice(result.ok ? `Switched to "${p.Name}".` : result.message, result.ok ? 'info' : 'error');
       await load();
-    } catch {
-      onnotice('The server did not answer. Nothing was changed.', 'error');
     } finally {
       busy = false;
+      switching = 0;
     }
   }
 </script>
 
-<section class="presets" data-testid="build-presets" data-guide="build-presets">
+<section class="presets" bind:this={panel} data-testid="build-presets" data-guide="build-presets">
   <header>
     <h3>Builds</h3>
     <p class="dim tiny">
@@ -217,28 +264,36 @@
           />
           {#if p}
             <p class="dim tiny">{summary(p)}</p>
-            {#if p.TreeMatches && sameAttributes(p)}
+            {#if switching === slot}
+              <p class="tiny" role="status">Switching…</p>
+            {:else if isCurrent(p)}
               <p class="tiny active">This is your current build.</p>
             {:else if p.Affordable === false}
               <p class="tiny warn">Costs more skill points than you have now - it cannot be used until you have them.</p>
+            {:else if failure?.slot === slot}
+              <p class="tiny warn" data-testid="build-failure">{failure.message}</p>
             {/if}
-            <div class="row">
-              <button disabled={busy || (p.TreeMatches && sameAttributes(p)) || p.Affordable === false} onclick={() => apply(p)}>Use</button>
-              <button disabled={busy} onclick={() => save(slot)}>Save current here</button>
-              <button class="ghost" disabled={busy} onclick={() => remove(slot)}>Clear</button>
-            </div>
-            <div class="row bind" role="group" aria-label={`Activities that fight with build ${slot}`}>
-              {#each ACTIVITIES as a (a.key)}
-                <button
-                  class="chip"
-                  class:on={bound(p, a.flag)}
-                  aria-pressed={bound(p, a.flag)}
-                  data-testid={`build-bind-${a.key}-${slot}`}
-                  disabled={busy}
-                  onclick={() => toggleBind(p, a)}
-                >{a.label}</button>
-              {/each}
-            </div>
+            {#if previewSlot === slot && !isCurrent(p)}
+              {@render preview(p)}
+            {:else}
+              <div class="row">
+                <button data-use disabled={busy || isCurrent(p) || p.Affordable === false} onclick={() => openPreview(slot)}>Use</button>
+                <button disabled={busy} onclick={() => save(slot)}>Save current here</button>
+                <button class="ghost" disabled={busy} onclick={() => remove(slot)}>Clear</button>
+              </div>
+              <div class="row bind" role="group" aria-label={`Activities that fight with build ${slot}`}>
+                {#each ACTIVITIES as a (a.key)}
+                  <button
+                    class="chip"
+                    class:on={bound(p, a.flag)}
+                    aria-pressed={bound(p, a.flag)}
+                    data-testid={`build-bind-${a.key}-${slot}`}
+                    disabled={busy}
+                    onclick={() => toggleBind(p, a)}
+                  >{a.label}</button>
+                {/each}
+              </div>
+            {/if}
           {:else}
             <button disabled={busy} onclick={() => save(slot)}>Save current build here</button>
             {#if slot === firstEmpty && templates.length > 0}
@@ -262,6 +317,63 @@
   {/if}
 </section>
 
+{#snippet preview(p: BuildPreset)}
+  {@const plan = planAttributes(p, values, unspent, ATTRIBUTES)}
+  {@const changes = attributeChanges(p, values, unspent, ATTRIBUTES)}
+  {@const stuck = worn ? cannotGoBackOn(worn, values, plan.result, ATTRIBUTES) : []}
+  <div class="preview" role="group" aria-label={`What changes with ${p.Name}`} data-testid="build-preview">
+    <h4 tabindex="-1">What will change</h4>
+    <dl>
+      {#each changes as c (c.label)}
+        <dt>{c.label}</dt>
+        <dd>
+          {formatNumber(c.from)} → {formatNumber(c.to)}
+          <span class={c.delta > 0 ? 'up' : 'down'}>{c.delta > 0 ? '+' : '-'}{formatNumber(Math.abs(c.delta))}</span>
+        </dd>
+      {:else}
+        <dt>Attributes</dt>
+        <dd>No change</dd>
+      {/each}
+      {#if previewTree === null}
+        <dt>Skill tree</dt>
+        <dd>No change</dd>
+      {:else if previewTree === 'unknown'}
+        <dt>Skill tree</dt>
+        <dd>Changes to {formatNumber(p.PointsSpent)} points{p.Keystone ? `, ${p.Keystone}` : ''}</dd>
+      {:else}
+        <dt>Tree points</dt>
+        <dd>
+          {previewTree.pointsFrom === previewTree.pointsTo ? '' : `${formatNumber(previewTree.pointsFrom)} → `}{formatNumber(previewTree.pointsTo)}
+          <span class="dim">({previewTree.skillsChanged} skill{previewTree.skillsChanged === 1 ? '' : 's'} change{previewTree.skillsChanged === 1 ? 's' : ''})</span>
+        </dd>
+        {#if previewTree.keystoneFrom !== previewTree.keystoneTo}
+          <dt>Keystone</dt>
+          <dd>{previewTree.keystoneFrom || 'None'} → {previewTree.keystoneTo || 'None'}</dd>
+        {/if}
+      {/if}
+    </dl>
+    {#if plan.scaled}
+      <p class="tiny warn">You have fewer attribute points than this build was saved with, so each one is lowered to fit.</p>
+    {/if}
+    {#if plan.left > 0 && changes.length > 0}
+      <p class="tiny">{formatNumber(plan.left)} attribute point{plan.left === 1 ? '' : 's'} will be left to place.</p>
+    {/if}
+    <p class="dim tiny">Your gear and pet stay as they are.</p>
+    {#if stuck.length > 0}
+      <p class="tiny warn" data-testid="build-gear-warning">
+        Worn gear keeps working, but once off, these cannot go back on with this build:
+        {stuck.slice(0, 3).join(', ')}{stuck.length > 3 ? ` and ${stuck.length - 3} more` : ''}.
+      </p>
+    {:else if worn === null}
+      <p class="tiny warn">Your worn gear could not be checked against this build.</p>
+    {/if}
+    <div class="row">
+      <button class="primary" data-testid="build-confirm" disabled={busy} onclick={() => apply(p)}>Use this build</button>
+      <button class="ghost" disabled={busy} onclick={closePreview}>Cancel</button>
+    </div>
+  </div>
+{/snippet}
+
 <style>
   .presets {
     margin-top: 1.25rem;
@@ -274,6 +386,8 @@
   .slots {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    /* An open preview must not stretch the empty slots beside it. */
+    align-items: start;
     gap: 0.75rem;
     margin-top: 0.5rem;
   }
@@ -340,6 +454,43 @@
 
   .warn {
     color: var(--warn, #e0b050);
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+    padding-top: 0.5rem;
+  }
+
+  .preview h4,
+  .preview p,
+  .preview dl,
+  .preview dd {
+    margin: 0;
+  }
+
+  .preview h4:focus {
+    outline: none;
+  }
+
+  .preview dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.2rem 0.75rem;
+  }
+
+  .preview dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .up {
+    color: var(--good, #7fc97f);
+  }
+
+  .down {
+    color: var(--danger-text);
   }
 
   .bind .chip,
