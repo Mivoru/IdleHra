@@ -25,8 +25,8 @@
 export interface DamageEvent {
   id: number;
   amount: number;
-  /** 0..1 horizontal jitter so simultaneous numbers do not stack exactly. */
-  offset: number;
+  /** Where it is drawn. One number per place at a time - see DamageFeed.place. */
+  place: DamagePlace;
   atMs: number;
 
   /**
@@ -52,21 +52,31 @@ export interface DamageEvent {
   /**
    * Where the damage came from. 'hit' is a swing; 'bleed' is one second of a
    * Lacerate pool (FlagBleed); 'thorns' is a monster's blow reflected back
-   * (FlagThorns). Each draws differently in FloatingDamage.svelte.
+   * (FlagThorns); 'miss' is a swing that found nothing. 'taken' and 'evaded'
+   * are the monster's reply, drawn at the hero. Each draws differently in
+   * FloatingDamage.svelte.
    */
   source: DamageSource;
 
   /** A Chiming Steel burn was folded into this swing (FlagBurn). */
   isBurn: boolean;
+
+  /** The hero's guard took part of this blow (FlagBlocked, 'taken' only). */
+  isBlocked: boolean;
 }
 
-export type DamageSource = 'hit' | 'bleed' | 'thorns';
+export type DamageSource = 'hit' | 'bleed' | 'thorns' | 'miss' | 'taken' | 'evaded';
+
+/** The lanes over the monster that the player's own swings take in turn. */
+export const HIT_LANES = ['lane0', 'lane1', 'lane2'] as const;
+export type DamagePlace = (typeof HIT_LANES)[number] | 'miss' | 'bleed' | 'thorns' | 'hero';
 
 export interface DamageExtras {
   isDoubleCrit?: boolean;
   proc?: number;
   source?: DamageSource;
   isBurn?: boolean;
+  isBlocked?: boolean;
 }
 
 /** How long a number stays on screen. Matches the CSS animation duration. */
@@ -74,12 +84,8 @@ export interface DamageExtras {
 // got to it, and a crit's label under it needs a beat longer to be read.
 export const DAMAGE_TEXT_LIFETIME_MS = 1900;
 
-/**
- * The most numbers alive at once. A fast weapon lands a handful a second, so
- * this is never reached in an honest fight; it bounds what a clock mistake or
- * a burst of events after a stall can put in the DOM.
- */
-export const MAX_LIVE_DAMAGE_TEXTS = 12;
+/** A crit keeps its lane this long while an ordinary hit could take another. */
+export const CRIT_HOLD_MS = 900;
 
 let sequence = 0;
 
@@ -90,16 +96,18 @@ export class DamageFeed {
    * One resolved blow, as the server reported it.
    *
    * `amount` is whole hit points and already final - post-armour, post-crit,
-   * burn folded in. Nothing here recomputes or second-guesses it.
+   * burn folded in. Nothing here recomputes or second-guesses it. Only a miss
+   * may carry no amount.
    */
   push(amount: number, isCrit: boolean, weaponKind: number, atMs: number, extras: DamageExtras = {}): DamageEvent | null {
-    if (!Number.isFinite(amount) || amount <= 0) return null;
-    const { isDoubleCrit = false, proc = 0, source = 'hit', isBurn = false } = extras;
+    const { isDoubleCrit = false, proc = 0, source = 'hit', isBurn = false, isBlocked = false } = extras;
+    const missed = source === 'miss' || source === 'evaded';
+    if (!missed && (!Number.isFinite(amount) || amount <= 0)) return null;
 
     const event: DamageEvent = {
       id: ++sequence,
-      amount,
-      offset: Math.random(),
+      amount: missed ? 0 : amount,
+      place: this.place(source, atMs),
       atMs,
       isCrit,
       isDoubleCrit: isCrit && isDoubleCrit,
@@ -107,13 +115,31 @@ export class DamageFeed {
       proc,
       source,
       isBurn: source === 'hit' && isBurn,
+      isBlocked: source === 'taken' && isBlocked,
     };
-    this.events = [...this.events, event].slice(-MAX_LIVE_DAMAGE_TEXTS);
+    this.events = [...this.events.filter((e) => e.place !== event.place), event];
     // Modul: only a swing is a sample of "your usual hit". A bleed share is a
     // fraction of one crit and lands every second; recorded, it would pull
     // the median down until every ordinary swing rendered as 'big'.
     if (source === 'hit') this.record(amount);
     return event;
+  }
+
+  // Modul: A NEW NUMBER TAKES A PLACE, IT DOES NOT JOIN A PILE. Numbers landed
+  // at a random x and lived 1.9 s, so a fast weapon stacked eight of them over
+  // each other and half stood behind the hero. Each place holds one number:
+  // a slow fight shows every blow for its full life, and a fast one replaces
+  // the oldest, so the newest blow is always readable and the DOM is bounded.
+  private place(source: DamageSource, atMs: number): DamagePlace {
+    if (source === 'taken' || source === 'evaded') return 'hero';
+    if (source !== 'hit') return source;
+
+    const held = HIT_LANES.map((lane) => ({ lane, by: this.events.find((e) => e.place === lane) }));
+    const free = held.find((h) => !h.by);
+    if (free) return free.lane;
+    const oldestFirst = held.sort((a, b) => a.by!.id - b.by!.id);
+    const yielding = oldestFirst.find((h) => !h.by!.isCrit || atMs - h.by!.atMs >= CRIT_HOLD_MS);
+    return (yielding ?? oldestFirst[0]).lane;
   }
 
   /** Drops expired events. Called from the render loop, not a timer per event. */

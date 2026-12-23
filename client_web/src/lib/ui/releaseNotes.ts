@@ -47,6 +47,29 @@ export const RELEASE_NOTES: readonly Release[] = [
           'Fishing you chose yourself is left alone, and that catch still goes to your chest.',
         ],
       },
+      {
+        title: 'Fights you can read',
+        items: [
+          'Your character closes in, the monster reels, and every hit, miss and block has its own number.',
+          'A beaten monster falls apart before the next one steps in, and a boss gets a proper ending.',
+        ],
+      },
+      {
+        title: 'What to do next',
+        items: [
+          'A boss that is too strong says what is missing - survival, damage, time or food - and leads you to what helps.',
+          'Combat marks the best gold beside the best XP, and says when a region pays only half XP.',
+          'The Lumberjack and the Mine say what they make now and what comes after the next upgrade.',
+        ],
+      },
+      {
+        title: 'Family, pets and expeditions',
+        items: [
+          'Your first child can take a place in play: anyone standing in a slot can now swap with another.',
+          'Breeding lights the step to take, and expeditions say why nobody can go.',
+          'The pet window opens in full on a phone, and an empty place tells you when a pet is resting.',
+        ],
+      },
     ],
   },
   {

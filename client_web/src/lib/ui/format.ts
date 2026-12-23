@@ -71,7 +71,11 @@ export function formatExact(value: number | bigint | string): string {
   const r = Math.round(Math.abs(n));
   // Rounds to zero: no "-0".
   const sign = n < 0 && r !== 0 ? '-' : '';
-  return sign + group(r.toLocaleString('en-US', { useGrouping: false }));
+  // Modul: String() for every ordinary amount. Each toLocaleString call builds
+  // its locale data again, and the fight log formats fifty lines per blow: it
+  // was the most expensive function in a fast fight (profiled 2026-12-23).
+  const digits = Number.isSafeInteger(r) ? String(r) : r.toLocaleString('en-US', { useGrouping: false });
+  return sign + group(digits);
 }
 
 /**

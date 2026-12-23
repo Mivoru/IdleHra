@@ -1211,9 +1211,11 @@ export function startSession(token: string): void {
         Number(packet.Amount),
       );
 
-      // Only the player's own blows float. A monster's hit moves the player's
-      // health bar, which is its own feedback, and a screen that threw a number
-      // for every event would be unreadable at this cadence.
+      // Modul: BOTH SIDES OF THE EXCHANGE HAVE A NUMBER (2026-12-23). Only the
+      // player's blows floated, because a number for every event would have
+      // been unreadable at this cadence. Each kind now has one place that the
+      // next one replaces (DamageFeed.place), so a miss and the monster's reply
+      // can be read without adding to a pile.
       // Modul: task 45 haptics used to tap on every kill and every crit off
       // this feed. Both were dropped on the owner's playtest: in an idle fight
       // they fire every second or two, which is noise rather than a moment.
@@ -1223,7 +1225,7 @@ export function startSession(token: string): void {
       // A swing that found nothing is a whoosh. Quieter than a hit on purpose:
       // it is the less interesting outcome and must not drown the next blow.
       if (kind === CombatEventKind.PlayerMiss) play('playerMiss');
-      if (kind !== CombatEventKind.PlayerHit) return;
+      if (kind === CombatEventKind.Lifesteal || kind === CombatEventKind.Kill) return;
 
       // Modul: WHERE THE DAMAGE CAME FROM decides how it looks. A bleed tick
       // and a thorns reflection are PlayerHit events too, but no weapon moved,
@@ -1231,7 +1233,10 @@ export function startSession(token: string): void {
       // a bleed ticks every second, and a whoosh on each would be noise.
       const flags = Number(packet.Flags);
       const source: DamageSource =
-        (flags & CombatEventFlag.Bleed) !== 0 ? 'bleed'
+        kind === CombatEventKind.PlayerMiss ? 'miss'
+        : kind === CombatEventKind.MonsterHit ? 'taken'
+        : kind === CombatEventKind.MonsterMiss ? 'evaded'
+        : (flags & CombatEventFlag.Bleed) !== 0 ? 'bleed'
         : (flags & CombatEventFlag.Thorns) !== 0 ? 'thorns'
         : 'hit';
 
@@ -1252,6 +1257,7 @@ export function startSession(token: string): void {
           proc: Number(packet.Proc ?? 0),
           source,
           isBurn: (flags & CombatEventFlag.Burn) !== 0,
+          isBlocked: (flags & CombatEventFlag.Blocked) !== 0,
         },
       );
       if (hit === null) return;
