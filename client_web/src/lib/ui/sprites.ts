@@ -5,6 +5,7 @@
 // only the resolution rules, which are the part with judgement in them.
 
 import { backgroundUrl, spriteUrl } from './spriteUrl';
+import { LOCATION_COUNT } from './locations';
 import {
   MONSTER_ICONS,
   ITEM_ICONS,
@@ -36,20 +37,12 @@ export { backgroundUrl };
 
 /** The five locations, in canon order, keyed the way locations.ts names them. */
 export function locationBackground(locationIndex: number): string | null {
-  // Modul: the art is named for the OLD five. The scenes themselves are right
-  // for the places they now describe - the same painted valley, forest, waste,
-  // peaks and citadel in the same order - only their filenames predate the
-  // canon rename, and renaming eight megabytes of source art to fix a lookup
-  // would be the wrong end of the problem.
-  const files = [
-    'whispering_woods',
-    'the_murky_swamps',
-    'craggy_highlands',
-    'ancient_ruins',
-    'abyssal_breach',
-  ];
-  const file = files[locationIndex - 1];
-  return file ? backgroundUrl(file) : null;
+  // Modul: ONE PAINTING PER REGION, NAMED BY ITS NUMBER (2026-12-23). Until
+  // then these were the art of the five regions before the canon rename, and a
+  // comment here said the scenes still fitted. They did not: Sunlit Plains was
+  // a dark forest, and Frozen Peaks a dry ruin without a flake of snow. The old
+  // files stay on the server for phones that still run an older bundle.
+  return locationIndex >= 1 && locationIndex <= LOCATION_COUNT ? backgroundUrl(`region_${locationIndex}`) : null;
 }
 
 export function monsterIcon(monsterId: number): string | null {
