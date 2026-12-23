@@ -225,7 +225,7 @@ namespace FolkIdle.Server.Tests
                 await Task.WhenAll(buy, cancel);
 
                 await using var verify = await _fixture.DbContextFactory.CreateDbContextAsync();
-                bool sold = await verify.HistoricalMarketArchives.AnyAsync(a => a.OriginalOrderId == orderId);
+                bool sold = await verify.HistoricalMarketArchives.AnyAsync(a => a.OriginalOrderId == orderId && a.OrderType == "MATCH");
                 int sellerPieces = await verify.EquipmentInstances.CountAsync(e => e.PlayerId == seller);
                 int buyerPieces = await verify.EquipmentInstances.CountAsync(e => e.PlayerId == buyer);
                 long buyerGold = await GoldAsync(verify, buyer);
@@ -254,6 +254,33 @@ namespace FolkIdle.Server.Tests
             }
 
             Assert.Equal(rounds, sales + cancels);
+        }
+
+        /// <summary>
+        /// The third way a listing ends (a sale and a cancel are the race above):
+        /// a standing buy order takes it. The escrow row goes with the order.
+        /// </summary>
+        [Fact]
+        public async Task AMatchedBuyOrder_LeavesNothingInEscrow()
+        {
+            const string item = "eq_hunter_hood_helmet_armor_slot_base";
+            const long seller = 957320001L;
+            const long buyer = 957320002L;
+            await SeedPlayerAsync(seller, SellerGuild, gold: 0);
+            await SeedPlayerAsync(buyer, BuyerGuild, gold: 0);
+            var (orderId, escrowedId) = await SeedListingAsync(seller, 300L, item);
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                db.MarketOrderRecords.Add(new MarketOrderRecord { SellerId = buyer, OrderType = "BUY", BaseItemId = item, QualityTier = 0, Price = 300L });
+                await db.SaveChangesAsync();
+            }
+
+            await new MarketOrderBookEngine(_fixture.ServiceProvider, new PlayerSessionRegistry()).MatchOrdersAsync(item, 0);
+
+            await using var verify = await _fixture.DbContextFactory.CreateDbContextAsync();
+            Assert.True(await verify.HistoricalMarketArchives.AnyAsync(a => a.OriginalOrderId == orderId && a.OrderType == "MATCH"));
+            Assert.False(await verify.MarketEquipmentInstances.AnyAsync(e => e.Id == escrowedId || e.PlayerId == buyer || e.PlayerId == seller));
+            Assert.Equal(1, await verify.EquipmentInstances.CountAsync(e => e.PlayerId == buyer));
         }
 
         // ---------------------------------------------------------------
