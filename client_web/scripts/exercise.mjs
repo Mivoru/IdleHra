@@ -2511,6 +2511,43 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
   const canCraft = (await craftBtn.count()) > 0;
   record('the crafting screen offers a direct Craft button', canCraft);
 
+  // Modul: A MISSING MATERIAL LEADS TO ITS NODE (2026-12-23). Opens and closes
+  // the source, follows the link, and comes back: nothing is gathered, crafted
+  // or spent. Batch 10 of a locked top-tier tool is short on any account.
+  {
+    const name = 'a missing ingredient opens its source and leads to that node';
+    const unfold = page.getByRole('button', { name: /^Show locked recipes/ });
+    const unfolded = (await unfold.count()) > 0;
+    if (unfolded) await unfold.click();
+    const toggle = page.locator('[data-material-source]').first();
+    if ((await toggle.count()) === 0) {
+      skip(name, 'the fixture is short of no ingredient');
+      if (unfolded) await page.getByRole('button', { name: /^Hide locked recipes/ }).click();
+    } else {
+      const material = await toggle.getAttribute('data-material-source');
+      const panel = page.getByTestId('material-source');
+      await toggle.click();
+      const opened = (await panel.count()) === 1 && (await toggle.getAttribute('aria-expanded')) === 'true';
+      await toggle.click();
+      const closed = (await panel.count()) === 0 && (await toggle.getAttribute('aria-expanded')) === 'false';
+      await toggle.click();
+      const link = panel.locator('button[data-node-id]').first();
+      const node = await link.getAttribute('data-node-id', { timeout: 3000 }).catch(() => null);
+      await link.click({ timeout: 3000 }).catch(() => {});
+      await page.locator('.sought').waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(700);
+      const landed = await page.evaluate(() => {
+        const row = document.querySelector('.sought');
+        const box = row?.getBoundingClientRect();
+        return { node: row?.getAttribute('data-node-row') ?? null, seen: Boolean(box && box.top >= 0 && box.bottom <= window.innerHeight) };
+      });
+      record(name, opened && closed && node !== null && landed.node === node && landed.seen,
+        `${material}: opened ${opened}, closed ${closed}, wanted node ${node}, Gathering shows ${landed.node}, on the glass ${landed.seen}`);
+      await go('Crafting');
+      await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
+    }
+  }
+
   if (canCraft) {
     // Task 101: the batch is a "Make 1 / Make 10" toggle, and the number is
     // on every Craft button.
@@ -3374,7 +3411,7 @@ await go('Wiki');
   record(
     'the item database says which monsters drop a piece, and which are crafted',
     dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
-    `${dropped.length} dropped, ${saidSources.length - dropped.length} tools, e.g. ${dropped[0]}`,
+    `${dropped.length} dropped, ${saidSources.length - dropped.length} crafted, gathered or owned from the start, e.g. ${dropped[0]}`,
   );
 }
 

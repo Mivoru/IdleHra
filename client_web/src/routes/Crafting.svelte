@@ -9,6 +9,7 @@
   import { craftingActivityId, CRAFTING_BAND, isCraftingActivity } from '../lib/ui/slots';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
   import { craftingProfessionName } from '../lib/ui/slots';
+  import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import MasterworkChoices from '../lib/ui/MasterworkChoices.svelte';
   import WorkshopCommissions from '../lib/ui/WorkshopCommissions.svelte';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
@@ -18,7 +19,7 @@
   import { workersOf, workerName, describeJob, kindTakenBy, kindTakenMessage, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import Bar from '../lib/ui/Bar.svelte';
-  import { affordableUnits as unitsFor, recipeGroup, toolEffect, firstStepLine } from '../lib/ui/craftingCards';
+  import { affordableUnits as unitsFor, recipeCosts, recipeGroup, toolEffect, firstStepLine } from '../lib/ui/craftingCards';
   import { potionInfo } from '../lib/ui/potions';
   import QueryError from '../lib/ui/QueryError.svelte';
 
@@ -186,21 +187,19 @@
         {#if tool}{tool.slot} &middot; {tool.effect}{:else if potion}<span data-testid="potion-effect">{potion.summary}</span>{:else}{craftingProfessionName(recipe.ProfessionType)}{/if}
       </span>
       <div class="mats">
-        {#each [[recipe.Mat1Id, recipe.Mat1BaseItemId, recipe.Mat1CurrentStock, recipe.Mat1Count], [recipe.Mat2Id, recipe.Mat2BaseItemId, recipe.Mat2CurrentStock, recipe.Mat2Count]] as [id, base, have, need]}
-          {#if id !== 0}
-            {@const h = Number(have)}
-            {@const n = Number(need) * batchSize}
-            <div class="mat" class:short={h < n}>
-              <span class="matname">{prettifyBaseId(String(base))}</span>
+        <MaterialCosts lines={recipeCosts(recipe, batchSize)} layout="stack">
+          {#snippet line(l)}
+            <span class="mat" class:short={l.held < l.need}>
+              <span class="matname" data-name>{prettifyBaseId(l.id)}</span>
               <!-- Modul: "have / need" as ONE compact figure with a thin bar.
                    "0/1 226" read as two numbers. -->
-              <span class="have" title="You have {numberTitle(h)}, this needs {numberTitle(n)}">
-                {formatNumber(h)}<span class="dim">/{formatNumber(n)}</span>
+              <span class="have" title="You have {numberTitle(l.held)}, this needs {numberTitle(l.need)}">
+                {formatNumber(l.held)}<span class="dim">/{formatNumber(l.need)}</span>
               </span>
-              <span class="thin" aria-hidden="true"><span style="width: {Math.min(100, n > 0 ? (h / n) * 100 : 100)}%"></span></span>
-            </div>
-          {/if}
-        {/each}
+              <span class="thin" aria-hidden="true"><span style="width: {Math.min(100, l.need > 0 ? (l.held / l.need) * 100 : 100)}%"></span></span>
+            </span>
+          {/snippet}
+        </MaterialCosts>
       </div>
       <span class="dim tiny meta">
         {#if group === 'locked'}<span class="blocked">Level {recipe.RequiredLevel} needed</span>{:else}Level {recipe.RequiredLevel}{/if}
@@ -541,8 +540,6 @@
   }
 
   .mats {
-    display: grid;
-    gap: 0.2rem;
     margin-top: 0.2rem;
   }
 

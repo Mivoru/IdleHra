@@ -43,6 +43,7 @@
   import { invalidateOwnedItems, invalidateGuildMembership } from '../lib/net/queryClient';
   import { loadContent, prettifyBaseId, type ContentRegistry } from '../lib/net/content';
   import Bar from '../lib/ui/Bar.svelte';
+  import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import Skeleton from '../lib/ui/Skeleton.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
   import Money from '../lib/ui/Money.svelte';
@@ -537,6 +538,11 @@
     return depot?.[baseId] ?? 0;
   }
 
+  /** One path's price against the DEPOT's stock, not the player's own. */
+  function buffCosts(wood: string, ore: string, rare = false) {
+    return [wood, ore].map((id) => ({ id, rare, held: getDepotQty(id), need: BUFF_COST_PER_MAT }));
+  }
+
   function canActivateTierPath(tierDef: typeof BUFF_TIERS[0], path: 'common' | 'rare'): boolean {
     const wood = path === 'rare' ? tierDef.rareWood : tierDef.commonWood;
     const ore  = path === 'rare' ? tierDef.rareOre  : tierDef.commonOre;
@@ -556,6 +562,13 @@
     }
   }
 </script>
+
+{#snippet buffLine(l: ReturnType<typeof buffCosts>[number])}
+  <span class="mat-req">
+    <span class="mat-name" class:rare-mat={l.rare} data-name>{prettifyBaseId(l.id)}</span>
+    <span class="mat-stock" class:mat-ok={l.held >= l.need} class:mat-low={l.held < l.need}>{formatNumber(l.held)} / {formatNumber(l.need)}</span>
+  </span>
+{/snippet}
 
 <ScreenBanner art="banner_guild" line="A clan is stronger than its strongest." />
 
@@ -723,18 +736,7 @@
                     <span class="tier-label">T{td.tier}<br><span class="dim tiny">{td.region}</span></span>
 
                     <div class="buff-path">
-                      <div class="mat-req">
-                        <span class="mat-name">{prettifyBaseId(td.commonWood)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.commonWood) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.commonWood) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.commonWood))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
-                      <div class="mat-req">
-                        <span class="mat-name">{prettifyBaseId(td.commonOre)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.commonOre) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.commonOre) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.commonOre))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
+                      <MaterialCosts lines={buffCosts(td.commonWood, td.commonOre)} line={buffLine} layout="stack" />
                       <button
                         class="tiny-btn"
                         disabled={myRole < 1 || !canActivateTierPath(td, 'common')}
@@ -743,18 +745,7 @@
                     </div>
 
                     <div class="buff-path rare">
-                      <div class="mat-req">
-                        <span class="mat-name rare-mat">{prettifyBaseId(td.rareWood)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.rareWood) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.rareWood) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.rareWood))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
-                      <div class="mat-req">
-                        <span class="mat-name rare-mat">{prettifyBaseId(td.rareOre)}</span>
-                        <span class="mat-stock" class:mat-ok={getDepotQty(td.rareOre) >= BUFF_COST_PER_MAT} class:mat-low={getDepotQty(td.rareOre) < BUFF_COST_PER_MAT}>
-                          {formatNumber(getDepotQty(td.rareOre))} / {formatNumber(BUFF_COST_PER_MAT)}
-                        </span>
-                      </div>
+                      <MaterialCosts lines={buffCosts(td.rareWood, td.rareOre, true)} line={buffLine} layout="stack" />
                       <button
                         class="tiny-btn rare-btn"
                         disabled={myRole < 1 || !canActivateTierPath(td, 'rare')}

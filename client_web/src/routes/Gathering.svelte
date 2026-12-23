@@ -16,6 +16,7 @@
   import { workersOf, workerName, describeJob, kindTakenBy, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { screenRequest, requestScreen } from '../lib/stores/navigation';
+  import { takeNodeRequest } from '../lib/ui/materialSources';
   import { nodeYieldBaseId, nodeRareBaseId, masteryXpForLevel } from '../lib/ui/gatheringNodes';
 
   let registry = $state<ContentRegistry | null>(null);
@@ -112,6 +113,38 @@
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
       wantedProfession = null;
     });
+  });
+
+  // Modul: OPENED ON ONE NODE (2026-12-23) - a missing material's source link.
+  // Lands after Game's screen swap has scrolled the new screen to the top, with
+  // the same two frames and second look Combat's showHunted needs. Focus goes
+  // to Gather, or to the row when Gather is locked or already working. Nothing
+  // is started.
+  let pendingNode = $state(0);
+  let soughtNode = $state(0);
+  $effect(() => {
+    const wanted = takeNodeRequest($screenRequest);
+    if (wanted) pendingNode = wanted;
+  });
+  $effect(() => {
+    const id = pendingNode;
+    if (!id || !registry || !snap) return;
+    pendingNode = 0;
+    soughtNode = id;
+    const row = () => document.querySelector<HTMLElement>(`[data-node-row="${id}"]`);
+    void tick()
+      .then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      .then(() => {
+        const el = row();
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        (el.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? el).focus({ preventScroll: true });
+        setTimeout(() => {
+          const again = row();
+          const box = again?.getBoundingClientRect();
+          if (again && box && (box.top < 0 || box.bottom > window.innerHeight)) again.scrollIntoView({ block: 'center' });
+        }, 500);
+      });
   });
 
   const MASTERY_TRACKS = [
@@ -360,7 +393,13 @@
             {@const locked = isLocked(node)}
             {@const yieldId = nodeYieldBaseId(node.ActivityId)}
             {@const working = activeActivity === node.ActivityId}
-            <li class:current={working} class:locked>
+            <li
+              class:current={working}
+              class:locked
+              class:sought={soughtNode === node.ActivityId}
+              data-node-row={node.ActivityId}
+              tabindex="-1"
+            >
               <span class="what">
                 {#if yieldId}<span class="iconframe"><ItemIcon baseItemId={yieldId} name={prettifyBaseId(yieldId)} size="sm" /></span>{/if}
                 <span class="whattext">
@@ -597,6 +636,12 @@
 
   .nodes li.current {
     background: var(--tint-selected);
+  }
+
+  /* The row a missing material's link led to. */
+  .nodes li.sought {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
 
   /* Modul: the node rows were a flex line, and a two-word location name

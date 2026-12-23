@@ -1,6 +1,7 @@
 <script lang="ts">
   import Stopwatch from '../ui/Stopwatch.svelte';
   import { formatNumber } from '../ui/format';
+  import MaterialCosts from '../ui/MaterialCosts.svelte';
   import type { CardData } from './buildingLinks';
 
   /**
@@ -92,13 +93,16 @@
     <div class="cost">
       <span class="dim tiny">Next level</span>
       {#if card.lines}
-        <ul>
-          {#each card.lines as line (line.id)}
-            <li class:short={line.held < line.need}>
-              {formatNumber(Math.min(line.held, line.need))}/{formatNumber(line.need)} {line.name}
-            </li>
-          {/each}
-        </ul>
+        <!-- Keyed by building, so a source opened for one does not stay open on the next. -->
+        {#key card.id}
+          <MaterialCosts lines={card.lines}>
+            {#snippet line(l)}
+              <span class:short={l.held < l.need}
+                >{formatNumber(Math.min(l.held, l.need))}/{formatNumber(l.need)} <span data-name>{l.name}</span></span
+              >
+            {/snippet}
+          </MaterialCosts>
+        {/key}
       {:else}
         <span class="dim">...</span>
       {/if}
@@ -233,16 +237,10 @@
     font-size: 0.82rem;
     line-height: 1.3;
   }
-  .cost ul {
-    list-style: none;
-    margin: 0.15rem 0 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem 0.6rem;
+  .cost {
     font-size: 0.82rem;
   }
-  .cost li.short {
+  .cost .short {
     color: var(--warn);
   }
   .actions {
