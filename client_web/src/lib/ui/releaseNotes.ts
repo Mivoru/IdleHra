@@ -42,11 +42,16 @@ export const RELEASE_NOTES: readonly Release[] = [
         title: 'New',
         items: [
           'Tap a material in the Chest or on the Gathering screen to see what it is for: buildings, recipes, commissions and Great Works, how much each asks, and how much you are short.',
+          'A saved build now keeps your gear and pets too. Use shows what goes on and what stays off before anything changes. Save a build again to add its gear.',
+          'Every region has its own painting behind the fight, from the Sunlit Plains to the Shadow Citadel.',
         ],
       },
       {
         title: 'Fixed',
-        items: ['Names of locked gathering places no longer break into single letters.'],
+        items: [
+          'Names of locked gathering places no longer break into single letters.',
+          'Nav rewards and event shop purchases can no longer get lost when the server restarts.',
+        ],
       },
     ],
   },
