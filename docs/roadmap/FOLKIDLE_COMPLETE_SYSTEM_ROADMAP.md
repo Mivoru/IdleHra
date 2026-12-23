@@ -43,28 +43,26 @@ Each needs a decision, because each repair changes what players get or lose.
 7. **Ranks 2 to 5 of Plenty add nothing.** See
    `docs/release/MONSTER_MATERIALS_REMOVAL_PLAN.md`.
 
-## Dead ends still open
+## Dead ends, closed or left alone
 
-| Where | Missing | Size | Risk |
-|---|---|---|---|
-| Market | filter "better for this character" and by set | medium | asks the server about many rows; bound it as the picker is |
-| Market listing | what the piece does to the fight | medium | the preview answers for owned pieces only |
-| Recipe or upgrade cost | where a material comes from | medium | low |
-| Daily reward, unused world boss strike | a dot like the one Expeditions has now | small | too many dots stop meaning anything |
-| Race collection | how a race is unlocked | small | low |
-| Set planner to Market | open the listing of a missing piece | small | low |
+Shipped in 1.169.0: the Market's set filter, what a listing does to the fight,
+the way from the set planner to the Market, and where a material comes from.
+
+Checked and left alone:
+
+- **A dot for the daily reward.** The reward opens its own window once a day.
+- **A dot for an unused world boss strike.** It would be lit for everyone every
+  day until they strike, and a dot that is always on stops meaning anything.
+- **How a race is unlocked.** The collection already says it.
+- **A Market filter "better for this character".** There are few listings, each
+  row already compares with the worn piece, and opening one projects the fight.
+  Worth another look when the book is long enough to need it.
 
 ## Order
 
-1. Merge and release the open stack (below). Nothing else should be stacked on
-   it first: nine dependent changes are already hard to review.
-2. Decide the seven items above.
-3. The Market: set filter, then the fight comparison.
-4. Moments: region unlocked, set completed. A short picture and a sound; both
-   already exist for a boss win and a pet, so reuse those.
-5. Material sources on recipes and upgrade costs.
-6. The path of a new player from level 1 to the first boss, measured with a
-   beginner bot on an isolated server.
+1. Decide the open items above.
+2. The path of a new player from level 1 to the first boss, measured with the
+   `beginner` bot on an isolated server.
 
 How each is tested: a round trip in `exercise`, a unit test for each rule, and
 a look at 390 px. Numbers in the economy need a measurement and a yes first.

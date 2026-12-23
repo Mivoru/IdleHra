@@ -7,7 +7,7 @@ namespace FolkIdle.Bots
     /// offline cap decide what the time away earned (see BotBrain.RunAsync and
     /// GameClock, which makes that time pass at the tick multiplier).
     /// </summary>
-    public sealed record Persona(string Name, double CheckInEveryGameHours, double CheckInGameMinutes, bool PatientRebirth = false, bool KeepWholeKit = false, bool Sleeps = false)
+    public sealed record Persona(string Name, double CheckInEveryGameHours, double CheckInGameMinutes, bool PatientRebirth = false, bool KeepWholeKit = false, bool Sleeps = false, bool ReadsScreenOnly = false)
     {
         public bool AlwaysOn => CheckInEveryGameHours <= 0;
 
@@ -119,6 +119,16 @@ namespace FolkIdle.Bots
         /// <summary>Looks in once a day for twenty minutes.</summary>
         public static readonly Persona Idle = new("idle", 24, 20);
 
+        /// <summary>
+        /// Someone new, twice a day for half an hour. Never asks the what-if
+        /// projection, which no player has: gear goes on by base attack and
+        /// defence, the rule of the loot row's arrow; attributes 2:1 Might to
+        /// Vigour; skill nodes cheapest first; no whole-set swaps. Which fight
+        /// holds is still read from the advisor, because Combat shows that to
+        /// everyone.
+        /// </summary>
+        public static readonly Persona Beginner = new("beginner", 12, 30, ReadsScreenOnly: true);
+
         public static Persona? Parse(string name) => name.Trim().ToLowerInvariant() switch
         {
             "optimal" => Optimal,
@@ -127,6 +137,7 @@ namespace FolkIdle.Bots
             "eagerkit" => EagerKit,
             "casual" => Casual,
             "idle" => Idle,
+            "beginner" => Beginner,
             _ => null,
         };
 
