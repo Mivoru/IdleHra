@@ -28,17 +28,14 @@ the set planner, records.
 
 Each needs a decision, because each repair changes what players get or lose.
 
-1. **Logistics achievement: "up to +15% gathering speed".** The bonus is saved
-   and loaded, and no code reads it. Apply it, or change the text.
-2. **Guild gifts to "Depot" and "Chain" are always refused.** The client sends
-   item catalogue ids; the server knows only six old material ids. "Treasury"
-   works. Recommended: hide the two until Guild Wars returns. Repairing them
-   would start taking materials for a feature that is hidden.
+1. **Logistics achievement: "up to +15% gathering speed".** Done: it is added
+   to the other gathering speed extras in `GatherSpeedTermsFor`, live and away.
+2. **Guild gifts to "Depot" and "Chain" are always refused.** Hidden in the
+   client (`guildDeposits.ts`) until Guild Wars returns; the server code stays.
 3. **Inn: faster growing up of children.** Nothing ever starts the timer it
    shortens.
-4. **Forge level 1.** A fusion's result is at least rarity 2 and the Forge must
-   be at least that level, so level 1 cannot fuse anything. Say so on the
-   building, or start the Forge at 2.
+4. **Forge level 1** cannot fuse anything: a fusion makes at least rarity 2.
+   Said on the building, on the Forge screen and in the Wiki. No rule changed.
 5. **Melee, ranged and magic weapons fight the same.** The three damage affixes
    add to one number, and two of them no longer roll. This is a design choice
    to confirm, not a fault to repair quietly.
