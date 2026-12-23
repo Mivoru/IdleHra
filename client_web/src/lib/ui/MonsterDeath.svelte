@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The monster coming apart, drawn over the place where the next one arrives.
+  // The monster turning to dust, drawn over the place where the next one arrives.
   //
   // Modul: ITS OWN ELEMENT, NOT A CLASS ON THE LIVE MONSTER. The next monster
   // is on screen within one snapshot, so a death played on the live portrait
@@ -7,74 +7,70 @@
   // fell without anybody being able to see it. The body is the monster the
   // server's kill event names.
   //
-  // It still comes apart rather than falling over (the owner's "Thanos snap"),
-  // from the hero's side outwards. Sixteen pieces of one picture moved by
-  // transform and opacity, instead of a mask and a filter repainted per frame.
+  // Modul: DUST, NOT SQUARES (owner, 2026-12-23: "like the snap in Avengers").
+  // It broke into a grid of 9 or 16 squares and read as a cut-up picture. It
+  // crumbles into fine grains now, from the hero's side outwards (dustAway.ts).
   import { monsterIcon } from './sprites';
-  import Burst from './Burst.svelte';
-  import type { DeathKind } from './heroScene';
+  import { prefersReducedMotion } from 'svelte/motion';
+  import { dustLayers, grainNoise, PATHS } from './dustAway';
 
   interface Props {
     monsterId: number;
-    name: string;
-    kind: DeathKind;
     /** A picture to draw instead of the monster's own (a seasonal boss). */
     src?: string | null;
   }
 
-  const { monsterId, name, kind, src = null }: Props = $props();
+  const { monsterId, src = null }: Props = $props();
 
   const url = $derived(src ?? monsterIcon(monsterId));
-  // An ordinary death can happen twice a second, and every moving piece is
-  // style work in every frame, so it breaks into fewer of them.
-  const side = $derived(kind === 'boss' ? 4 : 3);
 
-  // A fixed scatter, not a random one: the same death each time, no two
-  // neighbours on the same path.
-  const pieces = $derived(
-    Array.from({ length: side * side }, (_, i) => {
-      const col = i % side;
-      const row = Math.floor(i / side);
-      const jitter = ((i * 7) % 5) / 5;
-      return {
-        i,
-        col,
-        row,
-        dx: 1 + (col / side) * 2.8 + jitter * 1.6,
-        dy: -(0.8 + (1 - row / side) * 2 + jitter * 1.8),
-        turn: (jitter - 0.4) * 50,
-        wait: (col / side) * 120 + jitter * 50,
-      };
-    }),
-  );
+  const STEPS = 10;
+  /** From the first grain letting go to the last. */
+  const SWEEP_MS = 420;
+  const DRIFT_MS = 420;
+
+  /** Lays the layers over each other and lets them go, one after another. */
+  function crumble(host: HTMLElement) {
+    let gone = false;
+    const img = new Image();
+    img.onload = () => {
+      if (gone) return;
+      const layers = dustLayers(img, STEPS);
+      host.replaceChildren(...layers);
+      layers.forEach((layer, i) => {
+        const step = Math.floor(i / PATHS);
+        const dx = 1.6 + grainNoise(i, 0, 3) * 2.6;
+        const dy = -(0.5 + grainNoise(i, 0, 4) * 2.4);
+        const turn = (grainNoise(i, 0, 5) - 0.4) * 16;
+        layer.animate(
+          [
+            { transform: 'none', opacity: 1, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)' },
+            { transform: `translate(${dx * 0.35}rem, ${dy * 0.3}rem) rotate(${turn * 0.3}deg)`, opacity: 0.85, offset: 0.45 },
+            { transform: `translate(${dx}rem, ${dy}rem) rotate(${turn}deg)`, opacity: 0 },
+          ],
+          { duration: DRIFT_MS, delay: (step / STEPS) * SWEEP_MS, fill: 'both' },
+        );
+      });
+    };
+    if (url) img.src = url;
+    return { destroy: () => (gone = true) };
+  }
 </script>
 
-<span class="death {kind}" data-testid="monster-death" data-kind={kind} aria-hidden="true">
+<span class="death" data-testid="monster-death" aria-hidden="true">
   {#if url}
-    <span class="body" style="--side: {side}">
-      {#each pieces as p (p.i)}
-        <span
-          class="piece"
-          style="left: {(p.col * 100) / side}%; top: {(p.row * 100) / side}%; --dx: {p.dx}rem; --dy: {p.dy}rem; --turn: {p.turn}deg; --wait: {p.wait}ms"
-        >
-          <img src={url} alt="" style="left: {-p.col * 100}%; top: {-p.row * 100}%" />
-        </span>
-      {/each}
-    </span>
-  {/if}
-  {#if kind === 'boss'}
-    {#if url}<img class="flare" src={url} alt="" />{/if}
-    <span class="ring"></span>
-    <span class="sparks"><Burst count={16} reach={8} /></span>
-    <span class="banner"><small>Boss defeated</small>{name}</span>
+    {#if prefersReducedMotion.current}
+      <img class="body calm" src={url} alt="" />
+    {:else}
+      <!-- Whole until its dust is ready: the first death of a kind has to
+           load, and an empty scene for a moment read as a blink. -->
+      <span class="body" use:crumble><img src={url} alt="" /></span>
+    {/if}
   {/if}
 </span>
 
 <style>
   .death {
-    --ms: 380ms;
-    --hold: 0ms;
-    --spread: 1;
     position: absolute;
     left: 0;
     top: 0;
@@ -83,142 +79,29 @@
     pointer-events: none;
   }
 
-  /* A boss is held for a beat, lit, and only then breaks - further and slower. */
-  .death.boss {
-    --ms: 900ms;
-    --hold: 260ms;
-    --spread: 2.2;
-  }
-
   .body,
-  .flare {
+  .body img,
+  .body :global(canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-  }
-
-  .piece {
-    position: absolute;
-    width: calc(100% / var(--side));
-    height: calc(100% / var(--side));
-    overflow: hidden;
-    animation: come-apart var(--ms) cubic-bezier(0.3, 0.1, 0.6, 1) calc(var(--hold) + var(--wait)) both;
-  }
-
-  .piece img {
-    position: absolute;
-    width: calc(100% * var(--side));
-    height: calc(100% * var(--side));
-    max-width: none;
     object-fit: contain;
   }
 
-  @keyframes come-apart {
-    0% {
-      transform: none;
-      opacity: 1;
-    }
-    30% {
-      opacity: 1;
-    }
-    100% {
-      transform: translate(calc(var(--dx) * var(--spread)), calc(var(--dy) * var(--spread))) rotate(var(--turn)) scale(0.35);
-      opacity: 0;
-    }
+  /* Smooth scaling blurs every grain's edge, and the layers then show a mesh
+     over the picture before anything has moved. */
+  .body :global(canvas) {
+    image-rendering: pixelated;
   }
 
-  .flare {
-    object-fit: contain;
-    filter: brightness(0) invert(1);
-    animation: flare 420ms ease-out both;
+  /* Reduced motion: the body fades where it stands. */
+  .body.calm {
+    animation: fade-away 460ms ease-out both;
   }
 
-  @keyframes flare {
-    0% { opacity: 0; transform: none; }
-    25% { opacity: 0.95; }
-    100% { opacity: 0; transform: scale(1.08); }
-  }
-
-  .ring {
-    position: absolute;
-    inset: 15%;
-    border: 3px solid var(--brass-lit);
-    border-radius: 50%;
-    animation: ring 700ms ease-out var(--hold) both;
-  }
-
-  @keyframes ring {
-    0% { transform: scale(0.3); opacity: 0; }
-    15% { opacity: 1; }
-    100% { transform: scale(1.7); opacity: 0; }
-  }
-
-  .sparks {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-  }
-
-  .banner {
-    position: absolute;
-    left: 50%;
-    /* Above where the killing number rises to. */
-    top: 5%;
-    display: grid;
-    justify-items: center;
-    width: max-content;
-    max-width: 125%;
-    translate: -50% 0;
-    text-align: center;
-    font-family: var(--font-display, inherit);
-    font-size: 1.7rem;
-    font-weight: 800;
-    line-height: 1.15;
-    color: #ffe9b0;
-    -webkit-text-stroke: 5px #1a0f04;
-    paint-order: stroke fill;
-    animation: banner 2300ms cubic-bezier(0.2, 0.8, 0.3, 1) 320ms both;
-  }
-
-  .banner small {
-    font-size: 0.8rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--brass-lit);
-  }
-
-  @keyframes banner {
-    0% { opacity: 0; transform: scale(1.5); }
-    12% { opacity: 1; transform: none; }
-    80% { opacity: 1; transform: none; }
-    100% { opacity: 0; transform: translateY(-0.6rem); }
-  }
-
-  /* Calm: the body fades where it stands, and a boss is still named. */
   @keyframes fade-away {
     from { opacity: 1; }
     to { opacity: 0; }
-  }
-
-  @keyframes banner-calm {
-    0%, 100% { opacity: 0; }
-    12%, 80% { opacity: 1; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .piece {
-      animation: none;
-    }
-    .body {
-      animation: fade-away var(--ms) ease-out both;
-    }
-    .flare,
-    .ring {
-      display: none;
-    }
-    .banner {
-      animation-name: banner-calm;
-    }
   }
 </style>

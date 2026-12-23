@@ -35,7 +35,7 @@
   import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground, monsterIcon, raceIcon } from '../lib/ui/sprites';
-  import { BOSS_DEATH_MS, createBeatGate, createDeathGate, MIN_FLASH_MS, newsSince, type DeathKind, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
+  import { createBeatGate, createDeathGate, MIN_FLASH_MS, newsSince, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
   import { arrival, FLASH, heroMotionFor, MONSTER_MOTION, playMotion } from '../lib/ui/sceneMotion';
   import MonsterDeath from '../lib/ui/MonsterDeath.svelte';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -181,7 +181,7 @@
   // different one - which reads as the screen glitching rather than as a
   // victory. The server says outright that a kill happened (KindKill), and
   // which monster it was. One death at a time: a newer one replaces it.
-  let death = $state.raw<{ id: number; monsterId: number; name: string; src: string | null; kind: DeathKind } | null>(null);
+  let death = $state.raw<{ id: number; monsterId: number; src: string | null } | null>(null);
   let deathTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(deathTimer));
 
@@ -223,18 +223,11 @@
   });
 
   function playDeath(id: number, monsterId: number, now: number): void {
-    const kind = deathGate.pass(monsterId, now);
-    if (!kind) return;
-    death = {
-      id,
-      monsterId,
-      kind,
-      name: cailleach ? fightName : monsterName(registry, monsterId),
-      src: seasonalArt,
-    };
-    playMotion(arriveNode, arrival(kind === 'boss' ? BOSS_DEATH_MS - 300 : 200));
+    if (!deathGate.pass(now)) return;
+    death = { id, monsterId, src: seasonalArt };
+    playMotion(arriveNode, arrival(440));
     clearTimeout(deathTimer);
-    deathTimer = setTimeout(() => (death = null), kind === 'boss' ? 2700 : 620);
+    deathTimer = setTimeout(() => (death = null), 860);
   }
 
   // The hero is the character chosen in "Who fights": its own race and sex
@@ -913,7 +906,7 @@
             </span>
             {#if death}
               {#key death.id}
-                <MonsterDeath monsterId={death.monsterId} name={death.name} kind={death.kind} src={death.src} />
+                <MonsterDeath monsterId={death.monsterId} src={death.src} />
               {/key}
             {/if}
           </span>

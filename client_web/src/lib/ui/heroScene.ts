@@ -7,7 +7,6 @@
 // could disagree with the hero beside it. Two readings of one fight is this
 // codebase's dominant bug class, so the health inference is gone.
 import { CombatEventFlag, CombatEventKind, type CombatLogLine } from '../stores/combatLog';
-import { bossRegionOf } from './victories';
 
 export type HeroMotion = 'lunge' | 'flinch' | 'guard' | null;
 export type MonsterMotion = 'struck' | 'heavy' | 'lunge' | null;
@@ -115,33 +114,28 @@ export function newsSince(lines: readonly CombatLogLine[], lastPlayedId: number)
   return news;
 }
 
-export type DeathKind = 'kill' | 'boss';
-
 /**
  * A geared character kills several times a second. One death at a time, with
  * the next monster whole for a moment in between.
  */
-export const MIN_DEATH_MS = 600;
-/** How long a boss's fall stays special. Farming one must not turn it into noise. */
-export const BOSS_FANFARE_MS = 20_000;
-/** A boss's ending, which the next ordinary kill may not cut short. */
-export const BOSS_DEATH_MS = 1400;
+export const MIN_DEATH_MS = 900;
 
 /**
- * Which kills the scene plays, and how loudly. A kill inside another's quiet
- * time is dropped, not queued. A boss gets its own ending, unless one fell a
- * moment ago: then it dies like anything else.
+ * Which kills the scene plays. A kill inside another's quiet time is dropped,
+ * not queued.
+ *
+ * Modul: A BOSS DIES LIKE ANYTHING ELSE (owner, 2026-12-23). It had a longer
+ * ending with "Boss defeated", at most once in 20 seconds. Beating Malakor ten
+ * times in ten seconds then named one of the ten, which read as a fault. The
+ * first win has its card (VictoryCard); farming needs no words.
  */
-export function createDeathGate(): { pass(monsterId: number, nowMs: number): DeathKind | null } {
+export function createDeathGate(): { pass(nowMs: number): boolean } {
   let quietUntil = Number.NEGATIVE_INFINITY;
-  let fanfareAt = Number.NEGATIVE_INFINITY;
   return {
-    pass(monsterId, nowMs) {
-      const boss = bossRegionOf(monsterId) > 0 && nowMs - fanfareAt >= BOSS_FANFARE_MS;
-      if (!boss && nowMs < quietUntil) return null;
-      if (boss) fanfareAt = nowMs;
-      quietUntil = nowMs + (boss ? BOSS_DEATH_MS : MIN_DEATH_MS);
-      return boss ? 'boss' : 'kill';
+    pass(nowMs) {
+      if (nowMs < quietUntil) return false;
+      quietUntil = nowMs + MIN_DEATH_MS;
+      return true;
     },
   };
 }

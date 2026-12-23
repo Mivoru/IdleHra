@@ -99,7 +99,7 @@ export const FLASH: Record<'struck' | 'heavy', Motion> = {
   heavy: { ms: 300, frames: [{ opacity: 0 }, { opacity: 0, offset: 0.23 }, { opacity: 0.65, offset: 0.28 }, { opacity: 0 }] },
 };
 
-/** The next monster steps in as the last one's pieces clear. */
+/** The next monster steps in as the last one's dust clears. */
 export function arrival(clearAfterMs: number): Motion {
   const ms = clearAfterMs + 180;
   return {
