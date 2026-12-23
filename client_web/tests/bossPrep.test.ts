@@ -89,7 +89,7 @@ describe('bossAdvice', () => {
   const state = (more: Partial<AdviceState> = {}): AdviceState => {
     const s = {
       region: 2, worn: [], bag: [], sets: [set(3, true), set(4, false)], forgeLevel: 1,
-      potionsOwned: [], activePotion: null, recipes: [], playerLevel: 30, ...more,
+      potionsOwned: [], activePotion: null, recipes: [], playerLevel: 30, unmet: () => null, ...more,
     };
     return { ...s, prep: bossPrep(2, s.worn, s.bag, regionOf) };
   };
@@ -125,6 +125,15 @@ describe('bossAdvice', () => {
       bag: [bag(1, 'r2_heavy_helmet_', 5, { EquippedByCharacterSlot: 1 }), bag(2, 'r2_heavy_boots_', 5, { VaultLockRegion: 2 })],
     }));
     expect(first.text).toContain('You own 0');
+  });
+
+  // Seen on the screen: "You own enough" led to two greyed-out Wear buttons.
+  it('says what a piece still needs instead of telling the player to wear it', () => {
+    const steps = bossAdvice('survival', state({
+      bag: [bag(1, 'r2_heavy_helmet_', 9), bag(2, 'r2_heavy_boots_', 9)], unmet: () => 'needs 25 Vigour',
+    }));
+    expect(steps.map((s) => s.kind)).toEqual(['set', 'levels']);
+    expect(steps[0].text).toContain('needs 25 Vigour');
   });
 
   it('stops naming a set at its top step', () => {

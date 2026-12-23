@@ -24,7 +24,7 @@
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
   import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
-  import { bestChipText, bestGoldPick, LOW_XP_PAID_PCT, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
+  import { bestChipText, bestGoldPick, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -37,6 +37,7 @@
   import { locationBackground, raceIcon } from '../lib/ui/sprites';
   import { beatFor, createBeatGate, unplayedLine, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
   import { onMount, tick, untrack } from 'svelte';
+  import { dropRequirement } from '../lib/ui/lootCompare';
   import BossPrep from '../lib/ui/BossPrep.svelte';
   import { goalDropLabel, huntNotice, huntMonster, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
   import { focusPlanner, goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
@@ -1089,7 +1090,7 @@
             {/if}
             {#if paysLowXp(regionNo, unlockedRegion)}
               <p class="dim small low-xp" data-testid="region-low-xp-{regionNo}">
-                You are {unlockedRegion - regionNo} regions past this one, so kills here pay {LOW_XP_PAID_PCT}% XP. Gold is not cut.
+                You are {unlockedRegion - regionNo} regions past this one, so kills here pay half XP. Gold is not cut.
               </p>
             {/if}
             <ul class="monsters" class:locked={regionNo > unlockedRegion}>
@@ -1209,6 +1210,10 @@
                             worn={worn.data.Pieces}
                             regionTierOf={(id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1}
                             forgeLevel={Number(snap?.ForgeLevel ?? 0)}
+                            unmet={(id) => {
+                              const need = dropRequirement(content, id, snap ?? {});
+                              return need && !need.met ? need.text : null;
+                            }}
                             hunt={gearMonster && bossRegion === unlockedRegion
                               ? { name: gearMonster.Name, go: () => huntMonster(gearMonster.Id, 0) }
                               : null}

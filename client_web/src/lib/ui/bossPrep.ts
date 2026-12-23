@@ -148,6 +148,8 @@ export interface AdviceState {
   activePotion: string | null;
   recipes: readonly Pick<CraftingRecipe, 'ResultBaseItemId' | 'RequiredLevel'>[];
   playerLevel: number;
+  /** What keeps this character from wearing a piece ("needs 50 Vigour"); null when nothing does. */
+  unmet: (baseItemId: string) => string | null;
 }
 
 /** A step and whether everything it needs is already owned. */
@@ -165,10 +167,13 @@ function setStep(s: AdviceState, offensive: boolean): Candidate | null {
     s.bag.filter((p) => p.EquippedByCharacterSlot < 0 && !((p.VaultLockRegion ?? 0) > 0)).map((p) => p.BaseItemId),
   );
   const wearing = set.Pieces.filter((p) => on.has(p.BaseItemId)).length;
-  const spare = set.Pieces.filter((p) => !on.has(p.BaseItemId) && loose.has(p.BaseItemId)).length;
+  const owned = set.Pieces.filter((p) => !on.has(p.BaseItemId) && loose.has(p.BaseItemId));
+  const blocked = owned.filter((p) => s.unmet(p.BaseItemId) !== null);
+  const spare = owned.length;
   const next = (set.TierPieces ?? []).find((n) => n > wearing);
   if (next === undefined) return null;
-  const inHand = wearing + spare >= next;
+  const enough = wearing + spare >= next;
+  const inHand = wearing + spare - blocked.length >= next;
   const gives = offensive ? 'damage' : 'armour';
   const name = `${familyLabel(set.Family)} set`;
   return {
@@ -178,7 +183,9 @@ function setStep(s: AdviceState, offensive: boolean): Candidate | null {
       setId: set.SetId,
       text: inHand
         ? `Wear ${next} pieces of the ${name} for more ${gives}. You own enough.`
-        : `Collect ${next} pieces of the ${name} for more ${gives}. You own ${wearing + spare}.`,
+        : enough
+          ? `Wear ${next} pieces of the ${name} for more ${gives}. You own enough, but your next piece ${s.unmet(blocked[0].BaseItemId)}.`
+          : `Collect ${next} pieces of the ${name} for more ${gives}. You own ${wearing + spare}.`,
     },
   };
 }
@@ -207,7 +214,11 @@ function potionStep(s: AdviceState, stems: readonly string[]): Candidate | null 
 /** Better pieces for these slots: from the chest first, else by fusing what is there. */
 function gearStep(s: AdviceState, from: number, to: number, what: string): Candidate | null {
   const slots = s.prep.slots.filter((x) => x.slot >= from && x.slot <= to);
-  if (slots.some((x) => x.step === 'wear')) {
+  const wearable = (x: PrepSlot) => {
+    const piece = s.bag.find((p) => p.Id === x.pieceId);
+    return piece !== undefined && s.unmet(piece.BaseItemId) === null;
+  };
+  if (slots.some((x) => x.step === 'wear' && wearable(x))) {
     return { inHand: true, step: { kind: 'wear', text: `Put on the better ${what} from your chest.` } };
   }
   // Fusing makes the next rarity, and the Forge's level is its ceiling.

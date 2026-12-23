@@ -22,6 +22,8 @@
     worn: readonly WornPiece[];
     regionTierOf: (baseItemId: string) => number;
     forgeLevel: number;
+    /** "needs 50 Vigour" for a piece this character cannot wear yet, else null. */
+    unmet: (baseItemId: string) => string | null;
     /** The monster of this region to fight for gear, when Combat has a pick. */
     hunt?: { name: string; go: () => void } | null;
     /** The server's estimate of this boss; null while there is none. */
@@ -33,7 +35,7 @@
     train?: { name: string; go: () => void } | null;
   }
 
-  const { region, worn, regionTierOf, forgeLevel, hunt = null, estimate = null, activePotion = null, shelfPotion = null, train = null }: Props = $props();
+  const { region, worn, regionTierOf, forgeLevel, unmet, hunt = null, estimate = null, activePotion = null, shelfPotion = null, train = null }: Props = $props();
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
   const prep = $derived(bossPrep(region, worn, inventory.data?.Equipment ?? [], regionTierOf));
@@ -63,6 +65,7 @@
       activePotion,
       recipes: recipes.data?.Recipes ?? [],
       playerLevel: recipes.data?.PlayerLevel ?? 0,
+      unmet,
     });
   });
 
