@@ -219,6 +219,7 @@ const TRIGGERS: readonly {
   id: DiscoveryId;
   fields: Record<string, number>;
   hasGuild?: boolean;
+  childGrowing?: boolean;
   also?: DiscoveryId[];
 }[] =
   [
@@ -238,7 +239,7 @@ const TRIGGERS: readonly {
     { id: 'guild', fields: {}, hasGuild: true },
     // Owner 2026-10-14: the Grounds AND a rebirth in sight - the level also opens the market and forge.
     { id: 'breeding', fields: { BreedingLevel: 1, CurrentLevel: 40 }, also: ['market', 'forge', 'delve'] },
-    { id: 'first_child', fields: { ActiveChildMaturationMs: 1 } },
+    { id: 'first_child', fields: {}, childGrowing: true },
     { id: 'world_boss', fields: { WorldBossEventState: 1 } },
     { id: 'deeds', fields: { AchievementTierTotal: 1 } },
     { id: 'ancestors', fields: { Slot2_AgePhase: 2 } },
@@ -265,13 +266,13 @@ describe('discovery moments: each fires on its own trigger and nothing else', ()
 
   for (const trigger of TRIGGERS) {
     it(`${trigger.id} fires on its own trigger, and only it`, () => {
-      const facts = { hasGuild: trigger.hasGuild ?? false };
+      const facts = { hasGuild: trigger.hasGuild ?? false, childGrowing: trigger.childGrowing ?? false };
       const reached = reachedDiscoveries(blank(trigger.fields), facts);
       expect([...reached].sort()).toEqual([trigger.id, ...(trigger.also ?? [])].sort());
     });
 
     it(`${trigger.id} does not fire on a packet that has not reached it`, () => {
-      const reached = reachedDiscoveries(blank(), { hasGuild: false });
+      const reached = reachedDiscoveries(blank(), NO_FACTS);
       expect(reached).not.toContain(trigger.id);
     });
   }
@@ -671,17 +672,16 @@ describe('a veteran is not buried, and a season reset does not re-teach', () => 
       AchievementTierTotal: 30,
     });
     expect(await adoptAndSettle(seen, 4242)).toBe(true);
-    seen.markAllSeen(reachedDiscoveries(veteran, { hasGuild: true }));
+    seen.markAllSeen(reachedDiscoveries(veteran, { hasGuild: true, childGrowing: false }));
 
     // Nothing left to say about anything they have already done...
     const stored: Set<string> = new Set(
       JSON.parse((globalThis as any).localStorage.getItem('folkidle.onboardingSeen.4242')),
     );
-    expect(nextDiscovery(veteran, { hasGuild: true }, stored)).toBeNull();
+    expect(nextDiscovery(veteran, { hasGuild: true, childGrowing: false }, stored)).toBeNull();
 
     // ...but a system they have NOT reached is still explained when they do.
-    const later = { ...veteran, ActiveChildMaturationMs: 5000 };
-    expect(nextDiscovery(later, { hasGuild: true }, stored)!.id).toBe('first_child');
+    expect(nextDiscovery(veteran, { hasGuild: true, childGrowing: true }, stored)!.id).toBe('first_child');
   });
 
   // Modul: THE SEASON RESET. Levels, gear, gold and the village all go back to

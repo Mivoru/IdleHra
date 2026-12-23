@@ -88,8 +88,8 @@ describe('the objective track', () => {
   });
 
   it('mentions the guild only to someone who is not in one', () => {
-    expect(idsDueOn({ CurrentLevel: 10 }, { hasGuild: false })).toContain('join_a_guild');
-    expect(idsDueOn({ CurrentLevel: 10 }, { hasGuild: true })).not.toContain('join_a_guild');
+    expect(idsDueOn({ CurrentLevel: 10 }, { hasGuild: false, childGrowing: false })).toContain('join_a_guild');
+    expect(idsDueOn({ CurrentLevel: 10 }, { hasGuild: true, childGrowing: false })).not.toContain('join_a_guild');
   });
 
   it('names the Town Hall only when it is the thing in the way', () => {

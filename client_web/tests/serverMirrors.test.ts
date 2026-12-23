@@ -29,6 +29,7 @@ import {
   BOSS_REQUIRED_AFFIX_RARITY,
   BOSS_REQUIRED_QUALITY_TIER,
 } from '../src/lib/ui/victories';
+import { LOW_XP_PAID_PCT, LOW_XP_REGIONS_BELOW } from '../src/lib/ui/regionPay';
 import { TIER_STYLES } from '../src/lib/ui/leaderboardTiers';
 import { GUILD_JOIN_MIN_LEVEL, BLOODLINE_NEAR_LEVEL } from '../src/lib/ui/unlocks';
 import { FOOD_HEAL_PCT_PER_TIER } from '../src/lib/net/content';
@@ -1189,6 +1190,20 @@ describe('display names and odds the client copies by hand', () => {
     for (let tier = 1; tier <= MAX_QUALITY_TIER; tier++) {
       expect(RARITY_DROP_SHARE[tier], `tier ${tier} ${RARITY_TIER_NAMES[tier]}`).toBeCloseTo(weights[tier] / total, 12);
     }
+  });
+
+  it('half XP: which regions pay it, and how much, are LowRegionXp\'s', () => {
+    const server = read(serverRoot, 'Domain', 'Combat', 'LowRegionXp.cs');
+    expect(LOW_XP_REGIONS_BELOW).toBe(num(server, /const int RegionsBelow = (\d+);/, 'RegionsBelow'));
+    expect(LOW_XP_PAID_PCT).toBe(num(server, /const int PaidPct = (\d+);/, 'PaidPct'));
+    expect(server).toMatch(/GetMonsterRegionTier\(monsterId\) <= payload\.HighestUnlockedRegion - RegionsBelow/);
+  });
+
+  it('village: the Lumberjack and the Mine make the tier their level is in', () => {
+    const server = read(serverRoot, 'Domain', 'Progression', 'VillageManagementEngine.cs');
+    const grant = after(server, 'public static async Task<long> GrantProductionAsync(', 'GrantProductionAsync');
+    expect(grant).toMatch(/lumberjackMats = GetTierMaterials\(lumberjackLevel\)/);
+    expect(grant).toMatch(/mineMats = GetTierMaterials\(mineLevel\)/);
   });
 
   it('achievements: the Wiki quotes the diamonds the server pays', () => {

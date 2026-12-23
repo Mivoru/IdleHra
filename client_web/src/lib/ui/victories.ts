@@ -170,13 +170,19 @@ export function bossRegionOf(monsterId: number): number {
 // affix rarity is a second, separate thing they could change. The sentence now
 // names the item rarity by its word first (with its place on the 14-step
 // scale), explains the affix scale in passing, and says where to change it.
+// 2026-12-23: it also said gear from the previous region "will not survive
+// it". Measured, that gear wins some levels later (section 4 of
+// docs/design/PROGRESSION_GRAPH.md), so the sentence names the level instead.
 export function describeBossGearRequirement(region: number): string {
   const tier = BOSS_REQUIRED_QUALITY_TIER[region - 1] ?? BOSS_REQUIRED_QUALITY_TIER[0];
   const affixRarity = BOSS_REQUIRED_AFFIX_RARITY[region - 1] ?? BOSS_REQUIRED_AFFIX_RARITY[0];
 
   let text =
-    `Bring a full set of region-${region} gear of ${rarityName(tier)} rarity or better` +
-    ` (rarity ${tier} of 14) - gear from the previous region will not survive it.`;
+    `Aim for a full set of region-${region} gear of ${rarityName(tier)} rarity or better` +
+    ` (rarity ${tier} of 14). ` +
+    (region > 1
+      ? 'A higher level wins with less, even in gear from the previous region.'
+      : 'A higher level wins with less.');
 
   if (affixRarity > 1) {
     text += ` Every affix also has its own rarity, from Common up to Legendary:` +

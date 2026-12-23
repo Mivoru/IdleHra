@@ -24,6 +24,7 @@
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
   import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
+  import { bestChipText, bestGoldPick, LOW_XP_PAID_PCT, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -488,6 +489,20 @@
     return id === null ? null : (open.get(id) ?? null);
   });
 
+  // The best gold is often another monster: the half-XP rule does not touch
+  // gold, so a boss of an old region can lead it (PROGRESSION_GRAPH.md 3).
+  const bestGoldId = $derived(
+    bestGoldPick(
+      estimates.values(),
+      (monsterId) => {
+        const region = regionOfMonster(monsterId);
+        return region >= 1 && region <= unlockedRegion;
+      },
+      !larderEmpty,
+      bestMonster?.Id ?? null,
+    ),
+  );
+
   // Modul: FIVE FOLDING REGIONS, NOT ONE LONG LIST (owner, 2026-10-28). Every
   // region's five monsters were one scroll, so reaching region 5 meant
   // scrolling past twenty rows every time. Each region folds; any number can
@@ -635,6 +650,15 @@
     const content = registry;
     return bossGearProgress(unlockedRegion, worn.data.Pieces, (id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1);
   });
+
+  // The combat potion at work and the one on the shelf, for the boss card.
+  const potionBase = (id: unknown) => registry?.items.get(Number(id))?.BaseId ?? null;
+  const activeCombatPotion = $derived(
+    Number(snap?.DefensivePotionDurationMs ?? 0) > 0 ? potionBase(snap?.ActiveDefensivePotionId) : null,
+  );
+  const shelfCombatPotion = $derived(
+    Number(snap?.PotionShelf2_Count ?? 0) > 0 ? potionBase(snap?.PotionShelf2_ItemId) : null,
+  );
 
   // The other recommendation: where the gear for the next boss drops, when the
   // best XP is in an older region (gearPick).
@@ -985,6 +1009,7 @@
                  painting is of. -->
             {@const regionOpen = shownRegions.includes(regionNo)}
             {@const holdsBest = bestMonster !== null && regionOfMonster(bestMonster.Id) === regionNo}
+            {@const regionChip = bestChipText(holdsBest, bestGoldId !== null && regionOfMonster(bestGoldId) === regionNo)}
             {@const holdsFight = activeMonster !== null && regionOfMonster(activeMonster.Id) === regionNo}
             {@const holdsGoal = region.some((m) => goalDrops.has(m.Id))}
             <div
@@ -1010,7 +1035,7 @@
                 {#if !regionOpen}
                   <span class="place-tags">
                     {#if holdsFight}<span class="chip fighting-tag">fighting</span>{/if}
-                    {#if holdsBest}<span class="chip bestpick">best XP/h</span>{/if}
+                    {#if regionChip}<span class="chip" class:bestpick={holdsBest} class:goldpick={!holdsBest}>{regionChip}</span>{/if}
                     {#if gearMonster && regionNo === unlockedRegion}<span class="chip gearpick" data-testid="region-gear-{regionNo}">boss gear</span>{/if}
                     {#if holdsGoal}<span class="chip goal-tag" data-testid="region-goal-{regionNo}">goal set</span>{/if}
                   </span>
@@ -1062,6 +1087,11 @@
                 <button class="btn-sm" data-testid="gear-advice-boss" onclick={() => huntMonster(waitingBoss.Id, 0)}>What is missing</button>
               </p>
             {/if}
+            {#if paysLowXp(regionNo, unlockedRegion)}
+              <p class="dim small low-xp" data-testid="region-low-xp-{regionNo}">
+                You are {unlockedRegion - regionNo} regions past this one, so kills here pay {LOW_XP_PAID_PCT}% XP. Gold is not cut.
+              </p>
+            {/if}
             <ul class="monsters" class:locked={regionNo > unlockedRegion}>
               {#each region as monster}
                 {@const bossRegion = bossRegionOf(monster.Id)}
@@ -1070,6 +1100,7 @@
                 {@const verdict = est ? (est.CanDamage ? safety(est, larderEmpty, regionNo) : { tone: 'danger', text: 'cannot hurt it' }) : null}
                 {@const open = selectedMonsterId === monster.Id}
                 {@const best = bestMonster?.Id === monster.Id}
+                {@const bestChip = bestChipText(best, bestGoldId === monster.Id)}
                 {@const goalIds = goalDrops.get(monster.Id)}
                 <li data-testid="combat-monster" data-monster-id={monster.Id} data-goal-pieces={goalIds?.join(' ')} class:hunted={huntedId === monster.Id} class:selected={open} class:best class:quiet-fight={quietFight(bestMonster !== null, best, larderEmpty, verdict?.tone ?? null)} class:risky-fight={riskyFight(verdict?.tone ?? null, larderEmpty)}>
                   <!-- Modul: TWO LINES, AND THE FIGHT BUTTON IS THE BIG THING.
@@ -1090,7 +1121,7 @@
                         {#if bossRegion > 0}<span class="chip boss">Boss</span>{/if}
                         {#if firstClear}<span class="chip firstclear">first clear</span>{/if}
                         {#if verdict}<span class="chip verdict {verdict.tone}">{verdict.text}</span>{/if}
-                        {#if best}<span class="chip bestpick" data-testid="combat-best-chip">best XP/h</span>{/if}
+                        {#if bestChip}<span class="chip" class:bestpick={best} class:goldpick={!best} data-testid={best ? 'combat-best-chip' : 'combat-gold-chip'}>{bestChip}</span>{/if}
                         {#if gearMonster?.Id === monster.Id}<span class="chip gearpick" data-testid="combat-gear-chip">boss gear</span>{/if}
                       </span>
                       <!-- Modul: WHAT IT PAYS IS THE LOUD HALF (design wave 2).
@@ -1108,7 +1139,7 @@
                         {/if}
                         <span class="dim">
                           <span class:firstclear-num={firstClear}>{formatNumber(shownMaxHp(monster))} HP</span>
-                          · {formatNumber(monster.BaseXpReward)} XP{#if est && est.CanDamage}{' '}
+                          · {formatNumber(paidBaseXp(monster.BaseXpReward, regionNo, unlockedRegion))} XP{#if est && est.CanDamage}{' '}
                             · {killTimeText(est)} a kill{/if}
                         </span>
                         {#if est && !est.CanDamage}
@@ -1169,6 +1200,12 @@
                           {@const content = registry}
                           <BossPrep
                             region={bossRegion}
+                            estimate={est ?? null}
+                            activePotion={activeCombatPotion}
+                            shelfPotion={shelfCombatPotion}
+                            train={bestMonster && bestMonster.Id !== monster.Id
+                              ? { name: bestMonster.Name, go: () => huntMonster(bestMonster.Id, 0) }
+                              : null}
                             worn={worn.data.Pieces}
                             regionTierOf={(id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1}
                             forgeLevel={Number(snap?.ForgeLevel ?? 0)}
@@ -2012,6 +2049,14 @@
   /* The second recommendation is outlined: one filled chip on the screen. */
   .chip.gearpick {
     color: var(--good);
+  }
+
+  .chip.goldpick {
+    color: var(--gold);
+  }
+
+  .low-xp {
+    margin: 0 0 0.5rem;
   }
 
   .gear-advice {
