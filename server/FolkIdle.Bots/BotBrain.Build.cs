@@ -76,6 +76,7 @@ namespace FolkIdle.Bots
         /// <summary>Projects each scenario; null when the server could not (no session, dev tools off).</summary>
         private async Task<List<JsonElement>?> WhatIfAsync(IReadOnlyList<object> scenarios, CancellationToken token)
         {
+            if (_persona.ReadsScreenOnly) return null;
             var (status, body) = await _client.PostAsync("/api/v1/dev/projection/whatif", new { Slot = 0, Monsters = BuildMonsters(), Scenarios = scenarios }, token);
             var list = body is { } b ? b.Arr("Scenarios").ToList() : new List<JsonElement>();
             if (body is { } nb && nb.Str("Reason") == "NoSession") _noSessionSeen = true;
@@ -152,7 +153,7 @@ namespace FolkIdle.Bots
             }
             _attributeChoice = new ClientCommandPacket { Command = CommandType.SpendAttributePoint, TargetId = pick, LimitPrice = chunk };
             _attributeChoiceFor = points;
-            Event($"attributes: {chunk} of {points} into {AttributeNames[pick]}{(answers == null ? " (no projection: 2:1 rule)" : " (best projected score)")}");
+            Event($"attributes: {chunk} of {points} into {AttributeNames[pick]}{(answers == null ? " (2:1 rule)" : " (best projected score)")}");
         }
 
         // ------------------------------------------------------------------
@@ -316,7 +317,7 @@ namespace FolkIdle.Bots
                 var fallback = candidates.Where(c => !worn.TryGetValue(c.Slot, out var cur) || PieceScore(c.Piece.BaseId, c.Piece.Tier) > PieceScore(cur.BaseId, cur.Tier))
                     .OrderByDescending(c => PieceScore(c.Piece.BaseId, c.Piece.Tier)).FirstOrDefault();
                 if (fallback.Piece != null)
-                    Enqueue(new ClientCommandPacket { Command = CommandType.EquipItem, TargetId = fallback.Piece.Id }, $"equip {fallback.Piece.BaseId} tier {fallback.Piece.Tier} (base power; no projection)", 20, () => { _inventoryDirty = true; _projectionDirty = true; });
+                    Enqueue(new ClientCommandPacket { Command = CommandType.EquipItem, TargetId = fallback.Piece.Id }, $"equip {fallback.Piece.BaseId} tier {fallback.Piece.Tier} (base power)", 20, () => { _inventoryDirty = true; _projectionDirty = true; });
                 return;
             }
 

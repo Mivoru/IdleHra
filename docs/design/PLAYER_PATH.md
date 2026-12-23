@@ -594,3 +594,32 @@ them in the same PR.
   bots beat the region 3 boss in the week.
 - **Bots do not play situational builds** beyond binding one per activity, and
   never respec for gold. Real players don't either (task 130 data).
+
+## A beginner's first two days (2026-12-23)
+
+Five `beginner` bots (two visits a day of 30 minutes, no what-if projection),
+lockstep, production's flags, client 1.169.0, one seed. Medians in game hours.
+
+| | fishes 20 min for the night first | fights from the first minute |
+|---|---|---|
+| level at the end of the first visit | 3 | 5 |
+| level after the first night | 8 | 6 |
+| level after the second night | 20 | 19 |
+| region 1 boss | 36.1 h, 5 of 5 | 36.1 h, 5 of 5 |
+| region 2 boss | 60.2 h, 5 of 5 | not measured (49 h run) |
+| deaths | 0 | 0 |
+
+Levels are beginner1's; the hours are medians of all five.
+
+- **No wall before the first boss.** Every beginner beat it on the fourth
+  visit, about an hour and a half of play.
+- **The first night is the weak spot.** The larder is empty minutes after the
+  player leaves, the order "Fish when the larder runs dry" sends the character
+  fishing, and nothing brings it back. The first night paid one or two levels
+  (beginner1: +3,162 XP and about 49,000 fish in 11.5 hours); the second paid
+  ten or eleven.
+  The return card now says where the food is and the larder offers the way
+  back. Letting the order return to the fight once it has fished enough is a
+  progression change and waits for the owner.
+- The bot reads which fight holds from the advisor, takes its daily chores
+  seriously and never gets lost in a menu, so a person is slower than this.

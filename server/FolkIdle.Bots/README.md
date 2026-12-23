@@ -49,8 +49,9 @@ Results go to `bot-runs/<timestamp>/` (or `--out DIR`):
 | `eagerkit` | Like `optimal` in timing, but keeps every worn combat piece it can afford at that moment - variant C |
 | `casual` | Checks in every 8 game hours for 20 minutes |
 | `idle` | Checks in every 24 game hours for 20 minutes |
+| `beginner` | Checks in every 12 game hours for 30 minutes and never asks the what-if projection: gear by base attack and defence, attributes 2:1 Might to Vigour, cheapest skill node. For the path from level 1 to the first boss |
 
-All of them make the same decisions while checked in (only the rebirth rule differs: `Persona.PatientRebirth` is the timing, `Persona.KeepWholeKit` the gear kept). `--seed N` shifts every bot's dice, so a repeated mix is an independent sample. Between check-ins a bot
+All but `beginner` make the same decisions while checked in (only the rebirth rule differs: `Persona.PatientRebirth` is the timing, `Persona.KeepWholeKit` the gear kept). `--seed N` shifts every bot's dice, so a repeated mix is an independent sample. Between check-ins a bot
 is LOGGED OUT: the server's own offline catch-up and offline cap decide what
 the time away earned, and `events.log` records each login's offline hours,
 XP and gold.
