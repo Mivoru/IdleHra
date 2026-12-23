@@ -1,6 +1,6 @@
 # Build Manager: a proposal
 
-Status: **proposal, nothing is built.** Written 2026-12-23 against `main` at `d034580e`.
+Status: **step 1 (the preview of "Use") is built, without the projected fight: no player endpoint projects one for other attributes. Steps 2 and 3 are proposals.** Written 2026-12-23 against `main` at `d034580e`.
 
 ## What exists
 

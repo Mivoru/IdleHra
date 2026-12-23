@@ -54,11 +54,42 @@ export function wallTemplateFor(region: number, templates: readonly BuildTemplat
   return templates.find((t) => t.Key !== 'farm' && region >= t.FromRegion && region <= t.ToRegion) ?? null;
 }
 
+export interface AttributePlan {
+  /** Points to place in each attribute after the respec, in attrs order. */
+  amounts: number[];
+  /** The values the character ends at. */
+  result: Record<AttrKey, number>;
+  /** Points that stay unspent afterwards. */
+  left: number;
+  /** The build wants more points than the character has, so it was scaled down. */
+  scaled: boolean;
+}
+
+/**
+ * Where a build's attributes would end up. A build wanting more points than
+ * the pool (fewer levels after a rebirth) is scaled down evenly. The preview
+ * and the apply step both read this, so they cannot disagree.
+ */
+export function planAttributes(
+  target: Pick<BuildPreset, AttrKey>,
+  values: Record<AttrKey, number>,
+  unspent: number,
+  attrs: readonly AttrDef[],
+): AttributePlan {
+  const pool = attributePool(values, unspent, attrs);
+  const wanted = attrs.map((a) => Math.max(0, (target[a.key] ?? 0) - a.start));
+  const total = wanted.reduce((x, y) => x + y, 0);
+  const scaled = total > pool;
+  const amounts = wanted.map((w) => (scaled ? Math.floor((w * pool) / total) : w));
+  const result = {} as Record<AttrKey, number>;
+  attrs.forEach((a, i) => (result[a.key] = a.start + amounts[i]));
+  return { amounts, result, left: pool - amounts.reduce((x, y) => x + y, 0), scaled };
+}
+
 /**
  * Applies a build's attributes: return every placed point (the ordinary,
- * free respec), then place the build's numbers with the ordinary spend
- * command. A build wanting more points than the pool (fewer levels after a
- * rebirth) is scaled down evenly. Returns a note for the player, or null.
+ * free respec), then place the plan's numbers with the ordinary spend
+ * command. Returns why it was refused, or null. Null means SENT, not done.
  */
 export function applyAttributeSplit(
   target: Pick<BuildPreset, AttrKey>,
@@ -67,24 +98,19 @@ export function applyAttributeSplit(
   attrs: readonly AttrDef[],
   cmds: AttributeCommands,
 ): string | null {
-  if (attrs.every((a) => (values[a.key] ?? 0) === (target[a.key] ?? 0))) return null;
-  const placed = attrs.reduce((sum, a) => sum + Math.max(0, (values[a.key] ?? 0) - a.start), 0);
-  const pool = unspent + placed;
-  const wanted = attrs.map((a) => Math.max(0, (target[a.key] ?? 0) - a.start));
-  const total = wanted.reduce((x, y) => x + y, 0);
-  const scale = total > pool && total > 0 ? pool / total : 1;
-  const amounts = wanted.map((w) => Math.floor(w * scale));
+  const { amounts, result } = planAttributes(target, values, unspent, attrs);
+  if (attrs.every((a) => (values[a.key] ?? 0) === result[a.key])) return null;
 
-  if (placed > 0) {
+  if (attrs.some((a) => (values[a.key] ?? 0) > a.start)) {
     const r = cmds.respec();
     if (!r.ok) return r.reason ?? 'The respec was refused.';
   }
-  let left = pool;
+  let left = attributePool(values, unspent, attrs);
   for (let i = 0; i < attrs.length; i++) {
     if (amounts[i] <= 0) continue;
     const r = cmds.spend(attrs[i].id, amounts[i], left);
     if (!r.ok) return r.reason ?? 'A point could not be placed.';
     left -= amounts[i];
   }
-  return scale < 1 ? 'Not enough attribute points for all of it; placed what fits.' : null;
+  return null;
 }

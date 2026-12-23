@@ -218,6 +218,20 @@
     }
     return ids;
   });
+  // What every character wears, for the build preview: attributes are the
+  // account's, so a respec concerns all of them. Null until both the bag and
+  // the content are read - "nothing worn" and "not known" are different answers.
+  const wornByAnyone = $derived.by(() => {
+    const items = registry?.itemsByBaseId;
+    if (!items || !inventory.data) return null;
+    return (inventory.data.Equipment ?? [])
+      .filter((item) => item.EquippedByCharacterSlot >= 0)
+      .map((item) => ({
+        baseItemId: item.BaseItemId,
+        name: prettifyBaseId(item.BaseItemId),
+        regionTier: Number(items.get(item.BaseItemId)?.RegionTier ?? 0),
+      }));
+  });
   // A missing set piece the player already owns is not "still to find":
   // loose copies are "in your bag", copies worn by another person are named
   // with who wears them (setSources.splitOwned).
@@ -1133,6 +1147,7 @@
         <BuildPresetsPanel
           values={{ STR: attributeValue('STR'), DEX: attributeValue('DEX'), CON: attributeValue('CON'), LCK: attributeValue('LCK') }}
           unspent={attributePoints}
+          worn={wornByAnyone}
           onnotice={(message, kind) => pushLocalNotice(message, kind ?? 'error')}
         />
       </section>

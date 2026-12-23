@@ -6018,8 +6018,30 @@ await go('Character');
           await farmSlot.locator('button', { hasText: /^Use$/ }).waitFor({ timeout: 8000 }).catch(() => {});
           const listedFarm = await apiGet('/api/v1/skilltree/presets').catch(() => null);
           const savedFarm = (listedFarm?.Presets ?? []).some((x) => x.Slot === empties[1] + 1 && x.Name === 'Farm');
-          await farmSlot.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          // "Use" only shows what will change (BUILD_MANAGER_PROPOSAL step 1);
+          // Cancel must leave the attributes alone, and the preview's numbers
+          // must be the ones the server then holds.
+          const attributesNow = () =>
+            page.locator('.attrpanel .card .value').allInnerTexts().then((t) => t.map((x) => x.replace(/[^0-9]/g, '')).join('/'));
+          const beforeUse = await attributesNow();
+          const preview = farmSlot.getByTestId('build-preview');
+          await farmSlot.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 8000 }).catch(() => {});
+          const previewed = await preview.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+          const previewText = previewed ? await preview.innerText() : '';
+          const promised = [...previewText.matchAll(/→ ([\d,.\s]*\d)/g)].map((m) => m[1].replace(/[^0-9]/g, ''));
+          await preview.locator('button', { hasText: 'Cancel' }).click({ timeout: 4000 }).catch(() => {});
+          await page.waitForTimeout(1200);
+          const afterCancel = await attributesNow();
+          record(
+            'Use shows what a build changes and Cancel changes nothing',
+            previewed && promised.length > 0 && /gear and pet stay/i.test(previewText) && beforeUse === afterCancel,
+            `${previewText.replace(/\s+/g, ' ').slice(0, 140)} | ${beforeUse} -> ${afterCancel}`,
+          );
+          await farmSlot.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 8000 }).catch(() => {});
+          await farmSlot.getByTestId('build-confirm').click({ timeout: 8000 }).catch(() => {});
           const farmIsCurrent = await farmSlot.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+          const afterUse = (await attributesNow()).split('/');
+          record('the build preview promised the numbers the server now holds', farmIsCurrent && promised.length > 0 && promised.every((n) => afterUse.includes(n)), `promised ${promised.join('/')}, holds ${afterUse.join('/')}`);
           const homeStill = await home.locator('text=This is your current build.').count();
           record(
             'using a template build changes the attributes through the respec',
@@ -6027,7 +6049,8 @@ await go('Character');
             `saved ${savedFarm}, Farm current ${farmIsCurrent}, restore point still current ${homeStill > 0}`,
           );
 
-          await home.locator('button', { hasText: /^Use$/ }).first().click().catch(() => {});
+          await home.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 8000 }).catch(() => {});
+          await home.getByTestId('build-confirm').click({ timeout: 8000 }).catch(() => {});
           const restored = await home.locator('text=This is your current build.').waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
           record('the original attributes come back by using the saved build', restored);
           await farmSlot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
