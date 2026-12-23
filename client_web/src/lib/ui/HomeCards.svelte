@@ -32,6 +32,7 @@
     nextUnlockLine,
     rememberedActivity,
   } from './homeNow';
+  import { huntMonster } from './hunt';
   import { closestDeed } from './homeGoal';
   import { etaSeconds, formatEta, type PaceSample } from './pace';
   import { loadContent, monsterName, type ContentRegistry } from '../net/content';
@@ -164,6 +165,15 @@
     return nextUnlockLine(region, content.regions.length, boss, worn.data?.Pieces ?? null, (id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1, nearer);
   });
 
+  // The boss the line above talks about, to open its card; null while the line
+  // names a nearer unlock.
+  const unlockBoss = $derived.by(() => {
+    if (!registry || !snap || !unlock) return null;
+    const region = snap.HighestUnlockedRegion || 1;
+    const boss = registry.regions[region - 1]?.find((m) => bossRegionOf(m.Id) === region);
+    return boss && unlock.includes(boss.Name) ? boss : null;
+  });
+
   const goal = $derived(closestDeed(deeds.data?.Chapters ?? []));
 
   // The first reading of each deed this tab has seen, kept at module level so
@@ -240,6 +250,9 @@
       {/if}
       {#if unlock}
         <p class="dim" data-testid="home-next-unlock"><strong>Next unlock:</strong> {unlock}</p>
+        {#if unlockBoss}
+          <button class="btn-sm" data-testid="home-boss" onclick={() => huntMonster(unlockBoss.Id, 0)}>Open {unlockBoss.Name}</button>
+        {/if}
       {/if}
     </section>
 

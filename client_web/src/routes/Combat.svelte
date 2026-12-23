@@ -36,7 +36,8 @@
   import { locationBackground, raceIcon } from '../lib/ui/sprites';
   import { beatFor, createBeatGate, unplayedLine, type HeroMotion, type MonsterMotion } from '../lib/ui/heroScene';
   import { onMount, tick, untrack } from 'svelte';
-  import { goalDropLabel, huntNotice, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
+  import BossPrep from '../lib/ui/BossPrep.svelte';
+  import { goalDropLabel, huntNotice, huntMonster, huntPlace, missingDrops, takeHuntRequest } from '../lib/ui/hunt';
   import { focusPlanner, goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
   import { setSourceKeys, fetchSetSources } from '../lib/ui/setSources';
   import { playerState, visualState, connectionStatus, pushLocalNotice, levelUpPulse } from '../lib/stores/game';
@@ -559,7 +560,12 @@
     }
     const monster = content.regions[place.region - 1].find((m) => m.Id === id);
     if (!monster) return;
-    if (!shownRegions.includes(place.region)) setOpenRegions([...shownRegions, place.region]);
+    // Pinned even when it is on show already: with no stored choice the list
+    // shows a DEFAULT region, which moves to the best fight's as soon as the
+    // estimates arrive - and took the card the player was sent to with it.
+    if (openRegions === null || !openRegions.includes(place.region)) {
+      setOpenRegions([...new Set([...shownRegions, place.region])]);
+    }
     huntedId = id;
     if (selectedMonsterId !== id) void selectMonster(monster);
     if (notice) pushLocalNotice(notice, 'info');
@@ -1051,7 +1057,9 @@
             {#if gearMonster && waitingBoss && wallProgress && regionNo === unlockedRegion}
               <p class="gear-advice" data-testid="gear-advice">
                 {waitingBoss.Name} asks for gear from here, {rarityName(wallProgress.tier)} or better: you wear
-                <strong>{wallProgress.meets} of {wallProgress.of}</strong>. {gearMonster.Name} is the best fight for it.
+                <strong>{wallProgress.meets} of {wallProgress.of}</strong>.
+                {gearMonster.Name} is the best fight for it.
+                <button class="btn-sm" data-testid="gear-advice-boss" onclick={() => huntMonster(waitingBoss.Id, 0)}>What is missing</button>
               </p>
             {/if}
             <ul class="monsters" class:locked={regionNo > unlockedRegion}>
@@ -1157,6 +1165,18 @@
                           {firstClearAttackMultiplier(bossRegion)}x damage until it falls once,
                           then it drops to its normal stats for good. {describeBossGearRequirement(bossRegion)}
                         </p>
+                        {#if worn.data && registry}
+                          {@const content = registry}
+                          <BossPrep
+                            region={bossRegion}
+                            worn={worn.data.Pieces}
+                            regionTierOf={(id) => content.itemsByBaseId.get(id)?.RegionTier ?? 1}
+                            forgeLevel={Number(snap?.ForgeLevel ?? 0)}
+                            hunt={gearMonster && bossRegion === unlockedRegion
+                              ? { name: gearMonster.Name, go: () => huntMonster(gearMonster.Id, 0) }
+                              : null}
+                          />
+                        {/if}
                         {#if wallTemplateFor(bossRegion, buildTemplates)}
                           {@const wall = wallTemplateFor(bossRegion, buildTemplates)!}
                           <!-- P1-2: the advisor names the measured template for

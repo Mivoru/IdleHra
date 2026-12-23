@@ -26,6 +26,7 @@ import {
   FIRST_CLEAR_TROPHY_TIER,
   firstClearChest,
   FIRST_CLEAR_ATTACK_MULTIPLIERS,
+  BOSS_REQUIRED_AFFIX_RARITY,
   BOSS_REQUIRED_QUALITY_TIER,
 } from '../src/lib/ui/victories';
 import { TIER_STYLES } from '../src/lib/ui/leaderboardTiers';
@@ -49,6 +50,7 @@ import {
   APTITUDES,
 } from '../src/lib/net/commands';
 import { APTITUDE_LABELS } from '../src/lib/ui/aptitudes';
+import { AFFIX_RARITY_NAMES } from '../src/lib/ui/affixes';
 import { RARITY_TIER_NAMES, RARITY_DROP_SHARE, MAX_QUALITY_TIER } from '../src/lib/ui/rarity';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -507,6 +509,12 @@ describe('the numbers the client mirrors still match the server', () => {
     expect(FIRST_CLEAR_HP_MULTIPLIERS).toEqual(serverHp);
     expect(FIRST_CLEAR_ATTACK_MULTIPLIERS).toEqual(serverAttack);
     expect(BOSS_REQUIRED_QUALITY_TIER).toEqual(serverRequired);
+
+    // The affix rarity each boss expects, by the enum's names.
+    const affix = /_requiredAffixRarityByRegion\s*=\s*\{([^}]*)\}/.exec(rules)?.[1] ?? '';
+    const names = [...affix.matchAll(/AffixRarity\.(\w+)/g)].map((m) => m[1]);
+    expect(names).toHaveLength(5);
+    expect(BOSS_REQUIRED_AFFIX_RARITY.map((r) => AFFIX_RARITY_NAMES[r])).toEqual(names);
   });
 
   it('combat: what the first boss win pays', () => {

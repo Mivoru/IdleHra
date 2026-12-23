@@ -17,7 +17,7 @@
   import { setScaleNote, SET_MAX_SCALE } from '../lib/ui/setScale';
   import { setSourceKeys, fetchSetSources, missingPieces, describeMissing, setSwapNote, splitOwned } from '../lib/ui/setSources';
   import { formatNumber, numberTitle } from '../lib/ui/format';
-  import { requestScreen } from '../lib/stores/navigation';
+  import { requestScreen, screenRequest, takeRequestedTab } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
   import { unopenedChests } from '../lib/stores/cosmeticChests';
   import { createQuery } from '@tanstack/svelte-query';
@@ -411,6 +411,8 @@
   // EquippedWeaponId is the wire's, i.e. the active character's, who is also
   // the one the switcher opens on.
   $effect(() => {
+    const asked = takeRequestedTab($screenRequest, 'character');
+    if (asked === 'gear') tab = asked;
     if (tab !== null || !snap) return;
     tab = attributePoints > 0 && Number(snap.EquippedWeaponId) > 0 ? 'attributes' : 'gear';
   });

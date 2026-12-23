@@ -48,7 +48,7 @@
   import Affixes from '../lib/ui/Affixes.svelte';
   import QueryError from '../lib/ui/QueryError.svelte';
 
-  import { takePendingFocusEquipment } from '../lib/stores/navigation';
+  import { screenRequest, takePendingFocusEquipment, takeRequestedTab } from '../lib/stores/navigation';
   import { questSpotlight } from '../lib/stores/questSpotlight';
   import { familiesQuery, indexFamilies, boostedValue, FAMILY_COLOR } from '../lib/ui/affixFamilies';
   import { commandResults } from '../lib/stores/game';
@@ -564,6 +564,11 @@
     }
   }
   let tab = $state<ForgeTab>(readTab());
+  // The boss card sends a player to one half of the Forge (BossPrep.svelte).
+  $effect(() => {
+    const asked = takeRequestedTab($screenRequest, 'forge');
+    if (asked === 'fusion' || asked === 'affixes') tab = asked;
+  });
   $effect(() => {
     try {
       localStorage.setItem(TAB_STORAGE_KEY, tab);

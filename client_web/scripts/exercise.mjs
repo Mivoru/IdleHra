@@ -7764,6 +7764,32 @@ await go('Progress');
 // card whose button renders but goes nowhere is this project's oldest bug.
 }
 if (want('home')) {
+  // Home leads to the boss that opens the next region, and its card counts
+  // the fighter's gear. The stored choice of unfolded regions is cleared
+  // first: that is the account on which the region folded away again as soon
+  // as the estimates arrived, taking the card with it.
+  await page.evaluate(() => localStorage.removeItem('folkidle.combat.openRegions'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Home');
+  const toBoss = page.getByTestId('home-boss').first();
+  if (await toBoss.waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) {
+    const wornNow = (await apiGet('/api/v1/player/worn').catch(() => null))?.Pieces ?? [];
+    await toBoss.click();
+    const prep = page.getByTestId('boss-prep').first();
+    await prep.waitFor({ timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(3000);
+    const ready = Number(await prep.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+    const steps = await prep.locator('li').count().catch(() => 0);
+    const slotsWorn = new Set(wornNow.filter((p) => p.SlotIndex < 8).map((p) => p.SlotIndex)).size;
+    record('Home opens the next boss, and its card counts the gear that is ready',
+      (await prep.isVisible().catch(() => false)) && ready >= 0 && ready <= slotsWorn && (ready === 8 || steps > 0),
+      `ready ${ready} of ${slotsWorn} worn, ${steps} steps`);
+  } else {
+    skip('Home opens the next boss, and its card counts the gear that is ready', 'no boss on the next-unlock line');
+  }
+
 await go('Home');
 {
   await page.waitForFunction(() => /Right now/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});

@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.166.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Combat',
+        items: [
+          'The card of a region boss you have not beaten shows how many of your 8 pieces are ready, and what to do about the others: wear one from your chest, fuse, find or reroll. Each has a button to the right place.',
+          'Home and the death card lead straight to that list.',
+          'Fixed: the way from the set planner to a monster could close its region again before you saw the card.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.165.0',
     date: '2026-12-23',
     sections: [
