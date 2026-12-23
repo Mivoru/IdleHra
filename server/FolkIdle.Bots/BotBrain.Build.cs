@@ -320,13 +320,30 @@ namespace FolkIdle.Bots
                 return;
             }
 
-            double baseScore = BuildScore(answers[0]);
-            var scored = singles.Select((c, i) => (c, Score: BuildScore(answers[i + 1]))).ToList();
+            // Modul: A BOSS IS A CLIFF, SO COUNT WHAT IT ASKS FOR (2026-12-22).
+            // The boss gate is all or nothing, and the fight gives no slope to
+            // climb: measured, a character takes 1% of an unbeaten boss until
+            // shortly before it wins. So region 2's gear scored nothing and
+            // stayed in the chest. The Combat screen tells a player "you wear
+            // 3 of 8" of what the boss asks for; the bot counts the same.
+            int openRegion = Math.Max(1, (int)_state.HighestUnlockedRegion);
+            bool bossWaits = !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, RaceUnlockRegistry.GetRegionBossMonsterId(openRegion));
+            int required = BossFirstClearRules.RequiredQualityTierFor(openRegion);
+            double Score(JsonElement answer, IEnumerable<Piece> wear)
+            {
+                var after = new Dictionary<int, Piece>(worn);
+                foreach (var p in wear) after[EquipmentSlotEngine.ResolveSlotIndex(p.BaseId)] = p;
+                int meets = after.Count(w => w.Key is >= 0 and <= EquipmentSlotEngine.SlotRing && ItemRegion(w.Value.BaseId) >= openRegion && w.Value.Tier >= required);
+                return BuildScore(answer) * BotRules.BossGearFactor(bossWaits, meets);
+            }
+
+            double baseScore = Score(answers[0], Array.Empty<Piece>());
+            var scored = singles.Select((c, i) => (c, Score: Score(answers[i + 1], new[] { c.Piece }))).ToList();
             foreach (var s in scored.Where(s => s.Score <= baseScore * 1.01)) _gearTried.Add(s.c.Piece.Id);
             var pick = scored.Where(s => s.Score > baseScore * 1.01).OrderByDescending(s => s.Score).FirstOrDefault();
 
             // A whole kit wins only when it beats the best single swap too.
-            var kit = kits.Select((k, i) => (Pieces: k, Score: BuildScore(answers[1 + singles.Count + i])))
+            var kit = kits.Select((k, i) => (Pieces: k, Score: Score(answers[1 + singles.Count + i], k)))
                 .OrderByDescending(k => k.Score).FirstOrDefault();
             if (kit.Pieces != null && kit.Score > baseScore * 1.01 && kit.Score > (pick.c.Piece == null ? 0 : pick.Score))
             {

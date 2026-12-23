@@ -138,6 +138,54 @@ namespace FolkIdle.Bots
             => region >= 2 && bossWaits && regionXpPerHour > 0 && regionXpPerHour >= bestXpPerHour * 0.3;
 
         /// <summary>
+        /// The oldest region whose spares are worth the Forge's fee. Before a
+        /// waiting boss it is that boss's own region: one idle bot paid
+        /// 730,000 gold for a region 1 wand while the region 2 boss waited for
+        /// region 2 gear (live bots, 2026-12-23).
+        /// </summary>
+        public static int OldestRegionToFuse(int region, bool bossWaits)
+            => bossWaits ? region : Math.Max(1, region - 1);
+
+        /// <summary>
+        /// Whether a pile is worth another press: never pressed, or something
+        /// changed since the server left it as it was.
+        /// </summary>
+        /// <remarks>
+        /// Modul: ONE STUCK PILE HELD UP ALL THE OTHERS (live bots, 2026-12-23).
+        /// The bot always took its best pile. Three Sentry Gauntlets the server
+        /// would not fuse were pressed in every run for a day, and no other
+        /// pile was. A player sees that nothing happened and takes the next.
+        /// </remarks>
+        public static bool PileWorthFusing((int Count, long Gold)? lastPress, int count, long gold)
+            => lastPress is not { } last || count != last.Count || gold >= last.Gold * 2;
+
+        /// <summary>
+        /// The building the village works towards: the most urgent one the
+        /// player can pay for by gathering. 0 when none is within reach.
+        /// </summary>
+        /// <remarks>
+        /// Modul: WAITING FOR A MATERIAL BEHIND A LOCKED DOOR (live bots,
+        /// 2026-12-22). Town Hall 5 asks for region 3's log and ore. The bots
+        /// held region 2, ranked the Town Hall first, and would build nothing
+        /// ranked far below it while they waited - so the Forge stood at 7 for
+        /// good, the region 2 boss asks for rarity 8, and the Forge's level is
+        /// the rarity it can make. The door to region 3 was that boss.
+        /// </remarks>
+        public static int BuildingToWorkTowards(IEnumerable<(int Id, int Rank, bool Reachable)> options)
+            => options.Where(o => o.Reachable).OrderBy(o => o.Rank).ThenBy(o => o.Id).Select(o => o.Id).FirstOrDefault();
+
+        /// <summary>
+        /// What each worn piece the waiting boss asks for adds to a build's
+        /// score: 5%, so a full set outweighs a third of the XP and no more.
+        /// </summary>
+        public static double BossGearFactor(bool bossWaits, int piecesThatMeet)
+            => bossWaits ? 1 + 0.05 * Math.Clamp(piecesThatMeet, 0, 8) : 1;
+
+        /// <summary>The Forge comes first while it cannot make the rarity the waiting boss asks for.</summary>
+        public static bool ForgeHoldsBossBack(int forgeLevel, bool bossWaits, int requiredTier)
+            => bossWaits && forgeLevel < requiredTier;
+
+        /// <summary>
         /// Go fishing before the larder is empty: when the best fight that needs
         /// food beats every fight that holds without it, and the food held
         /// covers less than half an hour of that fight.

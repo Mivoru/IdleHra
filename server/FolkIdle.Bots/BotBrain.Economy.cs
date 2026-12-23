@@ -1,3 +1,4 @@
+using FolkIdle.Server.Domain.Combat;
 using System.Text.Json;
 using FolkIdle.Server.Domain.Shared;
 using FolkIdle.Server.Engine;
@@ -253,6 +254,8 @@ namespace FolkIdle.Bots
             return level + offset;
         }
 
+        private (int Id, int Level) _villageTowards;
+
         private async Task VillageAsync(CancellationToken token)
         {
             // Modul: AN UPGRADE TAKES TIME (VillageInfrastructures.UpgradeCompletesAtEpoch),
@@ -284,6 +287,9 @@ namespace FolkIdle.Bots
                 foreach (var a in bv.Arr("Active")) busy.Add(a.Int("BuildingId"));
                 foreach (var e in bv.Arr("Queue")) queued.Add(e.Int("BuildingId"));
             }
+            int openRegion = Math.Max(1, (int)_state.HighestUnlockedRegion);
+            bool bossWaits = !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, RaceUnlockRegistry.GetRegionBossMonsterId(openRegion));
+            bool forgeFirst = BotRules.ForgeHoldsBossBack(_state.ForgeLevel, bossWaits, BossFirstClearRules.RequiredQualityTierFor(openRegion));
             var options = new List<(int Id, int Level, int Rank, List<(string Item, long Need, long Held)> Lines)>();
             foreach (var b in q.Arr("Buildings"))
             {
@@ -306,18 +312,24 @@ namespace FolkIdle.Bots
                 if (level >= cap) continue;
                 var lines = b.Arr("Lines").Select(l => (l.Str("ItemId"), l.Long("Quantity"), l.Long("Held"))).ToList();
                 if (lines.Count == 0) continue;
-                options.Add((id, level, BuildingRank(id, level), lines));
+                options.Add((id, level, id == BuildingForge && forgeFirst ? 0 : BuildingRank(id, level), lines));
             }
-            if (options.Count == 0) return;
-
-            static (int Id, int Level, int Rank, List<(string Item, long Need, long Held)> Lines) wanted0(List<(int Id, int Level, int Rank, List<(string Item, long Need, long Held)> Lines)> o)
-                => o.OrderBy(x => x.Rank).ThenBy(x => x.Id).First();
+            bool Reachable(List<(string Item, long Need, long Held)> lines)
+                => lines.All(l => l.Item == "gold" || l.Held >= l.Need
+                    || (ContentRegistry.TryGetItemDefinitionByBaseId(l.Item, out var def) && NodeDropping(def.Id, NodeUser.Anyone) > 0));
+            int towards = BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, Reachable(o.Lines))));
+            if (towards == 0) return;
 
             bool Affordable(List<(string Item, long Need, long Held)> lines)
                 => lines.All(l => l.Item == "gold" ? _state.Gold >= l.Need : l.Held >= l.Need);
 
-            _goldReserve = wanted0(options).Lines.Where(l => l.Item == "gold").Sum(l => (long)l.Need);
-            var wanted = options.OrderBy(o => o.Rank).ThenBy(o => o.Id).First();
+            var wanted = options.First(o => o.Id == towards);
+            _goldReserve = wanted.Lines.Where(l => l.Item == "gold").Sum(l => (long)l.Need);
+            if (_villageTowards != (wanted.Id, wanted.Level))
+            {
+                _villageTowards = (wanted.Id, wanted.Level);
+                Event($"village works towards {BuildingName(wanted.Id)} {wanted.Level + 1} ({string.Join(", ", wanted.Lines.Select(l => $"{l.Held}/{l.Need} {l.Item}"))})");
+            }
             int free = builders - busy.Count;
             int queueRoom = queueOn ? queueCapacity - queued.Count : 0;
             bool sent = false;
@@ -484,6 +496,8 @@ namespace FolkIdle.Bots
         /// the worn weapon's affixes (ten tries, stop at Rare or better), round
         /// robin over its affixes.
         /// </summary>
+        private readonly Dictionary<(string BaseId, int Tier), (int Count, long Gold)> _pressedPiles = new();
+
         private async Task ForgeAsync(CancellationToken token)
         {
             var forge = await _client.GetAsync("/api/v1/forge/inventory", token);
@@ -491,15 +505,25 @@ namespace FolkIdle.Bots
             int region = Math.Max(1, (int)_state.HighestUnlockedRegion);
             var owned = f.Arr("OwnedEquipment").Select(e => new
             {
-                Id = e.Long("Id"), BaseId = e.Str("BaseItemId"), Tier = e.Int("QualityTier"), Worn = e.Bool("IsEquipped"),
+                Id = e.Long("Id"), BaseId = e.Str("BaseItemId"), Tier = e.Int("QualityTier"), Worn = e.Bool("IsEquipped"), Locked = e.Bool("IsAffixLocked"),
                 Affixes = e.Obj("Affixes").ValueKind == JsonValueKind.Object ? e.Obj("Affixes").EnumerateObject().Select(p => p.Name).ToList() : new List<string>(),
             }).ToList();
 
-            var stack = owned.Where(e => !e.Worn && ItemRegion(e.BaseId) >= region - 1 && e.Tier + 1 <= _state.ForgeLevel)
+            int waiting = RaceUnlockRegistry.GetRegionBossMonsterId(region);
+            int oldest = BotRules.OldestRegionToFuse(region, waiting > 0 && !BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, waiting));
+            var stack = owned.Where(e => !e.Worn && !e.Locked && ItemRegion(e.BaseId) >= oldest && e.Tier + 1 <= _state.ForgeLevel)
                 .GroupBy(e => (e.BaseId, e.Tier)).Where(g => g.Count() >= FolkIdle.Server.Domain.Economy.ForgeSplicingEngine.PiecesFor(g.Key.Tier))
+                // The full fee: a luck discount only makes it cheaper than this.
+                .Where(g => _state.Gold >= FolkIdle.Server.Domain.Economy.ForgeSplicingEngine.FusionFee(g.Key.Tier, 0))
+                .Where(g => BotRules.PileWorthFusing(_pressedPiles.TryGetValue(g.Key, out var pressed) ? pressed : null, g.Count(), _state.Gold))
                 .OrderByDescending(g => ItemRegion(g.Key.BaseId)).ThenByDescending(g => g.Key.Tier).FirstOrDefault();
             if (stack != null)
             {
+                // The next pile goes in a few minutes, as a player at the Forge
+                // would do it. One an hour left weeks of spares unfused. A
+                // pile the server leaves as it was is passed over next time.
+                _nextDue["forge"] = Now + 3.0 / 60;
+                _pressedPiles[stack.Key] = (stack.Count(), _state.Gold);
                 int toTier = Math.Min(_state.ForgeLevel, stack.Key.Tier + 3);
                 long goldBefore = _state.Gold;
                 Enqueue(new ClientCommandPacket { Command = CommandType.FuseStack, TargetId = stack.First().Id, QualityTier = (byte)toTier },

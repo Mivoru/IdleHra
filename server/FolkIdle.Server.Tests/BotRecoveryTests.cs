@@ -92,6 +92,23 @@ namespace FolkIdle.Server.Tests
             => Assert.Equal(hunt, BotRules.HuntForGear(region, bossWaits, regionXp, bestXp));
 
         [Theory]
+        [InlineData(2, true, 2)]
+        [InlineData(2, false, 1)]
+        [InlineData(1, true, 1)]
+        [InlineData(1, false, 1)]
+        public void TheForgeWorksForTheWaitingBoss(int region, bool bossWaits, int oldest)
+            => Assert.Equal(oldest, BotRules.OldestRegionToFuse(region, bossWaits));
+
+        [Fact]
+        public void APileTheServerLeftAlone_IsPassedOver_UntilSomethingChanges()
+        {
+            Assert.True(BotRules.PileWorthFusing(null, 3, 100));
+            Assert.False(BotRules.PileWorthFusing((3, 100), 3, 150));
+            Assert.True(BotRules.PileWorthFusing((3, 100), 4, 100));
+            Assert.True(BotRules.PileWorthFusing((3, 100), 3, 200));
+        }
+
+        [Theory]
         [InlineData(1, 1)]
         [InlineData(9, 1)]
         [InlineData(10, 3)]
@@ -143,6 +160,31 @@ namespace FolkIdle.Server.Tests
             Assert.False(memory.IsRefused(91, changed, 0));
             Assert.Equal(1.0 / 60, memory.Mark(91, changed, 0)!.Value, 6);
         }
+
+        [Fact]
+        public void TheVillageNeverWaitsForAMaterialBehindALockedRegion()
+        {
+            // optimal1, 2026-12-22: Town Hall 5 asks for region 3's log, the Forge stood at 7.
+            var options = new[] { (Id: 9, Rank: 4, Reachable: false), (Id: 1, Rank: 7, Reachable: true), (Id: 5, Rank: 8, Reachable: true) };
+            Assert.Equal(1, BotRules.BuildingToWorkTowards(options));
+            Assert.Equal(9, BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, true))));
+            Assert.Equal(0, BotRules.BuildingToWorkTowards(options.Select(o => (o.Id, o.Rank, false))));
+        }
+
+        [Fact]
+        public void APieceTheBossAsksForIsWorthALittleXp()
+        {
+            Assert.True(BotRules.BossGearFactor(true, 3) * 97 > BotRules.BossGearFactor(true, 2) * 100);
+            Assert.True(BotRules.BossGearFactor(true, 3) * 80 < BotRules.BossGearFactor(true, 2) * 100);
+            Assert.Equal(1, BotRules.BossGearFactor(false, 8));
+        }
+
+        [Theory]
+        [InlineData(7, true, 8, true)]
+        [InlineData(8, true, 8, false)]
+        [InlineData(7, false, 8, false)]
+        public void TheForgeComesFirstWhileItCannotMakeTheBossesRarity(int forge, bool bossWaits, int required, bool first)
+            => Assert.Equal(first, BotRules.ForgeHoldsBossBack(forge, bossWaits, required));
 
         [Fact]
         public void AThrottledLoginHonoursRetryAfter()

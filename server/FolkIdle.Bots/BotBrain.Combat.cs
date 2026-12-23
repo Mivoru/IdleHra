@@ -638,7 +638,8 @@ namespace FolkIdle.Bots
             if (id <= 0 || _projection is not { } proj || BossFirstClearRules.IsDefeated(_state.DefeatedRegionBossMask, id)
                 || Avoided(id) || IsRefused(id)) return default;
             if (proj.Arr("Monsters").Cast<JsonElement?>().FirstOrDefault(e => e!.Value.Int("MonsterId") == id) is not { } raw || !raw.Bool("CanDamage")) return default;
-            bool holds = raw.Bool("SurvivesWithoutFood") || (LarderCount > 0 && raw.Bool("SurvivesWithFood"));
+            // From 1.161.0 the server answers for the first win itself.
+            bool holds = raw.Bool("SurvivesWithoutFood") || (LarderCount > 0 && raw.Bool("SurvivesWithFood")) || raw.Str("FirstWin") == "Likely";
             double firstClear = BossFirstClearRules.MaxHpFor(_state.DefeatedRegionBossMask, id)
                 / (double)BossFirstClearRules.MaxHpFor(BossFirstClearRules.MarkDefeated(_state.DefeatedRegionBossMask, id), id);
             var plan = BotRules.PlanBoss(holds, raw.Num("FoodLastsSeconds"), raw.Num("SecondsPerKill"), firstClear, foodHeld, raw.Num("FoodPerHour"));
