@@ -11,6 +11,7 @@
   import { refreshUnopenedChests, unopenedChests } from './lib/stores/cosmeticChests';
   import { navAvailable } from './lib/net/nav';
   import { dungeonTicketsFull, refreshDungeonTickets } from './lib/stores/dungeonTickets';
+  import { expeditionReturned, refreshExpeditions } from './lib/stores/expeditions';
   import { navChargesFull, refreshNavCharges } from './lib/stores/navCharges';
   import { PREF_LAST_SCREEN, readPrefAs, writePref } from './lib/net/prefs';
   import Toasts from './lib/ui/Toasts.svelte';
@@ -685,7 +686,11 @@
       refreshUnopenedChests();
       // A gate at its ticket cap throws the next refill away; see dungeonTickets.ts.
       refreshDungeonTickets();
-      const ticketTimer = setInterval(refreshDungeonTickets, 10 * 60 * 1000);
+      refreshExpeditions();
+      const ticketTimer = setInterval(() => {
+        refreshDungeonTickets();
+        refreshExpeditions();
+      }, 10 * 60 * 1000);
       return () => {
         clearInterval(ticketTimer);
         endSession();
@@ -947,6 +952,7 @@
     if (key === 'skills') return skillsWant;
     if (key === 'dungeon') return $dungeonTicketsFull;
     if (key === 'nav') return $navChargesFull;
+    if (key === 'expeditions') return $expeditionReturned;
     return false;
   }
 
@@ -998,7 +1004,7 @@
         class:tile={inSheet}
         disabled={locked !== null}
         aria-current={entryKeyOf(screen) === item.key ? 'page' : undefined}
-        title={locked ? `Opens at: ${locked}` : item.key === 'character' && characterWants ? 'Points to spend or a chest to open' : item.key === 'dungeon' && $dungeonTicketsFull ? 'A gate is full of tickets - new ones are lost until you spend one' : item.key === 'nav' && $navChargesFull ? 'Every descent is waiting - new ones are lost until you spend one' : undefined}
+        title={locked ? `Opens at: ${locked}` : item.key === 'character' && characterWants ? 'Points to spend or a chest to open' : item.key === 'dungeon' && $dungeonTicketsFull ? 'A gate is full of tickets - new ones are lost until you spend one' : item.key === 'nav' && $navChargesFull ? 'Every descent is waiting - new ones are lost until you spend one' : item.key === 'expeditions' && $expeditionReturned ? 'Somebody is back with a chest' : undefined}
         data-nav={item.key}
         data-label={item.label}
         data-locked={locked ?? undefined}
@@ -1017,6 +1023,7 @@
         {#if item.key === 'skills' && skillsWant}<span class="navdot" aria-hidden="true"></span>{/if}
         {#if item.key === 'dungeon' && $dungeonTicketsFull}<span class="navdot" aria-hidden="true" data-testid="nav-dungeon-full"></span>{/if}
         {#if item.key === 'nav' && $navChargesFull}<span class="navdot" aria-hidden="true" data-testid="nav-charges-full"></span>{/if}
+        {#if item.key === 'expeditions' && $expeditionReturned}<span class="navdot" aria-hidden="true" data-testid="nav-expedition-back"></span>{/if}
       </button>
     {/snippet}
 

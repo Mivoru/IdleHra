@@ -3367,10 +3367,10 @@ await go('Wiki');
   );
 
   // The item database says where each piece comes from (2026-12-22).
-  const sourceLines = page.getByTestId('wiki-item-source');
+  const sourceLines = page.getByTestId('item-sources');
   await sourceLines.first().waitFor({ timeout: 10000 }).catch(() => {});
   const saidSources = await sourceLines.allInnerTexts();
-  const dropped = saidSources.filter((t) => /^Drops from /.test(t));
+  const dropped = saidSources.filter((t) => /^Drops from\s/.test(t));
   record(
     'the item database says which monsters drop a piece, and which are crafted',
     dropped.length >= 40 && !dropped.some((t) => /Monster #/.test(t)) && saidSources.filter((t) => /^Crafted/.test(t)).length === 30,
@@ -6593,6 +6593,27 @@ await go('Chest');
 
   // --- task 99: rows that say what the piece is ------------------------------
   //
+  // A dropped piece names its monsters, and the name leads to that card.
+  {
+    const dropped = page.locator('.row[data-equipment-id]').filter({ hasNotText: /Axe|Pickaxe|Rod/ }).first();
+    if ((await dropped.count()) > 0) {
+      await dropped.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+      const link = page.locator('[data-testid="item-sources"] button').first();
+      await link.waitFor({ timeout: 8000 }).catch(() => {});
+      const wanted = await link.getAttribute('data-monster-id', { timeout: 2000 }).catch(() => null);
+      const from = await link.innerText({ timeout: 2000 }).catch(() => '');
+      await link.click({ timeout: 4000 }).catch(() => {});
+      await page.locator('.hunted').first().waitFor({ timeout: 8000 }).catch(() => {});
+      const reached = await page.evaluate(() => document.querySelector('.hunted')?.getAttribute('data-monster-id') ?? null);
+      record('a piece in the Chest leads to a monster that drops it', wanted !== null && reached === wanted, `${from}: wanted ${wanted}, Combat shows ${reached}`);
+      await go('Chest');
+      await page.waitForTimeout(600);
+    } else {
+      skip('a piece in the Chest leads to a monster that drops it', 'no dropped piece in the bag');
+    }
+  }
+
   // Inspect is the FIRST menu item and opens the Forge's Affixes panel for
   // that piece - addressed by id, so a refetch cannot swap the piece under the
   // check. Closed again afterwards so the screen is as it was found.

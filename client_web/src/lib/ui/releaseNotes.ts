@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.168.0',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Getting around',
+        items: [
+          'A piece in your Chest names the monsters that drop it. Tap a name to open that fight. The Wiki item list does the same.',
+          'The Chest and the rare drop card also say what a piece would do to your current fight.',
+          'Expeditions wear a dot when somebody is back with a chest, and the welcome back window opens them.',
+          'The Codex leads to each monster you can fight, and the Forge leads to your Village when it needs an upgrade.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.167.0',
     date: '2026-12-23',
     sections: [

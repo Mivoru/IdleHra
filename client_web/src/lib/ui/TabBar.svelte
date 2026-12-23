@@ -22,6 +22,7 @@
   import MailBadge from './MailBadge.svelte';
   import { unopenedChests } from '../stores/cosmeticChests';
   import { dungeonTicketsFull } from '../stores/dungeonTickets';
+  import { expeditionReturned } from '../stores/expeditions';
   import { isAutomationNote } from './slots';
   import { createQuery } from '@tanstack/svelte-query';
   import { fetchSeasonalEvent, seasonalEventKeys } from '../net/seasonalEvent';
@@ -76,7 +77,7 @@
   const giftWaiting = $derived(
     eventId > 0 && !event.isError && event.data?.Id === eventId && event.data.Gift?.Open === true && event.data.Gift.Opened === false,
   );
-  const moreAlert = $derived((snap ? Number(snap.AvailableSkillPoints) > 0 : false) || $dungeonTicketsFull || giftWaiting);
+  const moreAlert = $derived((snap ? Number(snap.AvailableSkillPoints) > 0 : false) || $dungeonTicketsFull || $expeditionReturned || giftWaiting);
 
   function alertFor(key: string): boolean {
     if (key === 'combat') return combatAlert;

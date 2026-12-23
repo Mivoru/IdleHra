@@ -53,6 +53,9 @@
   import { isNarrow, isWide } from '../lib/ui/media';
   import ItemRow from '../lib/ui/ItemRow.svelte';
   import Affixes from '../lib/ui/Affixes.svelte';
+  import FightPreview from '../lib/ui/FightPreview.svelte';
+  import type { PreviewLine } from '../lib/ui/gearPreview';
+  import ItemSources from '../lib/ui/ItemSources.svelte';
   import { isChestMaterial, splitWorn, itemMetaLine } from '../lib/ui/itemRow';
   import { contentRegistry } from '../lib/net/registry.svelte';
   import ContextMenu, { type MenuItem } from '../lib/ui/ContextMenu.svelte';
@@ -444,6 +447,10 @@
   }
   /** The character Wear dresses: the picked one, or the first when that slot is empty. */
   const wearSlot = $derived(characterIdForSlot($selectedCharacterSlot) === $playerState?.Slot1_CharacterId ? 1 : $selectedCharacterSlot);
+
+  // FightPreview's answer for the inspected piece; while it is there the
+  // base-stat line carries no verdict of its own.
+  let fightLine = $state<PreviewLine | null>(null);
 
   /**
    * What Wear would do, said before it is pressed: the slot picker's own
@@ -842,8 +849,13 @@
 
     <Affixes affixes={item.Affixes} baseItemId={item.BaseItemId} qualityTier={item.QualityTier} />
 
+    {#if !item.IsEquipped && resolveSlotIndex(item.BaseItemId) < 8}
+      {#key item.Id}
+        <FightPreview slot={wearSlot} pieceId={item.Id} monsterName={(id) => contentRegistry.current?.monsters.get(id)?.Name} bind:line={fightLine} />
+      {/key}
+    {/if}
     {#if advice?.versus}
-      <p class="tiny versus" class:better={isUpgrade(advice.versus)} data-testid="chest-versus">
+      <p class="tiny versus" class:better={!(fightLine && !item.IsEquipped) && isUpgrade(advice.versus)} data-testid="chest-versus">
         On character {wearSlot}: {comparisonLine(advice.versus)}
       </p>
     {/if}
@@ -853,6 +865,8 @@
     {#if advice?.blocked}
       <p class="tiny wear-blocked" data-testid="chest-wear-blocked">{advice.blocked}</p>
     {/if}
+
+    {#if contentRegistry.current}<ItemSources registry={contentRegistry.current} baseId={item.BaseItemId} />{/if}
 
     <!-- Modul: THE SERVER'S PRICE. VillageChestEngine.ValueEquipment rides on
          the inventory row as SellValueGold, so this is the number the sale
