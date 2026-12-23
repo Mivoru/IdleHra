@@ -110,6 +110,8 @@ namespace FolkIdle.Server.Engine
     ///                                         where the mail was written)
     ///   StarterEquipmentGrant                 the fixed kit every account starts with
     ///   DevFixtureSeeder                      dev only
+    ///   GearPreview                           a listed piece held in memory for the
+    ///                                         "what if" sum, never saved
     /// </remarks>
     public static class DropRecord
     {

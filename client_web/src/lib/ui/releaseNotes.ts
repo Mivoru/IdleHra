@@ -43,6 +43,7 @@ export const RELEASE_NOTES: readonly Release[] = [
         items: [
           'The set planner can look for your missing pieces on the Market, and your goal set is offered there as a filter.',
           'Open a listing to see what the piece would do to the fight you are in, before you pay for it.',
+          'Putting on the last piece of a set is celebrated, and a tap opens the set.',
         ],
       },
       {
