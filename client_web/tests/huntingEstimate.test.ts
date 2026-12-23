@@ -48,7 +48,7 @@ describe('huntingEstimate', () => {
     expect(safety(short).text).toBe('food lasts ~3 min, then it dies');
     expect(safety({ ...short, FishesWhenFoodRunsOut: true })).toEqual({
       tone: 'food',
-      text: 'food lasts ~3 min, then goes fishing',
+      text: 'food lasts ~3 min, then fishes and comes back',
     });
     expect(safety({ ...short, FishesWhenFoodRunsOut: true }, true).tone).toBe('danger');
     expect(estimateLine({ ...losing, KillsBeforeDeathWithoutFood: 3 }, true).endsWith('dies after ~3 kills')).toBe(true);

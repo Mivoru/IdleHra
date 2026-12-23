@@ -274,6 +274,15 @@ namespace FolkIdle.Server.Engine
         // AutomationRulesQueue. Never on the wire - the rules panel reads REST.
         public long AutomationRules;
 
+        // "Fish when the larder runs dry": the monster the character left and
+        // means to go back to (0 = none, the fishing is the player's own), and
+        // how many ticks of this stint are done. Per character, swapped with it.
+        // The monster is persisted (characters."OrderReturnMonsterId"), the
+        // ticks are not. SimulationEngine.ApplyActivityChangeToPayload clears
+        // both, so any other change of activity ends the errand.
+        public int OrderReturnMonsterId;
+        public int OrderFishingTicks;
+
         public long EquippedWeaponId;
         public bool EquippedWeaponAffixLocked;
 

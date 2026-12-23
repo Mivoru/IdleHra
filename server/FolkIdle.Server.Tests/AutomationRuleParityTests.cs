@@ -42,21 +42,23 @@ namespace FolkIdle.Server.Tests
             if (payload.CurrentLevel < needed) payload.CurrentLevel = needed;
             payload.AutomationRules = AutomationRules.Pack(slots);
             payload.HighestLocationReached = 5;
+            payload.HighestUnlockedRegion = 5;
             var stats = SimulationEngine.LiveCombatStats(in payload);
             payload.PlayerHp = (int)SimulationEngine.EffectiveMaxMilliHpFor(in payload, in stats);
             return payload;
         }
 
         private readonly record struct Run(
-            long FinalActivity, byte FinalReason, double Kills, double Deaths, double SecondsToSwitch, double FishingXp, double Food);
+            long FinalActivity, byte FinalReason, double Kills, double Deaths, double SecondsToSwitch, double FishingXp, double Food, int Returns = 0);
 
-        private static Run RunLiveOnce(TickStatePayload start)
+        private static Run RunLiveOnce(TickStatePayload start, long ticks)
         {
             var guildWar = new ConcurrentQueue<GuildWarPointEvent>();
             var sessions = new ConcurrentDictionary<long, LiveSessionContext>();
             var payload = start;
             double kills = 0, deaths = 0, switchAt = -1;
-            for (int tick = 0; tick < HuntingProjection.HorizonTicks; tick++)
+            int returns = 0;
+            for (int tick = 0; tick < ticks; tick++)
             {
                 int fleeceBefore = payload.KillsSinceFleece;
                 long deathsBefore = payload.LifetimeDeaths;
@@ -64,21 +66,23 @@ namespace FolkIdle.Server.Tests
                 SimulationEngine.ProcessSubTick(ref payload, 100, 100, guildWar, sessions);
                 if (payload.KillsSinceFleece != fleeceBefore) kills++;
                 deaths += payload.LifetimeDeaths - deathsBefore;
-                if (payload.ActiveActivityId != activityBefore && ActivityIdBands.IsGatheringActivity(payload.ActiveActivityId))
+                if (payload.ActiveActivityId != activityBefore)
                 {
-                    switchAt = (tick + 1) / 10.0;
+                    // The FIRST switch: the order comes back and leaves again.
+                    if (ActivityIdBands.IsGatheringActivity(payload.ActiveActivityId)) { if (switchAt < 0) switchAt = (tick + 1) / 10.0; }
+                    else if (ActivityIdBands.IsGatheringActivity(activityBefore)) returns++;
                 }
                 if (payload.ActiveActivityId <= 0) break;
             }
             return new Run(payload.ActiveActivityId, payload.ActivityHaltReason, kills, deaths, switchAt,
                 TotalFishingXp(payload) - TotalFishingXp(start),
-                Food(start) - Food(payload));
+                Food(start) - Food(payload), returns);
         }
 
-        private static Run RunOffline(TickStatePayload payload)
+        private static Run RunOffline(TickStatePayload payload, long seconds = Hour)
         {
             var start = payload;
-            var legs = OfflineSimulationEngine.ProjectCombatLegs(ref payload, Hour, new Random(85));
+            var legs = OfflineSimulationEngine.ProjectCombatLegs(ref payload, seconds, new Random(85));
             double kills = legs.Where(l => !l.IsGathering).Sum(l => (double)l.Projection.Actions);
             double switchAt = -1;
             double elapsed = 0;
@@ -90,7 +94,8 @@ namespace FolkIdle.Server.Tests
             return new Run(payload.ActiveActivityId, payload.ActivityHaltReason, kills,
                 payload.LifetimeDeaths - start.LifetimeDeaths, switchAt,
                 TotalFishingXp(payload) - TotalFishingXp(start),
-                Food(start) - Food(payload));
+                Food(start) - Food(payload),
+                legs.Zip(legs.Skip(1), (a, b) => a.IsGathering && !b.IsGathering ? 1 : 0).Sum());
         }
 
         private static int Food(in TickStatePayload p) => p.Food1_Count + p.Food2_Count + p.Food3_Count;
@@ -103,12 +108,12 @@ namespace FolkIdle.Server.Tests
             return total;
         }
 
-        private static List<Run> RunLive(TickStatePayload start)
+        private static List<Run> RunLive(TickStatePayload start, long seconds = Hour)
         {
             var runs = new List<Run>();
             try
             {
-                for (int i = 0; i < LiveHours; i++) runs.Add(RunLiveOnce(start));
+                for (int i = 0; i < LiveHours; i++) runs.Add(RunLiveOnce(start, seconds * 10));
             }
             finally
             {
@@ -153,38 +158,33 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
-        public void TheLarderRunsDry_AndBothPathsGoFishingAtTheSameMoment()
+        public void TheLarderRunsDry_AndBothPathsFishForAStintAndGoBack()
         {
             // A bare region-1 character on a regular with a small larder: it
             // eats through the larder inside the hour and has to stop.
             var payload = Hungry();
             payload = WithRules(payload, new AutomationRules.Rule { Type = AutomationRules.FishWhenLarderDry, Param = FishingSpot - (int)ActivityIdBands.FishingBand });
 
-            var live = RunLive(payload);
+            // Two hours: long enough to fish a stint, go back, and more.
+            var live = RunLive(payload, 2 * Hour);
             Run offline;
-            try { offline = RunOffline(payload); } finally { Drain(); }
+            try { offline = RunOffline(payload, 2 * Hour); } finally { Drain(); }
             Report("larder dry", live, offline);
 
-            // Every live hour ends fishing, and so does the offline window.
-            Assert.All(live, run => Assert.Equal(FishingSpot, run.FinalActivity));
-            Assert.All(live, run => Assert.Equal(Network.ActivityHaltReason.AutomationFishing, run.FinalReason));
-            Assert.Equal(FishingSpot, offline.FinalActivity);
-            Assert.Equal(Network.ActivityHaltReason.AutomationFishing, offline.FinalReason);
+            // Both paths come back, about as often, and nobody dies of it.
+            Assert.All(live, run => Assert.True(run.Returns >= 1, "a live run never went back to its fight"));
+            AssertClose("returns to the fight", offline.Returns, live.Average(r => r.Returns), 0.0, 1.0);
             Assert.All(live, run => Assert.Equal(0, run.Deaths));
             Assert.Equal(0, offline.Deaths);
-
-            // The whole larder is eaten on both paths before the switch.
-            Assert.All(live, run => Assert.Equal(15, run.Food));
-            Assert.Equal(15, offline.Food);
 
             // When: the switch lands within 10% (a short life, so also within
             // ten seconds - a few swings either way).
             double liveSwitch = live.Average(r => r.SecondsToSwitch);
             AssertClose("seconds to the switch", offline.SecondsToSwitch, liveSwitch, 0.10, 10.0);
 
-            // What it earned: the kills before it, and the fishing after it.
-            AssertClose("kills before the switch", offline.Kills, live.Average(r => r.Kills), 0.10, 2.0);
-            AssertClose("fishing mastery xp", offline.FishingXp, live.Average(r => r.FishingXp), 0.05, 50.0);
+            // What it earned over the whole window, fights and water together.
+            AssertClose("kills", offline.Kills, live.Average(r => r.Kills), 0.10, 5.0);
+            AssertClose("fishing mastery xp", offline.FishingXp, live.Average(r => r.FishingXp), 0.10, 50.0);
         }
 
         [Fact]

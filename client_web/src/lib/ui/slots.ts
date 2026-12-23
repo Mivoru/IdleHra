@@ -293,22 +293,23 @@ export const HALT_REASONS: Record<number, string> = {
   // account, so the screen said "nothing is happening" and had nothing to add.
   5: 'This account is quarantined by the anti-cheat, so nothing will run. Contact support if you believe this is a mistake.',
   // Task 85: an automation rule ("Orders", on the Character screen) acted.
-  // Modul: SAY WHAT BRINGS IT BACK (Další krok, 2026-12-21). Nothing returns
-  // the character to the fight on its own: no rule restocks the larder from
-  // the chest and none redeploys it. A fresh guest who skipped the tutorial
-  // was still fishing six minutes later with no idea why, because this line
-  // said what happened and not what to do next.
-  6: 'The larder ran dry, so your order sent this character fishing. It keeps fishing until you bring it back: load the catch into the larder, then pick a fight on Combat.',
+  // Modul: SAY WHAT BRINGS IT BACK. A fresh guest who skipped the tutorial was
+  // still fishing six minutes later with no idea why, because this line said
+  // what happened and not what comes next. The order goes back by itself now
+  // (AutomationRules.FishingStintTicks, half an hour).
+  6: 'The larder ran dry, so your order sent this character fishing. The catch goes into the larder, and after half an hour it goes back to the fight by itself.',
   7: 'Died - your order sent this character one monster down the ladder.',
+  8: 'Fishing on by order: no fight is safe enough to go back to yet, or the catch would not last five minutes there. Better gear, better food or an easier monster changes that. It looks again every half hour.',
+  9: 'Back from fishing, but against an easier monster: the one you chose would kill this character now. It tries your choice again after the next fishing trip.',
 };
 
 /**
  * Task 85: the reasons that report an automation rule acting, not a stop.
- * Mirrors the server's `ActivityHaltReason.AutomationFishing/SteppedDown`.
+ * Mirrors the server's `ActivityHaltReason.IsStandingNote`, less OutOfFood.
  * The character is still earning, so these do not buzz or dot the tab.
  */
 export function isAutomationNote(reason: number): boolean {
-  return reason === 6 || reason === 7;
+  return reason >= 6 && reason <= 9;
 }
 
 /** The Town Hall level each character slot opens at (slot 1 is always open). */
@@ -323,6 +324,8 @@ export const HALT_REASON_SHORT: Record<number, string> = {
   5: 'Quarantined',
   6: 'Order: fishing',
   7: 'Order: stepped down',
+  8: 'Order: still fishing',
+  9: 'Order: easier fight',
 };
 
 // ---------------------------------------------------------------------------

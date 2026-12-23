@@ -565,12 +565,12 @@ namespace FolkIdle.Server.Domain.Shared
         // that character back on the monster it was deployed to.
         private static async Task PersistFieldedActivitiesAsync(FolkIdleDbContext dbContext, TickStatePayload state)
         {
-            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot1_CharacterId, state.ActiveActivityId, 0);
-            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot2_CharacterId, state.Slot2Activity.ActiveActivityId, 1);
-            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot3_CharacterId, state.Slot3Activity.ActiveActivityId, 2);
+            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot1_CharacterId, state.ActiveActivityId, state.OrderReturnMonsterId, 0);
+            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot2_CharacterId, state.Slot2Activity.ActiveActivityId, state.Slot2Activity.OrderReturnMonsterId, 1);
+            await PersistFieldedActivityAsync(dbContext, state.PlayerId, state.Slot3_CharacterId, state.Slot3Activity.ActiveActivityId, state.Slot3Activity.OrderReturnMonsterId, 2);
         }
 
-        private static async Task PersistFieldedActivityAsync(FolkIdleDbContext dbContext, long playerId, System.Guid fieldedCharacterId, long activityId, int rank)
+        private static async Task PersistFieldedActivityAsync(FolkIdleDbContext dbContext, long playerId, System.Guid fieldedCharacterId, long activityId, int orderReturnMonsterId, int rank)
         {
             if (fieldedCharacterId == System.Guid.Empty)
             {
@@ -578,9 +578,9 @@ namespace FolkIdle.Server.Domain.Shared
             }
 
             await dbContext.Database.ExecuteSqlInterpolatedAsync($@"
-                UPDATE ""characters"" SET ""ActiveActivityId"" = {activityId}
+                UPDATE ""characters"" SET ""ActiveActivityId"" = {activityId}, ""OrderReturnMonsterId"" = {orderReturnMonsterId}
                 WHERE ""Id"" = {fieldedCharacterId}
-                  AND ""ActiveActivityId"" <> {activityId}
+                  AND (""ActiveActivityId"" <> {activityId} OR ""OrderReturnMonsterId"" <> {orderReturnMonsterId})
                   AND ""Id"" = (
                       SELECT c.""Id"" FROM ""characters"" c
                       WHERE c.""PlayerId"" = {playerId} AND NOT c.""IsLockedInEscrow""
@@ -1615,6 +1615,8 @@ namespace FolkIdle.Server.Domain.Shared
                 payload.ActiveActivityId = characters[0].ActiveActivityId;
                 // Task 85: the rules belong to the character, hydrated with it.
                 payload.AutomationRules = characters[0].AutomationRules;
+                payload.OrderReturnMonsterId = characters[0].OrderReturnMonsterId;
+                payload.ActivityHaltReason = Domain.Combat.AutomationRules.NoteOnLoad(characters[0].ActiveActivityId, characters[0].OrderReturnMonsterId);
 
                 // Modul 13.4.3: lineage flags and traits for the active (Slot1)
                 // character only - combat/growth are always evaluated against
@@ -1641,6 +1643,8 @@ namespace FolkIdle.Server.Domain.Shared
                 // nothing simulated them anyway. Both halves are fixed now.
                 payload.Slot2Activity.ActiveActivityId = characters[1].ActiveActivityId;
                 payload.Slot2Activity.AutomationRules = characters[1].AutomationRules;
+                payload.Slot2Activity.OrderReturnMonsterId = characters[1].OrderReturnMonsterId;
+                payload.Slot2Activity.ActivityHaltReason = Domain.Combat.AutomationRules.NoteOnLoad(characters[1].ActiveActivityId, characters[1].OrderReturnMonsterId);
                 payload.Slot2Activity.PlayerHp = CharacterSlotDefaults.MilliHp;
                 payload.Slot2Activity.RestedHpPending = true;
                 payload.Slot2Activity.RequiredProgressTicks = CharacterSlotDefaults.RequiredProgressTicks;
@@ -1656,6 +1660,8 @@ namespace FolkIdle.Server.Domain.Shared
 
                 payload.Slot3Activity.ActiveActivityId = characters[2].ActiveActivityId;
                 payload.Slot3Activity.AutomationRules = characters[2].AutomationRules;
+                payload.Slot3Activity.OrderReturnMonsterId = characters[2].OrderReturnMonsterId;
+                payload.Slot3Activity.ActivityHaltReason = Domain.Combat.AutomationRules.NoteOnLoad(characters[2].ActiveActivityId, characters[2].OrderReturnMonsterId);
                 payload.Slot3Activity.PlayerHp = CharacterSlotDefaults.MilliHp;
                 payload.Slot3Activity.RestedHpPending = true;
                 payload.Slot3Activity.RequiredProgressTicks = CharacterSlotDefaults.RequiredProgressTicks;

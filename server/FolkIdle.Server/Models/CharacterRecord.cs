@@ -63,6 +63,14 @@ namespace FolkIdle.Server.Models
         // payload's register at login and swapped with the character.
         public long AutomationRules { get; set; }
 
+        // Modul: the monster "fish when the larder runs dry" will bring this
+        // character back to, 0 for none (Domain.Combat.AutomationRules). It has
+        // to outlive the session: a player who closes the page while the
+        // character is at the water would otherwise find it still there in the
+        // morning. Its own column and not spare bits of AutomationRules, because
+        // the two have different writers - the checkpoint this one, REST that one.
+        public int OrderReturnMonsterId { get; set; }
+
         // Modul: breeding pairs. A character's sex. There was no such concept:
         // ExecuteBreedingAsync simply took two character ids and labelled them
         // "paternal" and "maternal", so a character could be bred with itself's

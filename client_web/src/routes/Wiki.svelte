@@ -598,7 +598,9 @@
             or away:
           </p>
           <ul class="styled-list">
-            <li><strong>Fish when the larder runs dry</strong> - go to the fishing spot you chose instead of fighting on hungry.</li>
+            <li><strong>Fish when the larder runs dry</strong> - go to the fishing spot you chose instead of fighting on hungry. The
+              catch goes straight into the larder, and after half an hour the character goes back to the monster it left. If that
+              fight would kill it, it takes an easier one, or fishes on.</li>
             <li><strong>Step down after a death</strong> - respawn one monster down the ladder instead of standing idle.</li>
             <li><strong>Fuse new drops</strong> - fuse the stacks new drops land in, up to the tier you choose.</li>
           </ul>

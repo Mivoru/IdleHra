@@ -35,6 +35,21 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.171.0',
+    date: '2026-12-23',
+    headline: 'Nights are for fighting again.',
+    sections: [
+      {
+        title: 'Fish when the larder runs dry',
+        items: [
+          'The order now brings your character back. It fishes for half an hour, puts the catch into the larder and returns to the monster it left, as often as it takes, watched or away.',
+          'It checks the fight first. If your monster would kill the character now, it takes an easier one and tries yours again after the next trip. If nothing is safe, it stays at the water and says so.',
+          'Fishing you chose yourself is left alone, and that catch still goes to your chest.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.170.0',
     date: '2026-12-23',
     headline: 'The first morning.',
