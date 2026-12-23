@@ -27,6 +27,9 @@ describe('the way from a gear slot to a better piece', () => {
   it('carries the slot, the region and the boss through the request tab', () => {
     const trip = { slot: 1, region: 2, bossId: 100 };
     expect(gearFromTab(gearTab(trip))).toEqual(trip);
+    const wanted = { ...trip, piece: 'eq_linen_hood_helmet_armor_slot_base' };
+    expect(gearFromTab(gearTab(wanted))).toEqual(wanted);
+    expect(gearFromTab(`${gearTab(wanted)}:9`)).toBeNull();
     for (const other of [null, 'gear', 'set:3', 'gear:', 'gear:1:2', 'gear:11:1:0', 'gear:1:6:0', 'gear:x:1:0', 'gear::1:0']) {
       expect(gearFromTab(other), String(other)).toBeNull();
     }

@@ -1736,6 +1736,23 @@ await go('Market');
       chosenName !== '' && offered > 0 && offered < wholeRegion,
       `"${chosenName}" chosen, ${offered} buttons for ${wholeRegion} pieces of region ${deepest}`,
     );
+
+    // A piece a set lacks is ordered by name: the Workshop opens on that piece.
+    await go('Character');
+    await page.getByRole('tab', { name: 'Gear' }).first().click();
+    if ((await planner.getAttribute('aria-expanded').catch(() => null)) === 'false') await planner.click();
+    await setChoices.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const order = page.getByTestId('set-planner-order');
+    for (let i = 0; i < (await setChoices.count()) && (await order.count()) === 0; i++) await setChoices.nth(i).click();
+    if ((await order.count()) === 0) {
+      skip('a missing set piece opens a commission for that very piece', 'no open region has a set with a missing piece');
+    } else {
+      const wanted = (await order.first().getAttribute('aria-label')).replace('Have the Workshop make ', '');
+      await order.first().click();
+      await chosenPiece.first().waitFor({ timeout: 10000 }).catch(() => {});
+      const got = (await chosenPiece.first().innerText({ timeout: 2000 }).catch(() => '')).trim();
+      record('a missing set piece opens a commission for that very piece', got !== '' && got === wanted, `wanted "${wanted}", chosen "${got}"`);
+    }
     await go('Market');
   }
 
@@ -2529,6 +2546,9 @@ await openCommissions();
     const heldBefore = Object.fromEntries(region.Cost.map((l) => [l.ItemId, l.Held]));
 
     const regionChip = panel.locator('button.chip', { hasText: /^\s*Region 1\s*$/ });
+    // The region buttons come with the panel's own answer, a moment after the
+    // tab opens; not waiting left the deepest region chosen and unaffordable.
+    await regionChip.first().waitFor({ timeout: 10000 }).catch(() => {});
     if ((await regionChip.count()) > 0) await regionChip.first().click();
     await panel.locator('[data-testid="workshop-pieces"] button').first().click();
     await panel.locator('[data-testid="workshop-affixes"] button').first().click();

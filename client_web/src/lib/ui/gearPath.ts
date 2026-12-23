@@ -18,20 +18,23 @@ export interface GearTrip {
   region: number;
   /** The boss this gear is for, 0 when the trip began at the slot itself. */
   bossId: number;
+  /** The one piece wanted (a base item id), when a set is missing it. */
+  piece?: string;
 }
 
 const PREFIX = 'gear:';
 
-export const gearTab = (trip: GearTrip) => `${PREFIX}${trip.slot}:${trip.region}:${trip.bossId}`;
+export const gearTab = (trip: GearTrip) => `${PREFIX}${trip.slot}:${trip.region}:${trip.bossId}${trip.piece ? `:${trip.piece}` : ''}`;
 
 /** The trip a request carries, or null when the tab is something else. */
 export function gearFromTab(tab: string | null): GearTrip | null {
   if (!tab?.startsWith(PREFIX)) return null;
-  const parts = tab.slice(PREFIX.length).split(':');
-  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  const [slotText, regionText, bossText, piece, ...rest] = tab.slice(PREFIX.length).split(':');
+  const parts = [slotText, regionText, bossText];
+  if (rest.length > 0 || parts.some((p) => !/^\d+$/.test(p ?? ''))) return null;
   const [slot, region, bossId] = parts.map(Number);
   if (!EQUIPMENT_SLOTS.some((s) => s.index === slot) || region > LAST_REGION) return null;
-  return { slot, region, bossId };
+  return piece ? { slot, region, bossId, piece } : { slot, region, bossId };
 }
 
 /** Slots 0-7 are fought in and have region gear; 8-10 are tools. */

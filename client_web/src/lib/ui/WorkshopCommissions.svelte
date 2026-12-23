@@ -112,7 +112,7 @@
   // Both answers first: a preselection that changes under a thumb is a wrong order.
   const suggested = $derived(
     trip && chosenRegion && inventory.data && !sets.isPending
-      ? suggestPiece(
+      ? chosenRegion.Pieces.find((p) => p.BaseItemId === trip.piece) ?? suggestPiece(
           chosenRegion.Pieces,
           trip.slot,
           wornPieces.filter((e) => e.EquippedByCharacterSlot === (picked?.slot ?? 1) - 1).map((e) => e.BaseItemId),
