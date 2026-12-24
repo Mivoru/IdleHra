@@ -1260,10 +1260,24 @@ export interface VillageNewcomer {
   TraitMask: number;
 }
 
+/** Everything one Inn level decides (VillagerArrivalRules.EffectAt). */
+export interface InnEffect {
+  Level: number;
+  IntervalSeconds: number;
+  PopulationCap: number;
+  AptitudeMin: number;
+  AptitudeMax: number;
+  TraitPercent: number;
+  LegendaryTraits: boolean;
+}
+
 export interface VillageNewcomersSnapshot {
   InnLevel: number;
   PopulationCap: number;
   IntervalSeconds: number;
+  /** Missing from an older server; InnNext is null at the highest level. */
+  InnNow?: InnEffect;
+  InnNext?: InnEffect | null;
 
   /**
    * What throwing a feast costs right now. Escalates 1.6x per recruitment

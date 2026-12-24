@@ -35,6 +35,18 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.177.0',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Village',
+        items: [
+          'The Inn shows what its level gives and what the next one adds: how often newcomers arrive, how many fit, and how good they can be.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.176.0',
     date: '2026-12-24',
     headline: 'Lifesteal, dodge and rare fish are worth having again.',

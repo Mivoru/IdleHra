@@ -7919,6 +7919,15 @@ await go('Village');
       if (!building || !pool) return null;
       return Boolean(building.compareDocumentPosition(pool) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
+    // The Inn says what its level gives and what the next one changes, in the
+    // server's own numbers (VillagerArrivalRules.EffectAt).
+    const inn = (await apiGet('/api/v1/village/newcomers'))?.InnNow;
+    const innText = await buildingRows.filter({ hasText: 'Inn' }).first().locator('.what').innerText({ timeout: 8000 }).catch(() => '');
+    record(
+      'the Inn says what its level gives',
+      Boolean(inn) && innText.includes(`room for ${inn.PopulationCap}, aptitudes ${inn.AptitudeMin}-${inn.AptitudeMax}`),
+      innText.slice(0, 220),
+    );
     record('the buildings lead the Village page', leads === true, leads === null ? 'building or gene pool missing' : '');
   }
 

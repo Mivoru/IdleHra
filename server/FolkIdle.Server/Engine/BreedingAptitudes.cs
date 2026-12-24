@@ -465,6 +465,10 @@ namespace FolkIdle.Server.Engine
         public static int VillagerFloorFor(int innLevel)
             => 2 + Math.Max(0, innLevel - Domain.Progression.VillageManagementEngine.LegacyBuildingCap);
 
+        /// <summary>The highest aptitude a newcomer can roll at this Inn level: RollVillager's own upper end.</summary>
+        public static int VillagerBestFor(int innLevel)
+            => Math.Min(VillagerCeiling, Math.Max(VillagerFloorFor(innLevel), 2 + (Math.Max(0, innLevel) * 3 / 2)));
+
         // --- what the player is choosing between --------------------------------
 
         /// <summary>

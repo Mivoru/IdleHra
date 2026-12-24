@@ -1682,7 +1682,8 @@ export const BUILDINGS: readonly {
     // capacity (6 + level, cap 16) AND how good a newcomer's aptitudes roll
     // (2 + random up to the level, ceiling 20). See VillagerArrivalRules and
     // BreedingAptitudes.RollVillager.
-    what: 'Newcomers arrive sooner, the village holds more of them, and their aptitudes roll higher - up to 20. This is the whole of your gene pool.',
+    // The figures of the level follow it on the Village screen (innNote).
+    what: 'Brings the newcomers who marry into your line - the whole of your gene pool.',
   },
   {
     id: 3,
