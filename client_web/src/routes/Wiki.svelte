@@ -923,6 +923,12 @@
             <strong>stacks</strong> another instance of one it already has instead
             of leaving the item short.
           </p>
+          <p class="dim small">
+            Most percentages are the same size in every region.
+            <strong>Lifesteal and dodge are stronger on gear from later regions</strong>
+            (lifesteal from region 3, dodge from region 4), because monsters there hit much
+            harder. The number on the item already includes it.
+          </p>
           <div class="scroll">
             <table>
               <thead><tr><th>Affix</th><th>Legal slots</th></tr></thead>

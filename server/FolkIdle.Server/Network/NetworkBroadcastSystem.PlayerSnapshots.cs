@@ -743,7 +743,7 @@ namespace FolkIdle.Server.Network
 
                             if (affixValue.TryGetValue(out int magnitude))
                             {
-                                affixes[kvp.Key] = magnitude;
+                                affixes[kvp.Key] = AffixRegistry.EffectiveMagnitude(kvp.Key, magnitude, AffixRegistry.RegionTierOf(item.BaseItemId));
                             }
                         }
                     }

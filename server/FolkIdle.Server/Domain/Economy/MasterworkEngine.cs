@@ -141,7 +141,10 @@ namespace FolkIdle.Server.Domain.Economy
             {
                 var options = Parse(r.OptionsJson);
                 if (options.Count < 2 || !Carries(r.AffixPayload, options[0])) continue;
-                list.Add(new OfferView(r.EquipmentInstanceId, r.BaseItemId, r.QualityTier, options));
+                // Shown at full strength; PickAsync stores the offer's own number.
+                int region = AffixRegistry.RegionTierOf(r.BaseItemId);
+                var shown = options.Select(o => o with { Magnitude = AffixRegistry.EffectiveMagnitude(o.Key, o.Magnitude, region) }).ToList();
+                list.Add(new OfferView(r.EquipmentInstanceId, r.BaseItemId, r.QualityTier, shown));
             }
             return list;
         }

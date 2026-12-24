@@ -15,7 +15,7 @@ namespace FolkIdle.Server.Tests
         {
             var payload = new TickStatePayload { SkillTreeVersion = WarTreeRegistry.CurrentVersion };
             EquippedAffixTotals totals = default;
-            EquipmentSlotEngine.AddAffixTotals(affixPayload, ref totals);
+            EquipmentSlotEngine.AddAffixTotals(affixPayload, 1, ref totals);
             totals.FlatDefense += baseDefense; // an item's own armour, as ComputeGearTotalsAsync folds it in
             totals.GoldTenthsPct += petGold;   // a pet's gold, as PetRegistry folds it in
             payload.CachedAffixTotals = totals;

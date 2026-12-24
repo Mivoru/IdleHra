@@ -137,30 +137,30 @@ Only one keystone can be held. Hidden nodes are built but not offered.
 
 ## 4. Affixes
 
-Base value and growth per item tier, in tenths of a percent as stored.
+Base value and growth per item tier, in tenths of a percent as stored. Strength is what the stored number is worth on gear of regions 1-5, in percent.
 
-| Affix | Law | Base (0.1%) | Growth / tier (0.1%) | Utility | Retired |
-|---|---|---:|---:|---|---|
-| flat_hp | FlatHp | 0 | 0 |  |  |
-| flat_armor | FlatStat | 0 | 0 |  |  |
-| gather_speed_pct | Percentage | 15 | 10 |  |  |
-| gather_yield_pct | Percentage | 25 | 18 |  |  |
-| gather_rare_find_pct | Percentage | 30 | 22 |  |  |
-| melee_dmg_pct | Percentage | 20 | 15 |  |  |
-| range_dmg_pct | Percentage | 20 | 15 |  | yes |
-| magic_dmg_pct | Percentage | 20 | 15 |  | yes |
-| attack_speed_pct | Percentage | 10 | 5 |  |  |
-| crit_chance_pct | Percentage | 5 | 5 |  |  |
-| crit_dmg_pct | Percentage | 50 | 25 |  |  |
-| lifesteal_pct | Percentage | 5 | 3 |  |  |
-| armor_pen_flat | FlatStat | 0 | 0 |  |  |
-| dodge_chance_pct | Percentage | 5 | 4 |  |  |
-| block_chance_pct | Percentage | 10 | 8 |  |  |
-| boss_dmg_pct | Percentage | 30 | 20 | yes |  |
-| loot_luck_pct | Percentage | 15 | 10 | yes |  |
-| gold_find_pct | Percentage | 20 | 15 | yes |  |
-| crushing_blow_pct | Percentage | 10 | 8 |  |  |
-| thorns_pct | Percentage | 10 | 8 |  |  |
+| Affix | Law | Base (0.1%) | Growth / tier (0.1%) | Strength by region | Utility | Retired |
+|---|---|---:|---:|---|---|---|
+| flat_hp | FlatHp | 0 | 0 |  |  |  |
+| flat_armor | FlatStat | 0 | 0 |  |  |  |
+| gather_speed_pct | Percentage | 15 | 10 |  |  |  |
+| gather_yield_pct | Percentage | 25 | 18 |  |  |  |
+| gather_rare_find_pct | Percentage | 30 | 22 |  |  |  |
+| melee_dmg_pct | Percentage | 20 | 15 |  |  |  |
+| range_dmg_pct | Percentage | 20 | 15 |  |  | yes |
+| magic_dmg_pct | Percentage | 20 | 15 |  |  | yes |
+| attack_speed_pct | Percentage | 10 | 5 |  |  |  |
+| crit_chance_pct | Percentage | 5 | 5 |  |  |  |
+| crit_dmg_pct | Percentage | 50 | 25 |  |  |  |
+| lifesteal_pct | Percentage | 5 | 3 | 100 / 100 / 250 / 800 / 1700 |  |  |
+| armor_pen_flat | FlatStat | 0 | 0 |  |  |  |
+| dodge_chance_pct | Percentage | 5 | 4 | 100 / 100 / 100 / 175 / 175 |  |  |
+| block_chance_pct | Percentage | 10 | 8 |  |  |  |
+| boss_dmg_pct | Percentage | 30 | 20 |  | yes |  |
+| loot_luck_pct | Percentage | 15 | 10 |  | yes |  |
+| gold_find_pct | Percentage | 20 | 15 |  | yes |  |
+| crushing_blow_pct | Percentage | 10 | 8 |  |  |  |
+| thorns_pct | Percentage | 10 | 8 |  |  |  |
 
 | Affix rarity | Multiplier |
 |---|---:|

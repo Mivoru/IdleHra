@@ -56,7 +56,7 @@ namespace FolkIdle.Server.Tests
                 CachedCodexYieldMultiplier = 1f, CachedCodexDamageMultiplier = 1f,
             };
             EquipmentSlotEngine.AddAffixTotals(
-                "{\"melee_dmg_pct@1\":100,\"crit_chance_pct@2\":50,\"flat_hp@3\":200,\"gold_find_pct@4\":100}",
+                "{\"melee_dmg_pct@1\":100,\"crit_chance_pct@2\":50,\"flat_hp@3\":200,\"gold_find_pct@4\":100}", 1,
                 ref p.CachedAffixTotals);
             return p;
         }
@@ -356,7 +356,7 @@ namespace FolkIdle.Server.Tests
                     // Large enough that the integer luck weight visibly moves.
                     p.ToolAxeRareFindPct = p.ToolPickaxeRareFindPct = p.ToolRodRareFindPct = (ushort)(magnitude * 10); return p;
             }
-            EquipmentSlotEngine.AddAffixTotals($"{{\"{id}@3\":{magnitude}}}", ref p.CachedAffixTotals);
+            EquipmentSlotEngine.AddAffixTotals($"{{\"{id}@3\":{magnitude}}}", 1, ref p.CachedAffixTotals);
             return p;
         }
 

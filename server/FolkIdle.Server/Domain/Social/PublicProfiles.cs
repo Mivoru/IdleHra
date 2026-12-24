@@ -294,7 +294,7 @@ namespace FolkIdle.Server.Domain.Social
                             InstanceId = piece.Id,
                             BaseItemId = piece.BaseItemId,
                             QualityTier = piece.QualityTier,
-                            Affixes = ParseAffixes(piece.AffixPayload),
+                            Affixes = ParseAffixes(piece.AffixPayload, AffixRegistry.RegionTierOf(piece.BaseItemId)),
                         });
                     }
                 }
@@ -457,7 +457,7 @@ namespace FolkIdle.Server.Domain.Social
         // only, "is_affix_locked" (a bool ForgeSplicingEngine may write into the
         // same object) skipped. A typed Dictionary<string,int> parse would throw
         // on that mixed payload.
-        public static Dictionary<string, int> ParseAffixes(string? payload)
+        public static Dictionary<string, int> ParseAffixes(string? payload, int itemRegionTier)
         {
             var affixes = new Dictionary<string, int>();
             if (string.IsNullOrWhiteSpace(payload)) return affixes;
@@ -467,7 +467,7 @@ namespace FolkIdle.Server.Domain.Social
                 foreach (var kvp in obj)
                 {
                     if (kvp.Key == "is_affix_locked" || kvp.Value is not JsonValue value) continue;
-                    if (value.TryGetValue(out int magnitude)) affixes[kvp.Key] = magnitude;
+                    if (value.TryGetValue(out int magnitude)) affixes[kvp.Key] = AffixRegistry.EffectiveMagnitude(kvp.Key, magnitude, itemRegionTier);
                 }
             }
             catch (System.Text.Json.JsonException)

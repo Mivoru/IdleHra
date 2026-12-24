@@ -356,7 +356,8 @@ namespace FolkIdle.Server.Domain.Economy
             if (nodes.Masterwork) await MasterworkEngine.TrimAsync(db, playerId);
             await tx.CommitAsync();
 
-            return (CommissionResult.Ok, new CollectedPiece(instance.Id, baseItemId, tier, RarityTier.GetName(tier), instance.AffixPayload));
+            return (CommissionResult.Ok, new CollectedPiece(instance.Id, baseItemId, tier, RarityTier.GetName(tier),
+                JsonSerializer.Serialize(affixes.ToDictionary(a => a.Key, a => AffixRegistry.EffectiveMagnitude(a.Key, a.Value, region)))));
         }
 
         /// <summary>

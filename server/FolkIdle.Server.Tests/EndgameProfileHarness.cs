@@ -363,7 +363,7 @@ namespace FolkIdle.Server.Tests
                     var (_, max) = AffixRegistry.CalculateMagnitudeRange(def, 5, AffixRarity.Legendary);
                     json[AffixRegistry.BuildPayloadKey(id, 1, AffixRarity.Legendary)] = max;
                 }
-                EquipmentSlotEngine.AddAffixTotals(json.ToJsonString(), ref totals);
+                EquipmentSlotEngine.AddAffixTotals(json.ToJsonString(), 5, ref totals);
             }
             foreach (var pet in pets) PetRegistry.AddTo(pet, ref totals);
             p.CachedAffixTotals = totals;

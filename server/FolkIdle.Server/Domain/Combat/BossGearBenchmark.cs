@@ -283,12 +283,13 @@ namespace FolkIdle.Server.Domain.Combat
                         if (lost > wardQuarters) { wardQuarters = lost; wardUntilTick = tick + wardTicks; }
                     }
 
-                    // Lifesteal heals on the damage DEALT, as the tick does.
+                    // Lifesteal heals on the damage DEALT, as the tick does, and
+                    // never more than 1% of the bar per hit - also as the tick does.
                     if (stats.LifestealPct > 0f)
                     {
                         playerMilliHp = Math.Min(
                             playerMaxMilliHp,
-                            playerMilliHp + (playerMilliDamagePerSwing * (stats.LifestealPct / 100f)));
+                            playerMilliHp + Math.Min(playerMaxMilliHp / 100, playerMilliDamagePerSwing * (stats.LifestealPct / 100f)));
                     }
                 }
 
@@ -440,6 +441,7 @@ namespace FolkIdle.Server.Domain.Combat
 
                 EquipmentSlotEngine.AddAffixTotals(
                     BuildAffixPayload(slot, gear.GearRegionTier, affixCount, gear.AffixRarity),
+                    gear.GearRegionTier,
                     ref totals);
             }
 
