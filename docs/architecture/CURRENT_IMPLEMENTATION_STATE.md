@@ -702,7 +702,10 @@ cooked foods were deleted 2026-09-25; raw fish eat on the same table.)
 **Rations (2026-10-07).** Besides healing bites, a character fighting in
 region 2+ eats one ration every `FoodRegistry.RationIntervalTicks` (10/8/7/6 s
 for regions 2-5): one fish of the monster's region or later, or
-`RationCost` = 2^(regions behind) of an older one, with no heal. Unpaid, the
+`RationCost` = 2^(regions behind) of an older one, with no heal. A rare fish
+(`ContentRegistry.IsRareFish`: scarcer than its node's commonest catch) counts
+as `RareFishMeals` (3) common ones; the meals left over are a counter below zero
+(`PickRationSlot`), and healing is unchanged. Unpaid, the
 runtime-only `TickStatePayload.Hungry` is set, `OutOfFood` is raised, and
 kills pay `HungryRewardPct` (50%) of XP and gold. `SimulationEngine.TickRation`
 runs it live; `HuntingProjection.Advance` mirrors it for the offline window

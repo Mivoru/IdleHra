@@ -201,16 +201,17 @@ namespace FolkIdle.Server.Tests
 
             // Another account's piece: refused, and that account keeps it on.
             await engine.EquipItemAsync(r.PlayerId, foreign, r.A, takeFromWearer: true);
-            Assert.Equal((byte)CommandResultCode.GenericValidationFailure, SingleResult(registry));
+            Assert.Equal((byte)CommandResultCode.PieceNoLongerOwned, SingleResult(registry));
             Assert.Equal(foreign, (await HelmetsAsync(other)).B);
 
             // A piece with no slot (the retired offhand family): refused.
             await engine.EquipItemAsync(r.PlayerId, offhand, r.A, takeFromWearer: true);
             Assert.Equal((byte)CommandResultCode.GenericValidationFailure, SingleResult(registry));
 
-            // A deleted piece (sold, fused) - the id no longer exists.
+            // A deleted piece (sold, fused) - the id no longer exists. The answer
+            // says so, and is the same one another account's piece gets.
             await engine.EquipItemAsync(r.PlayerId, 9_999_999_999L, r.A, takeFromWearer: true);
-            Assert.Equal((byte)CommandResultCode.GenericValidationFailure, SingleResult(registry));
+            Assert.Equal((byte)CommandResultCode.PieceNoLongerOwned, SingleResult(registry));
 
             var (a, b, c) = await HelmetsAsync(r);
             Assert.Null(a);

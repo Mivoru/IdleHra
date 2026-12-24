@@ -164,7 +164,7 @@ namespace FolkIdle.Server.Tests
                 double power = RarityTier.PowerMultiplier(quality);
                 totals.FlatAttack += (int)Math.Round(item.FlatAttackPower * power);
                 totals.FlatDefense += (int)Math.Round(item.FlatDefenseRating * power);
-                FolkIdle.Server.Domain.Combat.EquipmentSlotEngine.AddAffixTotals(affixes, ref totals);
+                FolkIdle.Server.Domain.Combat.EquipmentSlotEngine.AddAffixTotals(affixes, item.RegionTier, ref totals);
             }
             payload.CachedAffixTotals = totals;
 

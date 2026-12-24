@@ -156,7 +156,7 @@ namespace FolkIdle.Server.Domain.Combat
             }
             else if (FoodRegistry.PickRationSlot(
                 payload.Food1_ItemId, payload.Food1_Count, payload.Food2_ItemId, payload.Food2_Count,
-                payload.Food3_ItemId, payload.Food3_Count, region, out _) != 0)
+                payload.Food3_ItemId, payload.Food3_Count, region, out _, out _) != 0)
             {
                 return 0;
             }

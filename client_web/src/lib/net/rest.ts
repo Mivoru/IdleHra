@@ -245,6 +245,8 @@ export function fetchRecords(): Promise<PersonalRecordsView> {
 /** Just the stackable half of the chest - see `fetchMaterials`. */
 export interface MaterialsSnapshot {
   Stacks: InventoryStack[];
+  /** Fish that count as more than one in a ration, by BaseId; absent means one. */
+  RationMeals?: Record<string, number>;
 }
 
 /**
@@ -549,6 +551,9 @@ export interface ForgeEquipment {
    *  (AffixRerollEngine.GoldCostFor: region x item rarity, 2026-11-03). */
   RerollGoldCost?: number;
   RefineGoldCost?: number;
+  /** One reroll's price after a fusion raises this piece a rarity; absent when
+   *  it is not dearer than now (AffixRerollEngine.DearerGoldCostAfterFusion). */
+  RerollGoldCostAfterFusion?: number;
   Affixes: AffixMap;
 }
 

@@ -124,13 +124,13 @@ namespace FolkIdle.Server.Tests
             // ---- affixes ----
             L("## 4. Affixes");
             L();
-            L("Base value and growth per item tier, in tenths of a percent as stored.");
+            L("Base value and growth per item tier, in tenths of a percent as stored. Strength is what the stored number is worth on gear of regions 1-5, in percent.");
             L();
-            L("| Affix | Law | Base (0.1%) | Growth / tier (0.1%) | Utility | Retired |");
-            L("|---|---|---:|---:|---|---|");
+            L("| Affix | Law | Base (0.1%) | Growth / tier (0.1%) | Strength by region | Utility | Retired |");
+            L("|---|---|---:|---:|---|---|---|");
             foreach (var a in AffixRegistry.Definitions.ToArray())
             {
-                L($"| {a.Id} | {a.Law} | {a.BaseValueTenthsPct} | {a.GrowthTenthsPctPerTier} | {(a.Utility ? "yes" : "")} | {(a.Retired ? "yes" : "")} |");
+                L($"| {a.Id} | {a.Law} | {a.BaseValueTenthsPct} | {a.GrowthTenthsPctPerTier} | {(a.StrengthPctByRegion == null ? "" : string.Join(" / ", a.StrengthPctByRegion))} | {(a.Utility ? "yes" : "")} | {(a.Retired ? "yes" : "")} |");
             }
             L();
             L("| Affix rarity | Multiplier |");

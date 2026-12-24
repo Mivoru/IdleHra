@@ -743,7 +743,7 @@ namespace FolkIdle.Server.Network
 
                             if (affixValue.TryGetValue(out int magnitude))
                             {
-                                affixes[kvp.Key] = magnitude;
+                                affixes[kvp.Key] = AffixRegistry.EffectiveMagnitude(kvp.Key, magnitude, AffixRegistry.RegionTierOf(item.BaseItemId));
                             }
                         }
                     }
@@ -1022,6 +1022,10 @@ namespace FolkIdle.Server.Network
 
                 var response = new PlayerMaterialsSnapshotResponse();
                 response.Stacks.AddRange(stacksByItemId.Values);
+                foreach (int fishId in ContentRegistry.RareFishItemIds)
+                {
+                    response.RationMeals[ContentRegistry.GetItemBaseId(fishId)] = FoodRegistry.RationMeals(fishId);
+                }
 
                 context.Response.StatusCode = 200;
                 context.Response.ContentType = "application/json";

@@ -282,7 +282,7 @@ namespace FolkIdle.Server.Engine
         public const int HungryRewardPct = 50;
 
         /// <summary>
-        /// Fish a ration costs in food of <paramref name="foodTier"/> against a
+        /// Common fish a ration costs in food of <paramref name="foodTier"/> against a
         /// monster of <paramref name="monsterRegionTier"/>: one fish of the
         /// region or later, and twice as many for every tier below it (a
         /// region-2 eel in region 4 is four fish a ration). So a stockpile of
@@ -296,33 +296,65 @@ namespace FolkIdle.Server.Engine
             return below <= 0 ? 1 : 1 << Math.Min(below, 20);
         }
 
+        // Modul: A RARE FISH IS THREE MEALS (owner, 2026-12-24). It heals what
+        // its common neighbour heals and used to feed the same too, so one catch
+        // in ten was only a different picture. Rations are the safe place for it
+        // to be worth more: they never touch health, so no fight, boss wall or
+        // dungeon can move - a bigger HEAL was measured and moves four of the
+        // five walls.
+        public const int RareFishMeals = 3;
+
+        /// <summary>How many common fish of its tier this food replaces in a ration. Healing is not affected.</summary>
+        public static int RationMeals(int itemId) => ContentRegistry.IsRareFish(itemId) ? RareFishMeals : 1;
+
         /// <summary>
-        /// The larder slot (1-3) a ration is taken from, and how many fish it
-        /// takes. Cheapest ration first; between equally cheap slots the lower
-        /// tier, so a ration never burns the best fish while a poorer one that
-        /// still costs a single fish is loaded. 0 when no slot holds enough for
-        /// one ration - the character goes hungry.
+        /// The larder slot (1-3) a ration is taken from, how many fish it takes,
+        /// and what the ration counter starts again from. Cheapest ration first;
+        /// between equally cheap slots the lower tier, so a ration never burns
+        /// the best fish while a poorer one that still costs a single fish is
+        /// loaded; between two fish of one tier the rare one, whose extra meals
+        /// a healing bite would waste. 0 when no slot holds enough for one
+        /// ration - the character goes hungry.
         /// </summary>
-        public static int PickRationSlot(int item1, int count1, int item2, int count2, int item3, int count3, int monsterRegionTier, out int cost)
+        /// <remarks>
+        /// Modul: THE MEALS LEFT OVER ARE A HEAD START, not a new field. A rare
+        /// fish usually pays for more than one ration, and the rest is given as
+        /// a counter below zero: the next ration is that much further away. The
+        /// counter was already carried by the reload merge, the offline window
+        /// and the quiet-tick skip, so nothing can lose track of a separate
+        /// balance. It is runtime only: a relogin forgets at most two meals.
+        /// </remarks>
+        public static int PickRationSlot(int item1, int count1, int item2, int count2, int item3, int count3, int monsterRegionTier, out int fish, out int counterAfter)
         {
             int best = 0;
             int bestCost = int.MaxValue;
             int bestTier = int.MaxValue;
+            int bestMeals = 0;
+            int bestFish = 0;
             Consider(1, item1, count1);
             Consider(2, item2, count2);
             Consider(3, item3, count3);
-            cost = best == 0 ? 0 : bestCost;
+            fish = bestFish;
+            counterAfter = best == 0
+                ? 0
+                : -(int)((long)RationIntervalTicks(monsterRegionTier) * ((bestFish * bestMeals) - bestCost) / bestCost);
             return best;
 
             void Consider(int slot, int itemId, int count)
             {
                 int tier = GetTier(itemId);
                 int slotCost = RationCost(tier, monsterRegionTier);
-                if (slotCost <= 0 || count < slotCost) return;
-                if (slotCost > bestCost || (slotCost == bestCost && tier >= bestTier)) return;
+                if (slotCost <= 0) return;
+                int meals = RationMeals(itemId);
+                int needed = (slotCost + meals - 1) / meals;
+                if (count < needed) return;
+                if (slotCost > bestCost) return;
+                if (slotCost == bestCost && (tier > bestTier || (tier == bestTier && meals <= bestMeals))) return;
                 best = slot;
                 bestCost = slotCost;
                 bestTier = tier;
+                bestMeals = meals;
+                bestFish = needed;
             }
         }
     }

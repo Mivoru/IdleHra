@@ -281,6 +281,36 @@ export function buildFusionRows(
 }
 
 // ---------------------------------------------------------------------------
+// Reroll before the fusion
+// ---------------------------------------------------------------------------
+
+export interface RerollHint {
+  itemId: number;
+  baseItemId: string;
+  /** One reroll now, and one after the fusion - both the server's own quote. */
+  now: number;
+  after: number;
+}
+
+/**
+ * Whether to say "reroll this piece before you fuse it". Rerolls cost more at
+ * higher item rarity and a fusion keeps the surviving piece's affixes, so a
+ * player who still wants other affixes pays less by changing them first. Null
+ * when the server quotes no dearer price, or the piece has nothing to reroll.
+ */
+export function rerollHint(
+  piece:
+    | (FusionPiece & { RerollGoldCost?: number; RerollGoldCostAfterFusion?: number })
+    | null
+    | undefined,
+): RerollHint | null {
+  if (!piece || affixCount(piece) === 0) return null;
+  const now = piece.RerollGoldCost ?? 0;
+  const after = piece.RerollGoldCostAfterFusion ?? 0;
+  return now > 0 && after > now ? { itemId: piece.Id, baseItemId: piece.BaseItemId, now, after } : null;
+}
+
+// ---------------------------------------------------------------------------
 // The in-flight ledger
 // ---------------------------------------------------------------------------
 

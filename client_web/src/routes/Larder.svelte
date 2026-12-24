@@ -87,6 +87,12 @@
     return registry?.items.get(itemId)?.BaseId ?? '';
   }
 
+  // Modul: the server's number, never a client list of rare fish. An older
+  // server sends none, and then the line simply is not there.
+  function rationMeals(baseId: string): number {
+    return inventory.data?.RationMeals?.[baseId] ?? 1;
+  }
+
   function slotHeal(itemId: number): number | null {
     const item = registry?.items.get(itemId);
     return item ? fishHealPercent(item.BaseId, item.RegionTier) : null;
@@ -195,8 +201,9 @@
     <ScreenIntro key="larder">
       {#snippet lead()}Load up to three foods; below the health threshold your character eats the one that heals most.{/snippet}
       From region 2 a
-      fighting character also eats a ration now and then, hurt or not - a fish
-      of the region or later, or more of an older one. If the larder runs out
+      fighting character also eats a regular meal now and then, hurt or not - a
+      fish of the region or later, or more of an older one. A rare fish heals the
+      same but counts as several fish here; its slot says how many. If the larder runs out
       you keep fighting, but without healing, and hungry: kills pay half.
     </ScreenIntro>
 
@@ -252,11 +259,13 @@
           <span class="idx dim">Slot {slot.index + 1}</span>
           {#if slot.itemId > 0}
             {@const heal = slotHeal(slot.itemId)}
+            {@const meals = rationMeals(foodBaseId(slot.itemId))}
             <span class="name">
               <ItemIcon baseItemId={foodBaseId(slot.itemId)} name={foodName(slot.itemId)} size="sm" />
               <span>
                 {foodName(slot.itemId)}
                 {#if heal !== null}<span class="dim heal">heals ~{heal}% each</span>{/if}
+                {#if meals > 1}<span class="dim heal" data-testid="ration-meals">meals ×{meals}</span>{/if}
               </span>
             </span>
             <span class="count" title={numberTitle(slot.count)}>{formatNumber(slot.count)}</span>
@@ -292,11 +301,13 @@
         {#if pickingSlot === slot.index && slot.itemId === 0}
           <li class="picker">
             {#each availableFood as food (food.baseId)}
+              {@const meals = rationMeals(food.baseId)}
               <button class="pick" onclick={() => add(slot.index, food.numericId)}>
                 <ItemIcon baseItemId={food.baseId} name={prettifyBaseId(food.baseId)} size="sm" />
                 <span class="pick-name">
                   {prettifyBaseId(food.baseId)}
                   {#if food.heal !== null}<span class="dim heal">heals ~{food.heal}%</span>{/if}
+                  {#if meals > 1}<span class="dim heal">meals ×{meals}</span>{/if}
                 </span>
                 <span class="dim">{formatNumber(Math.min(amount, food.quantity, SLOT_CAPACITY))} of {formatNumber(food.quantity)}</span>
               </button>

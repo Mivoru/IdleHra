@@ -463,7 +463,7 @@ namespace FolkIdle.Server.Domain.Combat
                     if (item == null || item.PlayerId != playerId)
                     {
                         await transaction.SafeRollbackAsync();
-                        return EquipAttemptOutcome.Rejected();
+                        return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.PieceNoLongerOwned);
                     }
 
                     int slotIndex = ResolveSlotIndex(item.BaseItemId);
@@ -1072,7 +1072,7 @@ namespace FolkIdle.Server.Domain.Combat
             for (int i = 0; i < worn.Count; i++)
             {
                 var piece = worn[i];
-                AddAffixTotals(piece.AffixPayload, ref totals);
+                AddAffixTotals(piece.AffixPayload, AffixRegistry.RegionTierOf(piece.BaseItemId), ref totals);
 
                 // Modul: balance pass. An item's OWN base power - the
                 // FlatAttackPower/FlatDefenseRating authored in items.json,
@@ -1219,7 +1219,7 @@ namespace FolkIdle.Server.Domain.Combat
         // its own copy of this switch would drift from it, and the whole point
         // of projecting the boss ladder is that the projection agrees with the
         // tick.
-        public static void AddAffixTotals(string affixPayload, ref EquippedAffixTotals totals)
+        public static void AddAffixTotals(string affixPayload, int itemRegionTier, ref EquippedAffixTotals totals)
         {
             if (string.IsNullOrWhiteSpace(affixPayload) || JsonNode.Parse(affixPayload) is not JsonObject affixObject)
             {
@@ -1249,6 +1249,7 @@ namespace FolkIdle.Server.Domain.Combat
                     case "5": totals.FlatHp += magnitude; totals.AffixPart.FlatHp += magnitude; continue;
                 }
 
+                magnitude = AffixRegistry.EffectiveMagnitude(kvp.Key, magnitude, itemRegionTier);
                 switch (AffixRegistry.StripStackSuffix(kvp.Key))
                 {
                     case "flat_hp": totals.FlatHp += magnitude; totals.AffixPart.FlatHp += magnitude; break;

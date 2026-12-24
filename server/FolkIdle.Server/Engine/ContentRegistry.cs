@@ -1003,6 +1003,33 @@ namespace FolkIdle.Server.Engine
 
         public static bool IsRawFish(int itemId) => _rawFishItemIds.Value.Contains(itemId);
 
+        // Modul: "RARE" IS WHAT THE WATER SAYS, not a second list of names. A
+        // rare fish is one its own node drops less often than that node's
+        // commonest catch, so re-authoring a fishing table moves this with it.
+        private static readonly System.Lazy<System.Collections.Generic.HashSet<int>> _rareFishItemIds =
+            new(BuildRareFishSet, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+
+        private static System.Collections.Generic.HashSet<int> BuildRareFishSet()
+        {
+            var rare = new System.Collections.Generic.HashSet<int>();
+            for (int location = 1; location <= LocationCount; location++)
+            {
+                var table = GetLootTable((int)(ActivityIdBands.FishingBand + location));
+                int commonest = 0;
+                foreach (var entry in table) commonest = Math.Max(commonest, entry.Weight);
+                foreach (var entry in table)
+                {
+                    if (entry.Weight < commonest) rare.Add(entry.ItemId);
+                }
+            }
+
+            return rare;
+        }
+
+        public static bool IsRareFish(int itemId) => _rareFishItemIds.Value.Contains(itemId);
+
+        public static System.Collections.Generic.IReadOnlyCollection<int> RareFishItemIds => _rareFishItemIds.Value;
+
         public static System.Collections.Generic.IReadOnlyCollection<int> RawFishItemIds => _rawFishItemIds.Value;
 
         // Modul: WHICH TOOL, AND HOW GOOD.

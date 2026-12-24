@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { formatNumber, numberTitle } from './format';
   // Modul: what this session actually produced, in TWO lists.
   //
@@ -32,12 +33,14 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { playerState } from '../stores/game';
   import { lootFlash } from '../stores/game';
-  import { queryKeys, fetchWorn } from '../net/rest';
+  import { queryKeys, fetchInventory, fetchWorn } from '../net/rest';
   import { wearOn } from '../net/commands';
   import { lootOwner, workersOf } from './workers';
   import { selectedCharacterSlot } from '../stores/selectedCharacter';
   import { play } from './audio';
-  import { compareDrop, comparisonLine, dropRequirement, isUpgrade } from './lootCompare';
+  import { compareDrop, comparisonLine, dropRequirement, gonePieces, isUpgrade } from './lootCompare';
+  import { commandResults } from '../stores/game';
+  import { COMMAND_RESULT_PIECE_GONE } from '../stores/commandResults';
   import { requestScreen } from '../stores/navigation';
 
   interface Props {
@@ -156,6 +159,29 @@
     pending = [];
   });
 
+  // Modul: A PIECE SOLD, FUSED OR SALVAGED SINCE IT DROPPED KEPT ITS WEAR. This
+  // list is the session's history and nothing takes a row out of it, so the
+  // button stayed on pieces that no longer exist and the server could only
+  // refuse. The inventory is read when another screen has already loaded it,
+  // never fetched for this: it can be thousands of pieces. What it does not
+  // know yet, the server's own answer to the press tells.
+  const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory, enabled: false }));
+  let refusedAsGone = $state<number[]>([]);
+  let lastPressed = 0;
+  let answeredUpTo = $commandResults[0]?.id ?? 0;
+  $effect(() => {
+    const fresh = $commandResults.filter((r) => r.id > answeredUpTo);
+    if (fresh.length === 0) return;
+    answeredUpTo = Math.max(...fresh.map((r) => r.id));
+    if (lastPressed > 0 && fresh.some((r) => r.code === COMMAND_RESULT_PIECE_GONE)) {
+      const id = lastPressed;
+      untrack(() => (refusedAsGone = [...refusedAsGone, id]));
+    }
+  });
+  const gone = $derived(
+    new Set([...gonePieces(equipmentRows.flatMap((r) => r.instanceIds), inventory.data?.Equipment), ...refusedAsGone]),
+  );
+
   function requirementFor(itemId: number) {
     const def = registry?.items.get(itemId);
     return def ? dropRequirement(registry, def.BaseId, $playerState ?? {}) : null;
@@ -169,6 +195,7 @@
 
   function wear(instanceId: number) {
     pending = [...pending, instanceId];
+    lastPressed = instanceId;
     wearOn(instanceId, ownerId);
     // On send, like every command: a refusal answers with the error tone.
     play('itemEquipped');
@@ -244,7 +271,8 @@
         {#each equipmentRows as row (row.key)}
           {@const isRare = shouldGlow(row.qualityTier)}
           {@const isWorn = row.instanceIds.some((id) => wornIds.has(id))}
-          {@const target = row.instanceIds.find((id) => !wornIds.has(id) && !pending.includes(id))}
+          {@const target = row.instanceIds.find((id) => !wornIds.has(id) && !pending.includes(id) && !gone.has(id))}
+          {@const allGone = row.instanceIds.length > 0 && row.instanceIds.every((id) => gone.has(id))}
           {@const cmp = comparisonFor(row)}
           {@const req = requirementFor(row.itemId)}
           <li class="eq" class:rare={isRare} class:folk-sweep={isRare} data-loot-row={row.instanceIds[0] ?? 0}>
@@ -289,9 +317,11 @@
                 disabled={req !== null && !req.met}
                 title={req && !req.met ? `This piece ${req.text}.` : 'Wear it on the character who is fighting'}
                 onclick={() => wear(target)}>Wear</button>
+            {:else if allGone}
+              <span class="worntag" data-testid="loot-gone">Not in your chest</span>
             {/if}
             </div>
-            {#if cmp && !isWorn}
+            {#if cmp && !isWorn && !allGone}
               <div class="cmp" class:up={isUpgrade(cmp)} class:down={!isUpgrade(cmp)}>
                 {comparisonLine(cmp)}{#if req && !req.met}<span class="unmet"> · {req.text}</span>{/if}
               </div>

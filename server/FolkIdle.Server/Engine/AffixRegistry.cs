@@ -123,8 +123,12 @@ namespace FolkIdle.Server.Engine
         /// </summary>
         public readonly bool Utility;
 
-        public AffixDefinition(string id, EquipmentSlotMask allowedSlots, AffixScalingLaw law, int baseValueTenthsPct = 0, int growthTenthsPctPerTier = 0, bool retired = false, bool utility = false)
+        /// <summary>Strength by item region (1-5) in percent, or null for 100 everywhere. See AffixRegistry.EffectiveMagnitude.</summary>
+        internal readonly int[]? StrengthPctByRegion;
+
+        public AffixDefinition(string id, EquipmentSlotMask allowedSlots, AffixScalingLaw law, int baseValueTenthsPct = 0, int growthTenthsPctPerTier = 0, bool retired = false, bool utility = false, int[]? strengthPctByRegion = null)
         {
+            StrengthPctByRegion = strengthPctByRegion;
             Retired = retired;
             Utility = utility;
             Id = id;
@@ -191,7 +195,16 @@ namespace FolkIdle.Server.Engine
 
             new AffixDefinition("crit_dmg_pct", EquipmentSlotMask.Weapon, AffixScalingLaw.Percentage, 50, 25),
 
-            new AffixDefinition("lifesteal_pct", EquipmentSlotMask.Weapon, AffixScalingLaw.Percentage, 5, 3),
+            // Modul: LIFESTEAL FADED WITH THE REGION (2026-12-24, owner approved).
+            // It returns a share of the damage DEALT, and from region 2 to 5 the
+            // damage TAKEN grows far faster: one Rare affix gave back 5.9% of the
+            // incoming damage in region 2, then 2.1%, 0.8% and 0.3%. These steps
+            // hold it at 5-6% from region 2 on. Regions 1 and 2 stay as they
+            // were: there it is already strong, and more would replace food. The
+            // 1% of the bar per hit cap still bounds it. Region 3 stops at x2.5:
+            // from x2.75 a set below its boss's affix rarity starts to win.
+            new AffixDefinition("lifesteal_pct", EquipmentSlotMask.Weapon, AffixScalingLaw.Percentage, 5, 3,
+                strengthPctByRegion: new[] { 100, 100, 250, 800, 1700 }),
 
             new AffixDefinition("armor_pen_flat",
                 EquipmentSlotMask.Weapon | EquipmentSlotMask.Gloves,
@@ -199,7 +212,15 @@ namespace FolkIdle.Server.Engine
 
             new AffixDefinition("dodge_chance_pct",
                 EquipmentSlotMask.Boots | EquipmentSlotMask.Helmet | EquipmentSlotMask.Leggings,
-                AffixScalingLaw.Percentage, 5, 4),
+                AffixScalingLaw.Percentage, 5, 4,
+                // Modul: DODGE IS BOUND BY THE BOSS WALLS (2026-12-24). The goal
+                // was three times as strong everywhere. Measured, no boss attack
+                // then holds the region 2 and 3 walls at all, and gear that misses
+                // its boss's requirement starts to win from x1.05-1.2 in regions
+                // 1-3 and from x1.85 in 4 and 5. So only the last two moved, with
+                // a little room left (AffixStrengthTests pins the ladder). Raising
+                // any step means re-solving BossFirstClearRules first.
+                strengthPctByRegion: new[] { 100, 100, 100, 175, 175 }),
 
             // Modul: block_chance_pct was Shield-only, and the shield is gone. It
             // moves to the Ring rather than being deleted: an affix pool of one
@@ -600,6 +621,38 @@ namespace FolkIdle.Server.Engine
                     return definition.BaseValueTenthsPct + definition.GrowthTenthsPctPerTier * (rarityIndex - 1);
             }
         }
+
+        /// <summary>
+        /// How strong an affix is on gear of a region, in percent of its stored
+        /// number: 100 = as stored. Every affix but lifesteal and dodge is 100.
+        /// </summary>
+        public static int StrengthPct(string affixId, int itemRegionTier)
+        {
+            if (!TryGetDefinition(affixId, out var definition) || definition.StrengthPctByRegion is not { } byRegion) return 100;
+            return byRegion[Math.Clamp(itemRegionTier, 1, byRegion.Length) - 1];
+        }
+
+        /// <summary>
+        /// What a stored affix number is worth on gear of a region.
+        /// </summary>
+        /// <remarks>
+        /// Modul: APPLIED WHEN READ, NEVER WHEN ROLLED (2026-12-24). The stored
+        /// number of an item is absolute, so a stronger roll would have left
+        /// every item already owned behind. The strength is therefore a rule of
+        /// the affix: rolls, ranges and Refine keep their old scale, and both
+        /// readers - the totals a fight uses (EquipmentSlotEngine.AddAffixTotals)
+        /// and every payload sent to a screen - come through here. Never store
+        /// the result: a second read would raise it again.
+        /// </remarks>
+        public static int EffectiveMagnitude(string payloadKey, int storedMagnitude, int itemRegionTier)
+        {
+            int pct = StrengthPct(StripStackSuffix(payloadKey), itemRegionTier);
+            return pct == 100 ? storedMagnitude : (int)((storedMagnitude * (long)pct + 50L) / 100L);
+        }
+
+        /// <summary>The region an item belongs to, 1 when the slug names nothing.</summary>
+        public static int RegionTierOf(string baseItemId)
+            => ContentRegistry.TryGetItemDefinitionByBaseId(baseItemId, out var item) && item.RegionTier > 0 ? item.RegionTier : 1;
 
         // Modul: GDD Module 03 section 5.3. Diamond_Cost = floor(5 * 1.35^(N-1)).
         //

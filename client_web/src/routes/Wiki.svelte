@@ -558,7 +558,9 @@
             whether it is hurt or not - 360 to 600 fish an hour. A ration heals nothing;
             it is upkeep. It takes a fish of the monster's region or a later one, and an
             older fish costs double for every region it is behind (a region-2 fish in
-            region 4 is four fish a ration). With no ration in the larder the character is
+            region 4 is four fish a ration). A <strong>rare fish</strong> - the scarcer
+            catch of each water - counts as three fish here; it heals the same as a
+            common one. With no ration in the larder the character is
             <strong>hungry</strong>: it keeps fighting, but every kill pays half its XP
             and gold until the larder is stocked again. Region 1 eats no rations. An
             order (Character screen) can send a hungry character fishing by itself.
@@ -922,6 +924,12 @@
             runs out — a chest piece has only three legal affixes — the roll
             <strong>stacks</strong> another instance of one it already has instead
             of leaving the item short.
+          </p>
+          <p class="dim small">
+            Most percentages are the same size in every region.
+            <strong>Lifesteal and dodge are stronger on gear from later regions</strong>
+            (lifesteal from region 3, dodge from region 4), because monsters there hit much
+            harder. The number on the item already includes it.
           </p>
           <div class="scroll">
             <table>

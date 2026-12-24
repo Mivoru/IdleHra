@@ -124,6 +124,18 @@ namespace FolkIdle.Server.Engine
             return refine ? RefineCost(cost) : cost;
         }
 
+        /// <summary>
+        /// What one reroll of this piece costs once a fusion has raised it one
+        /// rarity, or 0 when that is not dearer than now. The Forge names both
+        /// prices before a fusion; 0 is left out of the inventory answer, so
+        /// the thousands of pieces with nothing to say add nothing to it.
+        /// </summary>
+        public static long DearerGoldCostAfterFusion(string baseItemId, int qualityTier)
+        {
+            long after = GoldCostFor(baseItemId, qualityTier + 1, refine: false);
+            return after > GoldCostFor(baseItemId, qualityTier, refine: false) ? after : 0;
+        }
+
         private static int ResolveRegionTier(string baseItemId)
         {
             if (string.IsNullOrEmpty(baseItemId)) return 1;

@@ -188,7 +188,7 @@ namespace FolkIdle.Server.Engine
 
             var pieces = await db.MarketEquipmentInstances.AsNoTracking()
                 .Where(e => ids.Contains(e.Id))
-                .Select(e => new { e.Id, e.AffixPayload })
+                .Select(e => new { e.Id, e.BaseItemId, e.AffixPayload })
                 .ToListAsync();
             foreach (var piece in pieces)
             {
@@ -198,7 +198,8 @@ namespace FolkIdle.Server.Engine
                 {
                     // Numbers only: old payloads also carry an is_affix_locked flag.
                     foreach (var (key, node) in payload)
-                        if (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out int magnitude)) affixes[key] = magnitude;
+                        if (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out int magnitude))
+                            affixes[key] = AffixRegistry.EffectiveMagnitude(key, magnitude, AffixRegistry.RegionTierOf(piece.BaseItemId));
                 }
                 result[piece.Id] = affixes;
             }

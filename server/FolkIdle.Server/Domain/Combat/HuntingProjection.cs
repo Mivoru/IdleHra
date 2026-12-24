@@ -704,7 +704,7 @@ namespace FolkIdle.Server.Domain.Combat
                 {
                     int slot = FoodRegistry.PickRationSlot(
                         setup.FoodItem1, s.Food1, setup.FoodItem2, s.Food2, setup.FoodItem3, s.Food3,
-                        setup.RationRegionTier, out int cost);
+                        setup.RationRegionTier, out int fish, out int counterAfter);
                     if (slot == 0)
                     {
                         s.Hungry = true;
@@ -712,10 +712,10 @@ namespace FolkIdle.Server.Domain.Combat
                     }
                     else
                     {
-                        if (slot == 1) s.Food1 -= cost; else if (slot == 2) s.Food2 -= cost; else s.Food3 -= cost;
-                        s.RationTicks = 0;
+                        if (slot == 1) s.Food1 -= fish; else if (slot == 2) s.Food2 -= fish; else s.Food3 -= fish;
+                        s.RationTicks = counterAfter;
                         s.Hungry = false;
-                        s.Rations += cost;
+                        s.Rations += fish;
                     }
                 }
 

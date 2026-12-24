@@ -433,7 +433,7 @@ namespace FolkIdle.Server.Tests
         {
             var totals = new EquippedAffixTotals();
             FolkIdle.Server.Domain.Combat.EquipmentSlotEngine.AddAffixTotals(
-                "{\"boss_dmg_pct@3\":70,\"loot_luck_pct@2\":25,\"gold_find_pct#2@1\":20}", ref totals);
+                "{\"boss_dmg_pct@3\":70,\"loot_luck_pct@2\":25,\"gold_find_pct#2@1\":20}", 1, ref totals);
             Assert.Equal(70, totals.WorldBossDamageTenthsPct);
             Assert.Equal(25, totals.LootLuckTenthsPct);
             Assert.Equal(20, totals.GoldTenthsPct);

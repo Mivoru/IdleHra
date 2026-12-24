@@ -33,9 +33,12 @@
     hiddenByPending,
     settlePending,
     PENDING_FUSION_TTL_MS,
+    rerollHint,
     type FusionRow,
     type PendingFusion,
+    type RerollHint,
   } from '../lib/ui/fusionRows';
+  import { PREF_REROLL_HINT_CLOSED, readPref, writePref } from '../lib/net/prefs';
 
   import { isPrism, rarityColor, rarityName, shouldGlow, MAX_QUALITY_TIER } from '../lib/ui/rarity';
   import {
@@ -490,6 +493,33 @@
   // The three-select form, for a player who wants to choose WHICH pieces.
   let manualOpen = $state(false);
 
+  // Modul: ONE HINT, WHERE THE FUSE IS. Under the first row that can be fused
+  // now and whose surviving piece gets dearer to reroll, or in the manual form
+  // for the piece chosen there. Never one per row, and closing it is for good.
+  let rerollHintClosed = $state(readPref(PREF_REROLL_HINT_CLOSED) === '1');
+  const ownedById = $derived(new Map(owned.map((i) => [i.Id, i])));
+  const manualHint = $derived(
+    rerollHintClosed || !manualOpen || fuseBlocked !== null ? null : rerollHint(fusionTargetItem),
+  );
+  const rowHint = $derived.by((): RerollHint | null => {
+    if (rerollHintClosed || manualOpen) return null;
+    for (const row of visibleRows) {
+      const hint = row.next && rowBlocked(row) === null ? rerollHint(ownedById.get(row.next.target)) : null;
+      if (hint) return hint;
+    }
+    return null;
+  });
+
+  function closeRerollHint() {
+    rerollHintClosed = true;
+    writePref(PREF_REROLL_HINT_CLOSED, '1');
+  }
+
+  function rerollBeforeFusing(itemId: number) {
+    tab = 'affixes';
+    pickItem(itemId);
+  }
+
   // --- reroll ---------------------------------------------------------------
   let rerollItemId = $state(0);
   let rerollAffixIndex = $state(0);
@@ -786,6 +816,19 @@
   <span class="purse dim small">You have <Money amount={gold} /></span>
 </div>
 
+{#snippet rerollFirst(hint: RerollHint)}
+  <div class="rerollhint small" role="note" data-testid="reroll-hint" data-item-id={hint.itemId}>
+    <p>
+      Rerolls cost more on rarer items. To change this {prettifyBaseId(hint.baseItemId)}'s affixes, reroll
+      before you fuse: {formatGold(hint.now)} a roll now, {formatGold(hint.after)} after.
+    </p>
+    <span class="hintacts">
+      <button class="tiny-btn" data-testid="reroll-hint-go" onclick={() => rerollBeforeFusing(hint.itemId)}>Reroll it first</button>
+      <button class="tiny-btn" data-testid="reroll-hint-close" onclick={closeRerollHint}>Got it</button>
+    </span>
+  </div>
+{/snippet}
+
 <div class="grid single" onpointerdowncapture={notePress}>
   {#if tab === 'fusion'}
   <section class="panel">
@@ -902,6 +945,9 @@
               {/if}
             </div>
           </li>
+          {#if rowHint?.baseItemId === row.baseItemId}
+            <li>{@render rerollFirst(rowHint)}</li>
+          {/if}
         {/each}
       </ul>
       {#if matchedRows.length === 0}
@@ -984,6 +1030,8 @@
         </p>
       {/if}
     {/if}
+
+    {#if manualHint}{@render rerollFirst(manualHint)}{/if}
 
     <button
       data-guide={fuseBlocked === null ? 'forge-fuse' : undefined}
@@ -1797,6 +1845,22 @@
      affix, Refine only nudges its number. */
   .affixrow .gap {
     width: 0.75rem;
+  }
+  .rerollhint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    padding: 0.4rem 0.6rem;
+    border-left: 3px solid var(--border);
+  }
+  .rerollhint p {
+    flex: 1 1 16rem;
+    margin: 0;
+  }
+  .hintacts {
+    display: flex;
+    gap: 0.4rem;
   }
   .forgelimit {
     margin: 0 0 0.5rem;

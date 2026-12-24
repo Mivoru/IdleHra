@@ -2901,6 +2901,9 @@ namespace FolkIdle.Server.Network
             /// <summary>What one reroll / one Refine of this piece costs - AffixRerollEngine.GoldCostFor, the engine's own price (2026-11-03).</summary>
             public long RerollGoldCost { get; set; }
             public long RefineGoldCost { get; set; }
+            /// <summary>One reroll's price at the next rarity, only when it is dearer - AffixRerollEngine.DearerGoldCostAfterFusion.</summary>
+            [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+            public long RerollGoldCostAfterFusion { get; set; }
             public System.Collections.Generic.Dictionary<string, int> Affixes { get; set; } = new();
         }
 
@@ -3861,6 +3864,13 @@ namespace FolkIdle.Server.Network
         private sealed class PlayerMaterialsSnapshotResponse
         {
             public System.Collections.Generic.List<InventoryStackResponse> Stacks { get; set; } = new();
+
+            /// <summary>
+            /// Fish that count as more than one in a ration, by BaseId. Served
+            /// so the Larder never keeps its own list of rare fish; a food that
+            /// is not in it counts as one.
+            /// </summary>
+            public System.Collections.Generic.Dictionary<string, int> RationMeals { get; set; } = new();
         }
 
         /// <summary>

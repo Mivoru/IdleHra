@@ -356,7 +356,21 @@ Each roll lands in **±20%** around a centre value. The centre depends on the la
 - **FlatHp:** `15 × 2.2^(region−1) × 1.6^(affixRarity−1)`
 - **FlatStat** (armour, armour pen): `6 × 3^(region−1) × 1.6^(affixRarity−1)`
 - **Percentage:** `base + growth × (affixRarity − 1)`. **The region does not
-  enter this formula.**
+  enter this formula**, but lifesteal and dodge are worth more on later gear:
+
+**Strength by item region** (`AffixDefinition.StrengthPctByRegion`, 2026-12-24).
+The stored number is multiplied when it is READ (`AffixRegistry.EffectiveMagnitude`),
+in the fight and in every payload sent to a screen. Rolls, ranges and Refine
+keep the stored scale, so items owned before the rule gained from it too.
+
+| Affix | R1 | R2 | R3 | R4 | R5 |
+|---|---|---|---|---|---|
+| lifesteal | ×1 | ×1 | ×2.5 | ×8 | ×17 |
+| dodge | ×1 | ×1 | ×1 | ×1.75 | ×1.75 |
+
+Lifesteal is sized so one Rare affix heals 5-6% of the damage taken in every
+region from 2 on. Dodge is bound by the boss walls: any more, in any region,
+lets gear that misses a requirement win (`AffixStrengthTests`, `WallWindowScanTests`).
 
 FlatHp centre:
 
@@ -378,7 +392,7 @@ FlatStat centre (flat_armor, armor_pen_flat):
 | 4 | 162 | 259 | 414 | 663 | 1,061 |
 | 5 | 486 | 777 | 1,244 | 1,990 | 3,185 |
 
-Percentage centre (identical in every region):
+Percentage centre as stored (identical in every region; see the strength table above for lifesteal and dodge):
 
 | Affix | Common | Uncommon | Rare | Epic | Legendary |
 |---|---|---|---|---|---|
