@@ -5327,41 +5327,6 @@ await go('The Delve');
   }
 }
 
-// --- Weapon Mastery: a fight raises the count of the weapon in hand ----------
-// The count only ever grows, so this spends nothing and passes on every run.
-if (want('weapon-mastery')) {
-  const total = (view) => (view?.Mastery?.Types ?? []).reduce((sum, t) => sum + t.Kills, 0);
-  await go('Combat');
-  const fight = page.getByRole('button', { name: 'Fight', exact: true }).first();
-  await fight.waitFor({ state: 'visible', timeout: 15000 });
-  const before = await apiGet('/api/v1/player/titles');
-  await fight.click(); // the first monster of the first region: it dies in a swing
-  await page.waitForTimeout(12000);
-  // Leaving the page ends the session, and the end of a session is a checkpoint.
-  let after = before;
-  await page.reload({ waitUntil: 'networkidle' });
-  for (let i = 0; i < 20 && total(after) <= total(before); i++) {
-    await page.waitForTimeout(1000);
-    after = await apiGet('/api/v1/player/titles');
-  }
-  await dismissOfflineSummary(3000);
-  const grew = (after?.Mastery?.Types ?? []).filter((t) => t.Kills > (before.Mastery.Types.find((b) => b.Kind === t.Kind)?.Kills ?? 0));
-  record('a fight raises the kill count of the weapon in hand', grew.length >= 1, `${total(before)} -> ${total(after)}, ${grew.map((t) => t.Name).join(', ') || 'none'}`);
-
-  await go('Wardrobe');
-  await page.getByTestId('weapon-mastery').waitFor({ timeout: 8000 }).catch(() => {});
-  const drawn = await page.getByTestId('mastery-type').evaluateAll((rows) => rows.map((r) => ({ kills: Number(r.dataset.kills), text: r.innerText })));
-  const types = (await apiGet('/api/v1/player/titles'))?.Mastery?.Types ?? [];
-  record(
-    'the Wardrobe shows each weapon type with its kills and next title',
-    types.length === 3 && drawn.length === 3 && types.every((t, i) => {
-      const next = t.Titles.find((x) => !x.Earned);
-      return drawn[i].kills <= t.Kills && drawn[i].text.includes(t.Name) && (!next || drawn[i].text.includes(next.Name));
-    }),
-    drawn.map((d) => d.text.replace(/\s+/g, ' ')).join(' | '),
-  );
-}
-
 // --- task 54: a cosmetic chest, opened and worn, then put back ---------------
 // A real chest is thousands of kills or five levels away, so the dev tool puts
 // one in the fixture's hands through the real insert. Everything after that is
@@ -6053,6 +6018,41 @@ if (want('weapon-mastery')) {
 // check is that the tab and /api/v1/character/stats agree on a number the
 // fight uses, and that a cap is shown where the tick clamps. The event shop's
 // rare pet line must print the odds the server rolls - it had none at all.
+}
+
+// --- Weapon Mastery: a fight raises the count of the weapon in hand ----------
+// The count only ever grows, so this spends nothing and passes on every run.
+if (want('weapon-mastery')) {
+  const total = (view) => (view?.Mastery?.Types ?? []).reduce((sum, t) => sum + t.Kills, 0);
+  await go('Combat');
+  const fight = page.getByRole('button', { name: 'Fight', exact: true }).first();
+  await fight.waitFor({ state: 'visible', timeout: 15000 });
+  const before = await apiGet('/api/v1/player/titles');
+  await fight.click(); // the first monster of the first region: it dies in a swing
+  await page.waitForTimeout(12000);
+  // Leaving the page ends the session, and the end of a session is a checkpoint.
+  let after = before;
+  await page.reload({ waitUntil: 'networkidle' });
+  for (let i = 0; i < 20 && total(after) <= total(before); i++) {
+    await page.waitForTimeout(1000);
+    after = await apiGet('/api/v1/player/titles');
+  }
+  await dismissOfflineSummary(3000);
+  const grew = (after?.Mastery?.Types ?? []).filter((t) => t.Kills > (before.Mastery.Types.find((b) => b.Kind === t.Kind)?.Kills ?? 0));
+  record('a fight raises the kill count of the weapon in hand', grew.length >= 1, `${total(before)} -> ${total(after)}, ${grew.map((t) => t.Name).join(', ') || 'none'}`);
+
+  await go('Wardrobe');
+  await page.getByTestId('weapon-mastery').waitFor({ timeout: 8000 }).catch(() => {});
+  const drawn = await page.getByTestId('mastery-type').evaluateAll((rows) => rows.map((r) => ({ kills: Number(r.dataset.kills), text: r.innerText })));
+  const types = (await apiGet('/api/v1/player/titles'))?.Mastery?.Types ?? [];
+  record(
+    'the Wardrobe shows each weapon type with its kills and next title',
+    types.length === 3 && drawn.length === 3 && types.every((t, i) => {
+      const next = t.Titles.find((x) => !x.Earned);
+      return drawn[i].kills <= t.Kills && drawn[i].text.includes(t.Name) && (!next || drawn[i].text.includes(next.Name));
+    }),
+    drawn.map((d) => d.text.replace(/\s+/g, ' ')).join(' | '),
+  );
 }
 if (want('character')) {
 await go('Character');
