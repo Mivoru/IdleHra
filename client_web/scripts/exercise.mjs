@@ -174,6 +174,10 @@ const tidyAfterLastSection = async () => {
 };
 
 const go = async (label) => {
+  // A run that crosses midnight UTC is offered the new day's reward at its next
+  // page load, and that window covers the menu.
+  const daily = page.getByTestId('daily-login-close');
+  if ((await daily.count()) > 0) await daily.first().click({ timeout: 3000 }).catch(() => {});
   await tidyAfterLastSection();
   const [menuLabel, subTab] = SUB_TABS[label] ?? [label, null];
   // Modul: scoped to the NAV. The hub map's plates are buttons named "Combat",
@@ -1613,6 +1617,12 @@ await go('Market');
     // history request names it, which is what the price corridor needs.
     const sellSegAgain = page.getByTestId('market-seg-sell');
     if ((await sellSegAgain.count()) > 0) await sellSegAgain.click();
+    // A piece worn in a fight (slots 0-7), because the fight preview below is
+    // deliberately empty for a tool, and a tool could come first in the list.
+    const kind = page.locator('[data-testid="market-sell"]').getByLabel('Filter by kind');
+    await kind.waitFor({ timeout: 8000 }).catch(() => {});
+    const combatKind = await kind.locator('option').evaluateAll((all) => all.map((o) => o.value).find((v) => Number(v) >= 0 && Number(v) <= 7)).catch(() => undefined);
+    if (combatKind !== undefined) await kind.selectOption(combatKind);
     const piece = page.locator('[data-testid="market-sell"] button.row').first();
     let listedOrder = null;
     let detail = '';
