@@ -24,7 +24,7 @@
   import { xpToNextLevel } from '../lib/ui/levelCurve';
   import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
   import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
-  import { bestChipText, bestGoldPick, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
+  import { bestChipText, bestGoldPick, GOLD_PER_HOUR_NOTE, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import Money from '../lib/ui/Money.svelte';
   import { readPref, writePref, PREF_LAST_MONSTER, PREF_OPEN_REGIONS } from '../lib/net/prefs';
@@ -1289,6 +1289,9 @@
                             Vigour {wall.VigourPct}%). {wall.Why} Character → Builds saves it, and Use applies it for free.
                           </p>
                         {/if}
+                      {/if}
+                      {#if est?.CanDamage}
+                        <p class="dim tiny" data-testid="gold-per-hour-note">{GOLD_PER_HOUR_NOTE}</p>
                       {/if}
                       {#if dropPreviewFor !== monster.Id}
                         <p class="dim tiny">Loading drops...</p>

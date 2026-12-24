@@ -1131,6 +1131,48 @@ await go('Combat');
     `${shown} rows; first: ${firstLine.slice(0, 110)}`,
   );
 
+  // The gold mark sits on the server's best gold among the fights this
+  // character holds - the XP mark's own rule - and exactly one row carries it.
+  {
+    const larderBare = (await page.locator('.larder-warning', { hasText: 'larder is empty' }).count()) > 0;
+    const openRegions = [];
+    const folded = [];
+    for (let r = 1; r <= 5; r++) {
+      const toggle = page.getByTestId(`region-toggle-${r}`);
+      if ((await toggle.count()) === 0 || /Locked/.test(await toggle.innerText())) continue;
+      openRegions.push(r);
+      if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+        folded.push(r);
+        await toggle.click();
+      }
+    }
+    await page.waitForTimeout(500);
+    const held = (projection?.Monsters ?? []).filter(
+      (m) =>
+        openRegions.includes(Math.floor((m.MonsterId - 91) / 5) + 1) &&
+        m.CanDamage && (m.SurvivesWithoutFood || (!larderBare && m.SurvivesWithFood)),
+    );
+    const most = Math.max(0, ...held.map((m) => m.GoldPerHour));
+    const marked = page.getByTestId('combat-monster').filter({ has: page.locator('.chip', { hasText: /gold\/h/ }) });
+    const count = await marked.count();
+    const markedId = count > 0 ? Number(await marked.first().getAttribute('data-monster-id')) : 0;
+    const pays = held.find((m) => m.MonsterId === markedId)?.GoldPerHour ?? -1;
+    let note = '';
+    if (count > 0) {
+      const row = marked.first().locator('button.row');
+      const wasOpen = (await row.getAttribute('aria-expanded')) === 'true';
+      if (!wasOpen) await row.click();
+      note = await marked.first().getByTestId('gold-per-hour-note').innerText({ timeout: 4000 }).catch(() => '');
+      if (!wasOpen) await row.click();
+    }
+    record(
+      'one row is marked best gold, it is the best the character survives, and it says what the gold counts',
+      held.length === 0 ? count === 0 : count === 1 && pays === most && /coins from kills only/.test(note),
+      `${count} marked, monster ${markedId} pays ${pays}/h, best held ${most}/h, note "${note}"`,
+    );
+    for (const r of folded) await page.getByTestId(`region-toggle-${r}`).click().catch(() => {});
+  }
+
   // A boss never beaten answers for its first win, not for an hour of farming.
   const guard = (projection?.Monsters ?? []).find((m) => m.CanDamage && m.FirstWin && m.FirstWin !== 'None');
   const guardCard = page.locator(`[data-testid="combat-monster"][data-monster-id="${guard?.MonsterId ?? 0}"]`);
