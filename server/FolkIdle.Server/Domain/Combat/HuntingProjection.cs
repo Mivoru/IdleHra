@@ -207,6 +207,21 @@ namespace FolkIdle.Server.Domain.Combat
             return !unfed.Died;
         }
 
+        /// <summary>
+        /// How long the larder feeds this fight, in seconds: until the slots are
+        /// empty, the character falls, or the hour is over. Falls is true when it
+        /// loses with food still there, or cannot hurt the monster at all.
+        /// </summary>
+        internal static (int Seconds, bool Falls) HowLongFed(in TickStatePayload payload, int monsterId)
+        {
+            var setup = FightSetup.For(in payload, monsterId, timedEffects: false);
+            if (!setup.CanDamage) return (0, true);
+            var fed = FightState.FullBar(in payload, in setup, withFood: true);
+            fed.StopWhenStarved = true;
+            Advance(ref fed, in setup, HorizonTicks);
+            return ((int)(fed.Ticks * TickMs / 1000), fed.Died && !fed.Starved);
+        }
+
         /// <summary>A promise needs a margin: the monster is priced this much above its mean swing.</summary>
         private const double FirstWinMonsterMargin = 1.15;
 

@@ -103,6 +103,45 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void WhatThePlayerIsTold_IsWhatTheOrderDoes()
+        {
+            // Nothing caught, a few minutes' worth, plenty: the monster named in
+            // advance is the one the order goes to when the stint is over.
+            foreach (int fish in new[] { 0, 5, 20, 60, 150, 2000 })
+            {
+                var payload = AtTheWater(First + 2, geared: false);
+                payload.AutoEatThreshold = 50;
+                if (fish > 0) Stock(ref payload, fish);
+                payload.OrderFishingTicks = Stint - 1;
+                var told = AutomationRules.DescribeErrand(in payload);
+                Assert.Equal(First + 2, told.ReturnTo);
+                Assert.Equal(1, told.SecondsLeft);
+
+                bool went = AutomationRules.AdvanceFishingErrand(ref payload, 1);
+                Assert.Equal(went ? payload.ActiveActivityId : 0, told.WouldFight);
+            }
+        }
+
+        [Fact]
+        public void TheTripIsDescribedWithItsTimeAndItsFood()
+        {
+            var payload = AtTheWater(First);
+            var empty = AutomationRules.DescribeErrand(in payload);
+            Assert.Equal(1800, empty.SecondsLeft);
+
+            payload.OrderFishingTicks = 1200;
+            Stock(ref payload, 2000);
+            var stocked = AutomationRules.DescribeErrand(in payload);
+            Assert.Equal(1680, stocked.SecondsLeft);
+            Assert.Equal(First, stocked.WouldFight);
+            Assert.True(stocked.FoodSeconds >= empty.FoodSeconds && stocked.FoodSeconds >= 300, $"{empty.FoodSeconds} -> {stocked.FoodSeconds}");
+
+            // Fishing the player chose is not a trip by order.
+            SimulationEngine.ApplyActivityChangeToPayload(ref payload, Spot);
+            Assert.Equal(default, AutomationRules.DescribeErrand(in payload));
+        }
+
+        [Fact]
         public void ThePlayersOwnChoiceEndsTheErrand()
         {
             var payload = AtTheWater(First);

@@ -70,9 +70,11 @@
   // no fight is safe.
   // The ones a player can fix with one press; the rest (quarantine, no
   // character) are explained on the screen the halt badge already points at.
-  // 6 needs nothing: the order goes back to the fight by itself.
+  // 6 goes back by itself, but a new player cannot know when: Combat's card
+  // for the trip says it, and has the way back (FishingTrip.svelte).
   const HALT_FIX: Record<number, { label: string; screen: string }> = {
     1: { label: 'Stock the larder', screen: 'larder' },
+    6: { label: 'See the trip', screen: 'combat' },
     8: { label: 'Pick an easier fight', screen: 'combat' },
     2: { label: 'Back to the fight', screen: 'combat' },
   };

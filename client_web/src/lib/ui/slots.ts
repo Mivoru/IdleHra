@@ -312,6 +312,11 @@ export function isAutomationNote(reason: number): boolean {
   return reason >= 6 && reason <= 9;
 }
 
+/** Sent to the water by the order, not by the player: FishingTrip.svelte says the rest. */
+export function isFishingByOrder(reason: number): boolean {
+  return reason === 6 || reason === 8;
+}
+
 /** The Town Hall level each character slot opens at (slot 1 is always open). */
 export const SLOT_UNLOCK_TOWN_HALL: readonly number[] = [0, 3, 5];
 

@@ -250,6 +250,64 @@ namespace FolkIdle.Server.Network
         }
 
         /// <summary>
+        /// GET /api/v1/character/fishing-errand?slot=N (0-based, default 0): the
+        /// character's trip to the water by order (AutomationRules.DescribeErrand).
+        /// Not cached: the larder fills while the player watches. 409 NoSession
+        /// without a running session.
+        /// </summary>
+        private async Task HandleFishingErrand(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+                int slot = 0;
+                string? slotText = context.Request.QueryString["slot"];
+                if (slotText != null && (!int.TryParse(slotText, out slot) || slot < 0 || slot > 2))
+                {
+                    context.Response.StatusCode = 400;
+                    return;
+                }
+                if (_playerSessionRegistry == null) { context.Response.StatusCode = 503; return; }
+
+                var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
+                _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
+                var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
+                var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
+                if (snapshot == null)
+                {
+                    context.Response.StatusCode = 409;
+                    context.Response.ContentType = "application/json";
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Reason = "NoSession" });
+                    return;
+                }
+
+                var payload = snapshot.Value.Payload;
+                Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
+                var errand = AutomationRules.DescribeErrand(in payload);
+                await WriteJsonAsync(context, new
+                {
+                    errand.ReturnTo,
+                    errand.WouldFight,
+                    errand.SecondsLeft,
+                    errand.FoodSeconds,
+                    errand.Falls,
+                    WorthSeconds = AutomationRules.WorthReturningTicks / 10,
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Fishing errand error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        /// <summary>
         /// GET /api/v1/character/stats?slot=N (0-based, default 0): the
         /// character stat sheet, from the live payload with that slot swapped
         /// into the register - the same snapshot the hunting advisor reads.

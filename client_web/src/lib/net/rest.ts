@@ -32,6 +32,7 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  fishingErrand: (slot: number) => ['character', 'fishing-errand', slot] as const,
   listingPreview: (slot: number, monsterId: number, orderId: number) =>
     ['combat', 'listingPreview', slot, monsterId, orderId] as const,
   gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
@@ -46,6 +47,7 @@ export const queryKeys = {
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
   villageBuilds: ['village', 'builds'] as const,
+  villageStart: (slot: number) => ['village', 'start', slot] as const,
   villageLayout: ['village', 'layout'] as const,
   villageDecorations: ['village', 'decorations'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
@@ -1335,6 +1337,22 @@ export interface VillageQuoteBuilding {
  */
 export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[] }> {
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
+}
+
+/** The first building of an empty village (server VillageStart); BuildingId 0 once anything is built or being built. */
+export interface VillageStartAdvice {
+  BuildingId: number;
+  Item?: string;
+  PerHour?: number;
+  RareItem?: string;
+  RarePerHour?: number;
+  /** How long this character gathers for what is still missing; 0 when it is held, or is not gathered. */
+  Gather?: { ItemId: string; Seconds: number }[];
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchVillageStart(slot = 0): Promise<VillageStartAdvice> {
+  return authedGet<VillageStartAdvice>(`/api/v1/village/start?slot=${slot}`);
 }
 
 /** An upgrade a builder is working on (VillageInfrastructures). */
@@ -3428,6 +3446,25 @@ export interface CombatProjection {
 /** 409 when there is no live session to project from - the caller shows nothing. */
 export function fetchCombatProjection(slot = 0): Promise<CombatProjection> {
   return authedGet<CombatProjection>(`/api/v1/combat/projection?slot=${slot}`);
+}
+
+/** A fishing trip by order (AutomationRules.DescribeErrand); ReturnTo is 0 when the character is on none. */
+export interface FishingErrand {
+  ReturnTo: number;
+  /** Where the order would go with this larder; 0 while there is no such fight. */
+  WouldFight: number;
+  SecondsLeft: number;
+  /** How long the larder feeds the fight with ReturnTo, an hour at most. */
+  FoodSeconds: number;
+  /** That fight is lost with food still there. */
+  Falls: boolean;
+  /** The least food time the order goes back for. */
+  WorthSeconds: number;
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchFishingErrand(slot = 0): Promise<FishingErrand> {
+  return authedGet<FishingErrand>(`/api/v1/character/fishing-errand?slot=${slot}`);
 }
 
 /** The server answers for this many pieces at once (GearPreview.MaxPieces). */

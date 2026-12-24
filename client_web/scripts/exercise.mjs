@@ -10865,6 +10865,91 @@ if (want('new-player')) {
 
     }
 
+    // The geometry checks sign in as the dev account, which never shows a
+    // beginner's card. The same two questions, asked here on a phone's width:
+    // is anything cut off, and can a thumb hit every button.
+    const phoneFit = async (card) => {
+      const was = fresh.viewportSize();
+      await fresh.setViewportSize({ width: 390, height: 844 });
+      await fresh.waitForTimeout(600);
+      const faults = await card.evaluate((root) => {
+        const out = [];
+        for (const el of [root, ...root.querySelectorAll('*')]) {
+          const r = el.getBoundingClientRect();
+          const name = `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
+          if (r.left < 0 || r.right > innerWidth + 0.5) out.push(`${name} off screen`);
+          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) out.push(`${name} cut off`);
+          if (el.tagName === 'BUTTON' && (r.width < 44 || r.height < 44)) out.push(`${name} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        return out;
+      }, undefined, { timeout: 4000 }).catch((e) => [`not measured: ${e.message.slice(0, 60)}`]);
+      await fresh.setViewportSize(was);
+      await fresh.waitForTimeout(400);
+      return faults;
+    };
+
+    // 4b. THE LARDER RUNS DRY: the card says when there is food enough, by the
+    //     server's own rule, and takes the player back. The slots are emptied by
+    //     hand, because eating forty fish takes three minutes. [fishing-trip]
+    {
+      const name = 'a new account sent fishing by its order is told when it can go back, and goes';
+      const status = () => fresh.getByTestId('combat-status').innerText({ timeout: 3000 }).catch(() => '');
+      await (await navButton(fresh, 'Auto-Eat')).click();
+      const empties = fresh.locator('ul.slots button[title="Empty the slot"]');
+      await empties.first().waitFor({ timeout: 5000 }).catch(() => {});
+      for (let i = 0; i < 6 && (await empties.count()) > 0; i++) {
+        await empties.first().click();
+        await fresh.waitForTimeout(1200);
+      }
+      await (await navButton(fresh, 'Combat')).click();
+      const mouse = fresh.locator('[data-monster-id="91"]').getByRole('button', { name: 'Fight', exact: true }).first();
+      await mouse.click({ timeout: 8000 }).catch(() => {});
+      const card = fresh.getByTestId('fishing-trip');
+      const sent = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+      const state = () => card.getAttribute('data-state', { timeout: 2000 }).catch(() => null);
+      await fresh.waitForTimeout(1500);
+      const early = await state();
+      const earlyWay = await fresh.getByTestId('fishing-trip-back').count();
+      // The fish taken out go back in, and the catch joins them.
+      await (await navButton(fresh, 'Auto-Eat')).click();
+      const onLarder = await card.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      const wrongWay = await fresh.getByRole('button', { name: 'Go fishing', exact: true }).count();
+      await fresh.locator('[data-guide="larder-load"]').click({ timeout: 8000 }).catch(() => {});
+      let ready = null;
+      for (const until = Date.now() + 240000; Date.now() < until && ready !== 'ready';) {
+        await fresh.waitForTimeout(3000);
+        ready = await state();
+      }
+      const server = await freshApi('/api/v1/character/fishing-errand?slot=0');
+      const tripFaults = await phoneFit(card);
+      await fresh.getByTestId('fishing-trip-back').click({ timeout: 5000 }).catch(() => {});
+      let back = '';
+      for (let i = 0; i < 20 && !/Fighting Field Mouse/i.test(back); i++) {
+        await fresh.waitForTimeout(500);
+        back = await status();
+      }
+      record(
+        name,
+        sent && early === 'wait' && earlyWay === 0 && onLarder && wrongWay === 0 && ready === 'ready'
+          && server?.WouldFight === 91 && server?.FoodSeconds >= server?.WorthSeconds && /Fighting Field Mouse/i.test(back),
+        `sent ${sent}, first "${early}" with ${earlyWay} button(s), Auto-Eat card ${onLarder}, then "${ready}" (${server?.FoodSeconds} s of food), ${back.replace(/\s+/g, ' ').slice(0, 60)}`,
+      );
+      record('the fishing-trip card fits a phone', tripFaults.length === 0, tripFaults.join('; ') || 'nothing cut off, every button 44px');
+    }
+
+    // 4c. While a guided step is up the Village gives no second instruction.
+    //     The card itself is checked below, once onboarding is switched off.
+    await (await navButton(fresh, 'Village')).click();
+    await fresh.getByTestId('village-buildings').waitFor({ timeout: 10000 }).catch(() => {});
+    await fresh.waitForTimeout(2500);
+    const guidedStep = /^step:/.test((await cue())?.id ?? '');
+    const startCards = await fresh.getByTestId('village-start').count();
+    record(
+      'the Village names a first building only after the guided steps',
+      startCards === (guidedStep ? 0 : 1),
+      `guided step ${guidedStep}, ${startCards} card(s)`,
+    );
+
     // 5. Settings owns the off switch and the way back, and neither is
     //    reachable only once.
     await (await navButton(fresh, 'Settings')).click();
@@ -10908,6 +10993,32 @@ if (want('new-player')) {
     const silenced = (await cue()) === null;
     record('onboarding can be switched off', silenced, silenced ? '' : 'the panel stayed after Skip');
 
+    // 5b. THE FIRST BUILDING: seven at one price, so the Village names one, says
+    //     how long the missing materials take and opens the place. [village-start]
+    {
+      await (await navButton(fresh, 'Village')).click();
+      const card = fresh.getByTestId('village-start');
+      await card.waitFor({ timeout: 10000 }).catch(() => {});
+      const id = await card.getAttribute('data-building-id', { timeout: 2000 }).catch(() => null);
+      const text = (await card.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const server = await freshApi('/api/v1/village/start?slot=0');
+      const faults = await phoneFit(card);
+      const go = card.locator('button[data-node-id]').first();
+      const node = await go.getAttribute('data-node-id', { timeout: 2000 }).catch(() => null);
+      await go.click({ timeout: 4000 }).catch(() => {});
+      const row = fresh.locator(`[data-node-row="${node}"]`);
+      const landed = await row.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      record(
+        'a new Village names one building to start with, the time its materials take, and where they are',
+        id !== null && Number(id) === server?.BuildingId && server?.Gather?.some((g) => g.Seconds > 0)
+          && /Start with the /.test(text) && / min /.test(text) && landed,
+        `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
+      );
+      record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
+    }
+
+    await (await navButton(fresh, 'Settings')).click();
+    await fresh.waitForTimeout(1200);
     const back = fresh.getByRole('button', { name: 'Turn onboarding back on', exact: true });
     const offerable = (await back.count()) > 0;
     if (offerable) {

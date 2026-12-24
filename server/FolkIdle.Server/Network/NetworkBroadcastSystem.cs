@@ -1958,6 +1958,13 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // A fishing trip by order: is there food enough to go back yet?
+            if (requestPath == "/api/v1/character/fishing-errand" && context.Request.HttpMethod == "GET")
+            {
+                await HandleFishingErrand(context);
+                return;
+            }
+
             // What wearing a piece would do to a fight, before it is worn.
             if (requestPath == "/api/v1/combat/gear-preview" && context.Request.HttpMethod == "POST")
             {
@@ -2196,6 +2203,14 @@ namespace FolkIdle.Server.Network
             if (requestPath == "/api/v1/village/quote" && context.Request.HttpMethod == "GET")
             {
                 await HandleVillageQuote(context);
+                return;
+            }
+
+            // Which building an empty village starts with, and how long this
+            // character gathers for it (VillageStart).
+            if (requestPath == "/api/v1/village/start" && context.Request.HttpMethod == "GET")
+            {
+                await HandleVillageStart(context);
                 return;
             }
 

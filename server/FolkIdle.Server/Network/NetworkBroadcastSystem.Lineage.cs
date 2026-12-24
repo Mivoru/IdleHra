@@ -29,6 +29,102 @@ namespace FolkIdle.Server.Network
     // see docs/architecture/CURRENT_IMPLEMENTATION_STATE.md). Routing stays in RouteCoreAsync.
     public partial class NetworkBroadcastSystem
     {
+        /// <summary>What the player holds of each item, for a price shown on the Village.</summary>
+        private static async Task<Dictionary<string, long>> ReadHeldMaterialsAsync(FolkIdleDbContext db, long playerId, HashSet<string> wanted)
+        {
+            // The same two places TryConsumeUnifiedAsync spends from: the
+            // backpack (CommodityRecords) first, then the village stash.
+            var backpack = await db.CommodityRecords
+                .AsNoTracking()
+                .Where(c => c.PlayerId == playerId && wanted.Contains(c.ItemId))
+                .Select(c => new { c.ItemId, c.Quantity })
+                .ToListAsync();
+            var stash = await db.VillageStashInstances
+                .AsNoTracking()
+                .Where(v => v.PlayerId == playerId && wanted.Contains(v.ItemId))
+                .Select(v => new { v.ItemId, v.Quantity })
+                .ToListAsync();
+
+            var held = new Dictionary<string, long>();
+            foreach (var row in backpack) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+            foreach (var row in stash) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+            return held;
+        }
+
+        /// <summary>
+        /// GET /api/v1/village/start?slot=N (0-based, default 0). BuildingId 0
+        /// once anything is built or being built. 409 NoSession without a
+        /// running session, like the other per-character reads.
+        /// </summary>
+        private async Task HandleVillageStart(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+                int slot = 0;
+                string? slotText = context.Request.QueryString["slot"];
+                if (slotText != null && (!int.TryParse(slotText, out slot) || slot < 0 || slot > 2))
+                {
+                    context.Response.StatusCode = 400;
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                bool started = await db.VillageInfrastructures.AsNoTracking()
+                    .AnyAsync(v => v.PlayerId == playerId && (v.CurrentLevel >= 1 || v.UpgradeTargetLevel > 0));
+                if (started)
+                {
+                    await WriteJsonAsync(context, new { BuildingId = 0 });
+                    return;
+                }
+
+                if (_playerSessionRegistry == null) { context.Response.StatusCode = 503; return; }
+                var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
+                _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
+                var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
+                var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
+                if (snapshot == null)
+                {
+                    context.Response.StatusCode = 409;
+                    context.Response.ContentType = "application/json";
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Reason = "NoSession" });
+                    return;
+                }
+
+                var payload = snapshot.Value.Payload;
+                Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
+                var output = Domain.Progression.VillageStart.FirstOutput();
+                var price = Domain.Progression.VillageManagementEngine.QuoteUpgrade(Domain.Progression.VillageStart.FirstBuildingId, 0);
+                var held = await ReadHeldMaterialsAsync(db, playerId, new HashSet<string>(Array.ConvertAll(price, line => line.ItemId)));
+                await WriteJsonAsync(context, new
+                {
+                    BuildingId = Domain.Progression.VillageStart.FirstBuildingId,
+                    output.Item,
+                    output.PerHour,
+                    output.RareItem,
+                    output.RarePerHour,
+                    // 0 seconds: held already, or not a gathered thing (gold).
+                    Gather = Array.ConvertAll(price, line => new
+                    {
+                        line.ItemId,
+                        Seconds = Domain.Progression.VillageStart.SecondsToGather(payload, line.ItemId, line.Quantity - held.GetValueOrDefault(line.ItemId)),
+                    }),
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Village start error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
         // Modul 13.4.3: the player's own bred/breedable character roster, for
         // the Breeding Lab's parent-selection slots. BreedingEngine.
         // BreedingGateRules' own eligibility rules (AgePhase >= 1, not
@@ -83,22 +179,7 @@ namespace FolkIdle.Server.Network
                     foreach (var line in lines) wanted.Add(line.ItemId);
                 }
 
-                // The same two places TryConsumeUnifiedAsync spends from: the
-                // backpack (CommodityRecords) first, then the village stash.
-                var backpack = await db.CommodityRecords
-                    .AsNoTracking()
-                    .Where(c => c.PlayerId == playerId && wanted.Contains(c.ItemId))
-                    .Select(c => new { c.ItemId, c.Quantity })
-                    .ToListAsync();
-                var stash = await db.VillageStashInstances
-                    .AsNoTracking()
-                    .Where(v => v.PlayerId == playerId && wanted.Contains(v.ItemId))
-                    .Select(v => new { v.ItemId, v.Quantity })
-                    .ToListAsync();
-
-                var held = new Dictionary<string, long>();
-                foreach (var row in backpack) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
-                foreach (var row in stash) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+                var held = await ReadHeldMaterialsAsync(db, playerId, wanted);
 
                 var payload = new
                 {

@@ -111,7 +111,7 @@ the earliest in this list wins, and the rest wait their turn.
 | `crafting` | Crafting | `TotalItemsCraftedCount >= 1` | crafting | Crafting is a job a character does over time, not an instant purchase. Craft ×10 queues ten of the same recipe in one go, which is how you make anything in quantity. |
 | `tools` | Tools | `AxeToolTier + PickaxeToolTier + RodToolTier > 0` | character | An axe, a pickaxe and a rod are *equipment* — slots 8, 9 and 10 on the paper doll, past the eight combat slots. A worn tool is what makes gathering fast; an unworn one does nothing. |
 | `skills` | Skill tree | `AvailableSkillPoints >= 1` | skills | You have a skill point to spend. The Skill Tree is permanent for the season — a first respec is free, and after that it costs. |
-| `village` | Village | `VillagePopulation >= 1 \|\| CurrentPopulationCount >= 1` | village | Villagers have arrived. They work the production buildings, which earn wood and ore while you are away, and the Inn is what houses them. |
+| `village` | Village | `VillagePopulation >= 1 \|\| CurrentPopulationCount >= 1` | village | Villagers have arrived. The Lumberjack and the Mine make logs and ore while you play, a Warehouse keeps what they make while you are away, and the Inn is what houses villagers. |
 | `region2` | Regions | `HighestUnlockedRegion >= 2` | combat | A new region is open. Regions are unlocked by killing the **boss** of the previous one, not by levelling — if the next region looks locked, the boss is the reason. |
 | `market` | Market | `Gold >= 5000` | market | You have gold worth spending. The Market is other players' gear, priced by them; the seller pays a wealth-scaled burn, so the price you see is not the price they keep. |
 | `forge` | Forge | `ForgeLevel >= 1` | forge | The Forge fuses two items into a better one, and rerolls the affixes on a single item. Its **building level is the rarity ceiling** — a level 5 Forge cannot fuse past rarity 5. |
@@ -119,7 +119,7 @@ the earliest in this list wins, and the rest wait their turn.
 | `guild` | Guilds | *(not on the packet — see §5)* `statistics.GuildName !== ''` | guildops | You are in a guild. Donating materials to the depot raises guild buff tiers, and an active buff applies to every member — including you, offline. |
 | `breeding` | Breeding | `BreedingLevel >= 1` | breeding | The Breeding Grounds are built. Pairing two characters — or a character and a villager — produces a child that inherits aptitudes, and rarer races come out of exactly this. |
 | `first_child` | Breeding | *(not on the packet)* a child on the breeding roster, `AgePhase === 0` | breeding | A child is growing up. It grows up on its own within an hour of its birth, even while you are away. Once grown, it can have children of its own. |
-| `world_boss` | World Boss | `WorldBossEventState === 1` | worldboss | A world boss is up. Everyone hits the same health bar and the rewards scale with your share — attempts are limited, and an attack with an empty larder is discarded silently. |
+| `world_boss` | World Boss | `WorldBossEventState === 1` | worldboss | A world boss is up. Everyone hits the same health bar and the rewards scale with your share — one strike a day, and it needs no food. |
 | `deeds` | Deeds & Seals | `AchievementTierTotal >= 1` | progression | The Book of Deeds tracks what you have done across every season. Finishing a chapter earns a **Seal**, and each Seal is +2 skill points every season from now on — permanently. |
 | `ancestors` | Hall of Ancestors | `max(Slot1_AgePhase, Slot2_AgePhase, Slot3_AgePhase) >= 2` | ancestors | One of your characters is ageing. Levels, gear and gold all reset at the end of a season; the Hall of Ancestors is the short list of people who carry through, and anyone not marked is culled. |
 | `inheritance` | Inheritance | `PremiumCurrencyBalance >= 40` | inheritance | You have enough diamonds for a first Inheritance level. Inheritance bonuses are bought with diamonds and are the one thing that survives every season reset untouched. |
@@ -240,7 +240,11 @@ tiers - a predicate over the state packet, pure, node-testable, no stored
 progress. Ordered by what is worth doing rather than by what unlocks first;
 unplaced attribute points lead, because that is power the player already owns.
 
-Precedence is tier one, then tier two, then this. Answering "what is this"
+Precedence is tier one, then tier two, then this - with one exception since
+2026-12-24: `firstObjective` puts unplaced attribute points ahead of tier two. A
+fresh guest at level 2 was shown a skill point, then gathering mastery, then the
+Delve, while the points that would have made its food last longer waited behind
+them. For the rest, answering "what is this"
 before "what next" is deliberate: running objectives first would point a player
 at the Delve while the screen they had just opened went unexplained.
 

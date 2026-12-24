@@ -13,6 +13,9 @@
   import QueryError from '../lib/ui/QueryError.svelte';
   import PotionShelf from '../lib/ui/PotionShelf.svelte';
   import ScreenBanner from '../lib/ui/ScreenBanner.svelte';
+  import FishingTrip from '../lib/ui/FishingTrip.svelte';
+  import { isFishingByOrder } from '../lib/ui/slots';
+  import { workersOf } from '../lib/ui/workers';
 
   // Modul: MATERIALS ONLY - this screen reads Stacks and nothing else, and was
   // downloading the whole equipment list to count fish. See fetchMaterials.
@@ -26,6 +29,8 @@
   const registry = $derived(content.data ?? null);
 
   const snap = $derived($playerState);
+  /** Whoever the order sent to the water; its catch lands in this larder. */
+  const fisher = $derived(workersOf(snap).find((w) => isFishingByOrder(w.halt)) ?? null);
 
   // Modul: the larder is three slots, mirrored from TickStatePayload's
   // Food{1,2,3}_ItemId/_Count. Before StockFoodSlot existed nothing anywhere
@@ -203,8 +208,9 @@
       From region 2 a
       fighting character also eats a regular meal now and then, hurt or not - a
       fish of the region or later, or more of an older one. A rare fish heals the
-      same but counts as several fish here; its slot says how many. If the larder runs out
-      you keep fighting, but without healing, and hungry: kills pay half.
+      same but counts as several fish here; its slot says how many. When the
+      larder runs out, your order sends the character fishing. Without that order it
+      fights on with no healing, and hungry: kills pay half.
     </ScreenIntro>
 
     <!-- Modul: "there is none" is a claim, and it needs the answer to have
@@ -219,12 +225,15 @@
          Two conditions because there are two sources: the query, and the
          registry the ids are resolved through. Either one missing means the
          answer is not known yet. -->
+    {#if fisher}<FishingTrip worker={fisher} />{/if}
     {#if inventory.isError && inventory.data === undefined}
       <QueryError query={inventory} what="your chest" />
     {:else if content.isError && !registry}
       <QueryError query={content} what="the item list" />
     {:else if inventory.isPending || !registry}
       <p class="dim">Checking the chest...</p>
+    {:else if availableFood.length === 0 && fisher}
+      <!-- Already fishing, and the catch lands in the slots below by itself. -->
     {:else if availableFood.length === 0}
       <!-- Modul: an empty state names the next step AND offers it. This said
            "fish it up" and left the player to find where fishing lives. -->
@@ -233,14 +242,6 @@
         <button onclick={() => requestScreen('gathering')}>Go fishing</button>
       </div>
     {:else}
-      <!-- The order goes back to the fight by itself after half an hour; a
-           player who has just loaded food need not wait for it. -->
-      {#if [6, 8].includes(Number(snap?.ActivityHaltReason)) && slots.some((s) => Number(s.count) > 0)}
-        <div class="empty back" data-testid="larder-back-to-fight">
-          <p class="dim">The larder is stocked. Your character is fishing by order; you can send it back now.</p>
-          <button onclick={() => requestScreen('combat')}>Back to the fight</button>
-        </div>
-      {/if}
       {#if quickLoad}
         <button class="quickload" data-guide="larder-load" onclick={loadAll}>
           Load all {prettifyBaseId(quickLoad.food.baseId)} ({formatNumber(quickLoad.quantity)})
@@ -371,10 +372,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.8rem;
-  }
-
-  .empty.back {
-    margin-bottom: 0.6rem;
   }
 
   .empty p {
