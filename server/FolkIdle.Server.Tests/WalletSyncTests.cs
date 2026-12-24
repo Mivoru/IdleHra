@@ -119,7 +119,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public async Task ARewardReachesTheLiveBalance_AndCountsAsAGainOnlyOnce()
         {
-            var session = await SignInAsync(960_454_001L);
+            var session = await SignInAsync(960_484_001L);
             session.Kill(40);
             await PayAsync(session.Id, 500, 3);
             session.Registry.AnnounceWalletChange(session.Id, 500, 3);
@@ -138,7 +138,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public async Task GoldEarnedWhileTheRowIsRead_StaysOnTheScreen()
         {
-            var session = await SignInAsync(960_454_002L);
+            var session = await SignInAsync(960_484_002L);
             session.Kill(40);
             await PayAsync(session.Id, 500, 0);
             session.Registry.AnnounceWalletChange(session.Id, 500);
@@ -157,7 +157,7 @@ namespace FolkIdle.Server.Tests
         public async Task AReload_KeepsTheKillGoldThatIsStillInRedis()
         {
             // It showed up to five minutes of kills less than the player owned.
-            var session = await SignInAsync(960_454_003L);
+            var session = await SignInAsync(960_484_003L);
             session.Kill(40);
             Assert.True(new RedisSessionCache(Redis).TryStoreFrame(ref session.Live));
 
@@ -174,7 +174,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public async Task WhatTheHeaderShows_CanBeSpentAtOnce()
         {
-            var session = await SignInAsync(960_454_004L);
+            var session = await SignInAsync(960_484_004L);
             session.Kill(40);
             Assert.True(new RedisSessionCache(Redis).TryStoreFrame(ref session.Live));
             Assert.Equal(1_000L, await RowAsync(session.Id));
@@ -189,7 +189,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public async Task ACommandsWork_FindsTheKillGoldInTheRow()
         {
-            var session = await SignInAsync(960_454_005L);
+            var session = await SignInAsync(960_484_005L);
             session.Kill(40);
             long seen = 0;
             session.Manager.RequestFlush(ref session.Live, FlushReason.Command, then: async () => seen = await RowAsync(session.Id));
@@ -201,7 +201,7 @@ namespace FolkIdle.Server.Tests
         public async Task ACheckpointThatFails_NeitherLosesNorDoublesItsGold()
         {
             // Without Redis the coins ride on the checkpoint itself.
-            var seeded = await SignInAsync(960_454_006L);
+            var seeded = await SignInAsync(960_484_006L);
             var session = new Session(Services(withRedis: false), seeded.Id);
             await session.LoginAsync();
 
@@ -225,7 +225,7 @@ namespace FolkIdle.Server.Tests
         [Fact]
         public async Task RewardsKillsCheckpointsReloadsAndFlushesAtOnce_PayEverythingExactlyOnce()
         {
-            var session = await SignInAsync(960_454_007L);
+            var session = await SignInAsync(960_484_007L);
             using var stop = new CancellationTokenSource();
             var flusher = Task.Run(async () => { while (!stop.IsCancellationRequested) await FlushAsync(); });
             var shopper = Task.Run(async () => { while (!stop.IsCancellationRequested) await session.Manager.BankBufferedGoldAsync(session.Id); });

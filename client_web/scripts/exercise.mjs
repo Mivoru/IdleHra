@@ -342,6 +342,9 @@ async function signpostFits(locator, label) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(400);
     const el = locator.first();
+    // A celebration card stands over the corner for a few seconds and leaves by
+    // itself (Moments.svelte); it is not part of what is measured here.
+    await page.waitForFunction(() => document.querySelector('.moment') === null, null, { timeout: 9000 }).catch(() => {});
     // Centred, not merely "in view": a fixed bottom bar (the next-step strip,
     // the tab bar) covers whatever scrollIntoViewIfNeeded leaves at the edge.
     await el.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
