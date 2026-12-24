@@ -4,17 +4,20 @@
 //
 // NOTHING IS WRITTEN DOWN HERE. Every line is read off the price list the
 // server answers for that screen - recipes, building quotes, commissions,
-// Great Works - so a retuned price cannot leave this behind.
+// Great Works - so a retuned price cannot leave this behind. Guild buffs are
+// the exception: no route quotes them, so theirs is the wiki's table, which
+// wiki.test.ts holds against GuildContributionEngine.BuffTierMaterials.
 import { BUILDINGS } from '../net/commands';
 import { prettifyBaseId } from '../net/content';
 import type { GreatWork } from '../net/greatWorks';
 import type { CraftingRecipe, VillageQuoteBuilding, WorkshopView } from '../net/rest';
 import { locationName } from './locations';
+import { GUILD_BUFF_COST_PER_MATERIAL, GUILD_BUFF_TIERS } from './wikiData';
 
 export interface MaterialUse {
   key: string;
   /** The screen that charges it. */
-  screen: 'village' | 'crafting';
+  screen: 'village' | 'crafting' | 'guildops';
   what: string;
   need: number;
   held: number;
@@ -30,6 +33,8 @@ export interface PriceLists {
   buildings: readonly VillageQuoteBuilding[];
   workshop: Pick<WorkshopView, 'WorkshopLevel' | 'Regions'>;
   works: readonly GreatWork[];
+  /** null while it cannot be read: then nothing is said about the guild. */
+  guild: { member: boolean; depot: Readonly<Record<string, number>>; stock: Readonly<Record<string, number>> } | null;
 }
 
 /** Everything that charges `baseId`: what can be bought now first, in the order of the lists. */
@@ -104,6 +109,23 @@ export function materialUses(baseId: string, lists: PriceLists): MaterialUse[] {
       held: work.LogItem === baseId ? work.HeldLog : work.HeldOre,
       each: false,
       locked: '',
+    });
+  }
+
+  // A buff is paid out of the guild's depot, so much of one wood and one ore, and
+  // members fill the depot. What is asked for is what the depot still lacks.
+  const buff = GUILD_BUFF_TIERS.find((t) => [t.commonWood, t.rareWood, t.commonOre, t.rareOre].includes(baseId));
+  if (buff && lists.guild) {
+    const { member, depot, stock } = lists.guild;
+    const lacks = Math.max(0, GUILD_BUFF_COST_PER_MATERIAL - (depot[baseId] ?? 0));
+    uses.push({
+      key: `guild-buff-${buff.tier}`,
+      screen: 'guildops',
+      what: `Donate for a tier ${buff.tier} guild buff`,
+      need: member && lacks > 0 ? lacks : GUILD_BUFF_COST_PER_MATERIAL,
+      held: stock[baseId] ?? 0,
+      each: false,
+      locked: !member ? 'needs a guild' : lacks === 0 ? 'your guild has enough' : '',
     });
   }
 

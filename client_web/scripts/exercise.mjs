@@ -2921,6 +2921,24 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
       await uses.locator('[data-use="commission-1"]').click({ timeout: 3000 }).catch(() => {});
       const landed = await page.getByRole('tab', { name: 'Recipes' }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
       record(name, price !== null && shown === price && seen && landed, `shown ${shown}, server ${price}, visible ${seen}, Crafting opened ${landed}`);
+
+      // The guild's buffs are paid in materials too, out of its depot.
+      const guildName = 'a buff material says what the guild still needs, and leads to the guild';
+      const inGuild = ((await apiGet('/api/v1/player/statistics').catch(() => null))?.GuildName ?? '') !== '';
+      const inDepot = inGuild ? ((await apiGet('/api/v1/guilds/depot').catch(() => null))?.DepotByBaseId?.birch_log ?? 0) : 0;
+      await go('Chest');
+      await page.locator('button', { hasText: /^Materials/ }).first().click().catch(() => {});
+      await row.waitFor({ timeout: 6000 }).catch(() => {});
+      if ((await uses.count()) === 0) await row.click().catch(() => {});
+      const ask = uses.locator('li', { has: page.locator('[data-use="guild-buff-1"]') });
+      await ask.waitFor({ timeout: 8000 }).catch(() => {});
+      const said = (await ask.innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const wanted = Number((said.replace(/^.*guild buff/, '').split('·')[0]).replace(/[^0-9]/g, ''));
+      const right = inGuild ? wanted === (inDepot >= 25000 ? 25000 : 25000 - inDepot) : wanted === 25000 && /needs a guild/.test(said);
+      await page.locator('button', { hasText: /^All/ }).first().click().catch(() => {});
+      await ask.locator('[data-use]').click({ timeout: 3000 }).catch(() => {});
+      const atGuild = await page.waitForFunction(() => /guild/i.test(document.querySelector('main')?.innerText ?? '') && !document.querySelector('[data-testid="material-uses"]'), null, { timeout: 6000 }).then(() => true).catch(() => false);
+      record(guildName, right && atGuild, `"${said}", in a guild ${inGuild}, depot ${inDepot}, guild screen ${atGuild}`);
     }
     await go('Crafting');
     await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
@@ -7004,6 +7022,27 @@ await go('Character');
     const opened = await page.evaluate(() => document.querySelector('[data-testid="equip-picker"]') !== null);
     record('clicking a slot opens its item picker', opened);
 
+    // Best first by what the rows themselves say: base ATK and DEF against the
+    // worn piece, then rarity. Rows that cannot be worn yet stand at the end.
+    {
+      const name = 'the gear picker lists the strongest piece first, rarity between equals';
+      const tiers = new Map(((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? []).map((e) => [e.Id, e.QualityTier]));
+      const shown = await page.locator('[data-testid="equip-picker"] ul.choices:not(.elsewhere) > li').evaluateAll((els) => els.map((li) => {
+        const line = li.querySelector('[data-testid="candidate-versus"]')?.textContent ?? '';
+        const power = [...line.matchAll(/([+−])(\d+) (?:ATK|DEF)/g)].reduce((sum, m) => sum + (m[1] === '+' ? 1 : -1) * Number(m[2]), 0);
+        const button = li.querySelector('button[data-piece-id]');
+        return { id: Number(button?.dataset.pieceId), can: button && !button.disabled ? 1 : 0, power };
+      }));
+      const wrong = shown.findIndex((row, i) => {
+        const up = shown[i - 1];
+        if (!up) return false;
+        const steps = [up.can - row.can, up.power - row.power, (tiers.get(up.id) ?? 0) - (tiers.get(row.id) ?? 0)];
+        return (steps.find((d) => d !== 0) ?? 0) < 0;
+      });
+      if (new Set(shown.map((r) => r.power)).size < 2) skip(name, `${shown.length} rows of one strength`);
+      else record(name, wrong === -1, `${shown.length} rows, ${shown[0].power} down to ${shown.at(-1).power}${wrong > 0 ? `, out of order at row ${wrong + 1}` : ''}`);
+    }
+
     // Modul: A CLOSED REGION SAYS SO (2026-12-16). The server refuses a piece
     // from a region whose gate boss still stands; the picker used to offer
     // Wear on it all the same, and on a fresh fixture (region 1's boss not
@@ -8397,6 +8436,70 @@ if (want('home')) {
       `ready ${ready} of ${slotsWorn} worn, ${steps} steps`);
   } else {
     skip('Home opens the next boss, and its card counts the gear that is ready', 'no boss on the next-unlock line');
+  }
+
+  // A saved build with more ready pieces than are worn is offered on that card,
+  // and the offer only opens its preview. Saves a build, takes one ready piece
+  // off, looks, and puts everything back.
+  {
+    const name = 'the boss card offers a readier saved build, and only shows it';
+    const card = page.getByTestId('boss-prep').first();
+    const gearNow = async () => (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+    const until = async (id, on) => {
+      for (let i = 0; i < 20; i++) {
+        if (((await gearNow()).find((e) => e.Id === id)?.EquippedByCharacterSlot === 0) === on) return true;
+        await page.waitForTimeout(400);
+      }
+      return false;
+    };
+    const region = Number(await card.getAttribute('data-region', { timeout: 2000 }).catch(() => NaN));
+    const ready = Number(await card.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+    const list = await apiGet('/api/v1/skilltree/presets').catch(() => null);
+    const free = Array.from({ length: list?.MaxSlots ?? 0 }, (_, i) => i + 1).find((slot) => !list.Presets.some((p) => p.Slot === slot));
+    const items = await fetch(`${API_BASE}/gamedata/items.json`).then((r) => r.json()).catch(() => []);
+    const regionOf = new Map(items.map((i) => [i.BaseId ?? i.BaseItemId, i.RegionTier]));
+    // The rarest worn piece of the boss's region is a ready one whenever any is.
+    const piece = (await gearNow())
+      .filter((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex > 0 && e.EquippedInSlotIndex < 8 && (regionOf.get(e.BaseItemId) ?? 0) >= region)
+      .sort((a, b) => b.QualityTier - a.QualityTier)[0];
+    if (!(ready > 0) || !free || !piece) {
+      skip(name, `ready ${ready}, free build slot ${free ?? 'none'}, piece ${piece?.Id ?? 'none'}`);
+    } else {
+      await go('Character');
+      await page.locator('[data-testid="person-switcher"] [data-person-slot="1"]').click({ timeout: 4000 }).catch(() => {});
+      await page.locator('[data-character-tab="attributes"]').click().catch(() => {});
+      const slotCard = page.getByTestId(`build-slot-${free}`);
+      await slotCard.getByRole('button', { name: 'Save current build here' }).click({ timeout: 8000 }).catch(() => {});
+      await slotCard.getByTestId('build-gear-summary').waitFor({ timeout: 8000 }).catch(() => {});
+      await page.locator('[data-character-tab="gear"]').click().catch(() => {});
+      const tile = page.locator(`button.gearslot[data-slot-index="${piece.EquippedInSlotIndex}"]`);
+      await tile.click({ timeout: 5000 }).catch(() => {});
+      await page.getByTestId('take-off').first().click({ timeout: 5000 }).catch(() => {});
+      const off = await until(piece.Id, false);
+      await go('Home');
+      await page.getByTestId('home-boss').first().click({ timeout: 8000 }).catch(() => {});
+      const offer = card.getByTestId('boss-build');
+      await offer.waitFor({ timeout: 10000 }).catch(() => {});
+      const now = Number(await card.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+      const promised = Number(await offer.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+      await offer.click({ timeout: 4000 }).catch(() => {});
+      const shown = await slotCard.getByTestId('build-preview').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(1500);
+      const untouched = await until(piece.Id, false);
+      await slotCard.getByTestId('build-confirm').click({ timeout: 5000 }).catch(() => {});
+      let back = await until(piece.Id, true);
+      const used = back;
+      if (!back) {
+        await go('Character');
+        await page.locator('[data-character-tab="gear"]').click().catch(() => {});
+        await tile.click({ timeout: 5000 }).catch(() => {});
+        await page.locator(`[data-testid="equip-picker"] button[data-piece-id="${piece.Id}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        back = await until(piece.Id, true);
+      }
+      await apiPost('/api/v1/skilltree/presets/delete', { Slot: free }).catch(() => {});
+      record(name, off && now === ready - 1 && promised === ready && shown && untouched && used,
+        `ready ${ready}, ${now} with one piece off, the build has ${promised}; preview ${shown}, nothing worn by looking ${untouched}, on again after Use ${used}, restored ${back}`);
+    }
   }
 
 await go('Home');

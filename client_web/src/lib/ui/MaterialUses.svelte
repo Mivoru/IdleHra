@@ -1,9 +1,9 @@
 <script lang="ts">
   // Modul: WHAT A MATERIAL IS FOR, and the way there (2026-12-23). See
-  // materialUses.ts. Mounted only while it is open, so its four price lists
+  // materialUses.ts. Mounted only while it is open, so its price lists
   // are asked for when a player wants them and not on every visit.
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchRecipes, fetchVillageQuote, fetchWorkshop, queryKeys } from '../net/rest';
+  import { fetchGuildDepot, fetchMaterials, fetchRecipes, fetchStatistics, fetchVillageQuote, fetchWorkshop, queryKeys } from '../net/rest';
   import { fetchGreatWorks, greatWorksKeys } from '../net/greatWorks';
   import { prettifyBaseId } from '../net/content';
   import { requestScreen } from '../stores/navigation';
@@ -26,8 +26,24 @@
   const workshop = createQuery(() => ({ queryKey: queryKeys.workshop, queryFn: fetchWorkshop }));
   const works = createQuery(() => ({ queryKey: greatWorksKeys.all, queryFn: fetchGreatWorks }));
 
-  const lists = [recipes, quote, workshop, works];
-  const loading = $derived(lists.some((q) => q.isPending));
+  const statistics = createQuery(() => ({ queryKey: queryKeys.statistics, queryFn: fetchStatistics }));
+  const materials = createQuery(() => ({ queryKey: queryKeys.materials, queryFn: fetchMaterials }));
+  const member = $derived((statistics.data?.GuildName ?? '') !== '');
+  // The server refuses the depot to somebody without a guild.
+  const depot = createQuery(() => ({ queryKey: queryKeys.guildDepot, queryFn: fetchGuildDepot, enabled: member }));
+  const guild = $derived(
+    statistics.data && materials.data && (!member || depot.data)
+      ? {
+          member,
+          depot: depot.data?.DepotByBaseId ?? {},
+          stock: Object.fromEntries((materials.data.Stacks ?? []).map((s) => [s.ItemId, s.Quantity])),
+        }
+      : null,
+  );
+
+  const lists = [recipes, quote, workshop, works, statistics, materials, depot];
+  // isLoading, not isPending: the depot is never asked for without a guild.
+  const loading = $derived(lists.some((q) => q.isLoading));
   const failed = $derived(lists.some((q) => q.isError && !q.data));
   const uses = $derived(
     materialUses(baseId, {
@@ -36,6 +52,7 @@
       buildings: quote.data?.Buildings ?? [],
       workshop: workshop.data ?? { WorkshopLevel: 0, Regions: [] },
       works: works.data?.Works ?? [],
+      guild,
     }),
   );
 </script>
@@ -60,7 +77,7 @@
   {:else if loading}
     <p class="dim">Looking up what asks for it…</p>
   {:else if !failed}
-    <p class="dim" data-testid="material-no-use">No recipe, building, commission or Great Work asks for it.</p>
+    <p class="dim" data-testid="material-no-use">No recipe, building, commission, Great Work or guild buff asks for it.</p>
   {/if}
   {#if failed}<p class="dim">Some prices could not be loaded, so this may not be everything.</p>{/if}
 </div>
