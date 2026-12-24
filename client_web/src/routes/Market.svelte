@@ -12,9 +12,11 @@
     fetchMarketPriceHistory,
     fetchStatistics,
     fetchMyMarketOrders,
+    fetchBreedingRoster,
     cancelMyMarketOrder,
     MARKET_CANCEL_SENTENCES,
     type InventoryEquipment,
+    type MarketListing,
     type MarketOwnOrder,
   } from '../lib/net/rest';
   import DetailSheet from '../lib/ui/DetailSheet.svelte';
@@ -45,7 +47,11 @@
   import { goalFor, goalPlan, setGoals } from '../lib/ui/setGoal';
   import { setFromTab, wantedPieces } from '../lib/ui/marketSet';
   import { familyLabel } from '../lib/ui/setPlanner';
-  import { workersOf } from '../lib/ui/workers';
+  import { workerName, workersOf } from '../lib/ui/workers';
+  import { boughtPiece, gainers, gearFromTab, gearTab, isCombatSlot, nameList, setLoss, wornIn, type GearTrip, type Purchase } from '../lib/ui/gearPath';
+  import { bossRegionOf, BOSS_REQUIRED_QUALITY_TIER } from '../lib/ui/victories';
+  import GearTripBar from '../lib/ui/GearTripBar.svelte';
+  import NewPiece from '../lib/ui/NewPiece.svelte';
 
   const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
 
@@ -119,12 +125,32 @@
   // The chip offers the set this character is after: the one the planner sent
   // the player here for, else their goal. It filters by exact piece, and the
   // list shrinks by itself as pieces are bought.
-  const buyer = $derived(workersOf($playerState).find((w) => w.slot === $selectedCharacterSlot) ?? null);
+  const people = $derived(workersOf($playerState));
+  const buyer = $derived(people.find((w) => w.slot === $selectedCharacterSlot) ?? null);
+  const roster = createQuery(() => ({ queryKey: queryKeys.breedingRoster, queryFn: fetchBreedingRoster, staleTime: 60_000 }));
+  const names = $derived(new Map((roster.data ?? []).map((c) => [c.CharacterId, c.Name])));
   let askedSet = $state<number | null>(null);
   let forSet = $state(false);
+  // The slot this visit is for (gearPath.ts), when a gear slot or a boss sent
+  // the player here. It outlives "Clear filters": the way back is not a filter.
+  let trip = $state<GearTrip | null>(null);
   $effect(() => {
-    const asked = setFromTab(takeRequestedTab($screenRequest, 'market'));
+    const tab = takeRequestedTab($screenRequest, 'market');
+    const path = gearFromTab(tab);
+    if (path) {
+      resetFilters();
+      trip = path;
+      filterSlots = [path.slot];
+      filterTiers = path.region > 0 ? [path.region] : [];
+      sortBy = 'rarity';
+      descending = true;
+      seg = 'buy';
+      marketTab = 'equipment';
+      return;
+    }
+    const asked = setFromTab(tab);
     if (asked === null) return;
+    trip = null;
     askedSet = asked;
     forSet = true;
     seg = 'buy';
@@ -136,7 +162,6 @@
     queryKey: setSourceKeys.all,
     queryFn: fetchSetSources,
     staleTime: 60 * 60_000,
-    enabled: setId !== null,
   }));
   // Without the catalogue there is no set to filter by, so there is no chip.
   const setPlan = $derived(setSources.isError ? null : goalPlan(setId, setSources.data, inventory.data?.Equipment, $selectedCharacterSlot - 1));
@@ -233,13 +258,21 @@
   const purse = $derived(Number($playerState?.Gold ?? 0));
   const isBigBuy = (price: number) => purse > 0 && price * 4 >= purse;
 
-  function buy(orderId: number) {
-    const outcome = commandInFlight.run(buyKey(orderId), () => buyMarketListing(orderId));
+  // The last purchase, until it shows up among what the player owns: then the
+  // piece is offered to wear right here (NewPiece.svelte).
+  let purchase = $state.raw<Purchase | null>(null);
+  const bought = $derived(boughtPiece(inventory.data?.Equipment ?? [], purchase));
+
+  function buy(listing: MarketListing) {
+    const outcome = commandInFlight.run(buyKey(listing.OrderId), () => buyMarketListing(listing.OrderId));
     if (outcome === null) return;
     if (!outcome.ok) {
       pushLocalNotice(outcome.reason, 'error');
       return;
     }
+    purchase = inventory.data
+      ? { piece: listing, ownedBefore: new Set(inventory.data.Equipment.map((e) => e.Id)) }
+      : null;
   }
 
   // --- limit orders ---------------------------------------------------------
@@ -273,20 +306,36 @@
    * refuses a piece from an unopened region (MarketEscrowEngine) and used to be
    * the first to say so, after the press.
    */
-  function forBuyer(listing: { BaseItemId: string; QualityTier: number }) {
+  function forBuyer(listing: MarketListing) {
     const slotIndex = resolveSlotIndex(listing.BaseItemId);
-    const worn =
-      (inventory.data?.Equipment ?? []).find(
-        (e) => e.EquippedByCharacterSlot === $selectedCharacterSlot - 1 && resolveSlotIndex(e.BaseItemId) === slotIndex,
-      ) ?? null;
+    const worn = wornIn(wornPieces, $selectedCharacterSlot, slotIndex);
     const region = Number(registry?.itemsByBaseId.get(listing.BaseItemId)?.RegionTier ?? 0);
+    const need = dropRequirement(registry, listing.BaseItemId, $playerState ?? {});
+    const locked = regionLockReason(region, Number($playerState?.HighestUnlockedRegion) || 1);
+    const own = ownOrders.has(listing.OrderId);
+    // Nobody can wear it yet, or it is already the player's: not an upgrade.
+    const usable = inventory.data !== undefined && !own && !locked && (need?.met ?? true);
+    const loss = (slot: number) => setLoss(setSources.data ?? [], wornPieces, slot, listing.BaseItemId);
     return {
       region,
+      own,
       versus: inventory.data ? compareCandidate(registry, listing, worn, slotIndex) : null,
-      need: dropRequirement(registry, listing.BaseItemId, $playerState ?? {}),
-      locked: regionLockReason(region, Number($playerState?.HighestUnlockedRegion) || 1),
+      // A piece that would end somebody's set bonus is not called better for them.
+      better: usable
+        ? gainers(registry, listing, wornPieces, people).filter((p) => loss(p.slot) === null).map((p) => workerName(p, names))
+        : [],
+      setLoss: usable ? loss($selectedCharacterSlot) : null,
+      need,
+      locked,
     };
   }
+
+  // Read once for the whole page of listings, not once a row: the bag can hold
+  // thousands of pieces, three people wear at most thirty-three.
+  const wornPieces = $derived((inventory.data?.Equipment ?? []).filter((e) => e.EquippedByCharacterSlot >= 0));
+
+  /** The rarity the boss of this visit asks for, 0 when there is none. */
+  const bossTier = $derived(trip && trip.bossId > 0 ? (BOSS_REQUIRED_QUALITY_TIER[bossRegionOf(trip.bossId) - 1] ?? 0) : 0);
 
   const itemDefinitionCount = $derived(registry?.items.size ?? 0);
 
@@ -361,8 +410,10 @@
   const myOrders = createQuery(() => ({
     queryKey: queryKeys.marketMine,
     queryFn: fetchMyMarketOrders,
-    enabled: seg === 'orders' || $isWide,
   }));
+  // The book shows the player's own listings too, and the server ignores an
+  // attempt to buy one without a word.
+  const ownOrders = $derived(new Set((myOrders.data ?? []).map((o) => o.OrderId)));
 
   // Modul: CANCEL, two taps (ConfirmButton) because it is the one control on
   // this panel that undoes something. The row leaves the list only when the
@@ -441,8 +492,8 @@
     <QueryError query={statistics} what="your guild membership" />
   {:else if statistics.data !== undefined && !hasGuildLicense}
     <p class="warn">
-      Trading needs an active guild membership - the server treats it as a
-      trade licence and rejects listings and purchases without one.
+      Buying and selling here needs a guild.
+      <button class="linkish" onclick={() => requestScreen('guildops')}>Find a guild</button>
     </p>
   {/if}
 {/snippet}
@@ -462,6 +513,16 @@
         Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
       </button>
     </div>
+    {#if trip}
+      <GearTripBar {trip} person={buyer ? workerName(buyer, names) : ''} />
+    {/if}
+    {#if bought}
+      {#key bought.Id}
+        <NewPiece piece={bought} equipment={wornPieces} {people} {names} pickedSlot={$selectedCharacterSlot} />
+      {/key}
+    {/if}
+    <!-- On a phone the Sell tab says it; here Buy was grey without a reason. -->
+    {#if rows.length > 0}{@render licenceWarning()}{/if}
     {#if setPlan && wanted.length > 0}
       <button
         class="setchip"
@@ -502,6 +563,12 @@
           Nothing matches those filters.
           <button class="linkish" onclick={resetFilters}>Clear filters</button>
         </p>
+        {#if trip && isCombatSlot(trip.slot)}
+          {@const path = trip}
+          <button class="tiny-btn" data-testid="market-to-workshop" onclick={() => requestScreen('crafting', { tab: gearTab(path) })}>
+            Have the Workshop make one
+          </button>
+        {/if}
       {:else}
         <!-- An empty book is an opening, not a dead end: the first seller sets the price. -->
         <p class="dim" data-testid="market-empty">
@@ -539,7 +606,19 @@
                 >{summarizeAffixes(listing.Affixes) || 'In your fight'}</button>
               {/if}
               {#if mine.versus}
-                <span class="tiny versus" class:better={isUpgrade(mine.versus)} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
+                <span class="tiny versus" class:better={isUpgrade(mine.versus) && !mine.setLoss && !mine.own} data-testid="listing-versus">{comparisonLine(mine.versus)}</span>
+              {/if}
+              <!-- With one character the line above already says it. -->
+              {#if people.length > 1 && mine.better.length > 0}
+                <span class="tiny versus better" data-testid="listing-for">Better for {nameList(mine.better)}</span>
+              {/if}
+              {#if mine.setLoss}
+                <span class="tiny warn-line" data-testid="listing-set-loss">{mine.setLoss}</span>
+              {/if}
+              {#if bossTier > 0 && trip && !mine.own && resolveSlotIndex(listing.BaseItemId) === trip.slot && mine.region >= bossRegionOf(trip.bossId)}
+                <span class="tiny dim" data-testid="listing-boss">
+                  {listing.QualityTier >= bossTier ? 'Rare enough for the boss' : `The boss asks for ${rarityName(bossTier)}`}
+                </span>
               {/if}
               {#if mine.locked}
                 <span class="tiny warn-line" data-testid="listing-locked">{mine.locked}</span>
@@ -548,20 +627,22 @@
               {/if}
             </div>
             <span class="price"><Money amount={listing.Price} /></span>
-            {#if isBigBuy(listing.Price)}
+            {#if mine.own}
+              <span class="dim tiny" data-testid="listing-own">Yours</span>
+            {:else if isBigBuy(listing.Price)}
               <ConfirmButton
                 small
                 danger={false}
                 label="Buy"
                 confirmLabel="Really buy?"
                 disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
-                onConfirm={() => buy(listing.OrderId)}
+                onConfirm={() => buy(listing)}
               />
             {:else}
               <button
                 class="tiny-btn"
                 disabled={!hasGuildLicense || mine.locked !== null || $commandInFlight.has(buyKey(listing.OrderId))}
-                onclick={() => buy(listing.OrderId)}
+                onclick={() => buy(listing)}
               >
                 Buy
               </button>

@@ -15,6 +15,12 @@
   import { rarityName } from './rarity';
   import { focusPlanner } from './setGoal';
   import { fetchSetSources, setSourceKeys } from './setSources';
+  import { gearTab } from './gearPath';
+  import GearSources from './GearSources.svelte';
+  import { playerState } from '../stores/game';
+  import { selectedCharacterSlot } from '../stores/selectedCharacter';
+  import { regionBossId } from './victories';
+  import { workersOf } from './workers';
   import { bossAdvice, bossPrep, bossTrouble, slotsAt, type AdviceStep, type BossTrouble, type PrepSlot } from './bossPrep';
 
   interface Props {
@@ -43,6 +49,15 @@
   const fuse = $derived(slotsAt(prep, 'fuse'));
   const find = $derived(slotsAt(prep, 'find'));
   const affix = $derived(slotsAt(prep, 'affix'));
+
+  // Modul: A GAP IS A WAY TO CLOSE IT (2026-12-23). The card named the missing
+  // slots in one line and offered one monster for all of them. Each is a button
+  // now, and opens where that one piece can come from (GearSources.svelte).
+  const bossId = $derived(regionBossId(region));
+  const people = $derived(workersOf($playerState));
+  // The person Combat reads `worn` for: the picked one, else the first.
+  const characterSlot = $derived((people.find((p) => p.slot === $selectedCharacterSlot) ?? people[0])?.slot ?? 1);
+  let openSlot = $state(-1);
 
   const trouble = $derived(estimate ? bossTrouble(estimate, region) : null);
   const needsAdvice = $derived(trouble !== null);
@@ -113,6 +128,26 @@
   }
 </script>
 
+{#snippet ways(slots: PrepSlot[])}
+  <div class="ways">
+    <div class="slotchips" role="group" aria-label="Where to get one">
+      {#each slots as s (s.slot)}
+        <button
+          class="chip"
+          class:on={openSlot === s.slot}
+          aria-expanded={openSlot === s.slot}
+          data-testid="boss-prep-slot"
+          data-slot-index={s.slot}
+          onclick={() => (openSlot = openSlot === s.slot ? -1 : s.slot)}
+        >{s.label}{s.tier > 0 ? ` (${rarityName(s.tier)})` : ''}</button>
+      {/each}
+    </div>
+    {#if slots.some((s) => s.slot === openSlot)}
+      <GearSources slot={openSlot} {characterSlot} {region} {bossId} />
+    {/if}
+  </div>
+{/snippet}
+
 {#snippet adviceRow(step: AdviceStep)}
   {@const link = linkOf(step)}
   <li data-advice={step.kind}>
@@ -148,13 +183,17 @@
       {#if wear.length > 0}
         <li data-step="wear">
           <span><strong>Wear from your chest:</strong> {withTier(wear)}</span>
-          <button class="btn-sm" onclick={() => requestScreen('character', { tab: 'gear' })}>Gear</button>
+          <button
+            class="btn-sm"
+            data-testid="boss-prep-wear"
+            onclick={() => requestScreen('character', { tab: gearTab({ slot: wear[0].slot, region, bossId }) })}
+          >Gear</button>
         </li>
       {/if}
       {#if fuse.length > 0}
         <li data-step="fuse">
           <span>
-            <strong>Fuse up to {rarityName(prep.tier)}:</strong> {withTier(fuse)}
+            <strong>Fuse up to {rarityName(prep.tier)}</strong>, or find a rarer one:
             {#if forgeLevel < prep.tier}
               <span class="dim">Your Forge fuses up to rarity {forgeLevel}; {rarityName(prep.tier)} is {prep.tier}.</span>
             {/if}
@@ -164,17 +203,19 @@
           {:else}
             <button class="btn-sm" onclick={() => toForge('fusion')}>Forge</button>
           {/if}
+          {@render ways(fuse)}
         </li>
       {/if}
       {#if find.length > 0}
         <li data-step="find">
           <span>
-            <strong>Find region {region} gear:</strong> {names(find)}
+            <strong>Find region {region} gear.</strong>
             <span class="dim">The monsters of region {region} drop it.</span>
           </span>
           {#if hunt}
             <button class="btn-sm" onclick={hunt.go}>{hunt.name}</button>
           {/if}
+          {@render ways(find)}
         </li>
       {/if}
       {#if affix.length > 0}
@@ -217,7 +258,33 @@
     line-height: 1.4;
   }
 
-  li .dim {
+  li > span .dim {
     display: block;
+  }
+
+  .ways {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .slotchips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: var(--bg);
+    background-image: none;
+    box-shadow: none;
+    font-size: 0.8rem;
+  }
+
+  .chip.on {
+    border-color: var(--brass);
+    font-weight: 700;
   }
 </style>
