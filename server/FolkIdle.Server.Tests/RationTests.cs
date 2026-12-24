@@ -50,18 +50,131 @@ namespace FolkIdle.Server.Tests
             int t2 = Fish(2), t3 = Fish(3), t4 = Fish(4);
 
             // Region 3: tier 3 and tier 4 both cost one fish; the poorer goes.
-            Assert.Equal(2, FoodRegistry.PickRationSlot(t2, 50, t3, 50, t4, 50, 3, out int cost));
+            Assert.Equal(2, FoodRegistry.PickRationSlot(t2, 50, t3, 50, t4, 50, 3, out int cost, out _));
             Assert.Equal(1, cost);
             // An empty slot is skipped.
-            Assert.Equal(3, FoodRegistry.PickRationSlot(t2, 50, t3, 0, t4, 50, 3, out cost));
+            Assert.Equal(3, FoodRegistry.PickRationSlot(t2, 50, t3, 0, t4, 50, 3, out cost, out _));
             Assert.Equal(1, cost);
             // Only poorer fish: tier 2 in region 4 is four fish a ration.
-            Assert.Equal(1, FoodRegistry.PickRationSlot(t2, 50, 0, 0, 0, 0, 4, out cost));
+            Assert.Equal(1, FoodRegistry.PickRationSlot(t2, 50, 0, 0, 0, 0, 4, out cost, out _));
             Assert.Equal(4, cost);
             // Not enough for one ration, or nothing at all: hungry.
-            Assert.Equal(0, FoodRegistry.PickRationSlot(t2, 3, 0, 0, 0, 0, 4, out cost));
-            Assert.Equal(0, FoodRegistry.PickRationSlot(0, 0, 0, 0, 0, 0, 2, out cost));
+            Assert.Equal(0, FoodRegistry.PickRationSlot(t2, 3, 0, 0, 0, 0, 4, out cost, out _));
+            Assert.Equal(0, FoodRegistry.PickRationSlot(0, 0, 0, 0, 0, 0, 2, out cost, out _));
             Assert.Equal(0, cost);
+        }
+
+        private static int RareFish(int tier)
+        {
+            int id = 0;
+            foreach (int fish in ContentRegistry.RareFishItemIds)
+                if (FoodRegistry.GetTier(fish) == tier) id = fish;
+            Assert.True(id > 0, $"no rare fish of tier {tier}");
+            return id;
+        }
+
+        [Fact]
+        public void EveryWaterHasOneRareFish_AndItHealsLikeItsCommonNeighbour()
+        {
+            Assert.Equal(5, ContentRegistry.RareFishItemIds.Count);
+            for (int tier = 1; tier <= 5; tier++)
+            {
+                int common = Fish(tier), rare = RareFish(tier);
+                Assert.NotEqual(common, rare);
+                Assert.Equal(1, FoodRegistry.RationMeals(common));
+                Assert.Equal(FoodRegistry.RareFishMeals, FoodRegistry.RationMeals(rare));
+                foreach (long bar in new[] { 0L, 100_000L, 5_000_000L })
+                    Assert.Equal(FoodRegistry.GetHealMilliHp(common, bar), FoodRegistry.GetHealMilliHp(rare, bar));
+            }
+        }
+
+        /// <summary>The live tick: one stock feeds RareFishMeals times as long when it is rare, in every region and for older fish too.</summary>
+        [Theory]
+        [InlineData(2, 2)]
+        [InlineData(3, 3)]
+        [InlineData(4, 4)]
+        [InlineData(5, 5)]
+        [InlineData(4, 3)]
+        [InlineData(5, 3)]
+        [InlineData(5, 2)]
+        public void ARareFishFeedsAsManyMealsAsItCountsFor(int region, int fishTier)
+        {
+            int monster = 91 + ((region - 1) * 5);
+            Assert.Equal(region, ContentRegistry.GetMonsterRegionTier(monster));
+            const int stock = 48; // divides evenly by every ration cost here, rare or not
+
+            long TicksFed(int item)
+            {
+                var payload = Fighting(monster, item, stock);
+                long ticks = 0;
+                while (!payload.Hungry && ticks < 1_000_000) { SimulationEngine.TickRation(ref payload); ticks++; }
+                Assert.True(payload.Hungry);
+                return ticks;
+            }
+
+            // The first interval passes before the first meal, whatever the fish.
+            int interval = FoodRegistry.RationIntervalTicks(region);
+            long common = TicksFed(Fish(fishTier)) - interval, rare = TicksFed(RareFish(fishTier)) - interval;
+            _output.WriteLine($"region {region}, tier {fishTier} fish: {stock} common feed {common / 10} s, {stock} rare feed {rare / 10} s");
+            Assert.InRange(rare / (double)common, FoodRegistry.RareFishMeals * 0.97, FoodRegistry.RareFishMeals * 1.001);
+        }
+
+        [Fact]
+        public void ARationTakesTheRareFishOfTwoEqualOnes_ButNeverABetterTierForIt()
+        {
+            int common = Fish(3), rare = RareFish(3);
+            Assert.Equal(2, FoodRegistry.PickRationSlot(common, 50, rare, 50, 0, 0, 3, out int fish, out int counter));
+            Assert.Equal(1, fish);
+            Assert.Equal(-2 * FoodRegistry.RationIntervalTicks(3), counter);
+            Assert.Equal(1, FoodRegistry.PickRationSlot(rare, 50, common, 50, 0, 0, 3, out _, out _));
+            // Tier still comes first: a rare region-4 fish waits behind a common region-3 one.
+            Assert.Equal(1, FoodRegistry.PickRationSlot(common, 50, RareFish(4), 50, 0, 0, 3, out _, out counter));
+            Assert.Equal(0, counter);
+        }
+
+        [Fact]
+        public void TheProjectionAndTheTickSkipAgreeWithTheLiveTickOnRareFish()
+        {
+            const int monster = 97;
+            var payload = new TickStatePayload
+            {
+                PlayerId = 978_104L,
+                CurrentLevel = 60,
+                STR = 400,
+                DEX = 300,
+                CON = 400,
+                LCK = 25,
+                ActiveActivityId = monster,
+                AutoEatThreshold = 0,
+                Food1_ItemId = RareFish(2),
+                Food1_Count = 9_999,
+                CachedCodexDamageMultiplier = 1f,
+            };
+            var stats = SimulationEngine.LiveCombatStats(in payload);
+            payload.PlayerHp = (int)SimulationEngine.EffectiveMaxMilliHpFor(in payload, in stats);
+            var estimate = HuntingProjection.Project(in payload, monster, globalXpMultiplier: 100, activeGlobalEventId: 0);
+            double rations = HuntingProjection.HorizonTicks / (double)FoodRegistry.RationIntervalTicks(2);
+            Assert.InRange(estimate.FoodPerHour, (rations / FoodRegistry.RareFishMeals) - 1, (rations / FoodRegistry.RareFishMeals) + 1);
+
+            // The skip must stop one tick short of the meal however far below zero the counter starts.
+            var fed = payload;
+            fed.CurrentMonsterId = monster;
+            fed.CurrentMonsterHp = long.MaxValue / 4;
+            fed.RationTicksSinceMeal = -200;
+            for (int guard = 0; fed.RationTicksSinceMeal < 99 && guard < 10_000; guard++)
+            {
+                long quiet = CombatSimulator.QuietTicksAhead(in fed, out long maxHp);
+                if (quiet > 0) CombatSimulator.SkipQuietTicks(ref fed, quiet, maxHp);
+                else
+                {
+                    fed.CombatTargetTickAccumulator++;
+                    SimulationEngine.TickRation(ref fed);
+                }
+                Assert.Equal(9_999, fed.Food1_Count);
+            }
+            Assert.Equal(99, fed.RationTicksSinceMeal);
+            SimulationEngine.TickRation(ref fed);
+            Assert.Equal(9_998, fed.Food1_Count);
         }
 
         [Theory]

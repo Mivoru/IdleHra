@@ -2236,6 +2236,60 @@ await go('Auto-Eat');
   }
 }
 
+// Modul: a rare fish counts as several in regular meals (2026-12-24), and the
+// number is the server's. Proved by loading one: the slot it lands in has to
+// say what the server says. The fixture keeps all three slots full, so the last
+// one is emptied first and refilled with what it held; the fish are granted and
+// taken back.
+{
+  const name = 'a rare fish loads into the larder and says how many meals it counts for';
+  const meals = (await apiGet('/api/v1/player/materials').catch(() => null))?.RationMeals?.shimmering_trout;
+  if (!meals) {
+    skip(name, 'this server does not send RationMeals');
+  } else {
+    const granted = (await apiPost('/api/v1/dev/materials/grant', { BaseId: 'shimmering_trout', Quantity: 5 }))?.Quantity ? 5 : 0;
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    await dismissOfflineSummary(3000);
+    await go('Auto-Eat');
+    const rows = page.locator('ul.slots > li:not(.picker)');
+    const slot = rows.nth(2);
+    await slot.waitFor({ timeout: 5000 }).catch(() => {});
+    const empty = slot.locator('.add-food');
+    const pick = async (food) => {
+      await empty.click({ timeout: 5000 });
+      await page.locator('.picker .pick').filter({ hasText: food }).first().click({ timeout: 5000 });
+      await slot.locator('.count').waitFor({ timeout: 5000 });
+    };
+    let held = null;
+    let line = '';
+    try {
+      if ((await empty.count()) === 0) {
+        held = {
+          food: (await slot.locator('.name img').first().getAttribute('alt').catch(() => null)) || (await slot.locator('.name').innerText()).split('\n')[0].trim(),
+          count: Number((await slot.locator('.count').getAttribute('title').catch(() => null) ?? await slot.locator('.count').innerText()).replace(/[^\d]/g, '')),
+        };
+        await slot.getByRole('button', { name: 'all' }).click();
+        await empty.waitFor({ timeout: 5000 });
+        await page.waitForTimeout(600);
+      }
+      await pick('Shimmering Trout');
+      line = await slot.locator('[data-testid="ration-meals"]').innerText({ timeout: 2000 }).catch(() => '');
+      record(name, line.includes(`meals ×${meals}`), line || 'no line in the slot');
+      await slot.getByRole('button', { name: 'all' }).click();
+      await empty.waitFor({ timeout: 5000 });
+      await page.waitForTimeout(600);
+      if (held) {
+        await page.locator('.amount input').fill(String(held.count));
+        await pick(held.food);
+      }
+    } catch (e) {
+      record(name, false, String(e).split('\n')[0]);
+    }
+    if (granted) await apiPost('/api/v1/dev/materials/grant', { BaseId: 'shimmering_trout', Quantity: -granted });
+  }
+}
+
 // --- potions: brewed, shelved, drunk (herbs and potions, 2026-10-31) --------
 // Modul: proved by what CHANGED: 150 Marsh Mallow leave the chest for one
 // Ironbark Brew, the brew moves onto the combat shelf, drinking it empties the

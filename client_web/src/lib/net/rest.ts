@@ -245,6 +245,8 @@ export function fetchRecords(): Promise<PersonalRecordsView> {
 /** Just the stackable half of the chest - see `fetchMaterials`. */
 export interface MaterialsSnapshot {
   Stacks: InventoryStack[];
+  /** Fish that count as more than one in a ration, by BaseId; absent means one. */
+  RationMeals?: Record<string, number>;
 }
 
 /**

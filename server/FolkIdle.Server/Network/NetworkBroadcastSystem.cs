@@ -3861,6 +3861,13 @@ namespace FolkIdle.Server.Network
         private sealed class PlayerMaterialsSnapshotResponse
         {
             public System.Collections.Generic.List<InventoryStackResponse> Stacks { get; set; } = new();
+
+            /// <summary>
+            /// Fish that count as more than one in a ration, by BaseId. Served
+            /// so the Larder never keeps its own list of rare fish; a food that
+            /// is not in it counts as one.
+            /// </summary>
+            public System.Collections.Generic.Dictionary<string, int> RationMeals { get; set; } = new();
         }
 
         /// <summary>

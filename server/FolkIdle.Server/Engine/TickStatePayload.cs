@@ -195,8 +195,9 @@ namespace FolkIdle.Server.Engine
         // Modul: RATIONS (FoodRegistry.RationIntervalTicks). Ticks of combat
         // since the last ration, and whether the last one went unpaid. Runtime
         // only, like AteThisFight: a relogin restarts the count, which can only
-        // delay one ration by a few seconds, and Hungry is re-derived at the
-        // next ration from what the larder actually holds.
+        // move one ration by a few seconds, and Hungry is re-derived at the
+        // next ration from what the larder actually holds. Below zero it is the
+        // meals a rare fish still owes (FoodRegistry.PickRationSlot).
         public int RationTicksSinceMeal;
         public bool Hungry;
 

@@ -158,7 +158,8 @@ namespace FolkIdle.Server.Domain.Combat
                 payload.Food2_ItemId, payload.Food2_Count,
                 payload.Food3_ItemId, payload.Food3_Count,
                 region,
-                out int cost);
+                out int fish,
+                out int counterAfter);
             if (slot == 0)
             {
                 if (!payload.Hungry)
@@ -169,10 +170,10 @@ namespace FolkIdle.Server.Domain.Combat
                 return;
             }
 
-            if (slot == 1) payload.Food1_Count -= cost;
-            else if (slot == 2) payload.Food2_Count -= cost;
-            else payload.Food3_Count -= cost;
-            payload.RationTicksSinceMeal = 0;
+            if (slot == 1) payload.Food1_Count -= fish;
+            else if (slot == 2) payload.Food2_Count -= fish;
+            else payload.Food3_Count -= fish;
+            payload.RationTicksSinceMeal = counterAfter;
             if (payload.Hungry)
             {
                 payload.Hungry = false;

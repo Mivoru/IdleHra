@@ -1022,6 +1022,10 @@ namespace FolkIdle.Server.Network
 
                 var response = new PlayerMaterialsSnapshotResponse();
                 response.Stacks.AddRange(stacksByItemId.Values);
+                foreach (int fishId in ContentRegistry.RareFishItemIds)
+                {
+                    response.RationMeals[ContentRegistry.GetItemBaseId(fishId)] = FoodRegistry.RationMeals(fishId);
+                }
 
                 context.Response.StatusCode = 200;
                 context.Response.ContentType = "application/json";
