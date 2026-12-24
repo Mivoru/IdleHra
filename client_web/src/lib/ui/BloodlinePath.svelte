@@ -17,11 +17,13 @@
   // child already grown. familyNext.ts picks it.
   import type { BreedingCandidate, HallSnapshot } from '../net/rest';
   import { familyStep, memberName, minutesLabel } from './familyNext';
-  import { aptitudeTotal } from './hallSections';
+  import type { Worker } from './workers';
   import { requestScreen } from '../stores/navigation';
 
   interface Props {
     hall: HallSnapshot | undefined;
+    /** Who does what right now, from the live state. */
+    workers: readonly Worker[];
     roster: readonly BreedingCandidate[];
     breedingLevel: number;
     nowSeconds: number;
@@ -31,14 +33,14 @@
     capped: boolean;
   }
 
-  const { hall, roster, breedingLevel, nowSeconds, newcomers, ceilingNow, ceilingAfter, capped }: Props = $props();
+  const { hall, workers, roster, breedingLevel, nowSeconds, newcomers, ceilingNow, ceilingAfter, capped }: Props = $props();
 
   /** AGE_PHASES in ui/slots.ts: 0 is Child. */
   const CHILD = 0;
 
   const members = $derived(hall?.Members ?? []);
   const growing = $derived(members.filter((m) => m.AgePhase === CHILD));
-  const next = $derived(familyStep(breedingLevel, members, roster, nowSeconds));
+  const next = $derived(familyStep(breedingLevel, members, workers, roster, nowSeconds));
   const carried = $derived(members.filter((m) => m.WouldCarry).length);
 </script>
 
@@ -69,7 +71,7 @@
         <span class="dim tiny" data-testid="path-raise">
           <!-- Children grow up on their own since 2026-11-13 (ChildGrowth). -->
           {#if next.kind === 'field'}
-            {memberName(next.best)} is grown, aptitudes {aptitudeTotal(next.best)} against {aptitudeTotal(next.playing)} in slot 1. Field them
+            {memberName(next.best)} would be a better {next.who} for slot 1: {next.bestLine}. {memberName(next.playing)} gives {next.playingLine}
           {:else if growing.length > 0}
             {growing.length} growing up - grown within an hour of birth
           {:else}

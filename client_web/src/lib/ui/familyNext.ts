@@ -7,14 +7,15 @@
 // answers; no odds, prices or times are computed.
 import type { BreedingCandidate, ExpeditionBoard, HallMember } from '../net/rest';
 import { restingMinutesLeft } from './breedingPicker';
-import { aptitudeTotal } from './hallSections';
+import { bestAt, WORKS, workOf, type Work } from './bloodWork';
 import { raceName } from './races';
+import type { Worker } from './workers';
 
 /** CharacterSlotEngine.MaxCharacterSlots (serverMirrors.test.ts). */
 export const ROSTER_SLOTS = 3;
 
-/** How much stronger somebody has to be before the screens suggest playing them. */
-export const BENCH_NUDGE_GAP = 8;
+/** How many percentage points more somebody's blood has to give before the screens suggest playing them. */
+export const BENCH_NUDGE_GAP = 6;
 
 /** AGE_PHASES in ui/slots.ts: 0 is Child. */
 const CHILD = 0;
@@ -23,18 +24,43 @@ export function memberName(m: { Name: string; RaceId: number; IsFemale: boolean 
   return m.Name || `${raceName(m.RaceId)} ${m.IsFemale ? 'woman' : 'man'}`;
 }
 
+export interface BetterForSlotOne {
+  work: Work;
+  /** 'fighter' or 'gatherer'. */
+  who: string;
+  best: HallMember;
+  bestLine: string;
+  playing: HallMember;
+  playingLine: string;
+}
+
 /**
- * The strongest grown member, when they clearly beat whoever stands in slot 1;
- * null otherwise. Nobody away on an expedition: the server refuses to field
- * them until they are back.
+ * Somebody whose blood clearly gives more in the work slot 1 is doing; null
+ * otherwise.
+ *
+ * Modul: BY THE WORK, NOT THE TOTAL (2026-12-24). The total sent a born
+ * gatherer to the fight. Slot 1's live job decides (workOf). Idle or crafting
+ * says nothing, so slot 1 is taken for the fighter it usually is - unless
+ * another slot already fights: only one may, so there is nothing to advise.
+ * Nobody away (the server refuses to field them), and nobody already at the
+ * same work in another slot: moving them would only move the gap.
  */
-export function betterThanPlayed(members: readonly HallMember[]): { best: HallMember; playing: HallMember } | null {
+export function betterThanPlayed(members: readonly HallMember[], workers: readonly Worker[]): BetterForSlotOne | null {
+  const slotOne = workers.find((w) => w.slot === 1);
   const playing = members.find((m) => m.PlayableSlot === 0);
-  const grown = members.filter((m) => m.AgePhase > CHILD && !m.IsAway);
-  if (!playing || grown.length === 0) return null;
-  const best = grown.reduce((a, b) => (aptitudeTotal(b) > aptitudeTotal(a) ? b : a));
-  if (best.CharacterId === playing.CharacterId) return null;
-  return aptitudeTotal(best) - aptitudeTotal(playing) >= BENCH_NUDGE_GAP ? { best, playing } : null;
+  if (!slotOne || !playing) return null;
+
+  const others = workers.filter((w) => w.slot !== 1);
+  const known = workOf(slotOne.activity);
+  if (known === null && others.some((w) => workOf(w.activity) === 'fight')) return null;
+  const { work, who, of } = WORKS.find((w) => w.work === (known ?? 'fight'))!;
+
+  const taken = new Set(others.filter((w) => workOf(w.activity) === work).map((w) => w.slot - 1));
+  const best = bestAt(members.filter((m) => !m.IsAway && !taken.has(m.PlayableSlot)), work, playing.CharacterId);
+  const theirs = best && of(best);
+  const own = of(playing);
+  if (!best || !theirs || !own || theirs.Score - own.Score < BENCH_NUDGE_GAP) return null;
+  return { work, who, best, bestLine: theirs.Line, playing, playingLine: own.Line };
 }
 
 /** The open slots a member could be moved into: every unlocked one but their own. */
@@ -45,8 +71,8 @@ export function slotsToMoveTo(m: Pick<HallMember, 'PlayableSlot'>, playableSlots
 export type FamilyStep =
   /** No Breeding Grounds: nothing on the Breeding screen can be pressed. */
   | { kind: 'build' }
-  /** Somebody grown beats slot 1. */
-  | { kind: 'field'; best: HallMember; playing: HallMember }
+  /** Somebody grown is better at slot 1's work. */
+  | ({ kind: 'field' } & BetterForSlotOne)
   /** Every adult is resting or away; who is free first, and in how many minutes. */
   | { kind: 'rest'; name: string; minutes: number }
   | { kind: 'marry' };
@@ -54,10 +80,11 @@ export type FamilyStep =
 export function familyStep(
   breedingLevel: number,
   members: readonly HallMember[],
+  workers: readonly Worker[],
   roster: readonly BreedingCandidate[],
   nowSeconds: number,
 ): FamilyStep {
-  const better = betterThanPlayed(members);
+  const better = betterThanPlayed(members, workers);
   if (better) return { kind: 'field', ...better };
   if (breedingLevel <= 0) return { kind: 'build' };
 

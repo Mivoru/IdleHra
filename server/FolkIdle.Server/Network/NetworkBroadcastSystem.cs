@@ -2154,7 +2154,12 @@ namespace FolkIdle.Server.Network
             // partners for one hero, ranked by BreedingMatchmaker.
             if (requestPath == "/api/v1/breeding/suggest" && context.Request.HttpMethod == "GET")
             {
-                await HandleBreedingSuggest(context);
+                await HandleBreedingAdvice(context, heroOnly: true);
+                return;
+            }
+            if (requestPath == "/api/v1/breeding/advice" && context.Request.HttpMethod == "GET")
+            {
+                await HandleBreedingAdvice(context, heroOnly: false);
                 return;
             }
 
@@ -3827,6 +3832,13 @@ namespace FolkIdle.Server.Network
             public int ChildFloorTotal { get; set; }
             public int SelectionMask { get; set; }
             public long CostGold { get; set; }
+            /// <summary>The hero's picker key - what BestPair adds to a partner row.</summary>
+            public string HeroKey { get; set; } = string.Empty;
+            /// <summary>The chance a parent passes the wanted trait on; -1 when no trait was asked for.</summary>
+            public int TraitChancePct { get; set; } = -1;
+            /// <summary>What the child's aptitudes would give in the asked work, lowest and highest. Empty otherwise.</summary>
+            public string WorkLow { get; set; } = string.Empty;
+            public string WorkHigh { get; set; } = string.Empty;
         }
 
         // Modul: UI audit follow-up. Lists both relationship kinds (Friend

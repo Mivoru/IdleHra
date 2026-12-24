@@ -282,6 +282,30 @@ async function apiGet(path) {
   return res.ok ? res.json() : null;
 }
 
+/** What each open slot is doing, slot 1 first, in the words of the Gathering screen's people cards. */
+const JOB_WORDS = { Woodcutting: /^(Chopping|Cutting|Woodcutting)/, Mining: /^Mining/, Fishing: /^(Fishing|Catching)/, Herbalism: /^(Picking|Herbalism)/ };
+async function jobLines() {
+  await go('Gathering');
+  await page.locator('[data-testid="worker-picker"], [data-testid="worker-solo"]').first().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  return (await page.locator('[data-testid="worker-picker"] .job, [data-testid="worker-solo"] .job').allInnerTexts()).map((t) => t.trim());
+}
+
+/** Whom slot 1's work calls for: { work, field, top } or null. Fishing is a fighter's food trip. */
+function slotOneAdvice(members, lines) {
+  const workIn = (line) => /^Fighting/.test(line) || JOB_WORDS.Fishing.test(line) ? 'fight'
+    : [JOB_WORDS.Woodcutting, JOB_WORDS.Mining, JOB_WORDS.Herbalism].some((w) => w.test(line)) ? 'gather' : null;
+  const known = workIn(lines[0] ?? '');
+  if (known === null && lines.slice(1).some((l) => workIn(l) === 'fight')) return null;
+  const work = known ?? 'fight';
+  const field = work === 'fight' ? 'Fight' : 'Gather';
+  const one = members.find((m) => m.PlayableSlot === 0);
+  const top = Math.max(-1, ...members
+    .filter((m) => m.AgePhase >= 1 && !m.IsAway && m !== one && m[field] && !(m.PlayableSlot > 0 && workIn(lines[m.PlayableSlot] ?? '') === work))
+    .map((m) => m[field].Score));
+  return one?.[field] && top - one[field].Score >= 6 ? { work, field, top } : null;
+}
+
 async function apiPost(path, body) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
@@ -8250,6 +8274,50 @@ await go('Breeding');
     record('a tap on a match picks the partner and draws the forecast', forecastShown && picked, `forecast ${forecastShown}, picked ${picked}`);
   }
 
+  // Modul: WHAT THE CHILD IS FOR (2026-12-24). Each purpose must bring its own
+  // answer from the server: the best pair drawn, the partners in its order, and
+  // the person the child has to beat. "Choose both" must fill the lab: hero,
+  // partner and ticks. Nothing is bred here.
+  {
+    const box = page.getByTestId('breeding-purpose');
+    const hallP = await apiGet('/api/v1/ancestors/hall').catch(() => null);
+    const wrong = [];
+    let pair = null;
+    for (const id of ['blood', 'fight', 'gather']) {
+      const answered = page.waitForResponse((r) => r.url().includes(`/breeding/advice?purpose=${id}`), { timeout: 5000 }).catch(() => null);
+      await box.locator(`button[data-purpose-id="${id}"]`).click().catch(() => {});
+      await answered;
+      await page.waitForTimeout(400);
+      const chosen = await box.getAttribute('data-purpose').catch(() => null);
+      const heroNow = await page.getByTestId('hero-picker').getAttribute('data-selected').catch(() => null);
+      const server = await apiGet(`/api/v1/breeding/advice?purpose=${id}${heroNow ? `&heroId=${heroNow.slice(2)}` : ''}`).catch(() => null);
+      const drawn = await matchRows.evaluateAll((ns) => ns.map((n) => n.getAttribute('data-key')));
+      const card = page.getByTestId('breeding-best-pair');
+      const shownPair = `${await card.getAttribute('data-hero').catch(() => '')} ${await card.getAttribute('data-partner').catch(() => '')}`;
+      pair = server?.BestPair ?? null;
+      if (chosen !== id) wrong.push(`${id}: not chosen`);
+      if (!pair || shownPair !== `${pair.HeroKey} ${pair.Key}`) wrong.push(`${id}: pair ${shownPair}`);
+      if (JSON.stringify(drawn) !== JSON.stringify((server?.Partners ?? []).map((x) => x.Key))) wrong.push(`${id}: ${drawn.length} partners out of order`);
+      if (id !== 'blood') {
+        const field = id === 'fight' ? 'Fight' : 'Gather';
+        const top = Math.max(...(hallP?.Members ?? []).filter((m) => m.AgePhase >= 1 && m[field]).map((m) => m[field].Score));
+        const holderId = await page.getByTestId('breeding-holder').getAttribute('data-character-id').catch(() => null);
+        if (hallP?.Members.find((m) => m.CharacterId === holderId)?.[field]?.Score !== top) wrong.push(`${id}: holder ${holderId}`);
+      }
+    }
+    record('each purpose of the next child draws the server\'s own best pair and partners', wrong.length === 0, wrong.join('; ') || 'blood, fight, gather');
+
+    await page.getByTestId('breeding-take-pair').click().catch(() => {});
+    await page.getByTestId('child-forecast').waitFor({ timeout: 6000 }).catch(() => {});
+    const heroTaken = await page.getByTestId('hero-picker').getAttribute('data-selected').catch(() => null);
+    const partnerTaken = await page.getByTestId('partner-picker').getAttribute('data-selected').catch(() => null);
+    const ticks = await page.locator('.apt-choice input').evaluateAll((ns) => ns.reduce((mask, n, i) => mask + (n.checked ? 2 ** i : 0), 0));
+    record('"Choose both" puts the best pair and its aptitudes into the lab',
+      pair !== null && heroTaken === pair.HeroKey && partnerTaken === pair.Key && ticks === pair.SelectionMask && (await page.getByTestId('child-forecast').count()) > 0,
+      `hero ${heroTaken}, partner ${partnerTaken}, ticks ${ticks} of ${pair?.SelectionMask}`);
+    // Left on Gathering: the birth below must answer for the asked work.
+  }
+
   // The screen has to say what the Inn and the Grounds each buy, or the two
   // levers are invisible and a player cannot tell why their line has stalled.
   record(
@@ -8522,6 +8590,12 @@ await go('Breeding');
         const kidId = (rosterNow ?? []).find((c) => !beforeIdsB.has(c.CharacterId))?.CharacterId ?? null;
         const kid = (hallB?.Members ?? []).find((m) => m.CharacterId === kidId) ?? null;
         const markedB = (hallB?.Members ?? []).filter((m) => m.WouldCarry && m.IsKept && !m.IsMainCharacter).map(totB);
+        // The birth says whether the child is the gatherer that was asked for.
+        const rivals = (hallB?.Members ?? []).filter((m) => m.AgePhase >= 1 && m.CharacterId !== kidId && m.Gather).map((m) => m.Gather.Score);
+        const best = kid?.Gather ? rivals.every((r) => kid.Gather.Score > r) : null;
+        const saidBest = await page.locator('[data-testid="born-work"][data-work="gather"]').getAttribute('data-best').catch(() => null);
+        record('a birth says how the child compares at the work it was bred for', best !== null && saidBest === String(best),
+          `child ${kid?.Gather?.Line}, best of the rest ${Math.max(0, ...rivals)}, said ${saidBest}`);
         const offer = await page.getByTestId('born-keep').count();
         const want = kid !== null && !kid.WouldCarry && !kid.IsKept && markedB.length > 0 && totB(kid) > Math.min(...markedB);
         record(
@@ -8560,6 +8634,9 @@ await go('Breeding');
     }
   }
 }
+
+// The purpose is a remembered choice: forget it, so the next run starts as this one did.
+await page.evaluate(() => localStorage.removeItem('folkidle.breeding.purpose'));
 
 // --- the Book of Deeds -------------------------------------------------------
 //
@@ -9072,29 +9149,87 @@ await go('Ancestors');
     );
   }
 
-  // Your best blood on the bench (2026-11-13): the nudge appears exactly when
-  // the strongest grown member beats slot 1's total by the nudge's gap, and
-  // tapping its name opens that member's sheet (where fielding lives).
+  // Better blood for slot 1 (2026-11-13; by the work since 2026-12-24): the
+  // nudge appears exactly when somebody's blood gives 6 points more in the work
+  // slot 1 is doing (slotOneAdvice, from the job lines and the server's
+  // figures), and tapping the name opens their sheet (where fielding lives).
   {
     const members = await hallNow();
-    const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
-    const slotOne = members.find((m) => m.PlayableSlot === 0);
-    const best = members.filter((m) => m.AgePhase >= 1 && !m.IsAway).sort((a, b) => total(b) - total(a))[0];
-    const expected = Boolean(slotOne && best && best.CharacterId !== slotOne.CharacterId && total(best) - total(slotOne) >= 8);
     const nudge = page.getByTestId('hall-bench-nudge');
-    const shown = (await nudge.count()) > 0;
-    let opened = !expected;
-    if (expected && shown) {
+    const readNudge = async () => {
+      const lines = await jobLines();
+      await go('Ancestors');
+      await page.getByTestId('hall-best-workers').waitFor({ timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      const want = slotOneAdvice(members, lines);
+      const shown = (await nudge.count()) > 0 ? await nudge.getAttribute('data-work') : null;
+      const id = shown ? await nudge.getAttribute('data-character-id') : null;
+      const named = members.find((m) => m.CharacterId === id);
+      const right = want ? shown === want.work && named?.[want.field]?.Score === want.top : shown === null;
+      return { right, said: `${lines.join(' / ')}: want ${want?.work ?? 'none'}, shown ${shown ?? 'none'}` };
+    };
+    const atStart = await jobLines();
+    const seenNudges = [await readNudge()];
+    let opened = (await nudge.count()) === 0;
+    if (!opened) {
       await nudge.locator('button.inline-link').click();
       await page.waitForTimeout(400);
       opened = (await hallSheet.count()) > 0;
       await closeHallSheet();
     }
+    // Slot 1 at real gathering, then on a fishing trip: the first asks for the
+    // gatherer, the second still for the fighter.
+    const sendSlotOne = async (professions) => {
+      await go('Gathering');
+      await page.getByTestId('worker-picker').getByRole('radio').first().click().catch(() => {});
+      for (const name of professions) {
+        const button = page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) }).last()
+          .getByRole('button', { name: 'Gather' }).first();
+        if ((await button.count()) === 0 || !(await button.isEnabled())) continue;
+        await button.click();
+        await page.waitForTimeout(1500);
+        if (JOB_WORDS[name].test((await jobLines())[0] ?? '')) return true;
+      }
+      return false;
+    };
+    const gathered = await sendSlotOne(['Woodcutting', 'Mining']);
+    seenNudges.push(await readNudge());
+    const fished = await sendSlotOne(['Fishing']);
+    seenNudges.push(await readNudge());
+    // Back to what slot 1 did before.
+    if (/^Fighting/.test(atStart[0] ?? '')) {
+      await go('Combat');
+      await page.getByRole('button', { name: 'Fight', exact: true }).first().click().catch(() => {});
+      await page.waitForTimeout(1200);
+    } else {
+      const before = Object.keys(JOB_WORDS).find((name) => JOB_WORDS[name].test(atStart[0] ?? ''));
+      if (before && before !== 'Fishing') await sendSlotOne([before]);
+    }
+    await go('Ancestors');
+    await page.getByTestId('hall-best-workers').waitFor({ timeout: 10000 }).catch(() => {});
     record(
-      'the Hall nudges toward the best blood on the bench exactly when it should',
-      shown === expected && opened,
-      `expected ${expected}, shown ${shown}, sheet ${opened}${best ? `, best ${best.Name} ${total(best)} vs slot 1 ${slotOne ? total(slotOne) : '-'}` : ''}`,
+      'the Hall asks for the better fighter or gatherer by the work slot 1 is doing, and a fishing trip does not change it',
+      seenNudges.every((n) => n.right) && opened && gathered && fished,
+      `${seenNudges.map((n) => n.said).join('; ')}; sheet ${opened}`,
     );
+
+  // Who is best at what (2026-12-24): the server's top fighter and gatherer,
+  // and the sheet behind each name says what their blood gives.
+  {
+    const said = [];
+    for (const [work, field] of [['fight', 'Fight'], ['gather', 'Gather']]) {
+      const top = Math.max(...members.filter((m) => m.AgePhase >= 1 && m[field]).map((m) => m[field].Score));
+      const button = page.locator(`[data-testid="hall-best-workers"] button[data-work="${work}"]`);
+      const shownId = await button.getAttribute('data-character-id').catch(() => null);
+      const shownMember = members.find((m) => m.CharacterId === shownId) ?? null;
+      await button.click().catch(() => {});
+      await page.waitForTimeout(400);
+      const sheetText = await page.getByTestId('hall-sheet-work').innerText().catch(() => '');
+      await closeHallSheet();
+      said.push(shownMember?.[field]?.Score === top && sheetText.includes(shownMember[field].Line) && /better chest/.test(sheetText));
+    }
+    record('the Hall names the best fighter and gatherer, and their sheets say what their blood gives', said.length === 2 && said.every(Boolean), said.join());
+  }
 
   // The lost-blood nudge (2026-11-13): shown exactly when the strongest
   // member who does not carry beats the weakest marked one (server WouldCarry).
@@ -9662,19 +9797,19 @@ await go('Ancestors');
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
   await dismissOfflineSummary(3000);
+  const slotJobs = await jobLines();
   await go('Breeding');
   const path = page.getByTestId('bloodline-path');
   await path.waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(1200);
   const hall = await apiGet('/api/v1/ancestors/hall').catch(() => null);
   const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
-  const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
   const members = hall?.Members ?? [];
   const one = members.find((m) => m.PlayableSlot === 0);
-  const top = Math.max(0, ...members.filter((m) => m.AgePhase >= 1 && !m.IsAway).map(total));
+  const advice = slotOneAdvice(members, slotJobs);
   const now = Date.now() / 1000;
   const adults = roster.filter((c) => c.AgePhase >= 1);
-  const want = one && top - total(one) >= 8 ? 'field'
+  const want = advice ? 'field'
     : adults.length > 0 && adults.every((c) => c.BreedingCooldownEndEpoch > now) ? 'rest' : 'marry';
   const lit = await path.getAttribute('data-next').catch(() => null);
   record('Breeding lights the next step the family is really at', hall !== null && lit === want, `lit ${lit}, want ${want}`);
@@ -9788,6 +9923,14 @@ await go('Ancestors');
   // Breeding marks exactly the roster people who carry it.
   await page.getByTestId('blood-open-breeding').click().catch(() => {});
   await page.getByTestId('breeding-blood-goal').waitFor({ timeout: 10000 }).catch(() => {});
+  // Coming from the goal, the pairs are ranked by it.
+  await page.waitForTimeout(1200);
+  const forGoal = await apiGet(`/api/v1/breeding/advice?purpose=trait&trait=${goalTrait?.Id}`).catch(() => null);
+  const goalCard = page.getByTestId('breeding-best-pair');
+  record('from the blood goal, Breeding offers the pair most likely to pass it on',
+    (await page.getByTestId('breeding-purpose').getAttribute('data-purpose').catch(() => '')) === 'trait'
+      && (forGoal?.BestPair ? (await goalCard.getAttribute('data-partner').catch(() => '')) === forGoal.BestPair.Key : (await goalCard.count()) === 0),
+    `${goalTrait?.Name}: ${forGoal?.BestPair?.TraitChancePct ?? 'no pair'}%`);
   const goalLine = await page.getByTestId('breeding-blood-goal').getAttribute('data-trait-id').catch(() => null);
   await page.locator('[data-testid="hero-picker"] button.trigger').click().catch(() => {});
   const sheet = page.locator('[data-picker="hero-picker"]');
@@ -9827,6 +9970,7 @@ await go('Ancestors');
   record('clearing the goal takes it off Breeding', cleared && (await page.getByTestId('breeding-blood-goal').count()) === 0
     && (await page.locator('[data-testid="picker-goal-carrier"]').count()) === 0);
   await page.evaluate((saved) => { for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v); }, savedGoals);
+  await page.evaluate(() => localStorage.removeItem('folkidle.breeding.purpose'));
 }
 
 // --- The Head of the household and the heir (F3, 2026-12-11) ----------------

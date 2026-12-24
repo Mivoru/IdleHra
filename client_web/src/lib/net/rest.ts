@@ -93,7 +93,10 @@ export const queryKeys = {
   breedingPreview: (a: string, b: string) => ['meta', 'breeding', 'preview', a, b] as const,
   villagerBreedingPreview: (heroId: string, newcomerId: number) =>
     ['meta', 'breeding', 'preview', 'village', heroId, newcomerId] as const,
-  breedingSuggest: (heroId: string) => ['meta', 'breeding', 'suggest', heroId] as const,
+  /** Prefix of every breeding advice: a birth, a rest or a new trait goal changes them all. */
+  breedingAdviceAll: ['meta', 'breeding', 'advice'] as const,
+  breedingAdvice: (purpose: string, traitId: number | null, heroId: string) =>
+    ['meta', 'breeding', 'advice', purpose, traitId, heroId] as const,
   storeCatalog: ['shop', 'catalog'] as const,
   raceMastery: ['meta', 'raceMastery'] as const,
   guilds: ['social', 'guilds'] as const,
@@ -1859,6 +1862,12 @@ export function fetchTraits(): Promise<TraitDefinition[]> {
   return authedGet<TraitDefinition[]>('/api/v1/breeding/traits');
 }
 
+/** What somebody's blood gives in one work (BloodWorth on the server). Score only ranks; Line is what a player reads. */
+export interface WorkWorth {
+  Score: number;
+  Line: string;
+}
+
 /**
  * A member of the Hall of Ancestors: everybody the account owns, and what they
  * carry. The breeding roster answers "who can I pair"; this answers "who
@@ -1900,6 +1909,12 @@ export interface HallMember {
   AptitudeSkill: number;
   AptitudeEndurance: number;
   AptitudeFortune: number;
+
+  /** What this blood is good for; null for a member with no lineage row. */
+  Fight?: WorkWorth | null;
+  Gather?: WorkWorth | null;
+  /** What they add to the better chest's chance on an 8 or 12 hour expedition. */
+  ExpeditionPct?: number;
 
   /** "" for an unknown parent - a founder and a villager's child both have
    * one, and neither is an error. */
@@ -2435,15 +2450,31 @@ export interface BreedingSuggestion {
   ExpectedTotal: number;
   /** The lowest total the child can come out with. */
   ChildFloorTotal: number;
-  /** The aptitudes worth ticking for this pair. */
+  /** The aptitudes worth ticking for this pair and purpose. */
   SelectionMask: number;
   CostGold: number;
+  /** The hero picker's key: 'c:<guid>'. */
+  HeroKey: string;
+  /** The chance a parent passes the wanted trait on; -1 when no trait was asked for. */
+  TraitChancePct: number;
+  /** What the child's aptitudes would give in the asked work, lowest and highest; '' otherwise. */
+  WorkLow: string;
+  WorkHigh: string;
 }
 
-/** The five best eligible partners for a hero, best first. */
-export function fetchBreedingSuggestions(heroId: string): Promise<BreedingSuggestion[]> {
-  const query = new URLSearchParams({ heroId });
-  return authedGet<BreedingSuggestion[]>(`/api/v1/breeding/suggest?${query}`);
+export interface BreedingAdvice {
+  /** The best pair in the whole family for the purpose, or null when nobody can marry now. */
+  BestPair: BreedingSuggestion | null;
+  /** The hero's best partners, best first; empty without a hero. */
+  Partners: BreedingSuggestion[];
+}
+
+/** Whom to pair for one purpose (BreedingAdvisor): 'blood', 'fight', 'gather', or 'trait' with a trait id. */
+export function fetchBreedingAdvice(purpose: string, traitId: number | null, heroId: string): Promise<BreedingAdvice> {
+  const query = new URLSearchParams({ purpose });
+  if (traitId !== null) query.set('trait', String(traitId));
+  if (heroId !== '') query.set('heroId', heroId);
+  return authedGet<BreedingAdvice>(`/api/v1/breeding/advice?${query}`);
 }
 
 export function fetchVillagerBreedingPreview(

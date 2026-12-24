@@ -32,11 +32,20 @@ namespace FolkIdle.Server.Engine
             CharacterLineageRegistry a,
             CharacterLineageRegistry b)
         {
-            var parentIds = new List<Guid>(4);
-            AddKnown(parentIds, a.ParentPaternalId);
-            AddKnown(parentIds, a.ParentMaternalId);
-            AddKnown(parentIds, b.ParentPaternalId);
-            AddKnown(parentIds, b.ParentMaternalId);
+            var parents = await LoadParentsAsync(db, new[] { a, b });
+            return KinOf(a, parents).Overlaps(KinOf(b, parents));
+        }
+
+        /// <summary>The parents of everybody's parents, in one query - for a whole family at once (BreedingAdvisor).</summary>
+        public static async Task<Dictionary<Guid, (Guid? Father, Guid? Mother)>> LoadParentsAsync(
+            FolkIdleDbContext db, IEnumerable<CharacterLineageRegistry> people)
+        {
+            var parentIds = new List<Guid>();
+            foreach (var person in people)
+            {
+                AddKnown(parentIds, person.ParentPaternalId);
+                AddKnown(parentIds, person.ParentMaternalId);
+            }
 
             var parentsOfParents = new Dictionary<Guid, (Guid? Father, Guid? Mother)>();
             if (parentIds.Count > 0)
@@ -53,25 +62,22 @@ namespace FolkIdle.Server.Engine
                 }
             }
 
-            Guid[] Grandparents(CharacterLineageRegistry person)
-            {
-                var found = new List<Guid>(4);
-                foreach (Guid? parent in new[] { person.ParentPaternalId, person.ParentMaternalId })
-                {
-                    if (parent is { } id && parentsOfParents.TryGetValue(id, out var theirs))
-                    {
-                        AddKnown(found, theirs.Father);
-                        AddKnown(found, theirs.Mother);
-                    }
-                }
-                return found.ToArray();
-            }
+            return parentsOfParents;
+        }
 
-            return BreedingAptitudes.AreRelated(
-                a.CharacterId, a.ParentPaternalId, a.ParentMaternalId,
-                b.CharacterId, b.ParentPaternalId, b.ParentMaternalId,
-                Grandparents(a),
-                Grandparents(b));
+        /// <summary>One person's side of the rule, from the rows LoadParentsAsync read.</summary>
+        public static HashSet<Guid> KinOf(CharacterLineageRegistry person, IReadOnlyDictionary<Guid, (Guid? Father, Guid? Mother)> parentsOfParents)
+        {
+            var found = new List<Guid>(4);
+            foreach (Guid? parent in new[] { person.ParentPaternalId, person.ParentMaternalId })
+            {
+                if (parent is { } id && parentsOfParents.TryGetValue(id, out var theirs))
+                {
+                    AddKnown(found, theirs.Father);
+                    AddKnown(found, theirs.Mother);
+                }
+            }
+            return BreedingAptitudes.KinOf(person.CharacterId, person.ParentPaternalId, person.ParentMaternalId, found.ToArray());
         }
 
         private static void AddKnown(List<Guid> into, Guid? id)

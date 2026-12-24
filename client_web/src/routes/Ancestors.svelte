@@ -27,7 +27,7 @@
   // (see hallSections.ts).
   import { onDestroy } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { pushLocalNotice } from '../lib/stores/game';
+  import { playerState, pushLocalNotice } from '../lib/stores/game';
   import { queryKeys, fetchAncestorsHall, fetchTraits, fetchExpeditions, type HallMember } from '../lib/net/rest';
   import { purchaseAncestorSlot, setAncestorKept, assignCharacterSlot, APTITUDE_MAX } from '../lib/net/commands';
   import { raceName } from '../lib/ui/races';
@@ -43,6 +43,8 @@
   import { APTITUDES } from '../lib/ui/aptitudes';
   import { splitHall, claimedCount, hallBadge, aptitudeTotal } from '../lib/ui/hallSections';
   import { betterThanPlayed, slotsToMoveTo } from '../lib/ui/familyNext';
+  import { workersOf } from '../lib/ui/workers';
+  import { bestAt, whereIs, WORKS, workVerdicts } from '../lib/ui/bloodWork';
   import { confirmByServer, ConfirmTracker } from '../lib/ui/hallConfirm';
 
   const client = useQueryClient();
@@ -66,9 +68,18 @@
   // 4/4/4/4 founder beside bred adults of 40+. (The production endgame
   // accounts were checked afterwards and do field bred characters - this is
   // for whoever does not.) The nudge names the strongest grown member when it
-  // clearly beats whoever stands in slot 1 (8+ points of total).
+  // clearly beats whoever stands in slot 1 at the work slot 1 is doing.
   // The rule is familyNext.ts's: Breeding's "next step" points here by it.
-  const benchNudge = $derived(betterThanPlayed(members));
+  const benchNudge = $derived(betterThanPlayed(members, workersOf($playerState)));
+
+  // Modul: WHO IS BEST AT WHAT (2026-12-24). Four numbers and a total did
+  // not say it. The figures are the server's.
+  const bestWorkers = $derived(
+    WORKS.flatMap(({ work, who, of }) => {
+      const m = bestAt(members, work);
+      return m ? [{ work, who, m, line: of(m)?.Line ?? '' }] : [];
+    }),
+  );
 
   // Modul: BETTER BLOOD THAN WHAT IS MARKED (2026-11-13). Marked members carry
   // first, so a better child bred after the marks were set is cut at the
@@ -330,12 +341,24 @@
       {/if}
     </header>
 
+    {#if bestWorkers.length > 0 && data}
+      <div class="best-workers" data-testid="hall-best-workers">
+        {#each bestWorkers as b (b.work)}
+          <button type="button" data-work={b.work} data-character-id={b.m.CharacterId} onclick={() => (sheetId = b.m.CharacterId)}>
+            <span class="dim small">Best {b.who}</span>
+            <strong>{nameOf(b.m)}, {whereIs(b.m, data.PlayableSlots)}</strong>
+            <span class="small">{b.line}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
     {#if benchNudge}
-      <p class="bench-nudge" data-testid="hall-bench-nudge">
-        <strong>Your best blood is not in slot 1.</strong>
-        {nameOf(benchNudge.best)} has an aptitude total of <strong>{aptitudeTotal(benchNudge.best)}</strong>;
-        {nameOf(benchNudge.playing)}, playing in slot 1, has {aptitudeTotal(benchNudge.playing)}. Aptitudes only
-        count on the character who plays - tap
+      <p class="bench-nudge" data-testid="hall-bench-nudge" data-work={benchNudge.work} data-character-id={benchNudge.best.CharacterId}>
+        <strong>Slot 1 could have a better {benchNudge.who}.</strong>
+        The blood of {nameOf(benchNudge.best)} gives {benchNudge.bestLine};
+        {nameOf(benchNudge.playing)}, playing in slot 1, gives {benchNudge.playingLine}. Blood only
+        counts on the character who plays - tap
         <button type="button" class="inline-link" onclick={() => (sheetId = benchNudge.best.CharacterId)}>{nameOf(benchNudge.best)}</button>
         to field them.
       </p>
@@ -526,6 +549,23 @@
       </div>
     {:else}
       <p class="dim small">No traits.</p>
+    {/if}
+
+    {#if m.Fight && m.Gather}
+      <!-- What the numbers above are worth at work, and whom they would replace. -->
+      <dl class="work" data-testid="hall-sheet-work">
+        {#each workVerdicts(m, members) as v (v.work)}
+          <dt>{v.work === 'fight' ? 'Fighting' : 'Gathering'}</dt>
+          <dd>
+            {v.line}
+            <span class="dim small">
+              {#if v.best}Best in the family.{:else if v.rival && v.equal}As good as {nameOf(v.rival)}, {whereIs(v.rival, data.PlayableSlots)}.{:else if v.rival}{nameOf(v.rival)}, {whereIs(v.rival, data.PlayableSlots)}: {v.rivalLine}.{/if}
+            </span>
+          </dd>
+        {/each}
+        <dt>Expeditions</dt>
+        <dd>+{m.ExpeditionPct ?? 0}% to the better chest on a trip of 8 hours or more</dd>
+      </dl>
     {/if}
 
     <!-- Fielding. The whole point of breeding a child at the end of a season is
@@ -1006,6 +1046,38 @@
     .apts > span {
       width: 1.35rem;
     }
+  }
+
+  .best-workers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.4rem;
+    margin: 0.5rem 0;
+  }
+
+  .best-workers button {
+    display: grid;
+    gap: 0.1rem;
+    min-height: 44px;
+    padding: 0.45rem 0.6rem;
+    text-align: left;
+  }
+
+  .work {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+    margin: 0.6rem 0;
+    font-size: 0.85rem;
+  }
+
+  .work dt {
+    font-weight: 600;
+  }
+
+  .work dd {
+    display: grid;
+    margin: 0;
   }
 
   .bench-nudge {
