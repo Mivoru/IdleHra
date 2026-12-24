@@ -1388,6 +1388,50 @@ async function forgeTab(name) {
   }
 }
 
+// --- forge: reroll before the fusion ------------------------------------------
+// The hint names the server's two prices for the piece the fusion keeps, its
+// button opens that piece on the Affixes tab, and closing it lasts.
+{
+  await forgeTab('fusion');
+  const all = (await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? [];
+  const find = page.getByPlaceholder('Find an item...');
+  const hint = page.getByTestId('reroll-hint');
+  await hint.first().waitFor({ timeout: 3000 }).catch(() => {});
+  // The first rows may all be priced flat; search the bases that are not.
+  const bases = [...new Set(all.filter((i) => i.RerollGoldCostAfterFusion > 0 && !i.IsEquipped).map((i) => i.BaseItemId))];
+  for (const base of bases.slice(0, 40)) {
+    if ((await hint.count()) > 0 || (await find.count()) === 0) break;
+    await find.fill(base.replace(/^eq_/, '').split('_').slice(0, 2).join(' '));
+    await page.waitForTimeout(150);
+  }
+  const hints = await hint.count();
+  const id = hints > 0 ? Number(await hint.first().getAttribute('data-item-id')) : 0;
+  const piece = all.find((i) => i.Id === id);
+  const text = hints > 0 ? (await hint.first().innerText()).replace(/\s+/g, ' ') : '';
+  // Digits only: the grouping mark is a thin space or a comma by locale.
+  const bare = (t) => t.replace(/[\s,.]/g, '');
+  const priced = [piece?.RerollGoldCost, piece?.RerollGoldCostAfterFusion].map((g) => `${g}g`);
+  if (hints > 0) await page.getByTestId('reroll-hint-go').first().click();
+  await page.waitForTimeout(600);
+  const onAffixes = (await page.getByTestId('forge-tab-affixes').getAttribute('aria-selected')) === 'true';
+  const panel = (await page.locator('.affixpanel').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  await forgeTab('fusion');
+  if (hints > 0) await page.getByTestId('reroll-hint-close').first().click().catch(() => {});
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Forge');
+  await forgeTab('fusion');
+  await page.waitForTimeout(800);
+  const after = await hint.count();
+  record(
+    'the forge says to reroll before a fusion that makes rerolls dearer, opens that piece, and stays closed',
+    hints === 1 && piece !== undefined && priced.every((p) => bare(text).includes(p)) && onAffixes && bare(panel).includes(priced[0]) && after === 0,
+    `${bases.length} bases priced dearer, ${hints} hint, "${text.slice(0, 170)}", affixes tab ${onAffixes}, after closing ${after}`,
+  );
+  await page.evaluate(() => localStorage.removeItem('folkidle.forge.rerollHintClosed'));
+}
+
 // --- forge: a whole stack in one press (task 69) --------------------------------
 // The dev route hands the fixture nine Normal Doom Gorgets - a region-5 piece
 // it holds none of - so the stack is exactly 9 -> 3 Common -> 1 Uncommon. The

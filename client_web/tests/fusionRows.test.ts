@@ -8,6 +8,7 @@ import {
   copiesShort,
   formatProgressPct,
   unitsOf,
+  rerollHint,
   settlePending,
   type FusionPiece,
 } from '../src/lib/ui/fusionRows';
@@ -229,5 +230,21 @@ describe('copiesShort: the distance as a number of copies (signposts, 2026-12-16
         expect(rarityProgress(fewer, 0, p.target)!.units).toBeLessThan(p.needed);
       }
     }
+  });
+});
+
+describe('rerollHint', () => {
+  const rolled = { Affixes: { str: 3 }, RerollGoldCost: 10 };
+
+  it('quotes both server prices when a fusion makes rerolls dearer', () => {
+    const p = { ...piece(HELM, 4, rolled), RerollGoldCostAfterFusion: 30 };
+    expect(rerollHint(p)).toEqual({ itemId: p.Id, baseItemId: HELM, now: 10, after: 30 });
+  });
+
+  it('says nothing without a dearer price, without affixes, or without a piece', () => {
+    expect(rerollHint(piece(HELM, 4, rolled))).toBeNull();
+    expect(rerollHint({ ...piece(HELM, 4, rolled), RerollGoldCostAfterFusion: 10 })).toBeNull();
+    expect(rerollHint({ ...piece(HELM, 4, { ...rolled, Affixes: {} }), RerollGoldCostAfterFusion: 30 })).toBeNull();
+    expect(rerollHint(null)).toBeNull();
   });
 });
