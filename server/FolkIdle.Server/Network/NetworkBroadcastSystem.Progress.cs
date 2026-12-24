@@ -158,6 +158,65 @@ namespace FolkIdle.Server.Network
         }
 
         /// <summary>
+        /// GET /api/v1/codex/plan?slot=N (0-based, default 0): what the codex
+        /// multiplies now, and what an hour of this character against each
+        /// monster would add (Engine.CodexPlan). Without a running session the
+        /// figures that need a pace are 0 and the rest still answers.
+        /// </summary>
+        private async Task HandleCodexPlan(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0)
+                {
+                    context.Response.StatusCode = 401;
+                    context.Response.Close();
+                    return;
+                }
+
+                int slot = 0;
+                string? slotText = context.Request.QueryString["slot"];
+                if (slotText != null && (!int.TryParse(slotText, out slot) || slot < 0 || slot > 2))
+                {
+                    context.Response.StatusCode = 400;
+                    context.Response.Close();
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                var rows = await db.MonsterCodexEntries
+                    .AsNoTracking()
+                    .Where(e => e.PlayerId == playerId)
+                    .Select(e => new { e.MonsterId, e.Level, e.KillCount })
+                    .ToListAsync();
+
+                var (projection, _) = await ProjectCombatAsync(playerId, slot);
+                var pace = new System.Collections.Generic.Dictionary<int, double>();
+                foreach (var e in projection?.Monsters ?? new())
+                {
+                    if (e.CanDamage) pace[e.MonsterId] = e.SecondsPerKill;
+                }
+
+                var response = CodexPlan.Build(
+                    rows.Select(r => (r.MonsterId, r.Level, r.KillCount)).ToList(),
+                    id => pace.TryGetValue(id, out double seconds) ? seconds : 0.0);
+
+                context.Response.StatusCode = 200;
+                context.Response.ContentType = "application/json";
+                await JsonSerializer.SerializeAsync(context.Response.OutputStream, response);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Codex plan error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+
+            context.Response.Close();
+        }
+
+        /// <summary>
         /// What a player's drops are rolling at, from the figures the loot
         /// worker last rolled with and the engine's own expectation - see
         /// CombatLootEngine.TryGetLastOdds and RarityTier.ExpectedFinalShares.

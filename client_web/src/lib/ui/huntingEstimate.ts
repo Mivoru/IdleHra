@@ -35,7 +35,10 @@ export function firstWinText(e: HuntingEstimate, larderEmpty = false): { tone: S
 export function killTimeText(e: HuntingEstimate): string {
   const low = seconds(e.SecondsPerKillLow);
   const high = seconds(e.SecondsPerKillHigh);
-  return low === high ? low : `${low.replace(/ (s|min)$/, '')}-${high}`;
+  if (low === high) return low;
+  // One unit is said once; two are both said ("78-2 min" was 78 s to 2 min).
+  const unit = / (s|min)$/.exec(high)?.[0] ?? '';
+  return `${low.endsWith(unit) ? low.slice(0, low.length - unit.length) : low}-${high}`;
 }
 
 export type SafetyTone = 'safe' | 'food' | 'danger';

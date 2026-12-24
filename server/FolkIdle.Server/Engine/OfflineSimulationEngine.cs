@@ -837,6 +837,10 @@ namespace FolkIdle.Server.Engine
             // still a first kill. See FunnelRecorder.
             if (totalKills > 0) FunnelRecorder.Record(payload.PlayerId, FunnelStep.FirstKill);
 
+            // Weapon Mastery: the enemies killed, not the kills paid for, and
+            // under the same runaway guard as everything else in the window.
+            Domain.Progression.WeaponMastery.NoteKills(ref payload, Math.Min(totalKills, MaxOfflineKillsPerSlot));
+
             // Everything a kill drops, for this window's kills - see
             // ProjectCombatLoot. The kill COUNT is this method's; what each
             // kill pays is the live kill's.

@@ -118,6 +118,18 @@ let serverAnswered = false;
 let serverHadRecord = false;
 let localHadRecord = false;
 let baselineOffered = false;
+/** Whether that answer was a real one, not a failed request. */
+let serverSpoke = false;
+
+const settled = writable(0);
+
+/**
+ * The account whose seen-set is complete here: the server's copy was read and
+ * the baseline has been offered. 0 until then, and for the whole session when
+ * the request failed. For a reader that must not take "not in the set" for
+ * "never happened" (titleNews.ts).
+ */
+export const seenSettledFor = { subscribe: settled.subscribe };
 
 function scheduleRemoteWrite(): void {
   if (activePlayerId <= 0) return;
@@ -150,6 +162,7 @@ async function hydrateFromServer(playerId: number): Promise<void> {
     if (playerId !== activePlayerId) return;
 
     serverHadRecord = state.HasRecord;
+    serverSpoke = true;
     let changed = false;
     for (const id of state.Seen ?? []) {
       if (!current.has(id)) {
@@ -190,6 +203,8 @@ export function adoptPlayer(playerId: number): boolean {
     serverAnswered = false;
     serverHadRecord = false;
     baselineOffered = false;
+    serverSpoke = false;
+    settled.set(0);
     publish();
     void hydrateFromServer(playerId);
     // Never on the adopting call: the server has not spoken yet.
@@ -198,6 +213,7 @@ export function adoptPlayer(playerId: number): boolean {
 
   if (!serverAnswered || baselineOffered) return false;
   baselineOffered = true;
+  if (serverSpoke) settled.set(playerId);
   return !serverHadRecord && !localHadRecord;
 }
 
@@ -240,6 +256,17 @@ export function markAllSeen(ids: readonly string[]): void {
   if (changed) publish();
 }
 
+/**
+ * Swap every id that starts with `prefix` for this one: one moving mark, so it
+ * never grows the set (the server refuses more than 256 ids).
+ */
+export function replaceSeen(prefix: string, id: string): void {
+  current = new Set([...current].filter((entry) => !entry.startsWith(prefix)));
+  current.add(id);
+  persist();
+  publish();
+}
+
 /** Undo one, so a player can read an explanation again. */
 export function forgetSeen(id: string): void {
   if (!current.delete(id)) return;
@@ -264,6 +291,8 @@ export function resetForTests(): void {
   serverHadRecord = false;
   localHadRecord = false;
   baselineOffered = false;
+  serverSpoke = false;
+  settled.set(0);
   if (remoteWriteTimer !== null) {
     clearTimeout(remoteWriteTimer);
     remoteWriteTimer = null;

@@ -10,10 +10,12 @@
   // no list of titles.
   import { onMount } from 'svelte';
   import { fetchTitles, setActiveTitle, type TitlesResponse } from '../net/rest';
+  import { newTitles } from '../stores/titleNews';
   import { foldLadders } from './titleLadders';
   import Modal from './Modal.svelte';
   import Tabs from './Tabs.svelte';
   import TitleChip from './TitleChip.svelte';
+  import WeaponMastery from './WeaponMastery.svelte';
 
   interface Props {
     /** Called after the server accepted a change. */
@@ -34,6 +36,7 @@
     failed = false;
     try {
       titles = await fetchTitles();
+      newTitles.set(0);
     } catch {
       failed = true;
     }
@@ -95,6 +98,8 @@
   </div>
 </section>
 
+{#if titles?.Mastery}<WeaponMastery mastery={titles.Mastery} />{/if}
+
 {#if open && titles}
   <Modal labelledby="title-picker-heading" onClose={() => (open = false)} variant="sheet" width="32rem" testid="title-picker">
     {#snippet header()}
@@ -117,7 +122,7 @@
 
     {#if tab === 'mine'}
       {#if owned.length === 0}
-        <p class="dim">No titles yet. Bosses, dungeons, the Deep, expeditions and rebirths each pay in them.</p>
+        <p class="dim">No titles yet. Bosses, dungeons, the Deep, expeditions, rebirths and kills with one weapon type each pay in them.</p>
       {:else}
         <p class="dim small">Others see it beside your name in chat, on the boards and in your profile.</p>
         <div class="picker" role="group" aria-label="Wear a title">

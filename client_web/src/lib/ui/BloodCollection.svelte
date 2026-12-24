@@ -22,6 +22,8 @@
     type RaceEntry,
   } from './bloodGoal';
   import { rarityClass } from './traits';
+  import { PREF_BREEDING_PURPOSE } from './bloodWork';
+  import { writePref } from '../net/prefs';
   import { loadRaceDescriptions, raceKeys } from '../net/races';
   import { playerState } from '../stores/game';
   import RaceIcon from './RaceIcon.svelte';
@@ -80,6 +82,12 @@
     if (!canBeGoal(entry.trait)) return;
     writeBloodGoal(accountId, goalId === entry.trait.Id ? null : entry.trait);
   }
+
+  /** Coming from the goal, Breeding ranks its pairs by the goal. */
+  function openForGoal() {
+    writePref(PREF_BREEDING_PURPOSE, 'trait');
+    requestScreen('breeding');
+  }
 </script>
 
 <div class="blood" data-testid="blood">
@@ -119,7 +127,7 @@
         <p class="small dim" data-testid="blood-goal-carriers-error">Who carries it now could not be read. Try again in a moment.</p>
       {/if}
       <div class="actions">
-        <button type="button" data-testid="blood-open-breeding" onclick={() => requestScreen('breeding')}>Open Breeding</button>
+        <button type="button" data-testid="blood-open-breeding" onclick={openForGoal}>Open Breeding</button>
         <button type="button" data-testid="blood-goal-clear" onclick={() => writeBloodGoal(accountId, null)}>Clear the goal</button>
       </div>
     {:else}

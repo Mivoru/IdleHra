@@ -128,7 +128,7 @@
   </span>
 {/snippet}
 
-<div class="picker" data-testid={testId}>
+<div class="picker" data-testid={testId} data-selected={selectedKey}>
   <span class="picker-label">{label}</span>
 
   <button

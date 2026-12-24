@@ -558,12 +558,13 @@ namespace FolkIdle.Server.Engine
             Guid[]? aGrandparents = null,
             Guid[]? bGrandparents = null)
         {
-            var aSide = Kin(aId, aFather, aMother, aGrandparents);
-            var bSide = Kin(bId, bFather, bMother, bGrandparents);
+            var aSide = KinOf(aId, aFather, aMother, aGrandparents);
+            var bSide = KinOf(bId, bFather, bMother, bGrandparents);
             return aSide.Overlaps(bSide);
         }
 
-        private static System.Collections.Generic.HashSet<Guid> Kin(Guid self, Guid? father, Guid? mother, Guid[]? grandparents)
+        /// <summary>One side of AreRelated: the person, their parents and grandparents. Two overlapping sides are related.</summary>
+        public static System.Collections.Generic.HashSet<Guid> KinOf(Guid self, Guid? father, Guid? mother, Guid[]? grandparents)
         {
             var kin = new System.Collections.Generic.HashSet<Guid>();
 

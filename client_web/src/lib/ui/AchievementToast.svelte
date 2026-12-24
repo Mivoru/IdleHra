@@ -10,13 +10,16 @@
   // command worked and must stay small and dismissible; this one is meant to
   // be looked at. Sharing a component would have made both worse.
   import { achievementToasts, dismissAchievementToast, offlineSummary } from '../stores/game';
+  import type { AchievementToast } from '../stores/achievementToasts';
   import { requestScreen } from '../stores/navigation';
 
   // Task 109: the card is a way in, not only a notice - it opens the Book of
   // Deeds (Progress, Goals tab), where the deed and its next tier live.
-  function openBook(id: number): void {
-    dismissAchievementToast(id);
-    requestScreen('progression', { tab: 'goals' });
+  // A new title opens the Wardrobe, where it is worn.
+  function open(toast: AchievementToast): void {
+    dismissAchievementToast(toast.id);
+    if (toast.news) requestScreen('wardrobe');
+    else requestScreen('progression', { tab: 'goals' });
   }
 </script>
 
@@ -27,7 +30,7 @@
 {#if $offlineSummary === null}
 <div class="deeds" role="status" aria-live="polite">
   {#each $achievementToasts as toast (toast.id)}
-    <div class="deed">
+    <div class="deed" data-testid={toast.news ? 'title-news' : undefined}>
       <!-- Modul: was a private .sweep span with its own keyframes. Now the
            shared .folk-sweep in app.css, because four other moments wanted the
            same flourish and five copies of one effect drift.
@@ -52,8 +55,8 @@
 
       <!-- The seal's bare "III" said nothing on its own; the title carries
            the tier in words. -->
-      <button class="body" type="button" onclick={() => openBook(toast.id)} aria-label="Open the Book of Deeds: {toast.title}">
-        <span class="eyebrow">Deed accomplished</span>
+      <button class="body" type="button" onclick={() => open(toast)} aria-label={toast.news ? `${toast.news.eyebrow}: ${toast.title}. Open the Wardrobe` : `Open the Book of Deeds: ${toast.title}`}>
+        <span class="eyebrow">{toast.news?.eyebrow ?? 'Deed accomplished'}</span>
         <strong class="title">{toast.title}{toast.tierLabel ? ` - tier ${toast.tierLabel}` : ''}</strong>
         {#if toast.reward}<span class="reward">{toast.reward}</span>{/if}
       </button>

@@ -306,7 +306,11 @@ Built:
 - **Children grow up on their own** (`ChildGrowth`, settled on read: login,
   breeding, Hall, roster, suggest). Rows born before the column read as grown.
   The shutdown age flush is forward-only now (it could demote a promoted child).
-- **Best matches**: `BreedingMatchmaker` + `GET /api/v1/breeding/suggest`.
+- **Best matches**: `BreedingMatchmaker`. Since 2026-12-24 the player says what
+  the next child is for (stronger blood, fighting, gathering, the blood goal) and
+  `BreedingAdvisor` ranks by it: `GET /api/v1/breeding/advice` gives the best pair
+  in the family and the hero's partners; `/suggest` stays for older apps.
+  `BloodWorth` says what a person's blood gives at work (birth card, Hall).
 - **Rebirth unlimited** (`RebirthRules.BloodlineRebirths` = 20 only for the
   ceiling); shards = level^2/2; titles at 20/30/50 (at-or-past, idempotent).
 - **Ancestral Boons** = the old legacy perks, retuned (XP/gold +25%, damage

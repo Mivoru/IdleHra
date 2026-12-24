@@ -2772,6 +2772,12 @@ namespace FolkIdle.Server.Migrations
                     b.Property<int>("LogisticsGatheringSpeedBonusPct")
                         .HasColumnType("integer");
 
+                    b.Property<long>("MagicWeaponKills")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("MeleeWeaponKills")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("MiningMasteryLevel")
                         .HasColumnType("integer");
 
@@ -2828,6 +2834,9 @@ namespace FolkIdle.Server.Migrations
 
                     b.Property<bool>("Quarantine_Active")
                         .HasColumnType("boolean");
+
+                    b.Property<long>("RangedWeaponKills")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("RebirthCount")
                         .HasColumnType("integer");

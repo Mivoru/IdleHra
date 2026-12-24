@@ -1037,6 +1037,10 @@ namespace FolkIdle.Server.Engine
         // GoldIncomeTally. Every `RedisPendingGoldDelta +=` that is new income
         // has a GoldLedger.TallyIncome beside it (GoldIncomeLedgerTests).
         public GoldIncomeTally PendingGoldIncome;
+
+        // Weapon Mastery: kills by weapon type not yet on the player's row.
+        // Moves with the checkpoint job exactly as PendingGoldIncome does.
+        public Domain.Progression.WeaponKillTally PendingWeaponKills;
         public FolkIdle.Server.Models.ObfuscatedInt64 ObfuscatedGold;
         public FolkIdle.Server.Models.ObfuscatedInt32 ObfuscatedPremiumCurrency;
         public FolkIdle.Server.Models.ObfuscatedInt32 ObfuscatedLegacyShards;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ALL_OBJECTIVES,
-  nextObjective,
+  firstObjective, nextObjective,
   type ObjectiveId,
 } from '../src/lib/stores/tutorialObjectives';
 import { NO_FACTS } from '../src/lib/stores/tutorialDiscoveries';
@@ -108,6 +108,13 @@ describe('the objective track', () => {
 
     const second = nextObjective(snapshot(fields), NO_FACTS, new Set([first.id]))!;
     expect(second.id).toBe('spend_skill_points');
+  });
+
+  it('asks for attribute points ahead of every explanation, and for nothing else there', () => {
+    const fields = { UnspentAttributePoints: 7, AvailableSkillPoints: 1, FishingMasteryXp: 15 };
+    expect(firstObjective(snapshot(fields), NO_FACTS, NONE)?.id).toBe('place_attribute_points');
+    expect(firstObjective(snapshot(fields), NO_FACTS, new Set(['place_attribute_points']))).toBeNull();
+    expect(firstObjective(snapshot({ AvailableSkillPoints: 1 }), NO_FACTS, NONE)).toBeNull();
   });
 
   it('goes quiet once everything due has been acknowledged', () => {

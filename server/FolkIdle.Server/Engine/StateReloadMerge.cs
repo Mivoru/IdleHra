@@ -139,6 +139,8 @@ namespace FolkIdle.Server.Engine
             // Task 79: the income tally is in no row either (the reload flush
             // took what it had; this is what arrived since, or came back).
             reloaded.PendingGoldIncome.Add(in live.PendingGoldIncome);
+            // Weapon Mastery's kills, on the same terms.
+            reloaded.PendingWeaponKills.Add(in live.PendingWeaponKills);
 
             // Village production not yet banked (Redis down, or handed back by
             // a failed flush's ack) is in no row the reload read either: carry

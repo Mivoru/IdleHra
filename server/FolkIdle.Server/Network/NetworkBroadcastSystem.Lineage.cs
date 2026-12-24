@@ -29,6 +29,102 @@ namespace FolkIdle.Server.Network
     // see docs/architecture/CURRENT_IMPLEMENTATION_STATE.md). Routing stays in RouteCoreAsync.
     public partial class NetworkBroadcastSystem
     {
+        /// <summary>What the player holds of each item, for a price shown on the Village.</summary>
+        private static async Task<Dictionary<string, long>> ReadHeldMaterialsAsync(FolkIdleDbContext db, long playerId, HashSet<string> wanted)
+        {
+            // The same two places TryConsumeUnifiedAsync spends from: the
+            // backpack (CommodityRecords) first, then the village stash.
+            var backpack = await db.CommodityRecords
+                .AsNoTracking()
+                .Where(c => c.PlayerId == playerId && wanted.Contains(c.ItemId))
+                .Select(c => new { c.ItemId, c.Quantity })
+                .ToListAsync();
+            var stash = await db.VillageStashInstances
+                .AsNoTracking()
+                .Where(v => v.PlayerId == playerId && wanted.Contains(v.ItemId))
+                .Select(v => new { v.ItemId, v.Quantity })
+                .ToListAsync();
+
+            var held = new Dictionary<string, long>();
+            foreach (var row in backpack) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+            foreach (var row in stash) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+            return held;
+        }
+
+        /// <summary>
+        /// GET /api/v1/village/start?slot=N (0-based, default 0). BuildingId 0
+        /// once anything is built or being built. 409 NoSession without a
+        /// running session, like the other per-character reads.
+        /// </summary>
+        private async Task HandleVillageStart(HttpListenerContext context)
+        {
+            try
+            {
+                long playerId = await TryResolveAuthenticatedPlayerAsync(context.Request);
+                if (playerId <= 0) { context.Response.StatusCode = 401; return; }
+
+                int slot = 0;
+                string? slotText = context.Request.QueryString["slot"];
+                if (slotText != null && (!int.TryParse(slotText, out slot) || slot < 0 || slot > 2))
+                {
+                    context.Response.StatusCode = 400;
+                    return;
+                }
+
+                using var scope = _serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
+                bool started = await db.VillageInfrastructures.AsNoTracking()
+                    .AnyAsync(v => v.PlayerId == playerId && (v.CurrentLevel >= 1 || v.UpgradeTargetLevel > 0));
+                if (started)
+                {
+                    await WriteJsonAsync(context, new { BuildingId = 0 });
+                    return;
+                }
+
+                if (_playerSessionRegistry == null) { context.Response.StatusCode = 503; return; }
+                var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
+                _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
+                var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
+                var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
+                if (snapshot == null)
+                {
+                    context.Response.StatusCode = 409;
+                    context.Response.ContentType = "application/json";
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Reason = "NoSession" });
+                    return;
+                }
+
+                var payload = snapshot.Value.Payload;
+                Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
+                var output = Domain.Progression.VillageStart.FirstOutput();
+                var price = Domain.Progression.VillageManagementEngine.QuoteUpgrade(Domain.Progression.VillageStart.FirstBuildingId, 0);
+                var held = await ReadHeldMaterialsAsync(db, playerId, new HashSet<string>(Array.ConvertAll(price, line => line.ItemId)));
+                await WriteJsonAsync(context, new
+                {
+                    BuildingId = Domain.Progression.VillageStart.FirstBuildingId,
+                    output.Item,
+                    output.PerHour,
+                    output.RareItem,
+                    output.RarePerHour,
+                    // 0 seconds: held already, or not a gathered thing (gold).
+                    Gather = Array.ConvertAll(price, line => new
+                    {
+                        line.ItemId,
+                        Seconds = Domain.Progression.VillageStart.SecondsToGather(payload, line.ItemId, line.Quantity - held.GetValueOrDefault(line.ItemId)),
+                    }),
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Village start error: {ex}");
+                context.Response.StatusCode = 500;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
         // Modul 13.4.3: the player's own bred/breedable character roster, for
         // the Breeding Lab's parent-selection slots. BreedingEngine.
         // BreedingGateRules' own eligibility rules (AgePhase >= 1, not
@@ -83,22 +179,7 @@ namespace FolkIdle.Server.Network
                     foreach (var line in lines) wanted.Add(line.ItemId);
                 }
 
-                // The same two places TryConsumeUnifiedAsync spends from: the
-                // backpack (CommodityRecords) first, then the village stash.
-                var backpack = await db.CommodityRecords
-                    .AsNoTracking()
-                    .Where(c => c.PlayerId == playerId && wanted.Contains(c.ItemId))
-                    .Select(c => new { c.ItemId, c.Quantity })
-                    .ToListAsync();
-                var stash = await db.VillageStashInstances
-                    .AsNoTracking()
-                    .Where(v => v.PlayerId == playerId && wanted.Contains(v.ItemId))
-                    .Select(v => new { v.ItemId, v.Quantity })
-                    .ToListAsync();
-
-                var held = new Dictionary<string, long>();
-                foreach (var row in backpack) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
-                foreach (var row in stash) held[row.ItemId] = held.GetValueOrDefault(row.ItemId) + row.Quantity;
+                var held = await ReadHeldMaterialsAsync(db, playerId, wanted);
 
                 var payload = new
                 {
@@ -511,6 +592,11 @@ namespace FolkIdle.Server.Network
                             AptitudeSkill = lineage?.AptitudeSkill ?? 0,
                             AptitudeEndurance = lineage?.AptitudeEndurance ?? 0,
                             AptitudeFortune = lineage?.AptitudeFortune ?? 0,
+                            // What this blood is good for (BloodWorth): the same
+                            // figures a birth is judged by on Breeding.
+                            Fight = lineage is null ? (Engine.WorkWorth?)null : Engine.BloodWorth.Fight(lineage.AptitudeVector(), lineage.TraitMask),
+                            Gather = lineage is null ? (Engine.WorkWorth?)null : Engine.BloodWorth.Gather(lineage.AptitudeVector(), lineage.TraitMask),
+                            ExpeditionPct = lineage is null ? 0 : Engine.BloodWorth.ExpeditionPct(lineage.AptitudeVector()),
                             // The pedigree. Empty rather than null for an
                             // unknown parent - a founder and a villager's child
                             // both have one, and neither is an error.
@@ -916,11 +1002,14 @@ namespace FolkIdle.Server.Network
         }
 
         /// <summary>
-        /// The five best partners for a hero, eligible ones only: the same gate
-        /// the engine runs, the same relatedness, the same bands
-        /// (BreedingMatchmaker). Read-only.
+        /// GET /api/v1/breeding/suggest?heroId= : the five best partners for a
+        /// hero (an app built before 1.178 asks this).
+        /// GET /api/v1/breeding/advice?purpose=blood|fight|gather|trait&amp;trait=&amp;heroId= :
+        /// the best pair in the whole family for that purpose, and the hero's
+        /// five best partners when a hero is given. BreedingAdvisor ranks both.
+        /// Read-only.
         /// </summary>
-        private async Task HandleBreedingSuggest(HttpListenerContext context)
+        private async Task HandleBreedingAdvice(HttpListenerContext context, bool heroOnly)
         {
             try
             {
@@ -933,7 +1022,11 @@ namespace FolkIdle.Server.Network
                 }
 
                 var query = System.Web.HttpUtility.ParseQueryString(context.Request.Url?.Query ?? string.Empty);
-                if (!Guid.TryParse(query["heroId"], out Guid heroId) || heroId == Guid.Empty)
+                bool hasHero = Guid.TryParse(query["heroId"], out Guid heroId) && heroId != Guid.Empty;
+                var purpose = heroOnly ? Engine.ChildPurpose.Blood : Engine.BreedingAdvisor.ParsePurpose(query["purpose"]);
+                int traitId = int.TryParse(query["trait"], out int t) ? t : -1;
+                bool traitKnown = Engine.TraitRegistry.TryGet(traitId, out _) && !Engine.TraitRegistry.IsFlaw(traitId);
+                if ((heroOnly && !hasHero) || (purpose == Engine.ChildPurpose.Trait && !traitKnown))
                 {
                     context.Response.StatusCode = 400;
                     context.Response.Close();
@@ -945,9 +1038,8 @@ namespace FolkIdle.Server.Network
                 long nowEpoch = GameClock.UtcNowOffset.ToUnixTimeSeconds();
                 await Engine.ChildGrowth.TrySettleAsync(db, playerId, nowEpoch);
 
-                var hero = await db.CharacterRecords.AsNoTracking().FirstOrDefaultAsync(c => c.Id == heroId);
-                var heroLineage = await db.CharacterLineages.AsNoTracking().FirstOrDefaultAsync(l => l.CharacterId == heroId);
-                if (hero == null || heroLineage == null || hero.PlayerId != playerId)
+                var (family, newcomers) = await Engine.BreedingAdvisor.LoadAsync(db, playerId);
+                if (hasHero && !family.Exists(p => p.CharacterId == heroId))
                 {
                     context.Response.StatusCode = 404;
                     context.Response.Close();
@@ -956,88 +1048,50 @@ namespace FolkIdle.Server.Network
 
                 int rebirths = await db.PlayerRecords.AsNoTracking().Where(p => p.Id == playerId).Select(p => p.RebirthCount).FirstOrDefaultAsync();
                 int ceiling = Engine.BreedingAptitudes.CeilingFor(rebirths);
-                int grounds = await BreedingGroundsLevelAsync(db, playerId);
-                int selectable = Engine.BreedingAptitudes.SelectableCount(grounds);
+                int selectable = Engine.BreedingAptitudes.SelectableCount(await BreedingGroundsLevelAsync(db, playerId));
                 int discount = Engine.HearthTreeRegistry.ValueAtLevel(Engine.HearthTreeRegistry.Matchmaker, await Engine.HearthTreeRegistry.StoredLevelAsync(db, playerId, Engine.HearthTreeRegistry.Matchmaker));
-                var heroGate = ToGateParent(hero, heroLineage.GeneticVector);
-                int[] heroApt = heroLineage.AptitudeVector();
 
-                var results = new System.Collections.Generic.List<BreedingSuggestionResponse>();
-
-                // The player's own line: the roster gate (ordered by sex) and
-                // the relatedness the engine would find.
-                var others = await db.CharacterRecords.AsNoTracking()
-                    .Where(c => c.PlayerId == playerId && c.Id != heroId && c.IsFemale != hero.IsFemale)
-                    .ToListAsync();
-                var otherIds = others.Select(o => o.Id).ToList();
-                var otherLineages = await db.CharacterLineages.AsNoTracking()
-                    .Where(l => otherIds.Contains(l.CharacterId))
-                    .ToDictionaryAsync(l => l.CharacterId);
-                foreach (var other in others)
+                BreedingSuggestionResponse Row(Engine.BreedingAdvisor.Pairing p) => new()
                 {
-                    if (!otherLineages.TryGetValue(other.Id, out var lineage)) continue;
-                    var otherGate = ToGateParent(other, lineage.GeneticVector);
-                    var refusal = hero.IsFemale
-                        ? Engine.BreedingGateRules.CheckPair(otherGate, heroGate, nowEpoch)
-                        : Engine.BreedingGateRules.CheckPair(heroGate, otherGate, nowEpoch);
-                    if (refusal != Engine.BreedingRefusal.None) continue;
+                    HeroKey = p.Hero.Key,
+                    Key = p.Partner.Key,
+                    Name = p.Partner.Name,
+                    IsVillager = p.Partner.Newcomer is not null,
+                    IsRelated = p.IsRelated,
+                    RaceId = p.Partner.RaceId,
+                    ExpectedTotal = p.ExpectedTotal,
+                    ChildFloorTotal = p.ChildFloorTotal,
+                    SelectionMask = p.SelectionMask,
+                    CostGold = Engine.BreedingEngine.CostFor(Math.Max(p.Hero.Generation, p.Partner.Generation), discount),
+                    TraitChancePct = p.TraitChancePct,
+                    WorkLow = purpose is Engine.ChildPurpose.Fight or Engine.ChildPurpose.Gather ? Engine.BreedingAdvisor.Work(purpose, p.Low, 0L).Line : string.Empty,
+                    WorkHigh = purpose is Engine.ChildPurpose.Fight or Engine.ChildPurpose.Gather ? Engine.BreedingAdvisor.Work(purpose, p.High, 0L).Line : string.Empty,
+                };
 
-                    bool related = await Engine.BreedingRelatedness.AreRelatedAsync(db, heroLineage, lineage);
-                    var match = Engine.BreedingMatchmaker.Score(heroApt, lineage.AptitudeVector(), ceiling, related, selectable);
-                    results.Add(new BreedingSuggestionResponse
-                    {
-                        Key = "c:" + other.Id,
-                        Name = other.Name,
-                        IsVillager = false,
-                        IsRelated = related,
-                        RaceId = new GeneticVector(lineage.GeneticVector).LocusRace.Dominant,
-                        ExpectedTotal = match.Score / 10.0,
-                        ChildFloorTotal = match.ChildFloorTotal,
-                        SelectionMask = match.SelectionMask,
-                        CostGold = Engine.BreedingEngine.CostFor(Math.Max(heroLineage.GenerationIndex, lineage.GenerationIndex), discount),
-                    });
-                }
-
-                // The village: never related, marries once.
-                var newcomers = await db.VillageNewcomers.AsNoTracking()
-                    .Where(v => v.PlayerId == playerId && !v.IsElder && v.IsFemale != hero.IsFemale)
-                    .ToListAsync();
-                foreach (var person in newcomers)
-                {
-                    var refusal = Engine.BreedingGateRules.CheckVillagerPair(heroGate, person.IsFemale, (byte)person.RaceId, person.IsElder, nowEpoch);
-                    if (refusal != Engine.BreedingRefusal.None) continue;
-                    var match = Engine.BreedingMatchmaker.Score(heroApt, person.AptitudeVector(), ceiling, false, selectable);
-                    results.Add(new BreedingSuggestionResponse
-                    {
-                        Key = "v:" + person.Id,
-                        Name = Engine.FolkNameRegistry.ForNewcomer(person.Id, person.IsFemale),
-                        IsVillager = true,
-                        IsRelated = false,
-                        RaceId = person.RaceId,
-                        ExpectedTotal = match.Score / 10.0,
-                        ChildFloorTotal = match.ChildFloorTotal,
-                        SelectionMask = match.SelectionMask,
-                        CostGold = Engine.BreedingEngine.CostFor(heroLineage.GenerationIndex, discount),
-                    });
-                }
-
-                // Best expected child first; a relative only ranks where its
-                // numbers put it (no sure growth already lowers them), and a
-                // tie goes to the higher floor - the surer child.
-                var top = results
-                    .OrderByDescending(r => r.ExpectedTotal)
-                    .ThenByDescending(r => r.ChildFloorTotal)
-                    .ThenBy(r => r.IsRelated)
-                    .Take(5)
-                    .ToList();
+                var partners = hasHero
+                    ? Engine.BreedingAdvisor.Rank(family, newcomers, heroId, purpose, traitId, ceiling, selectable, nowEpoch)
+                        .Take(Engine.BreedingAdvisor.MaxPartners).Select(Row).ToList()
+                    : new System.Collections.Generic.List<BreedingSuggestionResponse>();
 
                 context.Response.StatusCode = 200;
                 context.Response.ContentType = "application/json";
-                await JsonSerializer.SerializeAsync(context.Response.OutputStream, top);
+                if (heroOnly)
+                {
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, partners);
+                }
+                else
+                {
+                    var best = Engine.BreedingAdvisor.Rank(family, newcomers, null, purpose, traitId, ceiling, selectable, nowEpoch);
+                    await JsonSerializer.SerializeAsync(context.Response.OutputStream, new
+                    {
+                        BestPair = best.Count > 0 ? Row(best[0]) : null,
+                        Partners = partners,
+                    });
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Breeding suggest error: {ex}");
+                Console.WriteLine($"Breeding advice error: {ex}");
                 context.Response.StatusCode = 500;
             }
 

@@ -70,6 +70,7 @@ namespace FolkIdle.Server.Tests
             ("QuestSlot2Progress", "daily quests, via QuestEngine.UpsertDailyQuestProgressAsync"),
             ("ActiveChroniclePassLevel", "the chronicle pass, via UpsertChroniclePassAsync"),
             ("PendingGoldIncome", "task 79: the tick's income tally, written to gold_income_daily via GoldLedger.RecordIncomeTallyAsync"),
+            ("PendingWeaponKills", "Weapon Mastery: added onto PlayerRecord's three kill counts via WeaponMastery.ApplyAsync"),
             ("RedisPendingGoldDelta", "gold Redis did not take, incremented onto CommodityRecords[gold] via ApplyPendingGoldDeltaAsync (FlushState and FlushBatch)"),
             ("PendingWoodDelta", "live village production Redis did not take, via ApplyPendingVillageProductionAsync"),
             ("PendingStoneDelta", "live village production Redis did not take, via ApplyPendingVillageProductionAsync"),

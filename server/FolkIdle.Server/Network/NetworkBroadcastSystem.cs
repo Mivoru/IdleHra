@@ -1958,6 +1958,13 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // A fishing trip by order: is there food enough to go back yet?
+            if (requestPath == "/api/v1/character/fishing-errand" && context.Request.HttpMethod == "GET")
+            {
+                await HandleFishingErrand(context);
+                return;
+            }
+
             // What wearing a piece would do to a fight, before it is worn.
             if (requestPath == "/api/v1/combat/gear-preview" && context.Request.HttpMethod == "POST")
             {
@@ -2062,6 +2069,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            if (requestPath == "/api/v1/codex/plan" && context.Request.HttpMethod == "GET")
+            {
+                await HandleCodexPlan(context);
+                return;
+            }
+
             if (requestPath == "/api/v1/codex/regions" && context.Request.HttpMethod == "GET")
             {
                 await HandleCodexRegionsSnapshot(context);
@@ -2154,7 +2167,12 @@ namespace FolkIdle.Server.Network
             // partners for one hero, ranked by BreedingMatchmaker.
             if (requestPath == "/api/v1/breeding/suggest" && context.Request.HttpMethod == "GET")
             {
-                await HandleBreedingSuggest(context);
+                await HandleBreedingAdvice(context, heroOnly: true);
+                return;
+            }
+            if (requestPath == "/api/v1/breeding/advice" && context.Request.HttpMethod == "GET")
+            {
+                await HandleBreedingAdvice(context, heroOnly: false);
                 return;
             }
 
@@ -2185,6 +2203,14 @@ namespace FolkIdle.Server.Network
             if (requestPath == "/api/v1/village/quote" && context.Request.HttpMethod == "GET")
             {
                 await HandleVillageQuote(context);
+                return;
+            }
+
+            // Which building an empty village starts with, and how long this
+            // character gathers for it (VillageStart).
+            if (requestPath == "/api/v1/village/start" && context.Request.HttpMethod == "GET")
+            {
+                await HandleVillageStart(context);
                 return;
             }
 
@@ -3827,6 +3853,13 @@ namespace FolkIdle.Server.Network
             public int ChildFloorTotal { get; set; }
             public int SelectionMask { get; set; }
             public long CostGold { get; set; }
+            /// <summary>The hero's picker key - what BestPair adds to a partner row.</summary>
+            public string HeroKey { get; set; } = string.Empty;
+            /// <summary>The chance a parent passes the wanted trait on; -1 when no trait was asked for.</summary>
+            public int TraitChancePct { get; set; } = -1;
+            /// <summary>What the child's aptitudes would give in the asked work, lowest and highest. Empty otherwise.</summary>
+            public string WorkLow { get; set; } = string.Empty;
+            public string WorkHigh { get; set; } = string.Empty;
         }
 
         // Modul: UI audit follow-up. Lists both relationship kinds (Friend

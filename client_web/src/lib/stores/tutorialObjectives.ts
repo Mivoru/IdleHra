@@ -81,9 +81,8 @@ const OBJECTIVES: readonly ObjectiveRule[] = [
     // threshold - one stray point is not worth a panel.
     due: (s) => Number(s.UnspentAttributePoints) >= 7,
     body:
-      'Every level pays attribute points and they do nothing until you place them. Might, ' +
-      'Finesse, Vigour and Fortune each buy something different, and each one has milestones ' +
-      'along the way.',
+      'They do nothing until you place them. Vigour is health, so food lasts longer; Might is ' +
+      'damage. You can take every point back for free and place it again.',
   },
   {
     id: 'spend_skill_points',
@@ -151,6 +150,23 @@ const OBJECTIVES: readonly ObjectiveRule[] = [
 
 /** Every objective, for the Settings list of explanations. */
 export const ALL_OBJECTIVES: readonly Objective[] = OBJECTIVES.map(({ due: _due, ...rest }) => rest);
+
+/**
+ * Modul: POWER ALREADY OWNED COMES BEFORE AN EXPLANATION (2026-12-24). A fresh
+ * guest at level 2 was shown "You have a skill point", then "Gathering has its
+ * own levels", then the Delve, and the seven attribute points waited behind all
+ * of them - while its food ran out. Measured in that minute: seven points in
+ * Vigour cut the food a Field Mouse costs by about a quarter. So this one
+ * objective is asked for ahead of tier two; the rest keep their place.
+ */
+export function firstObjective(
+  snapshot: StateUpdate | null,
+  facts: OnboardingFacts,
+  seen: ReadonlySet<string>,
+): Objective | null {
+  const next = nextObjective(snapshot, facts, seen);
+  return next?.id === 'place_attribute_points' ? next : null;
+}
 
 /**
  * The next thing worth doing, or null.

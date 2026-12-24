@@ -44,7 +44,7 @@
   import { invalidateOwnedItems } from '../net/queryClient';
   import { petKeys } from '../net/pets';
   import { prettifyBaseId } from '../net/content';
-  import { pushLocalNotice } from '../stores/game';
+  import { checkTitles, pushLocalNotice } from '../stores/game';
   import { formatNumber } from './format';
   import { rarityColor, rarityName } from './rarity';
   import { keepAll, unkeptRare, VAULT_WARN_TIER } from './rebirthVault';
@@ -223,6 +223,7 @@
       const outcome = await requestRebirth(p.RebirthCount, typed, keep, trialId);
       last = outcome;
       if (outcome.Result === 'Ok') {
+        checkTitles();
         pushLocalNotice(
           outcome.Renowned
             ? `Reborn. Renown ${outcome.RenownedRebirths}: +${outcome.DamageBonusPct}% damage for good. +${formatNumber(outcome.ShardsEarned)} shards.`

@@ -89,6 +89,11 @@ namespace FolkIdle.Server.Engine
         // when that character's gear actually changes (see
         // EquipmentSlotUpdateQueue) exactly as the single-character version did.
         public long EquippedWeaponId;
+        // Modul: THE KIND TRAVELS WITH THE WEAPON (2026-12-24). Only the id was
+        // parked, so characters 2 and 3 swung slot 1's kind, and equipping one of
+        // them left its kind on slot 1. It only picked an animation until Weapon
+        // Mastery began to count kills by it.
+        public byte EquippedWeaponKind;
         public long EquippedHelmetId;
         public long EquippedChestId;
         public long EquippedGlovesId;

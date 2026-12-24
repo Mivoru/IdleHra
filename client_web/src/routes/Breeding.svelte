@@ -3,7 +3,7 @@
   import MomentCard from '../lib/ui/MomentCard.svelte';
   import Money from '../lib/ui/Money.svelte';
   import { play } from '../lib/ui/audio';
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { motionMs } from '../lib/ui/motion';
   import { commandResults, playerState, pushLocalNotice } from '../lib/stores/game';
   import { requestScreen } from '../lib/stores/navigation';
@@ -16,10 +16,15 @@
     fetchTraits,
     fetchAncestorsHall,
     fetchRebirthPreview,
-    fetchBreedingSuggestions,
+    fetchBreedingAdvice,
+    type BreedingSuggestion,
     fetchFamilySummary,
   } from '../lib/net/rest';
   import { bloodGoalFor, bloodGoals, currentAccountId } from '../lib/ui/bloodGoal';
+  import { bestAt, PREF_BREEDING_PURPOSE, goalVerdict, purposeFrom, WORKS, whereIs, workVerdicts, type Purpose } from '../lib/ui/bloodWork';
+  import { memberName } from '../lib/ui/familyNext';
+  import { workersOf } from '../lib/ui/workers';
+  import { readPref, writePref } from '../lib/net/prefs';
   import {
     executeBreeding,
     executeVillagerBreeding,
@@ -166,11 +171,52 @@
   // dodging relatives nothing marked. The server ranks the eligible partners
   // by the child they would make (BreedingMatchmaker, from the same bands the
   // forecast draws) and says which aptitudes to tick; one tap takes both.
-  const suggestions = createQuery(() => ({
-    queryKey: queryKeys.breedingSuggest(heroId),
-    queryFn: () => fetchBreedingSuggestions(heroId),
-    enabled: heroId !== '' && breedingLevel > 0,
+  //
+  // Modul: FOR A PURPOSE (2026-12-24). The total alone could not tell a fighter
+  // from a gatherer and ignored the blood goal. The player says what the child
+  // is for; the server ranks this hero's partners by it and names the best pair
+  // of the whole family (BreedingAdvisor).
+  let storedPurpose = $state(readPref(PREF_BREEDING_PURPOSE));
+  const purpose = $derived(purposeFrom(storedPurpose, bloodGoalId));
+  const wantedTrait = $derived(purpose === 'trait' ? bloodGoalId : null);
+  const purposes = $derived<{ id: Purpose; label: string; hint: string }[]>([
+    { id: 'blood', label: 'Stronger blood', hint: 'the highest total' },
+    { id: 'fight', label: 'Fighting', hint: 'damage and health' },
+    { id: 'gather', label: 'Gathering', hint: 'speed and yield' },
+    ...(bloodGoalTrait ? [{ id: 'trait' as const, label: bloodGoalTrait.Name, hint: 'your blood goal' }] : []),
+  ]);
+  const advice = createQuery(() => ({
+    queryKey: queryKeys.breedingAdvice(purpose, wantedTrait, heroId),
+    queryFn: () => fetchBreedingAdvice(purpose, wantedTrait, heroId),
+    enabled: breedingLevel > 0,
+    placeholderData: keepPreviousData,
   }));
+  const partners = $derived(heroId === '' ? [] : (advice.data?.Partners ?? []));
+  const bestPair = $derived(advice.data?.BestPair ?? null);
+
+  function choosePurpose(next: Purpose) {
+    storedPurpose = next;
+    writePref(PREF_BREEDING_PURPOSE, next);
+  }
+
+  function takePair(pair: BreedingSuggestion) {
+    selectHero(pair.HeroKey);
+    takeSuggestion(pair.Key, pair.SelectionMask);
+  }
+
+  /** What a suggested pair promises for the chosen purpose, or '' for the total. */
+  function promise(s: BreedingSuggestion): string {
+    if (s.WorkLow) return `aptitudes give at least ${s.WorkLow}`;
+    if (s.TraitChancePct > 0) return `${s.TraitChancePct}% chance of ${bloodGoalTrait?.Name ?? 'the trait'}`;
+    return s.TraitChancePct === 0 ? `neither carries ${bloodGoalTrait?.Name ?? 'the trait'}` : '';
+  }
+
+  // Whoever does this work best now: what the child has to beat.
+  const holder = $derived.by(() => {
+    const work = WORKS.find((w) => w.work === purpose);
+    const member = work ? bestAt(hall.data?.Members ?? [], work.work) : null;
+    return work && member ? { who: work.who, member, line: work.of(member)?.Line ?? '' } : null;
+  });
 
   function takeSuggestion(key: string, mask: number) {
     partnerKey = key;
@@ -372,6 +418,20 @@
   });
   let bornKeptId = $state('');
 
+  // What the child turned out to be good for, against everybody else grown.
+  // The asked-for work always gets its answer; the other one only when the
+  // child is the best at it.
+  const bornWork = $derived(
+    bornChild ? workVerdicts(bornChild, hall.data?.Members ?? []).filter((v) => v.best || v.work === purpose) : [],
+  );
+
+  // Whether the trait they were bred for came through.
+  const bornGoal = $derived(
+    bornChild && wantedTrait !== null && bloodGoalTrait
+      ? goalVerdict(bornChild.TraitMask, wantedTrait, bloodGoalTrait.Name)
+      : null,
+  );
+
   function keepBorn() {
     if (!bornChild || !bornSwap) return;
     const off = setAncestorKept(bornSwap.CharacterId, false);
@@ -402,6 +462,8 @@
       client.invalidateQueries({ queryKey: queryKeys.breedingRoster });
       client.invalidateQueries({ queryKey: queryKeys.villageNewcomers });
       client.invalidateQueries({ queryKey: queryKeys.ancestorsHall });
+      // The pair just used is resting or spent, so the old advice is wrong.
+      client.invalidateQueries({ queryKey: queryKeys.breedingAdviceAll });
     }, 900);
   }
 
@@ -417,6 +479,7 @@
   <ScreenBanner art="banner_breeding" line="Every child carries the best of two lines." />
   <BloodlinePath
     hall={hall.data}
+    workers={workersOf(snap)}
     roster={candidates}
     {breedingLevel}
     {nowSeconds}
@@ -446,6 +509,49 @@
       {/if}
       {#if village.isError && village.data === undefined}
         <QueryError query={village} what="your village" />
+      {/if}
+
+      {#if breedingLevel > 0}
+        <fieldset class="purpose" data-testid="breeding-purpose" data-purpose={purpose} aria-busy={advice.isPlaceholderData}>
+          <legend>What is the next child for?</legend>
+          <div class="purposes">
+            {#each purposes as p (p.id)}
+              <button type="button" class:on={purpose === p.id} aria-pressed={purpose === p.id} data-purpose-id={p.id} onclick={() => choosePurpose(p.id)}>
+                <strong>{p.label}</strong> <span class="dim tiny">{p.hint}</span>
+              </button>
+            {/each}
+            {#if !bloodGoalTrait}
+              <button type="button" onclick={() => requestScreen('family', { tab: 'blood' })}>
+                <strong>A trait</strong> <span class="dim tiny">choose a blood goal</span>
+              </button>
+            {/if}
+          </div>
+          {#if holder}
+            <p class="tiny" data-testid="breeding-holder" data-character-id={holder.member.CharacterId}>
+              Your best {holder.who} now: <strong>{memberName(holder.member)}</strong>, {whereIs(holder.member, hall.data?.PlayableSlots ?? 0)}.
+              Their blood gives {holder.line}.
+            </p>
+          {/if}
+          {#if bestPair}
+            {@const heroPart = heroGroups[0].people.find((p) => p.key === bestPair.HeroKey)?.name ?? 'your hero'}
+            <div class="best-pair" data-testid="breeding-best-pair" data-hero={bestPair.HeroKey} data-partner={bestPair.Key}>
+              <span>
+                <span class="dim tiny">Best pair in the family</span>
+                <strong>{heroPart} and {bestPair.Name}</strong>
+                <span class="dim tiny">
+                  {promise(bestPair) || `a child of about ${Math.round(bestPair.ExpectedTotal)} in total`}{#if bestPair.IsRelated} &middot; <span class="risk">related</span>{/if}
+                </span>
+              </span>
+              <button type="button" data-testid="breeding-take-pair" disabled={advice.isPlaceholderData} onclick={() => takePair(bestPair)}>
+                {heroId && 'c:' + heroId === bestPair.HeroKey && partnerKey === bestPair.Key ? 'Chosen' : 'Choose both'}
+              </button>
+            </div>
+          {:else if advice.isError && !advice.data}
+            <QueryError query={advice} what="the best pair" />
+          {:else if advice.data}
+            <p class="dim tiny" data-testid="breeding-no-pair">No two people can marry right now.</p>
+          {/if}
+        </fieldset>
       {/if}
 
       <!-- The pair, side by side where there is room: the decision is one
@@ -481,24 +587,25 @@
         </p>
       {/if}
 
-      {#if heroId !== '' && suggestions.data && suggestions.data.length > 0}
+      {#if partners.length > 0}
         <div class="matches" data-testid="breeding-matches">
           <strong class="small">Best matches for {heroName}</strong>
           <ul>
-            {#each suggestions.data as s (s.Key)}
+            {#each partners as s (s.Key)}
               <li>
                 <button
                   type="button"
                   class="match"
                   class:on={partnerKey === s.Key}
                   data-testid="breeding-match"
+                  data-key={s.Key}
                   onclick={() => takeSuggestion(s.Key, s.SelectionMask)}
                 >
                   <RaceIcon raceId={s.RaceId} />
                   <span class="who">
                     <strong>{s.Name}</strong>
                     <span class="dim tiny">
-                      {s.IsVillager ? 'newcomer' : 'your line'}{#if s.IsRelated} &middot; <span class="risk">related</span>{/if}
+                      {s.IsVillager ? 'newcomer' : 'your line'}{#if s.IsRelated} &middot; <span class="risk">related</span>{/if}{#if promise(s)}{' '}&middot; {promise(s)}{/if}
                     </span>
                   </span>
                   <span class="score" title="Expected aptitude total of the child (lowest possible in brackets)">
@@ -508,7 +615,10 @@
               </li>
             {/each}
           </ul>
-          <p class="dim tiny">Ranked by the child they would make. A tap picks the partner and the aptitudes to breed for.</p>
+          <p class="dim tiny">
+            Ranked by the child they would make for this purpose. A tap picks the partner and the aptitudes to breed for.
+            {#if holder}The figures are what the child's aptitudes give; traits can add or take away.{/if}
+          </p>
         </div>
       {/if}
 
@@ -649,6 +759,25 @@
             <p class="born-apts">
               {#each APTITUDE_VALUES as a (a.name)}<span>{a.name} <strong>{a.of(bornChild)}</strong></span>{/each}
             </p>
+            {#if bornGoal}
+              <p data-testid="born-goal" data-passed={bornGoal.passed} class:passed={bornGoal.passed}>{bornGoal.text}</p>
+            {/if}
+            {#each bornWork as v (v.work)}
+              <p data-testid="born-work" data-work={v.work} data-best={v.best}>
+                {#if v.best}
+                  <strong>Your best {v.who} yet:</strong> {v.line}.{#if v.rival}{' '}{memberName(v.rival)} gives {v.rivalLine}.{/if}
+                {:else if v.rival && v.equal}
+                  As good a {v.who} as {memberName(v.rival)}: {v.line}.
+                {:else if v.rival}
+                  {memberName(v.rival)} stays your best {v.who} with {v.rivalLine}. This child gives {v.line}.
+                {/if}
+              </p>
+            {/each}
+            {#if !bornGoal?.passed && !bornWork.some((v) => v.best) && bornChild.PlayableSlot < 0}
+              <p data-testid="born-expedition">
+                They can still earn their keep: a grown ancestor on the bench brings chests back from expeditions{#if (bornChild.ExpeditionPct ?? 0) > 0}, and this one adds {bornChild.ExpeditionPct}% to the better chest on a trip of 8 hours or more{/if}.
+              </p>
+            {/if}
             <p>They grow up on their own within an hour. Field them in the Hall of Ancestors to play them.</p>
             {#if bornSwap && bornKeptId !== bornChild.CharacterId}
               <p data-testid="born-not-carried">
@@ -876,6 +1005,74 @@
   .apt-choice .tiny {
     margin: 0;
     display: block;
+  }
+
+  .purpose {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0 0 0.7rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .purpose legend {
+    padding: 0 0.35rem;
+    font-weight: 600;
+  }
+
+  .purpose p {
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  .purposes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.35rem;
+  }
+
+  .purposes button {
+    display: grid;
+    align-content: center;
+    min-height: 44px;
+    padding: 0.3rem 0.5rem;
+    text-align: left;
+  }
+
+  .purposes .tiny,
+  .best-pair .tiny {
+    margin: 0;
+  }
+
+  .purposes .on {
+    border-color: var(--brass-lit, var(--border));
+    background: color-mix(in srgb, var(--brass, #8a6a34) 16%, transparent);
+  }
+
+  .passed {
+    font-weight: 600;
+  }
+
+  .best-pair {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+
+  .best-pair > span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .best-pair button {
+    flex-shrink: 0;
+    min-height: 44px;
   }
 
   .interlocks {

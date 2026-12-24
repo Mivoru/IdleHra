@@ -14,7 +14,7 @@
   import { EXPEDITION_GOLD_AT_12H_PCT, EXPEDITION_SILVER_AT_8H_PCT } from '../lib/net/commands';
   import { formatDuration } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
-  import { pushLocalNotice } from '../lib/stores/game';
+  import { checkTitles, pushLocalNotice } from '../lib/stores/game';
   import { requestScreen } from '../lib/stores/navigation';
   import { noteExpeditions } from '../lib/stores/expeditions';
   import { raceName } from '../lib/ui/races';
@@ -130,7 +130,7 @@
         const r = await claimExpedition(e.Id);
         if (r?.Ok) {
           chests += 1;
-          if (r.Title) pushLocalNotice(`New title: ${r.Title} - ${r.Claimed} expeditions.`, 'info');
+          if (r.Title) checkTitles();
         }
       }
       if (chests > 0) pushLocalNotice(`${chests} ${chests === 1 ? 'chest' : 'chests'} brought back - open them on the Chest screen.`, 'info');
@@ -198,7 +198,7 @@
       const r = await claimExpedition(id);
       if (r?.Ok) {
         pushLocalNotice(`The expedition brought back a ${r.Tier} chest - open it on the Chest screen.`, 'info');
-        if (r.Title) pushLocalNotice(`New title: ${r.Title} - ${r.Claimed} expeditions.`, 'info');
+        if (r.Title) checkTitles();
       }
       else pushLocalNotice(r?.Reason || 'Could not claim that expedition.', 'error');
     } finally {

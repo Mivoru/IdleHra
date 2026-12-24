@@ -244,6 +244,7 @@ namespace FolkIdle.Server.Domain.Combat
             // Modul: per-character equipment. Gear and its derived totals travel
             // with the character, or every slot would fight in slot 1's armour.
             Swap(ref payload.EquippedWeaponId, ref parked.EquippedWeaponId);
+            Swap(ref payload.EquippedWeaponKind, ref parked.EquippedWeaponKind);
             Swap(ref payload.EquippedHelmetId, ref parked.EquippedHelmetId);
             Swap(ref payload.EquippedArmorId, ref parked.EquippedChestId);
             Swap(ref payload.EquippedGlovesId, ref parked.EquippedGlovesId);

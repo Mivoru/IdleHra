@@ -22,6 +22,7 @@
   import MailBadge from './MailBadge.svelte';
   import { unopenedChests } from '../stores/cosmeticChests';
   import { dungeonTicketsFull } from '../stores/dungeonTickets';
+  import { newTitles } from '../stores/titleNews';
   import { expeditionReturned } from '../stores/expeditions';
   import { isAutomationNote } from './slots';
   import { createQuery } from '@tanstack/svelte-query';
@@ -54,7 +55,7 @@
   const combatAlert = $derived(snap ? Number(snap.ActivityHaltReason) !== 0 && !isAutomationNote(Number(snap.ActivityHaltReason)) : false);
   // Task 54: an unopened cosmetic chest also wants the player - the Wardrobe
   // sits beside Character in the Menu, and Character links to it.
-  const characterAlert = $derived((snap ? Number(snap.UnspentAttributePoints) > 0 : false) || $unopenedChests > 0);
+  const characterAlert = $derived((snap ? Number(snap.UnspentAttributePoints) > 0 : false) || $unopenedChests > 0 || $newTitles > 0);
 
   const TABS = MAIN_TABS;
 

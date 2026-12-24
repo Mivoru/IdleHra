@@ -32,6 +32,7 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  fishingErrand: (slot: number) => ['character', 'fishing-errand', slot] as const,
   listingPreview: (slot: number, monsterId: number, orderId: number) =>
     ['combat', 'listingPreview', slot, monsterId, orderId] as const,
   gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
@@ -46,6 +47,7 @@ export const queryKeys = {
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
   villageBuilds: ['village', 'builds'] as const,
+  villageStart: (slot: number) => ['village', 'start', slot] as const,
   villageLayout: ['village', 'layout'] as const,
   villageDecorations: ['village', 'decorations'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
@@ -93,7 +95,10 @@ export const queryKeys = {
   breedingPreview: (a: string, b: string) => ['meta', 'breeding', 'preview', a, b] as const,
   villagerBreedingPreview: (heroId: string, newcomerId: number) =>
     ['meta', 'breeding', 'preview', 'village', heroId, newcomerId] as const,
-  breedingSuggest: (heroId: string) => ['meta', 'breeding', 'suggest', heroId] as const,
+  /** Prefix of every breeding advice: a birth, a rest or a new trait goal changes them all. */
+  breedingAdviceAll: ['meta', 'breeding', 'advice'] as const,
+  breedingAdvice: (purpose: string, traitId: number | null, heroId: string) =>
+    ['meta', 'breeding', 'advice', purpose, traitId, heroId] as const,
   storeCatalog: ['shop', 'catalog'] as const,
   raceMastery: ['meta', 'raceMastery'] as const,
   guilds: ['social', 'guilds'] as const,
@@ -117,6 +122,8 @@ export const queryKeys = {
   guildShardMatch: ['social', 'guild', 'shardMatch'] as const,
   guildWarUnlock: ['social', 'guild', 'warUnlock'] as const,
   codexRegions: ['meta', 'codex', 'regions'] as const,
+  /** What the codex gives now, and what an hour of this character's fights adds. */
+  codexPlan: (slot: number) => ['meta', 'codex', 'plan', slot] as const,
   lootOdds: ['player', 'lootOdds'] as const,
   storefront: ['shop', 'storefront'] as const,
 };
@@ -1332,6 +1339,22 @@ export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[]
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
 }
 
+/** The first building of an empty village (server VillageStart); BuildingId 0 once anything is built or being built. */
+export interface VillageStartAdvice {
+  BuildingId: number;
+  Item?: string;
+  PerHour?: number;
+  RareItem?: string;
+  RarePerHour?: number;
+  /** How long this character gathers for what is still missing; 0 when it is held, or is not gathered. */
+  Gather?: { ItemId: string; Seconds: number }[];
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchVillageStart(slot = 0): Promise<VillageStartAdvice> {
+  return authedGet<VillageStartAdvice>(`/api/v1/village/start?slot=${slot}`);
+}
+
 /** An upgrade a builder is working on (VillageInfrastructures). */
 export interface VillageActiveBuild {
   BuildingId: number;
@@ -1859,6 +1882,12 @@ export function fetchTraits(): Promise<TraitDefinition[]> {
   return authedGet<TraitDefinition[]>('/api/v1/breeding/traits');
 }
 
+/** What somebody's blood gives in one work (BloodWorth on the server). Score only ranks; Line is what a player reads. */
+export interface WorkWorth {
+  Score: number;
+  Line: string;
+}
+
 /**
  * A member of the Hall of Ancestors: everybody the account owns, and what they
  * carry. The breeding roster answers "who can I pair"; this answers "who
@@ -1900,6 +1929,12 @@ export interface HallMember {
   AptitudeSkill: number;
   AptitudeEndurance: number;
   AptitudeFortune: number;
+
+  /** What this blood is good for; null for a member with no lineage row. */
+  Fight?: WorkWorth | null;
+  Gather?: WorkWorth | null;
+  /** What they add to the better chest's chance on an 8 or 12 hour expedition. */
+  ExpeditionPct?: number;
 
   /** "" for an unknown parent - a founder and a villager's child both have
    * one, and neither is an error. */
@@ -2435,15 +2470,31 @@ export interface BreedingSuggestion {
   ExpectedTotal: number;
   /** The lowest total the child can come out with. */
   ChildFloorTotal: number;
-  /** The aptitudes worth ticking for this pair. */
+  /** The aptitudes worth ticking for this pair and purpose. */
   SelectionMask: number;
   CostGold: number;
+  /** The hero picker's key: 'c:<guid>'. */
+  HeroKey: string;
+  /** The chance a parent passes the wanted trait on; -1 when no trait was asked for. */
+  TraitChancePct: number;
+  /** What the child's aptitudes would give in the asked work, lowest and highest; '' otherwise. */
+  WorkLow: string;
+  WorkHigh: string;
 }
 
-/** The five best eligible partners for a hero, best first. */
-export function fetchBreedingSuggestions(heroId: string): Promise<BreedingSuggestion[]> {
-  const query = new URLSearchParams({ heroId });
-  return authedGet<BreedingSuggestion[]>(`/api/v1/breeding/suggest?${query}`);
+export interface BreedingAdvice {
+  /** The best pair in the whole family for the purpose, or null when nobody can marry now. */
+  BestPair: BreedingSuggestion | null;
+  /** The hero's best partners, best first; empty without a hero. */
+  Partners: BreedingSuggestion[];
+}
+
+/** Whom to pair for one purpose (BreedingAdvisor): 'blood', 'fight', 'gather', or 'trait' with a trait id. */
+export function fetchBreedingAdvice(purpose: string, traitId: number | null, heroId: string): Promise<BreedingAdvice> {
+  const query = new URLSearchParams({ purpose });
+  if (traitId !== null) query.set('trait', String(traitId));
+  if (heroId !== '') query.set('heroId', heroId);
+  return authedGet<BreedingAdvice>(`/api/v1/breeding/advice?${query}`);
 }
 
 export function fetchVillagerBreedingPreview(
@@ -2524,6 +2575,34 @@ export interface RegionProgress {
 
 export function fetchCodexRegions(): Promise<RegionProgress[]> {
   return authedGet<RegionProgress[]>('/api/v1/codex/regions');
+}
+
+/** One monster of CodexPlan; the pace fields are 0 when there is no fight to price. */
+export interface CodexPlanMonster {
+  MonsterId: number;
+  Kills: number;
+  /** Kills the region's completion asks of it. */
+  RequiredKills: number;
+  KillsPerHour: number;
+  /** Fighting time to RequiredKills. */
+  SecondsToRequired: number;
+  /** The codex damage multiplier after an hour here. */
+  DamageAfterHour: number;
+  YieldAfterHour: number;
+}
+
+export interface CodexPlan {
+  LevelSum: number;
+  KillsPerLevel: number;
+  DamageMultiplier: number;
+  YieldMultiplier: number;
+  MaxYieldMultiplier: number;
+  Monsters: CodexPlanMonster[];
+}
+
+/** `slot` is 0-based, as for the combat projection whose pace it uses. */
+export function fetchCodexPlan(slot = 0): Promise<CodexPlan> {
+  return authedGet<CodexPlan>(`/api/v1/codex/plan?slot=${slot}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -2869,6 +2948,28 @@ export interface EarnedTitle {
   Effect?: string;
 }
 
+export interface WeaponMasteryTitle {
+  Slug: string;
+  Name: string;
+  Color: string;
+  Effect: string;
+  /** The kills that earn it. */
+  Kills: number;
+  Earned: boolean;
+}
+
+export interface WeaponMasteryTypeView {
+  Kind: number;
+  Name: string;
+  Kills: number;
+  Titles: WeaponMasteryTitle[];
+}
+
+export interface WeaponMasteryView {
+  SavedEveryMinutes: number;
+  Types: WeaponMasteryTypeView[];
+}
+
 export interface TitlesResponse {
   /** Set by a POST: 'Ok' | 'NotEarned' | 'UnknownTitle' | 'PlayerNotFound'. */
   Result: string | null;
@@ -2876,6 +2977,8 @@ export interface TitlesResponse {
   Active: { Slug: string; Name: string } | null;
   /** One unearned title per animated look, with how it is earned (TitleRegistry.Showcase). */
   Showcase?: { Slug: string; Name: string; Color: string; Effect: string; How: string }[];
+  /** Kills per weapon type and the titles they earn, as of the last checkpoint. */
+  Mastery?: WeaponMasteryView | null;
 }
 
 export function fetchTitles(): Promise<TitlesResponse> {
@@ -3343,6 +3446,25 @@ export interface CombatProjection {
 /** 409 when there is no live session to project from - the caller shows nothing. */
 export function fetchCombatProjection(slot = 0): Promise<CombatProjection> {
   return authedGet<CombatProjection>(`/api/v1/combat/projection?slot=${slot}`);
+}
+
+/** A fishing trip by order (AutomationRules.DescribeErrand); ReturnTo is 0 when the character is on none. */
+export interface FishingErrand {
+  ReturnTo: number;
+  /** Where the order would go with this larder; 0 while there is no such fight. */
+  WouldFight: number;
+  SecondsLeft: number;
+  /** How long the larder feeds the fight with ReturnTo, an hour at most. */
+  FoodSeconds: number;
+  /** That fight is lost with food still there. */
+  Falls: boolean;
+  /** The least food time the order goes back for. */
+  WorthSeconds: number;
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchFishingErrand(slot = 0): Promise<FishingErrand> {
+  return authedGet<FishingErrand>(`/api/v1/character/fishing-errand?slot=${slot}`);
 }
 
 /** The server answers for this many pieces at once (GearPreview.MaxPieces). */

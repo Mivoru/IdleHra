@@ -206,7 +206,7 @@ namespace FolkIdle.Server.Domain.Progression
                 f => f.RerollsPerformed > 0 || f.GoldSpentOnReroll > 0),
 
             new(Village, 6, "Upgrade a village building",
-                "Buildings produce materials and unlock whole systems while you are away. Start any upgrade; it finishes on its own.",
+                "Some buildings make logs and ore by themselves, others open whole systems. The Village screen names the one to start with. An upgrade finishes on its own.",
                 "village", new[] { "village-upgrade" }, $"Reach level {ForgeOpenLevel}",
                 ForgeOpen,
                 f => f.AnyVillageBuildingStarted || f.GoldSpentOnVillage > 0),

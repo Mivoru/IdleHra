@@ -22,7 +22,7 @@
   import { AFFIX_RARITY_NAMES } from '../lib/ui/affixes';
   import { rarityName } from '../lib/ui/rarity';
   import { xpToNextLevel } from '../lib/ui/levelCurve';
-  import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, type HuntingEstimate } from '../lib/net/rest';
+  import { queryKeys, fetchWorn, fetchCombatProjection, fetchInventory, fetchCodexPlan, type HuntingEstimate } from '../lib/net/rest';
   import { bestPick, estimateLine, gearPick, killTimeText, quietFight, riskyFight, safety } from '../lib/ui/huntingEstimate';
   import { bestChipText, bestGoldPick, GOLD_PER_HOUR_NOTE, paidBaseXp, paysLowXp } from '../lib/ui/regionPay';
   import { formatNumber, numberTitle } from '../lib/ui/format';
@@ -34,6 +34,7 @@
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import PinnedFighter, { PINNED_FIGHTER_PX } from '../lib/ui/PinnedFighter.svelte';
   import { isNarrow } from '../lib/ui/media';
+  import { multiplierText } from '../lib/ui/codexPlan';
   import { fetchBreedingRoster, fetchBuildPresets } from '../lib/net/rest';
   import { wallTemplateFor } from '../lib/ui/buildTemplates';
   import { locationBackground, monsterIcon, raceIcon } from '../lib/ui/sprites';
@@ -58,7 +59,8 @@
     type MonsterLootEntry,
   } from '../lib/net/content';
   import { authedGet } from '../lib/net/auth';
-  import { HALT_REASONS } from '../lib/ui/slots';
+  import { HALT_REASONS, isFishingByOrder } from '../lib/ui/slots';
+  import FishingTrip from '../lib/ui/FishingTrip.svelte';
   import { requestScreen, screenRequest } from '../lib/stores/navigation';
   import Bar from '../lib/ui/Bar.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
@@ -433,6 +435,13 @@
     staleTime: 60_000,
     refetchInterval: 60_000,
     retry: false,
+  }));
+  // What an hour on the opened monster adds to the codex, by the Codex's own figures.
+  const codexPlan = createQuery(() => ({
+    queryKey: queryKeys.codexPlan(chosenSlot - 1),
+    queryFn: () => fetchCodexPlan(chosenSlot - 1),
+    enabled: $connectionStatus.phase === 'live' && selectedMonsterId > 0,
+    staleTime: 30_000,
   }));
   const estimates = $derived(
     new Map<number, HuntingEstimate>((projection.data?.Monsters ?? []).map((e) => [e.MonsterId, e])),
@@ -880,6 +889,8 @@
               usually clears it; if it keeps happening, a reload will.
             </p>
           {/if}
+        {:else if chosen && isFishingByOrder(chosen.halt)}
+          <!-- The trip's own card, below, has the way back. -->
         {:else}
           <!-- Modul: idle OFFERS something. "Not in combat." was a sentence with
                nothing to press when there was no last monster; now it either
@@ -976,7 +987,9 @@
       </div>
     {/if}
 
-    {#if snap && haltMessage}
+    {#if snap && chosen && isFishingByOrder(chosen.halt)}
+      {#key chosen.slot}<FishingTrip worker={chosen} />{/key}
+    {:else if snap && haltMessage}
       <p class="halt">{haltMessage}</p>
     {/if}
 
@@ -1292,6 +1305,12 @@
                       {/if}
                       {#if est?.CanDamage}
                         <p class="dim tiny" data-testid="gold-per-hour-note">{GOLD_PER_HOUR_NOTE}</p>
+                        {@const codexRow = codexPlan.data?.Monsters.find((m) => m.MonsterId === monster.Id)}
+                        {#if codexPlan.data && codexRow}
+                          <p class="dim tiny" data-testid="codex-hour-note">
+                            Codex: {formatNumber(codexRow.Kills)} / {formatNumber(codexRow.RequiredKills)} kills for the region. An hour of fighting here takes your damage from {multiplierText(codexPlan.data.DamageMultiplier)} to {multiplierText(codexRow.DamageAfterHour)}.
+                          </p>
+                        {/if}
                       {/if}
                       {#if dropPreviewFor !== monster.Id}
                         <p class="dim tiny">Loading drops...</p>
