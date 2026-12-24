@@ -10642,29 +10642,18 @@ if (want('new-player')) {
       record('the fishing-trip card fits a phone', tripFaults.length === 0, tripFaults.join('; ') || 'nothing cut off, every button 44px');
     }
 
-    // 4c. THE FIRST BUILDING: seven at one price, so the Village names one, says
-    //     how long the missing materials take and opens the place. [village-start]
-    {
-      await (await navButton(fresh, 'Village')).click();
-      const card = fresh.getByTestId('village-start');
-      await card.waitFor({ timeout: 10000 }).catch(() => {});
-      const id = await card.getAttribute('data-building-id', { timeout: 2000 }).catch(() => null);
-      const text = (await card.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
-      const server = await freshApi('/api/v1/village/start?slot=0');
-      const faults = await phoneFit(card);
-      const go = card.locator('button[data-node-id]').first();
-      const node = await go.getAttribute('data-node-id', { timeout: 2000 }).catch(() => null);
-      await go.click({ timeout: 4000 }).catch(() => {});
-      const row = fresh.locator(`[data-node-row="${node}"]`);
-      const landed = await row.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
-      record(
-        'a new Village names one building to start with, the time its materials take, and where they are',
-        id !== null && Number(id) === server?.BuildingId && server?.Gather?.some((g) => g.Seconds > 0)
-          && /Start with the /.test(text) && / min /.test(text) && landed,
-        `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
-      );
-      record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
-    }
+    // 4c. While a guided step is up the Village gives no second instruction.
+    //     The card itself is checked below, once onboarding is switched off.
+    await (await navButton(fresh, 'Village')).click();
+    await fresh.getByTestId('village-buildings').waitFor({ timeout: 10000 }).catch(() => {});
+    await fresh.waitForTimeout(2500);
+    const guidedStep = /^step:/.test((await cue())?.id ?? '');
+    const startCards = await fresh.getByTestId('village-start').count();
+    record(
+      'the Village names a first building only after the guided steps',
+      startCards === (guidedStep ? 0 : 1),
+      `guided step ${guidedStep}, ${startCards} card(s)`,
+    );
 
     // 5. Settings owns the off switch and the way back, and neither is
     //    reachable only once.
@@ -10709,6 +10698,32 @@ if (want('new-player')) {
     const silenced = (await cue()) === null;
     record('onboarding can be switched off', silenced, silenced ? '' : 'the panel stayed after Skip');
 
+    // 5b. THE FIRST BUILDING: seven at one price, so the Village names one, says
+    //     how long the missing materials take and opens the place. [village-start]
+    {
+      await (await navButton(fresh, 'Village')).click();
+      const card = fresh.getByTestId('village-start');
+      await card.waitFor({ timeout: 10000 }).catch(() => {});
+      const id = await card.getAttribute('data-building-id', { timeout: 2000 }).catch(() => null);
+      const text = (await card.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const server = await freshApi('/api/v1/village/start?slot=0');
+      const faults = await phoneFit(card);
+      const go = card.locator('button[data-node-id]').first();
+      const node = await go.getAttribute('data-node-id', { timeout: 2000 }).catch(() => null);
+      await go.click({ timeout: 4000 }).catch(() => {});
+      const row = fresh.locator(`[data-node-row="${node}"]`);
+      const landed = await row.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      record(
+        'a new Village names one building to start with, the time its materials take, and where they are',
+        id !== null && Number(id) === server?.BuildingId && server?.Gather?.some((g) => g.Seconds > 0)
+          && /Start with the /.test(text) && / min /.test(text) && landed,
+        `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
+      );
+      record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
+    }
+
+    await (await navButton(fresh, 'Settings')).click();
+    await fresh.waitForTimeout(1200);
     const back = fresh.getByRole('button', { name: 'Turn onboarding back on', exact: true });
     const offerable = (await back.count()) > 0;
     if (offerable) {
