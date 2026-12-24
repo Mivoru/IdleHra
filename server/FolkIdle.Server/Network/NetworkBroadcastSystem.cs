@@ -2195,6 +2195,14 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            // Which building an empty village starts with, and how long this
+            // character gathers for it (VillageStart).
+            if (requestPath == "/api/v1/village/start" && context.Request.HttpMethod == "GET")
+            {
+                await HandleVillageStart(context);
+                return;
+            }
+
             if (requestPath == "/api/v1/mastery/snapshot" && context.Request.HttpMethod == "GET")
             {
                 await HandleMasterySnapshot(context);

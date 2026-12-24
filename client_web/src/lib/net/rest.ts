@@ -47,6 +47,7 @@ export const queryKeys = {
   villageNewcomers: ['village', 'newcomers'] as const,
   villageQuote: ['village', 'quote'] as const,
   villageBuilds: ['village', 'builds'] as const,
+  villageStart: (slot: number) => ['village', 'start', slot] as const,
   villageLayout: ['village', 'layout'] as const,
   villageDecorations: ['village', 'decorations'] as const,
   loginBonus: ['meta', 'loginBonus'] as const,
@@ -1331,6 +1332,22 @@ export interface VillageQuoteBuilding {
  */
 export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[] }> {
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
+}
+
+/** The first building of an empty village (server VillageStart); BuildingId 0 once anything is built or being built. */
+export interface VillageStartAdvice {
+  BuildingId: number;
+  Item?: string;
+  PerHour?: number;
+  RareItem?: string;
+  RarePerHour?: number;
+  /** How long this character gathers for what is still missing; 0 when it is held, or is not gathered. */
+  Gather?: { ItemId: string; Seconds: number }[];
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchVillageStart(slot = 0): Promise<VillageStartAdvice> {
+  return authedGet<VillageStartAdvice>(`/api/v1/village/start?slot=${slot}`);
 }
 
 /** An upgrade a builder is working on (VillageInfrastructures). */

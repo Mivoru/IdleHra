@@ -204,7 +204,8 @@ const DISCOVERIES: readonly DiscoveryRule[] = [
     title: 'Villagers have arrived',
     reached: (s) => Number(s.VillagePopulation) >= 1 || Number(s.CurrentPopulationCount) >= 1,
     body:
-      'Villagers work the production buildings, which earn wood and ore while you are away. ' +
+      'The Lumberjack and the Mine make logs and ore by themselves while you play. To keep what ' +
+      'they make while you are away you need a Warehouse. ' +
       'The Inn is what houses them, and the Inn also feeds the gene pool you breed from.',
   },
   {

@@ -37,6 +37,8 @@
   import VillageMap from '../lib/village/VillageMap.svelte';
   import MaterialCosts from '../lib/ui/MaterialCosts.svelte';
   import BuildingCard from '../lib/village/BuildingCard.svelte';
+  import VillageStart from '../lib/village/VillageStart.svelte';
+  import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { linkFor, type CardAnchor, type CardData, type MapMark } from '../lib/village/buildingLinks';
   import { productionNote } from '../lib/ui/wikiData';
   import { innNote } from '../lib/ui/innNote';
@@ -289,6 +291,7 @@
   const mapLevels = $derived(
     snap ? Object.fromEntries(BUILDINGS.map((b) => [b.id, levelOf(snap!, b.stateField)])) : {},
   );
+  const untouched = $derived(active.length === 0 && Object.values(mapLevels).every((level) => level === 0));
   const mapMaxLevels = Object.fromEntries(BUILDINGS.map((b) => [b.id, absoluteMaxLevelFor(b.id)]));
   const mapNames = Object.fromEntries(BUILDINGS.map((b) => [b.id, b.name]));
   // Progress and time left come from the server's completion epochs and the
@@ -509,6 +512,19 @@
             <p class="dim tiny">A queued upgrade starts by itself when a builder is free and you can pay for it.</p>
           {/if}
         </div>
+      {/if}
+
+      {#if untouched}
+        <VillageStart
+          slot={$selectedCharacterSlot}
+          costsFor={(id) => {
+            const lines = linesFor(id);
+            return lines ? costsOf(lines) : null;
+          }}
+          secondsFor={(id) => quote.data?.Buildings.find((b) => b.BuildingId === id)?.UpgradeSeconds ?? 0}
+          queued={(id) => queuePlace(id) > 0}
+          onUpgrade={upgrade}
+        />
       {/if}
 
       {#snippet cardOverlay(at: CardAnchor)}
