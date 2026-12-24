@@ -11,7 +11,8 @@
   import { loadContent, REGION_COUNT, type ContentRegistry } from '../lib/net/content';
   import { connectionStatus, playerState } from '../lib/stores/game';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
-  import { codexPick, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../lib/ui/codexPlan';
+  import { bestPick } from '../lib/ui/huntingEstimate';
+  import { codexPick, codexTrade, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../lib/ui/codexPlan';
   import { workerName, workersOf } from '../lib/ui/workers';
   import Bar from '../lib/ui/Bar.svelte';
   import { huntMonster } from '../lib/ui/hunt';
@@ -113,6 +114,13 @@
   const canFarm = (monsterId: number) => farms(estimates.get(monsterId), (id) => openIds.has(id), hasFood);
   const pick = $derived(plan ? codexPick(plan, estimates, (id) => openIds.has(id), hasFood) : null);
   const pickMonster = $derived(pick ? (registry?.monsters.get(pick.MonsterId) ?? null) : null);
+  // Combat's own "best XP/h", asked the way Combat asks it.
+  const bestXpId = $derived(bestPick(estimates.values(), (id) => openIds.has(id), hasFood));
+  const trade = $derived(
+    pick && bestXpId !== null
+      ? codexTrade(estimates.get(pick.MonsterId), estimates.get(bestXpId), registry?.monsters.get(bestXpId)?.Name ?? 'the best')
+      : null,
+  );
   const farmsAny = $derived([...openIds].some(canFarm));
 
   /** What the region asks of one of its five: the boss, last of them, has its own number. */
@@ -168,16 +176,16 @@
         {#if pick && pickMonster}
           <div class="pick" data-testid="codex-pick" data-monster-id={pick.MonsterId}>
             <MonsterPortrait monsterId={pickMonster.Id} name={pickMonster.Name} size="sm" />
+            <!-- Two lines on a phone, and no order given: the fastest codex is
+                 often a weak monster, so what it costs in XP stands under it. -->
             <p>
-              <strong>{pickMonster.Name}</strong> raises it fastest{chosen && workers.length > 1 ? ` for ${workerName(chosen, nameById)}` : ''}.
-              An hour of fighting it takes your damage to about {multiplierText(pick.DamageAfterHour)}{multiplierText(pick.YieldAfterHour) !==
-              multiplierText(plan.YieldMultiplier)
-                ? ` and harvests to ${multiplierText(pick.YieldAfterHour)}`
-                : ''}.
+              <span>Fastest damage: <strong>{pickMonster.Name}</strong>, {multiplierText(pick.DamageAfterHour)} in 1 h</span>
+              {#if trade}<span class="dim" data-testid="codex-trade" data-best-id={bestXpId}>{trade}</span>{/if}
             </p>
-            <button type="button" class="primary" data-testid="codex-pick-go" onclick={() => huntMonster(pickMonster.Id, 0)}>
+            <button type="button" class:primary={pick.MonsterId === bestXpId} data-testid="codex-pick-go" onclick={() => huntMonster(pickMonster.Id, 0)}>
               Show on Combat
             </button>
+            {#if chosen && workers.length > 1}<span class="dim tiny">at {workerName(chosen, nameById)}'s pace</span>{/if}
           </div>
         {:else if projection.data && !farmsAny}
           <p class="dim small">No open monster is a fight you can keep up right now. Food in the larder or better gear changes that.</p>
@@ -364,6 +372,22 @@
 
   .pick p {
     flex: 1 1 12rem;
+  }
+
+  .pick p span {
+    display: block;
+  }
+
+  /* The sentence gets the whole width of a phone: two lines, not four. */
+  @media (max-width: 40rem) {
+    .pick :global(.portrait) {
+      display: none;
+    }
+
+    .pick p {
+      flex-basis: 100%;
+      font-size: 0.8rem;
+    }
   }
 
   .next {

@@ -8509,10 +8509,22 @@ if (want('codex')) {
       !!row && !!fight && row.DamageAfterHour > plan.DamageMultiplier && (fight.SurvivesWithoutFood || fight.SurvivesWithFood || fight.FishesWhenFoodRunsOut),
       `monster ${id}: ${row?.KillsPerHour} kills/h, x${plan?.DamageMultiplier} to x${row?.DamageAfterHour}`,
     );
+    // The trade: Combat's best XP monster, by the server's figures.
+    const trade = page.getByTestId('codex-trade');
+    const bestId = (await trade.count()) > 0 ? Number(await trade.getAttribute('data-best-id')) : 0;
+    const tradeText = bestId ? await trade.innerText() : '';
+    const best = fights.get(bestId);
+    record(
+      "the Codex's pick says what it costs in XP, against Combat's best",
+      !!best && !!fight && best.XpPerHour >= fight.XpPerHour && (bestId === id ? /Also your best XP/ : /XP an hour, .+ gives /).test(tradeText),
+      `${tradeText} (monster ${id}: ${fight?.XpPerHour}, best ${bestId}: ${best?.XpPerHour})`,
+    );
     await page.getByTestId('codex-pick-go').click();
     const card = page.locator(`[data-testid="combat-monster"][data-monster-id="${id}"]`);
     await card.waitFor({ timeout: 8000 }).catch(() => {});
     const open = await card.locator('button.row').getAttribute('aria-expanded').catch(() => null);
+    const marked = Number(await page.locator('[data-testid="combat-monster"]', { hasText: /best XP/ }).first().getAttribute('data-monster-id').catch(() => 0));
+    record("the Codex and Combat name the same best XP monster", bestId === marked, `Codex ${bestId}, Combat ${marked}`);
     record("the Codex's pick opens that monster on Combat", open === 'true', `monster ${id}, card open ${open}`);
   } else {
     skip('the monster the Codex picks raises the damage and is a fight the character holds', 'needs an open monster the character farms');

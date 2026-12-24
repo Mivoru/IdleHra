@@ -2,7 +2,7 @@
 // how much fighting a region still asks. Every figure is the server's
 // (/codex/plan and the combat projection); this side only chooses and words.
 import type { CodexPlan, CodexPlanMonster, HuntingEstimate } from '../net/rest';
-import { formatDecimal } from './format';
+import { formatDecimal, formatNumber } from './format';
 
 /** "x1.52": two decimals, as the character sheet writes the same multiplier. */
 export function multiplierText(value: number): string {
@@ -54,6 +54,21 @@ export function codexPick(
   const xp = (m: CodexPlanMonster) => estimates.get(m.MonsterId)?.XpPerHour ?? 0;
   pool.sort((a, b) => needed(b) - needed(a) || xp(b) - xp(a) || a.MonsterId - b.MonsterId);
   return pool[0] ?? null;
+}
+
+/**
+ * What the pick costs, in XP: the other half of the choice. `best` is the
+ * monster Combat marks as best XP (huntingEstimate.bestPick), null when it
+ * marks none, and then there is nothing to compare with.
+ */
+export function codexTrade(
+  pick: HuntingEstimate | undefined,
+  best: HuntingEstimate | undefined,
+  bestName: string,
+): string | null {
+  if (!pick || !best) return null;
+  if (pick.MonsterId === best.MonsterId) return `Also your best XP, ${formatNumber(best.XpPerHour)} an hour`;
+  return `${formatNumber(pick.XpPerHour)} XP an hour, ${bestName} gives ${formatNumber(best.XpPerHour)}`;
 }
 
 /** "25 min", "3 h", "1 h 40 min": fighting time, rounded to what a player plans by. */

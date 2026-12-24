@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CodexPlan, CodexPlanMonster, HuntingEstimate } from '../src/lib/net/rest';
-import { codexPick, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../src/lib/ui/codexPlan';
+import { codexPick, codexTrade, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../src/lib/ui/codexPlan';
 
 const mon = (MonsterId: number, DamageAfterHour: number, more: Partial<CodexPlanMonster> = {}): CodexPlanMonster => ({
   MonsterId, DamageAfterHour, Kills: 0, RequiredKills: 1000, KillsPerHour: 360, SecondsToRequired: 3600, YieldAfterHour: 1, ...more,
@@ -53,6 +53,17 @@ describe('codexPick', () => {
 
   it('is silent when an hour would not change the figure shown', () => {
     expect(codexPick(plan(5.761, [mon(91, 5.763)]), by(est(91, 1)), all, false)).toBeNull();
+  });
+});
+
+describe('codexTrade', () => {
+  it('names the best XP monster and both figures', () => {
+    expect(codexTrade(est(92, 93_000), est(101, 3_200_000), 'Desert Crab')).toMatch(/^93.* XP an hour, Desert Crab gives 3.2\sM$/);
+  });
+
+  it('leaves the comparison out when they are one monster, or Combat marks none', () => {
+    expect(codexTrade(est(92, 500), est(92, 500), 'Horned Rabbit')).toBe('Also your best XP, 500 an hour');
+    expect(codexTrade(est(92, 500), undefined, '')).toBeNull();
   });
 });
 
