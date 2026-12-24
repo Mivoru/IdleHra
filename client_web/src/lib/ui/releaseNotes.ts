@@ -35,6 +35,40 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.178.0',
+    date: '2026-12-24',
+    headline: 'Your weapons remember what they have slain.',
+    sections: [
+      {
+        title: 'Weapon Mastery',
+        items: [
+          'Enemies you kill on the Combat screen now count for the kind of weapon you hold: melee, ranged or magic. With each kind you earn a title at 1,000, 10,000 and 50,000 kills, nine in all. Everybody starts from zero, and the Wardrobe shows how far you are.',
+          'When you earn a title, a card tells you its name and takes you to the Wardrobe to wear it. This includes titles earned while you were away.',
+        ],
+      },
+      {
+        title: 'Family',
+        items: [
+          'Breeding asks what your next child is for and suggests the best pair in your family.',
+          'The Hall of Ancestors shows your best fighter and gatherer, and tells you when someone would do the work of slot 1 better.',
+        ],
+      },
+      {
+        title: 'Codex',
+        items: [
+          'The Codex shows how much your kills raise your damage and harvests, which monster raises your damage fastest and what that costs in XP, and how much fighting each region still needs.',
+        ],
+      },
+      {
+        title: 'First days',
+        items: [
+          'New to the Village? It now tells you which building to start with, what you still need and how long gathering it takes.',
+          'When your character goes fishing because the food ran out, a card says why, when there is enough, and takes you back to the fight.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.177.0',
     date: '2026-12-24',
     sections: [
