@@ -205,7 +205,7 @@
 
   /** What a suggested pair promises for the chosen purpose, or '' for the total. */
   function promise(s: BreedingSuggestion): string {
-    if (s.WorkLow) return `at least ${s.WorkLow}`;
+    if (s.WorkLow) return `aptitudes give at least ${s.WorkLow}`;
     if (s.TraitChancePct > 0) return `${s.TraitChancePct}% chance of ${bloodGoalTrait?.Name ?? 'the trait'}`;
     return s.TraitChancePct === 0 ? `neither carries ${bloodGoalTrait?.Name ?? 'the trait'}` : '';
   }
@@ -596,7 +596,7 @@
                   <span class="who">
                     <strong>{s.Name}</strong>
                     <span class="dim tiny">
-                      {s.IsVillager ? 'newcomer' : 'your line'}{#if s.IsRelated} &middot; <span class="risk">related</span>{/if}{#if promise(s)} &middot; {promise(s)}{/if}
+                      {s.IsVillager ? 'newcomer' : 'your line'}{#if s.IsRelated} &middot; <span class="risk">related</span>{/if}{#if promise(s)}{' '}&middot; {promise(s)}{/if}
                     </span>
                   </span>
                   <span class="score" title="Expected aptitude total of the child (lowest possible in brackets)">
@@ -759,6 +759,8 @@
               <p data-testid="born-work" data-work={v.work} data-best={v.best}>
                 {#if v.best}
                   <strong>Your best {v.who} yet:</strong> {v.line}.{#if v.rival} {memberName(v.rival)} gives {v.rivalLine}.{/if}
+                {:else if v.rival && v.equal}
+                  As good a {v.who} as {memberName(v.rival)}: {v.line}.
                 {:else if v.rival}
                   {memberName(v.rival)} stays your best {v.who} with {v.rivalLine}. This child gives {v.line}.
                 {/if}

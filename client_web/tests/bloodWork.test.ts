@@ -5,6 +5,7 @@ import { bestAt, purposeFrom, whereIs, workVerdicts } from '../src/lib/ui/bloodW
 const person = (id: string, fight: number, gather: number, over: Partial<HallMember> = {}) =>
   ({
     CharacterId: id, Name: id, AgePhase: 1, PlayableSlot: -1, IsAway: false,
+    AptitudeStrength: 1, AptitudeSkill: 1, AptitudeEndurance: 1, AptitudeFortune: 1,
     Fight: { Score: fight, Line: `+${fight}% damage` }, Gather: { Score: gather, Line: `+${gather}% gathering speed` }, ...over,
   }) as HallMember;
 
@@ -20,6 +21,7 @@ describe('who is best at a work', () => {
   it('leaves out children, and prefers whoever already plays on a tie', () => {
     expect(bestAt([una, person('kid', 99, 99, { AgePhase: 0 })], 'fight')?.Name).toBe('una');
     expect(bestAt([person('idle', 50, 0), una], 'fight')?.Name).toBe('una');
+    expect(bestAt([bran, person('strong', 20, 30, { AptitudeFortune: 9 })], 'gather')?.Name).toBe('strong');
     expect(bestAt([person('kid', 9, 9, { AgePhase: 0 })], 'fight')).toBeNull();
   });
 });
@@ -33,7 +35,7 @@ describe('what a newborn is good for', () => {
   });
 
   it('does not call an equal the best, and says nothing without the server figures', () => {
-    expect(workVerdicts(person('kid', 50, 0), [una])[0].best).toBe(false);
+    expect(workVerdicts(person('kid', 50, 0), [una])[0]).toMatchObject({ best: false, equal: true });
     expect(workVerdicts({ ...una, Fight: undefined, Gather: undefined }, [bran])).toEqual([]);
   });
 });

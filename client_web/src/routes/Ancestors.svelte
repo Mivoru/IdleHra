@@ -558,7 +558,7 @@
           <dd>
             {v.line}
             <span class="dim small">
-              {#if v.best}Best in the family.{:else if v.rival}{nameOf(v.rival)}, {whereIs(v.rival, data.PlayableSlots)}: {v.rivalLine}.{/if}
+              {#if v.best}Best in the family.{:else if v.rival && v.equal}As good as {nameOf(v.rival)}, {whereIs(v.rival, data.PlayableSlots)}.{:else if v.rival}{nameOf(v.rival)}, {whereIs(v.rival, data.PlayableSlots)}: {v.rivalLine}.{/if}
             </span>
           </dd>
         {/each}

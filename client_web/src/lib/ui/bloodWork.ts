@@ -6,6 +6,7 @@
 // Nothing is valued here. Score and Line are the server's (BloodWorth), built
 // from the rules the tick applies; this file only finds who has the most.
 import type { HallMember, WorkWorth } from '../net/rest';
+import { aptitudeTotal } from './hallSections';
 
 export type Work = 'fight' | 'gather';
 export type Purpose = 'blood' | Work | 'trait';
@@ -28,14 +29,14 @@ const CHILD = 0;
 
 const scoreOf = (m: HallMember, work: Work) => WORKS.find((w) => w.work === work)!.of(m)?.Score ?? null;
 
-/** The grown member whose blood gives the most in this work; whoever already plays wins a tie. */
+/** The grown member whose blood gives the most in this work. On a tie, whoever already plays, then the stronger blood. */
 export function bestAt(members: readonly HallMember[], work: Work, except = ''): HallMember | null {
   const able = members.filter((m) => m.AgePhase > CHILD && m.CharacterId !== except && scoreOf(m, work) !== null);
   if (able.length === 0) return null;
   const inPlay = (m: HallMember) => (m.PlayableSlot >= 0 ? 1 : 0);
   return able.reduce((a, b) => {
     const more = scoreOf(b, work)! - scoreOf(a, work)!;
-    return more > 0 || (more === 0 && inPlay(b) > inPlay(a)) ? b : a;
+    return (more || inPlay(b) - inPlay(a) || aptitudeTotal(b) - aptitudeTotal(a)) > 0 ? b : a;
   });
 }
 
@@ -55,6 +56,8 @@ export interface WorkVerdict {
   rivalLine: string;
   /** Strictly more than everybody else. */
   best: boolean;
+  /** Exactly as much as the rival. */
+  equal: boolean;
 }
 
 /** One person against the rest of the family, work by work. Empty on a server that sends no worth. */
@@ -64,6 +67,6 @@ export function workVerdicts(person: HallMember, members: readonly HallMember[])
     if (!own) return [];
     const rival = bestAt(members, work, person.CharacterId);
     const theirs = rival ? of(rival)! : null;
-    return [{ work, who, line: own.Line, rival, rivalLine: theirs?.Line ?? '', best: theirs === null || own.Score > theirs.Score }];
+    return [{ work, who, line: own.Line, rival, rivalLine: theirs?.Line ?? '', best: theirs === null || own.Score > theirs.Score, equal: own.Score === theirs?.Score }];
   });
 }
