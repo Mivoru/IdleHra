@@ -8694,6 +8694,9 @@ if (want('codex')) {
     await card.waitFor({ timeout: 8000 }).catch(() => {});
     const open = await card.locator('button.row').getAttribute('aria-expanded').catch(() => null);
     record("the Codex's pick opens that monster on Combat", open === 'true', `monster ${id}, card open ${open}`);
+    // Combat quotes the same hour as the Codex.
+    const hourNote = await card.getByTestId('codex-hour-note').innerText({ timeout: 8000 }).catch(() => '');
+    record("Combat's open monster says what an hour adds to the codex", /to x[\d.,\s]+\.$/.test(hourNote.trim()), hourNote);
     // The best may stand in a folded region: go() unfolds them all.
     await go('Combat');
     const chip = page.locator('[data-testid="combat-monster"]').filter({ has: page.getByTestId('combat-best-chip') }).first();

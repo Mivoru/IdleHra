@@ -1225,10 +1225,10 @@
           </div>
 
           <p class="dim small">
-            <strong>Best matches.</strong> Once a hero is chosen (the lab picks your strongest free adult for you),
-            the lab ranks the partners who would make the best child - relatives marked - and a tap on one picks it
-            and draws the child before you pay. Any two races can marry; when they differ, you choose the child's
-            race.
+            <strong>Best matches.</strong> Say what the next child is for: stronger blood, fighting, gathering, or your
+            blood goal. The lab then names the best pair in your whole family, and ranks the partners for the hero you
+            chose - relatives marked. A tap picks them and draws the child before you pay. Any two races can marry; when
+            they differ, you choose the child's race.
           </p>
 
           <h3 id="inherits">What a child inherits</h3>
