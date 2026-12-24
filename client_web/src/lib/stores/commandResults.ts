@@ -147,9 +147,12 @@ export const COMMAND_RESULT_MESSAGES: Record<number, string> = {
 
   // Never shown as a toast (COMMAND_RESULT_QUIET_CODES); mapped for the debug log.
   76: 'Rerolled.',
+  77: 'That piece is no longer in your chest.',
 };
 
 export const COMMAND_RESULT_GUILD_WARS_LOCKED = 37;
+/** CommandResultCode.PieceNoLongerOwned: an equip of a piece sold, fused or salvaged since. */
+export const COMMAND_RESULT_PIECE_GONE = 77;
 
 type GuildWarLockProgress = { players: number; required: number; guilds: number; requiredGuilds: number };
 

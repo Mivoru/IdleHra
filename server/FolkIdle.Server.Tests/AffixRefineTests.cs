@@ -47,6 +47,24 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void ThePriceAfterAFusion_IsTheNextRaritysOwn_AndZeroWhenNotDearer()
+        {
+            const string weapon = "eq_steel_claymore_melee_weapon_slot_base";
+            int dearer = 0;
+            for (int tier = 1; tier <= 14; tier++)
+            {
+                long now = AffixRerollEngine.GoldCostFor(weapon, tier, refine: false);
+                long next = AffixRerollEngine.GoldCostFor(weapon, tier + 1, refine: false);
+                Assert.Equal(next > now ? next : 0, AffixRerollEngine.DearerGoldCostAfterFusion(weapon, tier));
+                if (next > now) dearer++;
+            }
+
+            Assert.InRange(dearer, 1, 13);
+            // Nothing is rarer than the top of the ladder.
+            Assert.Equal(0, AffixRerollEngine.DearerGoldCostAfterFusion(weapon, 14));
+        }
+
+        [Fact]
         public async Task ARefineKeepsTypeRarityAndPlace_ChargesAQuarter_AndIsLedgeredAsRefine()
         {
             long playerId = Interlocked.Increment(ref _nextPlayerId);

@@ -18,6 +18,9 @@ export const PREF_LAST_MONSTER = 'folkidle.combat.lastMonster';
 /** Which Combat regions are unfolded, as a comma-separated list of numbers. */
 export const PREF_OPEN_REGIONS = 'folkidle.combat.openRegions';
 
+/** '1' once the player closed the Forge's "reroll before you fuse" hint. */
+export const PREF_REROLL_HINT_CLOSED = 'folkidle.forge.rerollHintClosed';
+
 export function readPref(key: string): string | null {
   try {
     return globalThis.localStorage?.getItem(key) ?? null;

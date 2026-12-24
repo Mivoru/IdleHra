@@ -551,6 +551,9 @@ export interface ForgeEquipment {
    *  (AffixRerollEngine.GoldCostFor: region x item rarity, 2026-11-03). */
   RerollGoldCost?: number;
   RefineGoldCost?: number;
+  /** One reroll's price after a fusion raises this piece a rarity; absent when
+   *  it is not dearer than now (AffixRerollEngine.DearerGoldCostAfterFusion). */
+  RerollGoldCostAfterFusion?: number;
   Affixes: AffixMap;
 }
 

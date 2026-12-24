@@ -721,6 +721,7 @@ namespace FolkIdle.Server.Network
                         EquippedInSlotIndex = wornBy.TryGetValue(item.Id, out var worn) ? worn.EquipSlot : -1,
                         RerollGoldCost = AffixRerollEngine.GoldCostFor(item.BaseItemId, item.QualityTier, refine: false),
                         RefineGoldCost = AffixRerollEngine.GoldCostFor(item.BaseItemId, item.QualityTier, refine: true),
+                        RerollGoldCostAfterFusion = AffixRerollEngine.DearerGoldCostAfterFusion(item.BaseItemId, item.QualityTier),
                         Affixes = affixes
                     });
                 }

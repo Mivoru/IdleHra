@@ -943,11 +943,18 @@ await page.waitForTimeout(4000);
   // and switches back to the original target afterwards, so later steps fight
   // what they always fought.
   {
-    const findWearable = () =>
-      page.evaluate(() => {
-        const button = [...document.querySelectorAll('[data-loot-wear]')].find((b) => !b.disabled);
-        return button ? Number(button.getAttribute('data-loot-wear')) : null;
-      });
+    // Only a piece that still exists: the reset at the start of the section
+    // discards piled-up drops, and offline drops it discards are already in
+    // this list. Pressing one of those was a correct refusal read as a fault.
+    const ownedNow = async () =>
+      new Set(((await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? []).map((i) => i.Id));
+    const findWearable = async () => {
+      const ids = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-loot-wear]')].filter((b) => !b.disabled).map((b) => Number(b.getAttribute('data-loot-wear'))));
+      if (ids.length === 0) return null;
+      const have = await ownedNow();
+      return ids.find((id) => have.has(id)) ?? null;
+    };
     let target = null;
     let switchedToRegionOne = false;
     const started = Date.now();
@@ -981,14 +988,17 @@ await page.waitForTimeout(4000);
       await page.locator(`[data-loot-wear="${target}"]`).click();
 
       let worn = null;
+      // Read while waiting: a toast lives 6 s, so a refusal was gone by the end.
+      const said = new Set();
       for (let i = 0; i < 20 && !worn; i++) {
         await page.waitForTimeout(500);
+        for (const t of await toasts()) said.add(t.replace(/\s+/g, ' '));
         worn = ((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).find((p) => p.InstanceId === target) ?? null;
       }
       record(
         'wearing a drop from the loot list changes the worn item',
         !!worn,
-        worn ? `instance ${target} now in slot ${worn.SlotIndex}` : (await toasts()).join(' | ') || 'the worn list never changed',
+        worn ? `instance ${target} now in slot ${worn.SlotIndex}` : [...said].join(' | ') || 'the worn list never changed',
       );
 
       const previous = worn ? before.find((p) => p.SlotIndex === worn.SlotIndex) : null;
@@ -1016,6 +1026,22 @@ await page.waitForTimeout(4000);
         }
         record('an empty slot is emptied again after the loot-row Wear', cleared, `slot ${worn.SlotIndex}`);
       }
+
+      // The same drop, thrown away behind the list's back: pressing Wear says
+      // the piece is gone, and the row stops offering it.
+      const button = page.locator(`[data-loot-wear="${target}"]`);
+      await button.waitFor({ timeout: 6000 }).catch(() => {});
+      const offered = await button.count();
+      const thrown = (await apiPost('/api/v1/chest/discard', { equipmentId: target }))?.Success === true;
+      await dismissToasts();
+      if (offered > 0) await button.click({ timeout: 4000 }).catch(() => {});
+      const why = page.locator('.toast', { hasText: 'no longer in your chest' });
+      const told = await why.first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(800);
+      const still = await button.count();
+      record('a loot row for a piece that is gone says so and stops offering Wear',
+        offered > 0 && thrown && told && still === 0,
+        `offered ${offered}, discarded ${thrown}, told ${told}, still offered ${still}`);
     }
     if (lootPanel.rows === 0) {
       const rows = await page.evaluate(() =>
@@ -1130,6 +1156,48 @@ await go('Combat');
     projection !== null && (projection.Monsters ?? []).length === 25 && shown > 0 && /XP\/h|cannot hurt/.test(firstLine),
     `${shown} rows; first: ${firstLine.slice(0, 110)}`,
   );
+
+  // The gold mark sits on the server's best gold among the fights this
+  // character holds - the XP mark's own rule - and exactly one row carries it.
+  {
+    const larderBare = (await page.locator('.larder-warning', { hasText: 'larder is empty' }).count()) > 0;
+    const openRegions = [];
+    const folded = [];
+    for (let r = 1; r <= 5; r++) {
+      const toggle = page.getByTestId(`region-toggle-${r}`);
+      if ((await toggle.count()) === 0 || /Locked/.test(await toggle.innerText())) continue;
+      openRegions.push(r);
+      if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+        folded.push(r);
+        await toggle.click();
+      }
+    }
+    await page.waitForTimeout(500);
+    const held = (projection?.Monsters ?? []).filter(
+      (m) =>
+        openRegions.includes(Math.floor((m.MonsterId - 91) / 5) + 1) &&
+        m.CanDamage && (m.SurvivesWithoutFood || (!larderBare && m.SurvivesWithFood)),
+    );
+    const most = Math.max(0, ...held.map((m) => m.GoldPerHour));
+    const marked = page.getByTestId('combat-monster').filter({ has: page.locator('.chip', { hasText: /gold\/h/ }) });
+    const count = await marked.count();
+    const markedId = count > 0 ? Number(await marked.first().getAttribute('data-monster-id')) : 0;
+    const pays = held.find((m) => m.MonsterId === markedId)?.GoldPerHour ?? -1;
+    let note = '';
+    if (count > 0) {
+      const row = marked.first().locator('button.row');
+      const wasOpen = (await row.getAttribute('aria-expanded')) === 'true';
+      if (!wasOpen) await row.click();
+      note = await marked.first().getByTestId('gold-per-hour-note').innerText({ timeout: 4000 }).catch(() => '');
+      if (!wasOpen) await row.click();
+    }
+    record(
+      'one row is marked best gold, it is the best the character survives, and it says what the gold counts',
+      held.length === 0 ? count === 0 : count === 1 && pays === most && /coins from kills only/.test(note),
+      `${count} marked, monster ${markedId} pays ${pays}/h, best held ${most}/h, note "${note}"`,
+    );
+    for (const r of folded) await page.getByTestId(`region-toggle-${r}`).click().catch(() => {});
+  }
 
   // A boss never beaten answers for its first win, not for an hour of farming.
   const guard = (projection?.Monsters ?? []).find((m) => m.CanDamage && m.FirstWin && m.FirstWin !== 'None');
@@ -1344,6 +1412,50 @@ async function forgeTab(name) {
   if (before?.AffixPayload) {
     await apiPost('/api/v1/dev/item/payload', { Id: itemId, Payload: before.AffixPayload, Gold: Math.max(0, spentAfter - spentBefore) }).catch(() => null);
   }
+}
+
+// --- forge: reroll before the fusion ------------------------------------------
+// The hint names the server's two prices for the piece the fusion keeps, its
+// button opens that piece on the Affixes tab, and closing it lasts.
+{
+  await forgeTab('fusion');
+  const all = (await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? [];
+  const find = page.getByPlaceholder('Find an item...');
+  const hint = page.getByTestId('reroll-hint');
+  await hint.first().waitFor({ timeout: 3000 }).catch(() => {});
+  // The first rows may all be priced flat; search the bases that are not.
+  const bases = [...new Set(all.filter((i) => i.RerollGoldCostAfterFusion > 0 && !i.IsEquipped).map((i) => i.BaseItemId))];
+  for (const base of bases.slice(0, 40)) {
+    if ((await hint.count()) > 0 || (await find.count()) === 0) break;
+    await find.fill(base.replace(/^eq_/, '').split('_').slice(0, 2).join(' '));
+    await page.waitForTimeout(150);
+  }
+  const hints = await hint.count();
+  const id = hints > 0 ? Number(await hint.first().getAttribute('data-item-id')) : 0;
+  const piece = all.find((i) => i.Id === id);
+  const text = hints > 0 ? (await hint.first().innerText()).replace(/\s+/g, ' ') : '';
+  // Digits only: the grouping mark is a thin space or a comma by locale.
+  const bare = (t) => t.replace(/[\s,.]/g, '');
+  const priced = [piece?.RerollGoldCost, piece?.RerollGoldCostAfterFusion].map((g) => `${g}g`);
+  if (hints > 0) await page.getByTestId('reroll-hint-go').first().click();
+  await page.waitForTimeout(600);
+  const onAffixes = (await page.getByTestId('forge-tab-affixes').getAttribute('aria-selected')) === 'true';
+  const panel = (await page.locator('.affixpanel').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  await forgeTab('fusion');
+  if (hints > 0) await page.getByTestId('reroll-hint-close').first().click().catch(() => {});
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await dismissOfflineSummary(3000);
+  await go('Forge');
+  await forgeTab('fusion');
+  await page.waitForTimeout(800);
+  const after = await hint.count();
+  record(
+    'the forge says to reroll before a fusion that makes rerolls dearer, opens that piece, and stays closed',
+    hints === 1 && piece !== undefined && priced.every((p) => bare(text).includes(p)) && onAffixes && bare(panel).includes(priced[0]) && after === 0,
+    `${bases.length} bases priced dearer, ${hints} hint, "${text.slice(0, 170)}", affixes tab ${onAffixes}, after closing ${after}`,
+  );
+  await page.evaluate(() => localStorage.removeItem('folkidle.forge.rerollHintClosed'));
 }
 
 // --- forge: a whole stack in one press (task 69) --------------------------------

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareCandidate, compareDrop, comparisonLine, isUpgrade, pieceTotals, toolTierOf } from '../src/lib/ui/lootCompare';
+import { compareCandidate, compareDrop, comparisonLine, gonePieces, isUpgrade, pieceTotals, toolTierOf } from '../src/lib/ui/lootCompare';
 import { powerMultiplier } from '../src/lib/ui/rarity';
 import type { ContentRegistry, ItemDefinition } from '../src/lib/net/content';
 
@@ -114,3 +114,17 @@ describe('tools compare by their wood (ContentRegistry.GetToolTier)', () => {
   });
 });
 
+
+describe('gonePieces', () => {
+  const owned = [{ Id: 5 }, { Id: 9 }];
+
+  it('names the drops an older inventory no longer holds', () => {
+    expect([...gonePieces([5, 7, 9], owned)]).toEqual([7]);
+  });
+
+  it('leaves a piece newer than the inventory alone, and guesses nothing without one', () => {
+    expect(gonePieces([12], owned).size).toBe(0);
+    expect(gonePieces([7], undefined).size).toBe(0);
+    expect(gonePieces([7], []).size).toBe(0);
+  });
+});

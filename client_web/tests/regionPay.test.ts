@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HuntingEstimate } from '../src/lib/net/rest';
-import { bestChipText, bestGoldPick, paidBaseXp, paysLowXp } from '../src/lib/ui/regionPay';
+import { bestChipText, bestGoldPick, GOLD_PER_HOUR_NOTE, paidBaseXp, paysLowXp } from '../src/lib/ui/regionPay';
 import { productionNote, VILLAGE_BUILDINGS } from '../src/lib/ui/wikiData';
 
 const row = (MonsterId: number, XpPerHour: number, GoldPerHour: number, more: Partial<HuntingEstimate> = {}): HuntingEstimate => ({
@@ -28,7 +28,10 @@ describe('regionPay', () => {
   it('gives a tie to the XP pick, so one row carries both', () => {
     expect(bestGoldPick([row(95, 10, 500), row(101, 90, 500)], all, false, 101)).toBe(101);
     expect(bestChipText(true, true)).toBe('best XP + gold/h');
+    expect(bestChipText(false, true)).toBe('best gold/h');
     expect(bestChipText(false, false)).toBeNull();
+    // The server's figure has no sold drops in it, and the row says so.
+    expect(GOLD_PER_HOUR_NOTE).toMatch(/coins from kills only/);
   });
 });
 

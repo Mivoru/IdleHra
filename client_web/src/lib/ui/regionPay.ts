@@ -36,6 +36,14 @@ export function bestGoldPick(
   return id !== null && bestXpId !== null && gold(bestXpId) === gold(id) ? bestXpId : id;
 }
 
+/**
+ * What the gold figure counts, said in the opened row. HuntingProjection prices
+ * a kill with CombatGoldReward.PerKill alone, so a player who sells or salvages
+ * drops earns more than the figure, and the best-gold mark ranks coins only.
+ */
+export const GOLD_PER_HOUR_NOTE =
+  'Gold per hour counts coins from kills only. Selling or salvaging drops adds to it.';
+
 /** One chip for a row (or a folded region): both titles share it when both apply. */
 export function bestChipText(xp: boolean, gold: boolean): string | null {
   if (xp && gold) return 'best XP + gold/h';

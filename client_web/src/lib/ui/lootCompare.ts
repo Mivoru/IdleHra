@@ -101,6 +101,23 @@ function signed(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0';
 }
 
+/**
+ * Which of these dropped pieces the player no longer has, going by the last
+ * inventory any screen loaded. Instance ids only grow, so a piece newer than
+ * everything in that inventory may simply have dropped after it was read: it
+ * is left alone, and the server answers for it.
+ */
+export function gonePieces(ids: readonly number[], owned: readonly { Id: number }[] | undefined): Set<number> {
+  if (!owned) return new Set();
+  const have = new Set<number>();
+  let newest = 0;
+  for (const piece of owned) {
+    have.add(piece.Id);
+    if (piece.Id > newest) newest = piece.Id;
+  }
+  return new Set(ids.filter((id) => id < newest && !have.has(id)));
+}
+
 /** One line: "+12 ATK · −3 DEF · 2 tiers above your Rare". */
 export function comparisonLine(c: DropComparison): string {
   const parts: string[] = [];
