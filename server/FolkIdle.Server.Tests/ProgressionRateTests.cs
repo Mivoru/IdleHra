@@ -260,7 +260,10 @@ namespace FolkIdle.Server.Tests
             payload.Food1_Count = (ushort)StarterEquipmentGrant.StarterFishCount;
             payload.AutoEatThreshold = (byte)FolkIdle.Server.Domain.Shared.AutoEatDefaults.ThresholdPct;
             Assert.True(ContentRegistry.TryGetItemDefinitionByBaseId(StarterEquipmentGrant.StarterWeaponBaseId, out var claymore), "the starter weapon is not in the catalogue");
-            payload.CachedAffixTotals.FlatAttack = (int)Math.Round(claymore.FlatAttackPower * RarityTier.PowerMultiplier(1));
+            int claymoreAttack = (int)Math.Round(claymore.FlatAttackPower * RarityTier.PowerMultiplier(1));
+            // The fight is running before the weapon is worn (StartInTheFight),
+            // so the first ninety seconds are fought bare-handed here too.
+            const int WornAtSecond = 90;
 
             var queue = new ConcurrentQueue<GuildWarPointEvent>();
             var contexts = new ConcurrentDictionary<long, LiveSessionContext>();
@@ -268,6 +271,7 @@ namespace FolkIdle.Server.Tests
             int seconds = 0;
             for (int tick = 0; tick < 600 * TicksPerSecond && payload.ActiveActivityId != 0; tick++)
             {
+                if (tick == WornAtSecond * TicksPerSecond) payload.CachedAffixTotals.FlatAttack = claymoreAttack;
                 long hpBefore = payload.CurrentMonsterHp;
                 SimulationEngine.ProcessSubTick(ref payload, 100, 100, queue, contexts);
                 if (payload.CurrentMonsterHp > hpBefore) kills++;
@@ -284,6 +288,9 @@ namespace FolkIdle.Server.Tests
             // below the ~6 forty fish buy so hit-roll variance cannot flake it;
             // fewer means the kit no longer carries a new account anywhere.
             Assert.True(kills >= 4, $"a new account with its starter kit killed only {kills} Field Mice before the fight ended at {seconds} s - the entrance is closing");
+            // Sixty fish did this in 300 runs of 300 with the claymore on at 90 s
+            // (and at 120 s); forty in none (StarterFishCount).
+            Assert.True(payload.CurrentLevel >= 2, $"the starter fish ran out at {payload.CurrentXp} XP, before level 2 - the next half hour is spent fishing");
         }
 
         /// <summary>

@@ -37,7 +37,7 @@ export interface GuideStage {
 /*
  * Modul: ONE GUIDED STAGE NOW, THE WEAPON (masterplan P0-3, 2026-12-11).
  *
- * A new account starts with its forty fish already in larder slot 1 and its
+ * A new account starts with its fish already in larder slot 1 and its
  * founder already fighting the Field Mouse (StarterEquipmentGrant
  * .StartInTheFight), so the larder walk-through has nothing left to teach on
  * day one. It is also the stage that could not stay small: its control only

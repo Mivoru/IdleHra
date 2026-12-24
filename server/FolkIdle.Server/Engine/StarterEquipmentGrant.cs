@@ -48,7 +48,7 @@ namespace FolkIdle.Server.Engine
         /// (P0-3, 2026-12: the fish now start in the larder on a new account -
         /// see StartInTheFight. The weapon is still in the chest.)
         ///
-        /// Forty fish, not a larder's worth: enough to win the first fights AND
+        /// Sixty fish, not a larder's worth: enough to win the first fights AND
         /// the first level, few enough that "fish, then load the larder" is
         /// still the lesson a few minutes later.
         ///
@@ -58,9 +58,19 @@ namespace FolkIdle.Server.Engine
         /// account stayed level 1 until it found out on its own that it had to
         /// fish - the playtest bots saw the same. Forty win about six and
         /// reach level 2 before the first fishing trip.
+        ///
+        /// Modul: 40 -> 60 (owner, 2026-12-25). Since P0-3 the fight is already
+        /// running while the player finds the claymore, and the bites eaten
+        /// bare-handed came off the forty. Measured on the live tick, 300 runs a
+        /// row, share that reaches level 2 before the food ends, by when the
+        /// claymore goes on: 40 fish = 91% at once, 22% at 30 s, 2% at 60 s,
+        /// none at 90 s - stuck at 465 of 482 XP, then half an hour at the
+        /// water. 50 fish = 98% at 90 s, 49% at 120 s. 60 = all of them up to
+        /// 120 s. Two hours in, the level is 7 with any of these, so this moves
+        /// the first level-up and not the pace.
         /// </summary>
         public const string StarterWeaponBaseId = "eq_steel_claymore_melee_weapon_slot_base";
-        public const int StarterFishCount = 40;
+        public const int StarterFishCount = 60;
 
         public static List<EquipmentInstance> Seed(FolkIdleDbContext db, long playerId)
         {
@@ -153,7 +163,7 @@ namespace FolkIdle.Server.Engine
         }
 
         /// <summary>
-        /// A NEW ACCOUNT'S first minute (masterplan P0-3): the forty starter
+        /// A NEW ACCOUNT'S first minute (masterplan P0-3): the starter
         /// fish go straight into larder slot 1 and the founder is already
         /// fighting the first monster of the game. Registration only - both
         /// routes call it. Call before the save.
@@ -169,7 +179,8 @@ namespace FolkIdle.Server.Engine
         /// first step: measured with ProgressionRateTests on the live tick,
         /// forty fish carry a NAKED founder through three Field Mice and never
         /// to level 2 (first kill at 46-50 s), while the claymore makes it six
-        /// kills and level 2 at 163-173 s. So the fight that is already running
+        /// kills and level 2 at 163-173 s (sixty fish since 2026-12-25, see
+        /// StarterFishCount). So the fight that is already running
         /// is the reason to put the weapon on, which is the lesson.
         ///
         /// A rebirth does NOT come through here: it still grants the fish into
