@@ -131,7 +131,7 @@ namespace FolkIdle.Server.Domain.Combat
             return -1;
         }
 
-        private static long? ReadSlot(CharacterRecord character, int slotIndex) => slotIndex switch
+        internal static long? ReadSlot(CharacterRecord character, int slotIndex) => slotIndex switch
         {
             SlotWeapon => character.EquippedWeaponId,
             SlotHelmet => character.EquippedHelmetId,
@@ -392,6 +392,10 @@ namespace FolkIdle.Server.Domain.Combat
             public static EquipAttemptOutcome Success(EquipmentSlotUpdateNotification notification,
                 EquipmentSlotUpdateNotification? sourceNotification = null) =>
                 new(true, (byte)FolkIdle.Server.Network.CommandResultCode.Success, notification, sourceNotification);
+
+            /// <summary>Committed, answered elsewhere: the tick hears it and the command feed does not.</summary>
+            public static EquipAttemptOutcome Quiet(EquipmentSlotUpdateNotification notification) =>
+                new(true, null, notification);
         }
 
         // Modul: retryable equip. Equipping several pieces in quick succession
@@ -510,73 +514,11 @@ namespace FolkIdle.Server.Domain.Combat
                         }
                     }
 
-                    // Modul: region gate at equip time, replacing the level
-                    // gate. Still the second half of the anti-cheese lock -
-                    // MarketEscrowEngine.BuyItemAsync blocks the purchase, this
-                    // blocks wearing gear acquired through any other channel
-                    // (mail, bank withdrawal, pre-gate inventory) - but the
-                    // question it asks changed. It used to be "are you high
-                    // enough level for something this rare", which refused a
-                    // region-1 Epic to the only characters who could farm it.
-                    // It is now "have you opened the region this came from",
-                    // and rarity is not part of it: inside an open region every
-                    // rarity is wearable.
-                    var defeatedBosses = await RegionUnlockGate.LoadDefeatedBossesAsync(db, playerId);
-                    if (!RegionUnlockGate.CanWearItem(item.BaseItemId, defeatedBosses))
+                    byte? refusal = await WearRefusalAsync(db, playerId, item);
+                    if (refusal.HasValue)
                     {
                         await transaction.SafeRollbackAsync();
-                        Console.WriteLine($"Equip rejected: player {playerId} has not unlocked the region for {item.BaseItemId} (highest unlocked {RegionUnlockGate.HighestUnlockedRegion(defeatedBosses)}).");
-                        return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.RegionLocked);
-                    }
-
-                    // Modul: AND WHAT THE ITEM ASKS OF THE CHARACTER, 2026-09-06.
-                    //
-                    // Attributes had identities, curves and milestone tracks and
-                    // still no consequence - a pure-Vigour character could wield
-                    // the best weapon in the game, so specialising only ever
-                    // meant "and also get everything else anyway". A minimum on
-                    // the item is the one rule that makes the choice binding
-                    // without taking anything from anyone.
-                    //
-                    // Beside the region gate rather than anywhere else because
-                    // this is the same question asked twice: may this character
-                    // wear this thing. Checked ONLY here, never on the tick -
-                    // see EquipmentAttributeGate for why nothing already worn is
-                    // ever stripped.
-                    var wearer = await db.PlayerRecords
-                        .AsNoTracking()
-                        .Where(p => p.Id == playerId)
-                        .Select(p => new { p.BaseStrength, p.BaseDexterity, p.BaseConstitution, p.BaseLuck })
-                        .SingleOrDefaultAsync();
-
-                    if (wearer != null && !EquipmentAttributeGate.CanWear(
-                            item.BaseItemId, wearer.BaseStrength, wearer.BaseDexterity,
-                            wearer.BaseConstitution, wearer.BaseLuck))
-                    {
-                        var (needed, minimum) = EquipmentAttributeGate.RequirementOf(item.BaseItemId);
-                        await transaction.SafeRollbackAsync();
-                        Console.WriteLine(
-                            $"Equip rejected: player {playerId} needs {minimum} {AttributeRegistry.NameOf(needed)} for {item.BaseItemId}.");
-                        return EquipAttemptOutcome.Rejected(
-                            (byte)FolkIdle.Server.Network.CommandResultCode.AttributeRequirementNotMet);
-                    }
-
-                    // Modul: THE VAULT LOCK (2026-10-20). A piece kept through
-                    // a rebirth waits until this life has killed in its region
-                    // - see EquipmentInstance.VaultLockRegion. Read here, after
-                    // the other gates, and cleared on the equip that passes it.
-                    if (item.VaultLockRegion > 0)
-                    {
-                        int lifeRegion = await db.PlayerRecords.AsNoTracking()
-                            .Where(p => p.Id == playerId)
-                            .Select(p => p.LifeHighestRegion)
-                            .SingleOrDefaultAsync();
-                        if (lifeRegion < item.VaultLockRegion)
-                        {
-                            await transaction.SafeRollbackAsync();
-                            return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.VaultLocked);
-                        }
-                        item.VaultLockRegion = 0;
+                        return EquipAttemptOutcome.Rejected(refusal);
                     }
 
                     // Every gate has passed: only now is the wearer undressed.
@@ -612,6 +554,174 @@ namespace FolkIdle.Server.Domain.Combat
             if (outcome.Committed) FunnelRecorder.Record(playerId, FunnelStep.FirstEquip);
 
             await PublishOutcomeAsync(db, playerId, outcome);
+        }
+
+        /// <summary>
+        /// Whether the account may put this piece on now: the region gate, the
+        /// attribute minimum and the Vault lock, in that order. Null when it
+        /// may, and then the Vault lock is spent. The one list of these
+        /// questions, asked by a single equip and by a saved build alike.
+        /// </summary>
+        private static async Task<byte?> WearRefusalAsync(FolkIdleDbContext db, long playerId, EquipmentInstance item)
+        {
+            // Modul: region gate at equip time, replacing the level
+            // gate. Still the second half of the anti-cheese lock -
+            // MarketEscrowEngine.BuyItemAsync blocks the purchase, this
+            // blocks wearing gear acquired through any other channel
+            // (mail, bank withdrawal, pre-gate inventory) - but the
+            // question it asks changed. It used to be "are you high
+            // enough level for something this rare", which refused a
+            // region-1 Epic to the only characters who could farm it.
+            // It is now "have you opened the region this came from",
+            // and rarity is not part of it: inside an open region every
+            // rarity is wearable.
+            var defeatedBosses = await RegionUnlockGate.LoadDefeatedBossesAsync(db, playerId);
+            if (!RegionUnlockGate.CanWearItem(item.BaseItemId, defeatedBosses))
+            {
+                Console.WriteLine($"Equip rejected: player {playerId} has not unlocked the region for {item.BaseItemId} (highest unlocked {RegionUnlockGate.HighestUnlockedRegion(defeatedBosses)}).");
+                return (byte)FolkIdle.Server.Network.CommandResultCode.RegionLocked;
+            }
+
+            // Modul: AND WHAT THE ITEM ASKS OF THE CHARACTER, 2026-09-06.
+            //
+            // Attributes had identities, curves and milestone tracks and
+            // still no consequence - a pure-Vigour character could wield
+            // the best weapon in the game, so specialising only ever
+            // meant "and also get everything else anyway". A minimum on
+            // the item is the one rule that makes the choice binding
+            // without taking anything from anyone.
+            //
+            // Beside the region gate rather than anywhere else because
+            // this is the same question asked twice: may this character
+            // wear this thing. Checked ONLY here, never on the tick -
+            // see EquipmentAttributeGate for why nothing already worn is
+            // ever stripped.
+            var wearer = await db.PlayerRecords
+                .AsNoTracking()
+                .Where(p => p.Id == playerId)
+                .Select(p => new { p.BaseStrength, p.BaseDexterity, p.BaseConstitution, p.BaseLuck })
+                .SingleOrDefaultAsync();
+
+            if (wearer != null && !EquipmentAttributeGate.CanWear(
+                    item.BaseItemId, wearer.BaseStrength, wearer.BaseDexterity,
+                    wearer.BaseConstitution, wearer.BaseLuck))
+            {
+                var (needed, minimum) = EquipmentAttributeGate.RequirementOf(item.BaseItemId);
+                Console.WriteLine(
+                    $"Equip rejected: player {playerId} needs {minimum} {AttributeRegistry.NameOf(needed)} for {item.BaseItemId}.");
+                return (byte)FolkIdle.Server.Network.CommandResultCode.AttributeRequirementNotMet;
+            }
+
+            // Modul: THE VAULT LOCK (2026-10-20). A piece kept through
+            // a rebirth waits until this life has killed in its region
+            // - see EquipmentInstance.VaultLockRegion. Read here, after
+            // the other gates, and cleared on the equip that passes it.
+            if (item.VaultLockRegion > 0)
+            {
+                int lifeRegion = await db.PlayerRecords.AsNoTracking()
+                    .Where(p => p.Id == playerId)
+                    .Select(p => p.LifeHighestRegion)
+                    .SingleOrDefaultAsync();
+                if (lifeRegion < item.VaultLockRegion)
+                {
+                    return (byte)FolkIdle.Server.Network.CommandResultCode.VaultLocked;
+                }
+                item.VaultLockRegion = 0;
+            }
+
+            return null;
+        }
+
+        /// <summary>What became of one piece of a saved build.</summary>
+        public enum LoadoutPiece
+        {
+            /// <summary>Was already on this person.</summary>
+            Worn = 0,
+            PutOn = 1,
+            /// <summary>Sold, fused, salvaged or in the Market.</summary>
+            Gone = 2,
+            WornBySomeoneElse = 3,
+            RegionLocked = 4,
+            NeedsAttribute = 5,
+            VaultLocked = 6,
+        }
+
+        /// <summary>
+        /// Puts several pieces on one person in ONE transaction: a piece that
+        /// cannot be worn is skipped and named, the rest goes on, and a failure
+        /// changes nothing. Slots the list does not mention are left alone.
+        /// Null when it could not run at all.
+        /// </summary>
+        /// <remarks>
+        /// Modul: never takes a piece off another person. A build belongs to one
+        /// place on the roster; undressing somebody else is a separate choice
+        /// ("Move here"). It reports no command result: the caller answers over
+        /// REST, and a stray one would be read as the answer to another click.
+        /// </remarks>
+        public async Task<Dictionary<int, LoadoutPiece>?> EquipLoadoutAsync(long playerId, Guid characterId, IReadOnlyDictionary<int, long> pieces)
+        {
+            await using var db = new FolkIdleDbContext(_serviceProvider.GetRequiredService<RetryingDbContextOptions>().Options);
+            var strategy = db.Database.CreateExecutionStrategy();
+
+            var (results, notification) = await strategy.ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                // Same isolation and lock order as EquipItemAsync, and why.
+                using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+                await LockRosterAsync(db, playerId);
+
+                var none = ((Dictionary<int, LoadoutPiece>?)null, (EquipmentSlotUpdateNotification?)null);
+                if (characterId == Guid.Empty) return none;
+                var character = await ResolveCharacterForUpdateAsync(db, playerId, characterId);
+                if (character == null) return none;
+
+                var outcome = new Dictionary<int, LoadoutPiece>();
+                bool changed = false;
+                foreach (var (slotIndex, itemId) in pieces.OrderBy(p => p.Key))
+                {
+                    if (ReadSlot(character, slotIndex) == itemId) { outcome[slotIndex] = LoadoutPiece.Worn; continue; }
+
+                    var item = await db.EquipmentInstances
+                        .FromSqlInterpolated($"SELECT * FROM \"EquipmentInstances\" WHERE \"Id\" = {itemId} FOR UPDATE")
+                        .SingleOrDefaultAsync();
+                    if (item == null || item.PlayerId != playerId || ResolveSlotIndex(item.BaseItemId) != slotIndex)
+                    {
+                        outcome[slotIndex] = LoadoutPiece.Gone;
+                        continue;
+                    }
+                    if (await IsEquippedAnywhereAsync(db, playerId, itemId)) { outcome[slotIndex] = LoadoutPiece.WornBySomeoneElse; continue; }
+
+                    byte? refusal = await WearRefusalAsync(db, playerId, item);
+                    if (refusal.HasValue)
+                    {
+                        outcome[slotIndex] = refusal.Value switch
+                        {
+                            (byte)FolkIdle.Server.Network.CommandResultCode.RegionLocked => LoadoutPiece.RegionLocked,
+                            (byte)FolkIdle.Server.Network.CommandResultCode.VaultLocked => LoadoutPiece.VaultLocked,
+                            _ => LoadoutPiece.NeedsAttribute,
+                        };
+                        continue;
+                    }
+
+                    WriteSlot(character, slotIndex, item.Id);
+                    outcome[slotIndex] = LoadoutPiece.PutOn;
+                    changed = true;
+                }
+
+                if (!changed) return (outcome, (EquipmentSlotUpdateNotification?)null);
+                await db.SaveChangesAsync();
+                var update = await BuildNotificationAsync(db, character);
+                await transaction.CommitAsync();
+                return (outcome, (EquipmentSlotUpdateNotification?)update);
+            });
+
+            if (notification.HasValue)
+            {
+                // No funnel step: a build only holds what somebody has worn, so
+                // the first equip is long past (FunnelRecorderTests).
+                await PublishOutcomeAsync(db, playerId, EquipAttemptOutcome.Quiet(notification.Value));
+            }
+            return results;
         }
 
         public async Task UnequipItemAsync(long playerId, int slotIndex, Guid characterId = default)

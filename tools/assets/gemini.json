@@ -2975,6 +2975,94 @@
       "references": [
         "tools/assets/staging/ref_void_longbow.png"
       ]
+    },
+    {
+      "id": "region_scene_1",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "Sunlit Plains: rolling golden-green meadow in warm golden light just before sunset, tall grass and wild flowers at the edges, a split wooden fence, a lone old oak, birch trees, distant wheat fields and a tiny thatched village with smoke, wide amber sky with soft clouds. Clearly a sunny open grassland, not a forest. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "region_scene_2",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "Whispering Woods: an ancient dense forest in cool green and teal twilight, huge mossy trunks with roots, thorny vines at the edges, pale mist between the trees, a few faint glowing mushrooms, a carved wooden Slavic idol overgrown with moss at the far end of a narrow path. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "region_scene_3",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "Scorched Wasteland: a burnt desert of cracked ochre and rust ground, black volcanic rocks at the edges with thin glowing ember cracks, dry thorn bushes, bleached ribs of a giant beast half in sand, heat haze, a smoking volcano on the horizon under a dusty orange sky. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "region_scene_4",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "Frozen Peaks: a high snowy mountain pass in cold blue light, deep blue-grey snow in shadow on the ground, ice-covered rocks and hanging icicles at the edges, frosted pines, jagged white summits behind, pale northern lights in a dark blue sky, a half-buried standing stone with frost. Everything clearly covered in snow and ice. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "region_scene_5",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "Shadow Citadel: the forecourt of a black ruined fortress at night, broken gothic towers and a huge gate with a faint sickly violet glow far behind, cracked dark paving, leaning gravestones and iron spikes at the edges, torn banners, cold violet and crimson light, low fog. Wide establishing view of an empty place seen from eye level: framing elements at the left and right edges, an open calm middle where two fighters will stand, a readable plain ground across the lower third, the landmark small and far away in the upper middle. No people, no animals, no creatures, no text, no letters, no watermark, no border, no frame. Low evening light: deep mid-to-dark values everywhere, the ground in shade and never bright, no large pale or white area, so white interface text laid over it stays readable. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "moment_set_complete",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "1:1",
+      "imageSize": "1K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "A complete suit of folk-hero armour standing together as one trophy: helmet, mail and breastplate, gloves, leggings, boots, sword, amulet and ring arranged on a carved wooden stand inside a small shrine, warm brass light from above, embroidered red Slavic cloth behind. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "moment_level_milestone",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "1:1",
+      "imageSize": "1K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "A carved wooden Slavic pillar crowned with a sun wheel, golden light breaking over its top at dawn, wheat and ribbons tied around it, a path of stone steps leading up to it. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
+    },
+    {
+      "id": "moment_birth",
+      "model": "gemini-3-pro-image",
+      "aspectRatio": "1:1",
+      "imageSize": "1K",
+      "noStyle": true,
+      "references": [
+        "client/Assets/Images/SpritesWeb/Backgrounds/whispering_woods.webp"
+      ],
+      "prompt": "A carved wooden cradle beside a warm hearth at night, an embroidered folk blanket, a protective herb wreath and small wooden charms hanging above it, soft golden light, a tender quiet mood. The cradle's inside is covered by the blanket. One clear subject in the middle, quiet dark edges that fade into shadow. No people, no text, no letters, no watermark, no border. Match the reference image's rendering exactly: dark inked fantasy comic art with a fine pixel-textured finish, crisp dark outlines, limited palette, soft atmospheric depth, folk-tale Slavic mood. Do not copy its place or composition."
     }
   ]
 }

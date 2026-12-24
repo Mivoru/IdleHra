@@ -141,6 +141,8 @@ namespace FolkIdle.Server.Engine
         public string Keystone { get; set; } = string.Empty;
         /// <summary>SkillLoadoutEngine.Activity flags this preset fights for.</summary>
         public int BoundActivities { get; set; }
+        /// <summary>The saved gear and pets as they stand now; null when the build holds none.</summary>
+        public BuildGearView? Gear { get; set; }
     }
 
     public sealed class BuildPresetTreeResult
@@ -176,7 +178,9 @@ namespace FolkIdle.Server.Engine
             var rows = await db.BuildPresets.AsNoTracking().Where(p => p.PlayerId == playerId).OrderBy(p => p.Slot).ToListAsync();
             var current = await SkillTreeEngine.LoadRanksAsync(db, playerId);
             int available = await AvailableAsync(db, playerId);
-            return rows.Select(r => ToView(r, current, available)).ToList();
+            var views = rows.Select(r => ToView(r, current, available)).ToList();
+            for (int i = 0; i < rows.Count; i++) views[i].Gear = await BuildGearEngine.DescribeAsync(db, rows[i]);
+            return views;
         }
 
         /// <summary>
@@ -184,8 +188,9 @@ namespace FolkIdle.Server.Engine
         /// here, never from the client) under the slot. The attributes come
         /// from the caller because the tick owns them and the database row may
         /// be a few seconds behind; they are only ever a wish, see BuildPreset.
+        /// <paramref name="gearOf"/> is whose worn gear and pets go in; null saves none.
         /// </summary>
-        public async Task<BuildPresetView?> SaveAsync(long playerId, int slot, string? name, int str, int dex, int con, int lck)
+        public async Task<BuildPresetView?> SaveAsync(long playerId, int slot, string? name, int str, int dex, int con, int lck, Guid? gearOf = null)
         {
             if (!BuildPresetRules.IsSlot(slot)) return null;
             using var scope = _serviceProvider.CreateScope();
@@ -204,10 +209,13 @@ namespace FolkIdle.Server.Engine
             row.Constitution = Math.Max(0, con);
             row.Luck = Math.Max(0, lck);
             row.WarRanks = BuildPresetRules.EncodeWarRanks(ranks);
+            await BuildGearEngine.CaptureAsync(db, row, gearOf);
             row.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
             await SkillLoadoutEngine.RefreshCacheAsync(db, playerId);
-            return ToView(row, ranks, await AvailableAsync(db, playerId));
+            var view = ToView(row, ranks, await AvailableAsync(db, playerId));
+            view.Gear = await BuildGearEngine.DescribeAsync(db, row);
+            return view;
         }
 
         public async Task<bool> DeleteAsync(long playerId, int slot)

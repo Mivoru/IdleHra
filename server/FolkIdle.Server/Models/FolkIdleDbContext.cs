@@ -547,6 +547,8 @@ namespace FolkIdle.Server.Models
                 b.HasKey(p => new { p.PlayerId, p.Slot });
                 b.Property(p => p.Name).HasMaxLength(24);
                 b.Property(p => p.WarRanks).HasMaxLength(1024);
+                b.Property(p => p.GearItems).HasMaxLength(256);
+                b.Property(p => p.PetIds).HasMaxLength(128);
             });
 
             modelBuilder.Entity<DungeonProgress>()

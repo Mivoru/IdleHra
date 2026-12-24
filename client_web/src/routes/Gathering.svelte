@@ -9,10 +9,11 @@
   import Bar from '../lib/ui/Bar.svelte';
   import SessionLoot from '../lib/ui/SessionLoot.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
+  import MaterialUses from '../lib/ui/MaterialUses.svelte';
   import WorkerPicker from '../lib/ui/WorkerPicker.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { queryKeys, fetchBreedingRoster, fetchCharacterStats } from '../lib/net/rest';
-  import { prettifyBaseId, monsterName } from '../lib/net/content';
+  import { isFood, prettifyBaseId, monsterName } from '../lib/net/content';
   import { workersOf, workerName, describeJob, kindTakenBy, slotBars, type Worker } from '../lib/ui/workers';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
   import { screenRequest, requestScreen } from '../lib/stores/navigation';
@@ -122,6 +123,8 @@
   // to Gather, or to the row when Gather is locked or already working. Nothing
   // is started.
   let pendingNode = $state(0);
+  /** The node whose materials' uses are unfolded under its row. */
+  let usesNode = $state(0);
   let soughtNode = $state(0);
   $effect(() => {
     const wanted = takeNodeRequest($screenRequest);
@@ -398,7 +401,18 @@
               <span class="what">
                 {#if yieldId}<span class="iconframe"><ItemIcon baseItemId={yieldId} name={prettifyBaseId(yieldId)} size="sm" /></span>{/if}
                 <span class="whattext">
-                  <span class="yield">{yieldId ? prettifyBaseId(yieldId) : profession.name}</span>
+                  {#if yieldId && !isFood(yieldId)}
+                    <button
+                      type="button"
+                      class="yield opens"
+                      title="What it is for"
+                      aria-expanded={usesNode === node.ActivityId}
+                      data-node-uses={node.ActivityId}
+                      onclick={() => (usesNode = usesNode === node.ActivityId ? 0 : node.ActivityId)}>{prettifyBaseId(yieldId)}</button
+                    >
+                  {:else}
+                    <span class="yield">{yieldId ? prettifyBaseId(yieldId) : profession.name}</span>
+                  {/if}
                   <span class="place dim tiny">{locationName(nodeLocation(node.ActivityId))}</span>
                 </span>
               </span>
@@ -430,6 +444,14 @@
                 </button>
               {/if}
             </li>
+            {#if usesNode === node.ActivityId}
+              <!-- Its own row: a locked node's row is dimmed, and what to save
+                   up for is worth reading before the node opens. -->
+              <li class="usesrow">
+                <MaterialUses baseId={yieldId} title />
+                <MaterialUses baseId={nodeRareBaseId(node.ActivityId)} title />
+              </li>
+            {/if}
           {/each}
         </ul>
       </section>
@@ -651,7 +673,10 @@
     opacity: 0.5;
   }
 
+  /* On a line of its own: beside the rate it left a 235px column's name so
+     little room that "Sulfur Ore" broke into single letters. */
   .lock {
+    grid-column: 1 / -1;
     font-style: italic;
   }
 
@@ -714,6 +739,26 @@
     font-size: 0.92rem;
     color: var(--text);
     letter-spacing: 0.01em;
+  }
+
+  .yield.opens {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.15em;
+  }
+
+  .nodes li.usesrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    padding: 0;
+    background: none;
+    border: 0;
   }
 
   /* The icon draws its own border; the trade's colour goes onto it rather

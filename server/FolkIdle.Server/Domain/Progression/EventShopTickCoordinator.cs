@@ -44,13 +44,16 @@ namespace FolkIdle.Server.Domain.Progression
                 return;
             }
 
-            int eventId = current.CurrencyStamp;
+            // In the checkpoint queue, not beside it: see EventShopEngine.
+            var after = EventBalance.Of(in currentPayload);
             var factory = ctx.ContextFactory;
             var registry = ctx.PlayerRegistry;
-            ctx.SafeDispatch("EventShop.Buy", pId, async () =>
+            if (!ctx.CheckpointManager.RequestOrderedWrite(pId, () => EventShopEngine.BuyAsync(factory, registry, pId, after, item)))
             {
-                await EventShopEngine.BuyAsync(factory, registry, pId, eventId, item);
-            });
+                // The server is stopping and nothing was saved.
+                SeasonalEventEarning.Refund(ref currentPayload, after.EventId, item.Price);
+                registry.EnqueueCommandResult(pId, (byte)CommandResultCode.CheckpointFailed);
+            }
         }
 
         /// <summary>Hands rare pets found this tick to PetEngine, off the tick.</summary>
@@ -66,34 +69,51 @@ namespace FolkIdle.Server.Domain.Progression
             }
         }
 
-        internal static void DrainRefunds(Dictionary<long, TickStatePayload> activePlayers)
+        /// <summary>
+        /// Refunds and a present's embers (SeasonalGiftEngine) go to the live
+        /// payload, which owns the balance.
+        /// </summary>
+        /// <remarks>
+        /// Modul: A PLAYER WHO HAS LEFT IS PAID ON THE ROW (2026-12-23); both used
+        /// to be dropped. The credit queues behind the logout's own checkpoint, so
+        /// that one cannot overwrite it, and the next login waits for the queue. A
+        /// player who is signing in right now may have read the row already, so
+        /// theirs waits here for the payload - except at shutdown, the last chance.
+        /// </remarks>
+        internal static void DrainRefunds(
+            Dictionary<long, TickStatePayload> activePlayers,
+            PlayerSessionRegistry registry,
+            StateCheckpointManager checkpoints,
+            Microsoft.EntityFrameworkCore.IDbContextFactory<FolkIdle.Server.Models.FolkIdleDbContext> contextFactory,
+            bool shuttingDown = false)
         {
-            while (EventShopEngine.Refunds.TryDequeue(out var refund))
+            for (int i = EventShopEngine.Refunds.Count; i > 0 && EventShopEngine.Refunds.TryDequeue(out var refund); i--)
             {
-                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, refund.PlayerId);
+                if (!TryCredit(refund.PlayerId, refund.EventId, refund.Amount)) EventShopEngine.Refunds.Enqueue(refund);
+            }
+            for (int i = SeasonalGiftEngine.Currency.Count; i > 0 && SeasonalGiftEngine.Currency.TryDequeue(out var gift); i--)
+            {
+                if (!TryCredit(gift.PlayerId, gift.CurrencyStamp, gift.Amount)) SeasonalGiftEngine.Currency.Enqueue(gift);
+            }
+
+            bool TryCredit(long playerId, int currencyStamp, int amount)
+            {
+                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, playerId);
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref payload))
                 {
                     // Normalised first so a balance that has never been stamped
                     // (a session older than a dev-forced event) takes the grant.
                     SeasonalEventEarning.Normalise(ref payload, GameClock.UtcNowOffset.ToUnixTimeSeconds());
-                    SeasonalEventEarning.Refund(ref payload, refund.EventId, refund.Amount);
+                    SeasonalEventEarning.Refund(ref payload, currencyStamp, amount);
+                    return true;
                 }
-            }
-
-            // A present's embers (SeasonalGiftEngine) take the refund's road:
-            // the payload owns the balance. The opening required a live
-            // session, so a missing payload means it signed out in the tick
-            // between - logged, because those embers are gone.
-            while (SeasonalGiftEngine.Currency.TryDequeue(out var gift))
-            {
-                ref var payload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, gift.PlayerId);
-                if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref payload))
+                if (!shuttingDown && registry.IsPlayerOnline(playerId)) return false;
+                if (!checkpoints.RequestOrderedWrite(playerId, () => EventShopEngine.CreditRowAsync(contextFactory, playerId, currencyStamp, amount)))
                 {
-                    Console.WriteLine($"Seasonal gift currency dropped - player {gift.PlayerId} has no live session ({gift.Amount}).");
-                    continue;
+                    // The queue is drained and closed, so nothing can overtake this.
+                    EventShopEngine.CreditRowAsync(contextFactory, playerId, currencyStamp, amount).GetAwaiter().GetResult();
                 }
-                SeasonalEventEarning.Normalise(ref payload, GameClock.UtcNowOffset.ToUnixTimeSeconds());
-                SeasonalEventEarning.Refund(ref payload, gift.CurrencyStamp, gift.Amount);
+                return true;
             }
         }
     }

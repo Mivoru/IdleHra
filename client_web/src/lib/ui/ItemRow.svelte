@@ -40,6 +40,8 @@
      * menu item), because a click handler on a div is not a keyboard path.
      */
     onSelect?: () => void;
+    /** Turns the name into a button that opens something under the row. */
+    toggle?: { open: boolean; label: string; onclick: () => void };
   }
 
   const {
@@ -53,11 +55,25 @@
     actions,
     selected = false,
     onSelect,
+    toggle,
   }: Props = $props();
 
   const regionTier = $derived(contentRegistry.current?.itemsByBaseId.get(baseItemId)?.RegionTier ?? 0);
   const meta = $derived(itemMetaLine({ regionTier, qualityTier, affixes, extra }));
 </script>
+
+{#snippet words()}
+  <span
+    class="name"
+    style={qualityTier > 0 ? `color: ${rarityColor(qualityTier)}` : undefined}
+    class:rarity-glow={shouldGlow(qualityTier)}
+    class:rarity-prism={isPrism(qualityTier)}
+  >{name}</span>
+  <span class="meta">
+    {#if chips}<span class="chips">{@render chips()}</span>{/if}
+    <span class="metatext">{meta}</span>
+  </span>
+{/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
@@ -69,18 +85,11 @@
   onclick={onSelect}
 >
   <span class="iconframe"><ItemIcon {baseItemId} {name} {qualityTier} size="sm" /></span>
-  <span class="label">
-    <span
-      class="name"
-      style={qualityTier > 0 ? `color: ${rarityColor(qualityTier)}` : undefined}
-      class:rarity-glow={shouldGlow(qualityTier)}
-      class:rarity-prism={isPrism(qualityTier)}
-    >{name}</span>
-    <span class="meta">
-      {#if chips}<span class="chips">{@render chips()}</span>{/if}
-      <span class="metatext">{meta}</span>
-    </span>
-  </span>
+  {#if toggle}
+    <button type="button" class="label opens" aria-expanded={toggle.open} title={toggle.label} data-row-toggle={baseItemId} onclick={toggle.onclick}>{@render words()}</button>
+  {:else}
+    <span class="label">{@render words()}</span>
+  {/if}
   {#if quantity !== undefined}
     <span class="qty" data-exact={quantity} title={numberTitle(quantity)}>{formatNumber(quantity)}</span>
   {/if}
@@ -142,6 +151,25 @@
     flex-direction: column;
     gap: 0.1rem;
     line-height: 1.25;
+  }
+
+  .label.opens {
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .opens .name {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.15em;
   }
 
   .name {

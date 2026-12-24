@@ -52,6 +52,7 @@
   import QueryError from '../lib/ui/QueryError.svelte';
   import { isNarrow, isWide } from '../lib/ui/media';
   import ItemRow from '../lib/ui/ItemRow.svelte';
+  import MaterialUses from '../lib/ui/MaterialUses.svelte';
   import Affixes from '../lib/ui/Affixes.svelte';
   import FightPreview from '../lib/ui/FightPreview.svelte';
   import type { PreviewLine } from '../lib/ui/gearPreview';
@@ -531,6 +532,9 @@
     confirming = null;
     menu = { x: rect.left, y: rect.bottom + 4, kind: 'eq', item };
   }
+
+  /** The material whose uses are unfolded under its row. */
+  let usesOpen = $state('');
 
   function openMaterialMenu(e: MouseEvent, stack: InventoryStack) {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1178,12 +1182,22 @@
           {#each visibleMaterials as stack (stack.ItemId)}
             {@const saleKey = `mat:${stack.ItemId}`}
             {@const label = prettifyBaseId(stack.ItemId)}
+            {@const plain = !isFood(stack.ItemId) && consumableKind(stack.ItemId) === null}
             <li class:pending={pendingSales.has(saleKey)}>
+              <!-- The row fills its box's height, so it needs a box of its own beside the uses. -->
+              <div>
               <ItemRow
                 baseItemId={stack.ItemId}
                 name={label}
                 quantity={stack.Quantity}
                 extra={isFood(stack.ItemId) ? 'Food' : consumableKind(stack.ItemId) !== null ? 'Potion' : 'Material'}
+                toggle={plain
+                  ? {
+                      open: usesOpen === stack.ItemId,
+                      label: 'What it is for and where to get it',
+                      onclick: () => (usesOpen = usesOpen === stack.ItemId ? '' : stack.ItemId),
+                    }
+                  : undefined}
               >
                 {#snippet actions()}
                   {#if pendingSales.has(saleKey)}
@@ -1209,6 +1223,8 @@
                   {/if}
                 {/snippet}
               </ItemRow>
+              </div>
+              {#if plain && usesOpen === stack.ItemId}<MaterialUses baseId={stack.ItemId} sources />{/if}
             </li>
           {/each}
         </ul>

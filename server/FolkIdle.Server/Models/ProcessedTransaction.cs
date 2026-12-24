@@ -15,6 +15,9 @@ namespace FolkIdle.Server.Models
     // BillingVerificationEngine.VerifyReceiptAsync, which inserts here
     // before crediting any currency - if the insert fails, no diamonds are
     // ever granted for that transaction a second time.
+    //
+    // RedisWriteBehindEngine also keeps its receipts here ("write-behind:..."), one
+    // per flush and deleted as soon as the flush is settled: no player, no diamonds.
     public class ProcessedTransaction
     {
         [Key]

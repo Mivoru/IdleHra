@@ -2477,6 +2477,10 @@ await openCommissions();
     const heldBefore = Object.fromEntries(region.Cost.map((l) => [l.ItemId, l.Held]));
 
     const regionChip = panel.locator('button.chip', { hasText: /^\s*Region 1\s*$/ });
+    // Wait for the chips: the panel opens on the DEEPEST region, and a count
+    // taken before they were drawn left it there - too dear for the fixture, so
+    // the button stayed shut (2026-12-23, and likely the RC run named below).
+    if ((view.Regions ?? []).filter((r) => r.Unlocked).length > 1) await regionChip.first().waitFor({ timeout: 8000 }).catch(() => {});
     if ((await regionChip.count()) > 0) await regionChip.first().click();
     await panel.locator('[data-testid="workshop-pieces"] button').first().click();
     await panel.locator('[data-testid="workshop-affixes"] button').first().click();
@@ -2629,6 +2633,41 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
       await go('Crafting');
       await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
     }
+  }
+
+  // Modul: AND WHAT IT IS FOR (2026-12-23). The numbers under a Chest material
+  // must be the server's own prices. Opens, reads, follows one link, returns.
+  {
+    const name = 'a material in the Chest says what asks for it, at the server\'s price, and leads there';
+    await go('Chest');
+    await page.locator('button', { hasText: /^Materials/ }).first().click().catch(() => {});
+    const row = page.locator('[data-row-toggle="birch_log"]');
+    if (!(await row.waitFor({ timeout: 6000 }).then(() => true).catch(() => false))) {
+      skip(name, 'no Birch Log in the Chest');
+    } else {
+      await row.click();
+      const uses = page.getByTestId('material-uses');
+      await uses.locator('[data-use]').first().waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => document.querySelector('[data-testid="material-uses"]')?.getAttribute('aria-busy') === 'false', null, { timeout: 8000 }).catch(() => {});
+      const workshop = await apiGet('/api/v1/workshop').catch(() => null);
+      const price = workshop?.Regions?.find((x) => x.Region === 1)?.Cost?.find((l) => l.ItemId === 'birch_log')?.Quantity ?? null;
+      const line = await uses.locator('li', { has: page.locator('[data-use="commission-1"]') }).innerText({ timeout: 3000 }).catch(() => '');
+      const shown = Number((line.split('\n').pop() ?? '').split('·')[0].replace(/[^0-9]/g, ''));
+      // On the glass, not under the next row: the row's full height once hid it.
+      const seen = await uses.locator('[data-use]').first().evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.left + 5, b.top + b.height / 2));
+      }).catch(() => false);
+      // The Chest remembers its filter: left on Materials, every later Chest step
+      // found no equipment (seven false failures, 2026-12-23).
+      await page.locator('button', { hasText: /^All/ }).first().click().catch(() => {});
+      await uses.locator('[data-use="commission-1"]').click({ timeout: 3000 }).catch(() => {});
+      const landed = await page.getByRole('tab', { name: 'Recipes' }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+      record(name, price !== null && shown === price && seen && landed, `shown ${shown}, server ${price}, visible ${seen}, Crafting opened ${landed}`);
+    }
+    await go('Crafting');
+    await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
   }
 
   if (canCraft) {
@@ -6067,7 +6106,7 @@ await go('Character');
           const afterCancel = await attributesNow();
           record(
             'Use shows what a build changes and Cancel changes nothing',
-            previewed && promised.length > 0 && /gear and pet stay/i.test(previewText) && beforeUse === afterCancel,
+            previewed && promised.length > 0 && /holds no gear/i.test(previewText) && beforeUse === afterCancel,
             `${previewText.replace(/\s+/g, ' ').slice(0, 140)} | ${beforeUse} -> ${afterCancel}`,
           );
           await farmSlot.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 8000 }).catch(() => {});
@@ -6088,6 +6127,33 @@ await go('Character');
           record('the original attributes come back by using the saved build', restored);
           await farmSlot.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
           await page.waitForTimeout(800);
+
+          // The gear half (2026-12-23): take one saved piece off, use the build,
+          // and the server must show the same instance worn by the same person.
+          const wornNow = async () => (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+          const homeGear = async () => (await apiGet('/api/v1/skilltree/presets').catch(() => null))?.Presets?.find((x) => x.Slot === empties[0] + 1)?.Gear;
+          const piece = (await homeGear())?.Pieces?.find((x) => x.State === 'Worn');
+          if (!piece) {
+            record('a saved build puts its gear back on', false, 'the build saved from a dressed person holds no worn piece');
+          } else {
+            const holder = (await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot;
+            await characterTab('gear');
+            await page.locator(`.gearslot[data-slot-index="${piece.Slot}"]`).click({ timeout: 8000 }).catch(() => {});
+            await page.locator('[data-testid="take-off"]').first().click({ timeout: 8000 }).catch(() => {});
+            let off = false;
+            for (let i = 0; i < 20 && !off; i++) {
+              await page.waitForTimeout(400);
+              off = ((await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot ?? 0) < 0;
+            }
+            await page.keyboard.press('Escape').catch(() => {});
+            await characterTab('attributes');
+            await home.locator('button', { hasText: /^Use$/ }).first().click({ timeout: 10000 }).catch(() => {});
+            const puts = await home.getByTestId('build-puts-on').innerText({ timeout: 8000 }).catch(() => '');
+            await home.getByTestId('build-confirm').click({ timeout: 8000 }).catch(() => {});
+            await home.locator('text=This is your current build.').waitFor({ timeout: 12000 }).catch(() => {});
+            const back = (await wornNow()).find((x) => x.Id === piece.ItemId)?.EquippedByCharacterSlot;
+            record('a saved build puts its gear back on', off && back === holder && puts.length > 0, `off ${off}, worn by ${holder} -> ${back}, preview "${puts.trim()}"`);
+          }
         }
         await home.locator('button', { hasText: 'Clear' }).first().click().catch(() => {});
         await page.waitForTimeout(800);
