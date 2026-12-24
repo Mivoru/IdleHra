@@ -943,11 +943,18 @@ await page.waitForTimeout(4000);
   // and switches back to the original target afterwards, so later steps fight
   // what they always fought.
   {
-    const findWearable = () =>
-      page.evaluate(() => {
-        const button = [...document.querySelectorAll('[data-loot-wear]')].find((b) => !b.disabled);
-        return button ? Number(button.getAttribute('data-loot-wear')) : null;
-      });
+    // Only a piece that still exists: the reset at the start of the section
+    // discards piled-up drops, and offline drops it discards are already in
+    // this list. Pressing one of those was a correct refusal read as a fault.
+    const ownedNow = async () =>
+      new Set(((await apiGet('/api/v1/forge/inventory'))?.OwnedEquipment ?? []).map((i) => i.Id));
+    const findWearable = async () => {
+      const ids = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-loot-wear]')].filter((b) => !b.disabled).map((b) => Number(b.getAttribute('data-loot-wear'))));
+      if (ids.length === 0) return null;
+      const have = await ownedNow();
+      return ids.find((id) => have.has(id)) ?? null;
+    };
     let target = null;
     let switchedToRegionOne = false;
     const started = Date.now();
@@ -981,14 +988,17 @@ await page.waitForTimeout(4000);
       await page.locator(`[data-loot-wear="${target}"]`).click();
 
       let worn = null;
+      // Read while waiting: a toast lives 6 s, so a refusal was gone by the end.
+      const said = new Set();
       for (let i = 0; i < 20 && !worn; i++) {
         await page.waitForTimeout(500);
+        for (const t of await toasts()) said.add(t.replace(/\s+/g, ' '));
         worn = ((await apiGet('/api/v1/player/worn'))?.Pieces ?? []).find((p) => p.InstanceId === target) ?? null;
       }
       record(
         'wearing a drop from the loot list changes the worn item',
         !!worn,
-        worn ? `instance ${target} now in slot ${worn.SlotIndex}` : (await toasts()).join(' | ') || 'the worn list never changed',
+        worn ? `instance ${target} now in slot ${worn.SlotIndex}` : [...said].join(' | ') || 'the worn list never changed',
       );
 
       const previous = worn ? before.find((p) => p.SlotIndex === worn.SlotIndex) : null;
@@ -1016,6 +1026,22 @@ await page.waitForTimeout(4000);
         }
         record('an empty slot is emptied again after the loot-row Wear', cleared, `slot ${worn.SlotIndex}`);
       }
+
+      // The same drop, thrown away behind the list's back: pressing Wear says
+      // the piece is gone, and the row stops offering it.
+      const button = page.locator(`[data-loot-wear="${target}"]`);
+      await button.waitFor({ timeout: 6000 }).catch(() => {});
+      const offered = await button.count();
+      const thrown = (await apiPost('/api/v1/chest/discard', { equipmentId: target }))?.Success === true;
+      await dismissToasts();
+      if (offered > 0) await button.click({ timeout: 4000 }).catch(() => {});
+      const why = page.locator('.toast', { hasText: 'no longer in your chest' });
+      const told = await why.first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(800);
+      const still = await button.count();
+      record('a loot row for a piece that is gone says so and stops offering Wear',
+        offered > 0 && thrown && told && still === 0,
+        `offered ${offered}, discarded ${thrown}, told ${told}, still offered ${still}`);
     }
     if (lootPanel.rows === 0) {
       const rows = await page.evaluate(() =>

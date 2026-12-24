@@ -463,7 +463,7 @@ namespace FolkIdle.Server.Domain.Combat
                     if (item == null || item.PlayerId != playerId)
                     {
                         await transaction.SafeRollbackAsync();
-                        return EquipAttemptOutcome.Rejected();
+                        return EquipAttemptOutcome.Rejected((byte)FolkIdle.Server.Network.CommandResultCode.PieceNoLongerOwned);
                     }
 
                     int slotIndex = ResolveSlotIndex(item.BaseItemId);

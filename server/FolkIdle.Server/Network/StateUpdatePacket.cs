@@ -376,7 +376,12 @@ namespace FolkIdle.Server.Network
         // the client can refetch on it without a toast - the Forge already shows
         // the outcome on the affix row itself. Success is shared by many
         // commands, so the client could not tell a reroll's "Done." apart.
-        AffixRerollDone = 76
+        AffixRerollDone = 76,
+
+        // An equip of a piece the player no longer owns: sold, fused, salvaged
+        // or discarded since the screen that offered it was drawn. The loot
+        // list is this session's history, so it can name such a piece.
+        PieceNoLongerOwned = 77
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
