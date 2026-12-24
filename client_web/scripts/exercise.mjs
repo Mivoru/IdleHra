@@ -3837,6 +3837,36 @@ if (want('moments')) {
     stays === 'boss' && onCombat && (await cards.count()) === 0,
     `on Gathering "${stays}", on Combat ${onCombat}`,
   );
+
+  // 2026-12-24: at the foot of a phone the set card covered every gear slot,
+  // and a finger already coming down when a card arrived lost its tap.
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('Character');
+  await page.getByRole('tab', { name: 'Gear' }).first().click();
+  const slot = page.locator('.gearslot').first();
+  await slot.evaluate((n) => window.scrollBy(0, n.getBoundingClientRect().top - 600));
+  await page.waitForTimeout(600);
+  const box = await slot.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => globalThis.__folkidleDemoMoment({ kind: 'set', family: 'Doom', setId: 5, characterSlot: 1 }));
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  const opened = await page.getByTestId('equip-picker').waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('set-complete').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(900);
+  const covered = await page.locator('.gearslot').evaluateAll((all) =>
+    all.filter((n) => {
+      const r = n.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-moment]');
+    }).length,
+  );
+  const up = await kinds();
+  record('on a phone a card takes no tap and covers no gear slot', opened && up === 'set' && covered === 0, `picker opened ${opened}, card "${up}", slots covered ${covered}`);
+  await cards.first().getByRole('button', { name: 'Close' }).click({ timeout: 3000 }).catch(() => {});
+  await page.setViewportSize(wide);
 }
 
 if (want('wiki')) {

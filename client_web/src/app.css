@@ -923,11 +923,19 @@ input {
    same rule into eleven files and keeping them in step.
 
    Images and canvases are excluded: they have intrinsic sizes and squeezing
-   them to nothing is not what anybody wants. */
+   them to nothing is not what anybody wants.
+
+   Modul: NEVER END A `:has()` RULE IN `> *` (measured 2026-12-24). The last two
+   lines were `:has(> .panel) > *`. With `*` at the end the browser cannot tell
+   which descendants a change touches, so EVERY node added or removed anywhere
+   restyled the whole page: 1550 elements for each step of a scrolling Chest,
+   45% of the main thread. "Beside a panel" is the same set of elements - the
+   ones after a panel and the ones before it - and only they are restyled. */
 .panel,
 .grid > *,
 .wrap > *,
-:has(> .panel) > * {
+.panel ~ *,
+:has(~ .panel) {
   min-width: 0;
   max-width: 100%;
 }

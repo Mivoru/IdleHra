@@ -160,5 +160,8 @@
     /* The scrollbar sits inside the padding box, so absolutely positioned rows
        would run under it without this. */
     box-sizing: border-box;
+    /* A row never reaches past its slot (rowHeight is the contract), so a new
+       one need not be laid out or painted together with the rest of the page. */
+    contain: content;
   }
 </style>
