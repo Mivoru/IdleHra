@@ -4,9 +4,16 @@
   import { locationName } from '../lib/ui/locations';
   import { onMount } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { queryKeys, fetchCodex, fetchCodexRegions } from '../lib/net/rest';
+  import {
+    queryKeys, fetchBreedingRoster, fetchCodex, fetchCodexPlan, fetchCodexRegions, fetchCombatProjection,
+    type RegionProgress,
+  } from '../lib/net/rest';
   import { loadContent, REGION_COUNT, type ContentRegistry } from '../lib/net/content';
-  import { playerState } from '../lib/stores/game';
+  import { connectionStatus, playerState } from '../lib/stores/game';
+  import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
+  import { bestPick } from '../lib/ui/huntingEstimate';
+  import { codexPick, codexTrade, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../lib/ui/codexPlan';
+  import { workerName, workersOf } from '../lib/ui/workers';
   import Bar from '../lib/ui/Bar.svelte';
   import { huntMonster } from '../lib/ui/hunt';
   import MonsterPortrait from '../lib/ui/MonsterPortrait.svelte';
@@ -69,6 +76,59 @@
   // always be 0 at the moment the question is being asked.
   const LOOT_LUCK_PER_REGION_PCT = 1;
 
+  // Modul: THE CODEX AS A CHOICE (2026-12-24). It multiplies every hit and
+  // every harvest, and a level is ten kills of ANY monster, so what is hunted
+  // decides how fast both grow - and this screen named neither figure. The bar
+  // it did draw ran to the next ten kills, nearly full for ever after the first
+  // hundred. The pace is the picked character's own, from the projection Combat
+  // reads (one shared query), so the two screens cannot disagree about a fight.
+  const workers = $derived(workersOf(snap));
+  const chosen = $derived(workers.find((w) => w.slot === $selectedCharacterSlot) ?? workers[0] ?? null);
+  const planSlot = $derived((chosen?.slot ?? 1) - 1);
+  const live = $derived($connectionStatus.phase === 'live');
+  const roster = createQuery(() => ({ queryKey: queryKeys.breedingRoster, queryFn: fetchBreedingRoster, staleTime: 60_000 }));
+  const nameById = $derived(new Map((roster.data ?? []).map((c) => [c.CharacterId, c.Name])));
+
+  const planQuery = createQuery(() => ({
+    queryKey: queryKeys.codexPlan(planSlot),
+    queryFn: () => fetchCodexPlan(planSlot),
+    enabled: live,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  }));
+  const projection = createQuery(() => ({
+    queryKey: queryKeys.combatProjection(planSlot),
+    queryFn: () => fetchCombatProjection(planSlot),
+    enabled: live,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
+  }));
+  const plan = $derived(planQuery.data ?? null);
+  const planOf = $derived(new Map((plan?.Monsters ?? []).map((m) => [m.MonsterId, m])));
+  const estimates = $derived(new Map((projection.data?.Monsters ?? []).map((e) => [e.MonsterId, e])));
+  const hasFood = $derived(
+    snap ? Number(snap.Food1_Count) + Number(snap.Food2_Count) + Number(snap.Food3_Count) > 0 : false,
+  );
+  const openIds = $derived(new Set((registry?.regions ?? []).slice(0, unlockedRegion).flat().map((m) => m.Id)));
+  const canFarm = (monsterId: number) => farms(estimates.get(monsterId), (id) => openIds.has(id), hasFood);
+  const pick = $derived(plan ? codexPick(plan, estimates, (id) => openIds.has(id), hasFood) : null);
+  const pickMonster = $derived(pick ? (registry?.monsters.get(pick.MonsterId) ?? null) : null);
+  // Combat's own "best XP/h", asked the way Combat asks it.
+  const bestXpId = $derived(bestPick(estimates.values(), (id) => openIds.has(id), hasFood));
+  const trade = $derived(
+    pick && bestXpId !== null
+      ? codexTrade(estimates.get(pick.MonsterId), estimates.get(bestXpId), registry?.monsters.get(bestXpId)?.Name ?? 'the best')
+      : null,
+  );
+  const farmsAny = $derived([...openIds].some(canFarm));
+
+  /** What the region asks of one of its five: the boss, last of them, has its own number. */
+  function required(progress: RegionProgress | undefined, index: number): number {
+    if (!progress) return 0;
+    return index === 4 ? progress.RequiredBossKills : progress.RequiredKills;
+  }
+
   const totalLootLuck = $derived(regions.filter((r) => r.IsCompleted).length * LOOT_LUCK_PER_REGION_PCT);
 </script>
 
@@ -86,7 +146,8 @@
          pay the most. -->
     <ScreenIntro key="codex">
       {#snippet lead()}Kills level each entry, and every level adds to your damage against all monsters.{/snippet}
-      The first levels add the most.
+      Any monster counts: {plan?.KillsPerLevel ?? 10} kills are one level. The first levels add the most, and all of
+      it stays after a rebirth.
       {#if regions.length > 0}
         A region is complete at {formatNumber(regions[0].RequiredKills)} kills
         of each ordinary monster and {formatNumber(regions[0].RequiredBossKills)}
@@ -97,6 +158,43 @@
       {/if}
     </ScreenIntro>
 
+    {#if plan}
+      <section class="plan" data-testid="codex-plan" aria-label="What your codex gives">
+        <dl>
+          <div>
+            <dt>Damage against every monster</dt>
+            <dd data-testid="codex-damage">{multiplierText(plan.DamageMultiplier)}</dd>
+          </div>
+          <div>
+            <dt>Rolls on every harvest</dt>
+            <dd>
+              {multiplierText(plan.YieldMultiplier)}
+              <span class="dim tiny">{plan.YieldMultiplier >= plan.MaxYieldMultiplier ? 'the most it gives' : `up to ${multiplierText(plan.MaxYieldMultiplier)}`}</span>
+            </dd>
+          </div>
+        </dl>
+        {#if pick && pickMonster}
+          <div class="pick" data-testid="codex-pick" data-monster-id={pick.MonsterId}>
+            <MonsterPortrait monsterId={pickMonster.Id} name={pickMonster.Name} size="sm" />
+            <!-- Two lines on a phone, and no order given: the fastest codex is
+                 often a weak monster, so what it costs in XP stands under it. -->
+            <p>
+              <span>Fastest damage: <strong>{pickMonster.Name}</strong>, {multiplierText(pick.DamageAfterHour)} in 1 h</span>
+              {#if trade}<span class="dim" data-testid="codex-trade" data-best-id={bestXpId}>{trade}</span>{/if}
+            </p>
+            <button type="button" class:primary={pick.MonsterId === bestXpId} data-testid="codex-pick-go" onclick={() => huntMonster(pickMonster.Id, 0)}>
+              Show on Combat
+            </button>
+            {#if chosen && workers.length > 1}<span class="dim tiny">at {workerName(chosen, nameById)}'s pace</span>{/if}
+          </div>
+        {:else if projection.data && !farmsAny}
+          <p class="dim small">No open monster is a fight you can keep up right now. Food in the larder or better gear changes that.</p>
+        {:else if projection.data}
+          <p class="dim small">Your codex is so far along that an hour hardly moves it. The regions below still pay loot luck.</p>
+        {/if}
+      </section>
+    {/if}
+
     {#if codex.isPending}
       <Skeleton />
     {:else if codex.isError}
@@ -104,29 +202,30 @@
     {:else if !registry}
       <p class="dim">Loading content...</p>
     {:else}
-      {#each registry.regions as region, regionIndex}
+      {#each registry.regions as region, regionIndex (regionIndex)}
         {@const progress = regions.find((r) => r.RegionId === regionIndex + 1)}
-        <!-- Modul: task 109 - region completion used to be its own block of
-             five bars above the codex, a phone screen of context before the
-             subject. It lives on the region's own heading now: the weakest
-             ordinary monster's count (what the server measures) and the boss. -->
+        {@const planned = region.map((m) => planOf.get(m.Id)).filter((m) => m !== undefined)}
+        <!-- Modul: task 109 - region completion lives on the region's own
+             heading: how many of the five are done, and the fighting left. -->
         <h3>
           {locationName(regionIndex + 1)}
           {#if regionComplete(regionIndex) || progress?.IsCompleted}
             <span class="done">complete</span>
-          {:else if progress}
-            <span class="reg-progress">
-              weakest {formatNumber(Math.min(progress.CurrentKills, progress.RequiredKills))}
-              / {formatNumber(progress.RequiredKills)} &middot; boss
-              {formatNumber(Math.min(progress.BossKills, progress.RequiredBossKills))}
-              / {formatNumber(progress.RequiredBossKills)}
+          {:else if planned.length > 0}
+            <span class="reg-progress" data-testid="codex-region-goal">
+              {regionGoalText(regionGoal(planned, canFarm), regionIndex < unlockedRegion && estimates.size > 0)}
             </span>
           {/if}
         </h3>
         <ul class="entries">
-          {#each region as monster (monster.Id)}
+          {#each region as monster, index (monster.Id)}
             {@const entry = byMonster.get(monster.Id)}
-            <li class:unseen={!entry || entry.Kills === 0}>
+            {@const kills = entry?.Kills ?? 0}
+            {@const goal = required(progress, index)}
+            {@const ahead = planOf.get(monster.Id)}
+            <!-- Dimmed only where it cannot be fought: in an open region the row
+                 carries advice, and the silhouette already says "not met". -->
+            <li class:unseen={kills === 0 && regionIndex >= unlockedRegion}>
               <div class="line">
                 <!-- Unencountered monsters render as a silhouette, so the
                      codex reads as "something is here you have not met"
@@ -148,12 +247,21 @@
                   {/if}
                 </span>
               </div>
-              {#if entry && entry.Kills > 0}
-                <!-- Theme accent, not --rarity-6: a purple bar read as an
-                     item tier. The count sits beside it rather than across
-                     the fill, where it straddled the colour edge. -->
-                <Bar value={entry.Kills} max={Math.max(1, entry.NextLevelKills)} />
-                <div class="dim tiny next">next level at {formatNumber(entry.NextLevelKills)}</div>
+              {#if goal > 0 && kills > 0}
+                <Bar value={kills} max={goal} size="sm" tone={kills >= goal ? 'good' : 'accent'} ariaLabel={`${monster.Name}: kills for the region`} />
+              {/if}
+              {#if goal > 0 && regionIndex < unlockedRegion}
+                <div class="dim tiny next" data-testid="codex-goal">
+                  {#if kills >= goal}
+                    done for the region
+                  {:else}
+                    {formatNumber(kills)} / {formatNumber(goal)} for the region{#if ahead && canFarm(monster.Id)}, about
+                      {fightingTime(ahead.SecondsToRequired)} left{:else if estimates.size > 0}, not one you can farm now{/if}
+                  {/if}
+                </div>
+              {/if}
+              {#if plan && ahead && canFarm(monster.Id) && multiplierText(ahead.DamageAfterHour) !== multiplierText(plan.DamageMultiplier)}
+                <div class="tiny next" data-testid="codex-hour">an hour here: damage {multiplierText(ahead.DamageAfterHour)}</div>
               {/if}
               <div class="dim tiny stats">
                 <span>{formatNumber(monster.MaxHp)} HP &middot;
@@ -218,18 +326,73 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .next {
-    margin-top: 0.15rem;
-    text-align: right;
+  .plan {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0.4rem 0 0.8rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .plan p {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
+    margin: 0;
+  }
+
+  dt {
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 
-  .small {
-    font-size: 0.8rem;
-    margin: 0 0 0.4rem;
+  dd .tiny {
+    font-weight: 400;
   }
-  .err {
-    color: var(--danger-text);
+
+  .pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.7rem;
+  }
+
+  .pick p {
+    flex: 1 1 12rem;
+  }
+
+  .pick p span {
+    display: block;
+  }
+
+  /* The sentence gets the whole width of a phone: two lines, not four. */
+  @media (max-width: 40rem) {
+    .pick :global(.portrait) {
+      display: none;
+    }
+
+    .pick p {
+      flex-basis: 100%;
+      font-size: 0.8rem;
+    }
+  }
+
+  .next {
+    margin-top: 0.15rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .entries {

@@ -2062,6 +2062,12 @@ namespace FolkIdle.Server.Network
                 return;
             }
 
+            if (requestPath == "/api/v1/codex/plan" && context.Request.HttpMethod == "GET")
+            {
+                await HandleCodexPlan(context);
+                return;
+            }
+
             if (requestPath == "/api/v1/codex/regions" && context.Request.HttpMethod == "GET")
             {
                 await HandleCodexRegionsSnapshot(context);

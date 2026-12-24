@@ -8648,6 +8648,61 @@ await page.evaluate(() => localStorage.removeItem('folkidle.breeding.purpose'));
 // number does not exist to the player, which is why the counter is what gets
 // asserted rather than the list.
 }
+if (want('codex')) {
+  // Modul: the Codex as a choice (2026-12-24). What it prints is held to the
+  // server's own plan and to the projection Combat reads, and its button has to
+  // land on that monster's card. Reads only: nothing is fought or spent.
+  await go('Codex');
+  const damage = page.getByTestId('codex-damage');
+  await damage.waitFor({ timeout: 15000 }).catch(() => {});
+  const plan = await apiGet('/api/v1/codex/plan?slot=0');
+  const sheet = await apiGet('/api/v1/character/stats?slot=0');
+  const onSheet = (sheet?.Sections ?? []).flatMap((s) => s.Rows).find((r) => r.Key === 'codex_damage')?.Value ?? -1;
+  const shown = Number((await damage.innerText().catch(() => '')).replace(/[^\d.]/g, ''));
+  record(
+    'the Codex says what it does to your damage, the same figure as the character sheet',
+    shown >= 1 && Math.abs(shown - onSheet) <= 0.011 && Math.abs(shown - (plan?.DamageMultiplier ?? 0)) <= 0.011,
+    `screen x${shown}, sheet x${onSheet}, plan x${plan?.DamageMultiplier}`,
+  );
+  const goals = (await page.getByTestId('codex-region-goal').allInnerTexts()).map((g) => g.replace(/\s+/g, ' '));
+  record('a region says how many monsters are done and the fighting left', goals.some((g) => /^\d of 5 monsters done/.test(g)), goals.slice(0, 2).join(' | '));
+
+  const pick = page.getByTestId('codex-pick');
+  const projection = await apiGet('/api/v1/combat/projection?slot=0');
+  const fights = new Map((projection?.Monsters ?? []).map((m) => [m.MonsterId, m]));
+  if ((await pick.count()) > 0) {
+    const id = Number(await pick.getAttribute('data-monster-id'));
+    const row = plan?.Monsters.find((m) => m.MonsterId === id);
+    const fight = fights.get(id);
+    record(
+      'the monster the Codex picks raises the damage and is a fight the character holds',
+      !!row && !!fight && row.DamageAfterHour > plan.DamageMultiplier && (fight.SurvivesWithoutFood || fight.SurvivesWithFood || fight.FishesWhenFoodRunsOut),
+      `monster ${id}: ${row?.KillsPerHour} kills/h, x${plan?.DamageMultiplier} to x${row?.DamageAfterHour}`,
+    );
+    // The trade: Combat's best XP monster, by the server's figures.
+    const trade = page.getByTestId('codex-trade');
+    const bestId = (await trade.count()) > 0 ? Number(await trade.getAttribute('data-best-id')) : 0;
+    const tradeText = bestId ? await trade.innerText() : '';
+    const best = fights.get(bestId);
+    record(
+      "the Codex's pick says what it costs in XP, against Combat's best",
+      !!best && !!fight && best.XpPerHour >= fight.XpPerHour && (bestId === id ? /Also your best XP/ : /XP an hour, .+ gives /).test(tradeText),
+      `${tradeText} (monster ${id}: ${fight?.XpPerHour}, best ${bestId}: ${best?.XpPerHour})`,
+    );
+    await page.getByTestId('codex-pick-go').click();
+    const card = page.locator(`[data-testid="combat-monster"][data-monster-id="${id}"]`);
+    await card.waitFor({ timeout: 8000 }).catch(() => {});
+    const open = await card.locator('button.row').getAttribute('aria-expanded').catch(() => null);
+    record("the Codex's pick opens that monster on Combat", open === 'true', `monster ${id}, card open ${open}`);
+    // The best may stand in a folded region: go() unfolds them all.
+    await go('Combat');
+    const chip = page.locator('[data-testid="combat-monster"]').filter({ has: page.getByTestId('combat-best-chip') }).first();
+    const marked = Number(await chip.getAttribute('data-monster-id', { timeout: 8000 }).catch(() => 0));
+    record('the Codex and Combat name the same best XP monster', bestId === marked, `Codex ${bestId}, Combat ${marked}`);
+  } else {
+    skip('the monster the Codex picks raises the damage and is a fight the character holds', 'needs an open monster the character farms');
+  }
+}
 if (want('progress')) {
 await go('Progress');
 {

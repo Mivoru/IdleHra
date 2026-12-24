@@ -56,51 +56,17 @@ namespace FolkIdle.Server.Network
                     return;
                 }
 
-                CombatProjectionResponse body;
-                // Modul: ONE GAME MINUTE, NOT ONE WALL MINUTE (2026-11-01). At
-                // the bots' tick multiplier a wall minute is up to 100 game
-                // minutes, so a cached answer went on describing a character
-                // several levels behind the live one. GameClock.Speed is 1 in
-                // production, where nothing changes.
-                if (_projectionCache.TryGetValue((playerId, slot), out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(1) / GameClock.Speed)
+                var (body, failure) = await ProjectCombatAsync(playerId, slot);
+                if (body == null)
                 {
-                    body = cached.Body;
-                }
-                else
-                {
-                    if (_playerSessionRegistry == null)
+                    context.Response.StatusCode = failure;
+                    if (failure == 409)
                     {
-                        context.Response.StatusCode = 503;
-                        context.Response.Close();
-                        return;
-                    }
-
-                    var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
-                    _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
-                    var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
-                    var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
-                    if (snapshot == null)
-                    {
-                        context.Response.StatusCode = 409;
                         context.Response.ContentType = "application/json";
                         await JsonSerializer.SerializeAsync(context.Response.OutputStream, new { Reason = "NoSession" });
-                        context.Response.Close();
-                        return;
                     }
-
-                    var payload = snapshot.Value.Payload;
-                    // Slots 2 and 3 are parked beside the register; swap the
-                    // COPY so the projection fights in that character's gear.
-                    Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
-
-                    body = new CombatProjectionResponse { Slot = slot };
-                    for (int id = ContentRegistry.FirstCanonicalMonsterId; id <= ContentRegistry.Monsters.Length; id++)
-                    {
-                        var e = Domain.Combat.HuntingProjection.Project(
-                            in payload, id, snapshot.Value.GlobalXpMultiplier, snapshot.Value.ActiveGlobalEventId);
-                        body.Monsters.Add(ToResponse(in e));
-                    }
-                    _projectionCache[(playerId, slot)] = (DateTime.UtcNow, body);
+                    context.Response.Close();
+                    return;
                 }
 
                 context.Response.StatusCode = 200;
@@ -114,6 +80,49 @@ namespace FolkIdle.Server.Network
             }
 
             context.Response.Close();
+        }
+
+        /// <summary>
+        /// One character's fight with every canonical monster, from the cache or
+        /// from a fresh snapshot of the live payload. The advisor and the Codex
+        /// both read it here, so the two screens quote one pace. A null body
+        /// carries the status to answer with: 503 without a registry, 409 when
+        /// there is no running session to project from.
+        /// </summary>
+        private async Task<(CombatProjectionResponse? Body, int Failure)> ProjectCombatAsync(long playerId, int slot)
+        {
+            // Modul: ONE GAME MINUTE, NOT ONE WALL MINUTE (2026-11-01). At
+            // the bots' tick multiplier a wall minute is up to 100 game
+            // minutes, so a cached answer went on describing a character
+            // several levels behind the live one. GameClock.Speed is 1 in
+            // production, where nothing changes.
+            if (_projectionCache.TryGetValue((playerId, slot), out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(1) / GameClock.Speed)
+            {
+                return (cached.Body, 0);
+            }
+
+            if (_playerSessionRegistry == null) return (null, 503);
+
+            var order = new Domain.Combat.PayloadSnapshotOrder { PlayerId = playerId };
+            _playerSessionRegistry.PayloadSnapshotQueue.Enqueue(order);
+            var finished = await Task.WhenAny(order.Completion.Task, Task.Delay(3000));
+            var snapshot = finished == order.Completion.Task ? order.Completion.Task.Result : null;
+            if (snapshot == null) return (null, 409);
+
+            var payload = snapshot.Value.Payload;
+            // Slots 2 and 3 are parked beside the register; swap the
+            // COPY so the projection fights in that character's gear.
+            Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
+
+            var body = new CombatProjectionResponse { Slot = slot };
+            for (int id = ContentRegistry.FirstCanonicalMonsterId; id <= ContentRegistry.Monsters.Length; id++)
+            {
+                var e = Domain.Combat.HuntingProjection.Project(
+                    in payload, id, snapshot.Value.GlobalXpMultiplier, snapshot.Value.ActiveGlobalEventId);
+                body.Monsters.Add(ToResponse(in e));
+            }
+            _projectionCache[(playerId, slot)] = (DateTime.UtcNow, body);
+            return (body, 0);
         }
 
         private static HuntingEstimateResponse ToResponse(in Domain.Combat.HuntingEstimate e) => new()
