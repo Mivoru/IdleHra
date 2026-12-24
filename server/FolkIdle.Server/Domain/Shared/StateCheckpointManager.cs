@@ -383,6 +383,7 @@ namespace FolkIdle.Server.Domain.Shared
             // (FlushState writes job.Snapshot.PendingGoldIncome; a failed ack
             // hands it back). Earnings from here on start from zero.
             state.PendingGoldIncome = default;
+            state.PendingWeaponKills = default;
             // Village production rides on the snapshot the same way (FlushState
             // banks job.Snapshot.Pending*Delta; a failed ack hands them back).
             // TryStoreFrame above already zeroed them if Redis took them, so a
@@ -675,6 +676,7 @@ namespace FolkIdle.Server.Domain.Shared
 
                 // Task 79: the snapshot's tally is in gold_income_daily now.
                 state.PendingGoldIncome.Subtract(snapshot.PendingGoldIncome);
+                state.PendingWeaponKills.Subtract(snapshot.PendingWeaponKills);
 
                 // The snapshot's village production is in CommodityRecords now.
                 state.PendingWoodDelta -= snapshot.PendingWoodDelta;
@@ -1900,6 +1902,7 @@ namespace FolkIdle.Server.Domain.Shared
         private static async Task<CharacterActivityState> HydrateSlotEquipmentAsync(FolkIdleDbContext dbContext, CharacterRecord character, CharacterActivityState slot)
         {
             slot.EquippedWeaponId = character.EquippedWeaponId ?? 0L;
+            slot.EquippedWeaponKind = await EquipmentSlotEngine.ResolveEquippedWeaponKindAsync(dbContext, character);
             slot.EquippedHelmetId = character.EquippedHelmetId ?? 0L;
             slot.EquippedChestId = character.EquippedChestId ?? 0L;
             slot.EquippedGlovesId = character.EquippedGlovesId ?? 0L;
@@ -2263,6 +2266,7 @@ namespace FolkIdle.Server.Domain.Shared
             // transaction - a refused or rolled-back flush counts
             // nothing, and its ack hands the tally back.
             await GoldLedger.RecordIncomeTallyAsync(dbContext, state.PlayerId, state.PendingGoldIncome);
+            await Domain.Progression.WeaponMastery.ApplyAsync(dbContext, player, state.PendingWeaponKills, GameClock.UtcNow);
             // Modul: THE DEEP'S 7-DAY HIGH-WATER MARK (task 37), in
             // THIS transaction so a flush that rolls back records
             // nothing. CurrentGold is the live balance, which

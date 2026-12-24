@@ -67,6 +67,7 @@ namespace FolkIdle.Server.Tests
                 AvailableSkillPoints = 7,
                 SealsEarnedMask = 0b101, // two Seals
                 PremiumDiamonds = 4_321,
+                MeleeWeaponKills = 812, RangedWeaponKills = 40, MagicWeaponKills = 7,
                 LegacyPerks = LegacyPerkResolver.SetPerkRank(0, LegacyPerkResolver.XpMultiplierBitOffset, 9),
                 AncestorSlotsPurchased = 0,
                 LastVillagerArrivalEpoch = 1_700_000_000L,
@@ -224,6 +225,7 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(72, player.PeakLevel);
             Assert.Equal(0b101, player.SealsEarnedMask);
             Assert.Equal(4_321, player.PremiumDiamonds);
+            Assert.Equal((812L, 40L, 7L), (player.MeleeWeaponKills, player.RangedWeaponKills, player.MagicWeaponKills));
             Assert.Equal(9, LegacyPerkResolver.GetXpBonusPct(player.LegacyPerks));
             Assert.Equal(2, player.PaidRespecGrants);
             Assert.Equal(17, player.WoodcuttingMasteryLevel);

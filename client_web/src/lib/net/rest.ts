@@ -2869,6 +2869,28 @@ export interface EarnedTitle {
   Effect?: string;
 }
 
+export interface WeaponMasteryTitle {
+  Slug: string;
+  Name: string;
+  Color: string;
+  Effect: string;
+  /** The kills that earn it. */
+  Kills: number;
+  Earned: boolean;
+}
+
+export interface WeaponMasteryTypeView {
+  Kind: number;
+  Name: string;
+  Kills: number;
+  Titles: WeaponMasteryTitle[];
+}
+
+export interface WeaponMasteryView {
+  SavedEveryMinutes: number;
+  Types: WeaponMasteryTypeView[];
+}
+
 export interface TitlesResponse {
   /** Set by a POST: 'Ok' | 'NotEarned' | 'UnknownTitle' | 'PlayerNotFound'. */
   Result: string | null;
@@ -2876,6 +2898,8 @@ export interface TitlesResponse {
   Active: { Slug: string; Name: string } | null;
   /** One unearned title per animated look, with how it is earned (TitleRegistry.Showcase). */
   Showcase?: { Slug: string; Name: string; Color: string; Effect: string; How: string }[];
+  /** Kills per weapon type and the titles they earn, as of the last checkpoint. */
+  Mastery?: WeaponMasteryView | null;
 }
 
 export function fetchTitles(): Promise<TitlesResponse> {

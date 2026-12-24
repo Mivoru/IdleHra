@@ -514,6 +514,7 @@ namespace FolkIdle.Server.Network
             var player = await db.PlayerRecords.AsNoTracking().SingleOrDefaultAsync(p => p.Id == playerId);
             var titles = await FolkIdle.Server.Domain.Progression.TitleEngine.ListAsync(db, playerId);
             var active = FolkIdle.Server.Domain.Progression.TitleRegistry.Find(player?.ActiveTitleSlug);
+            var earnedSlugs = titles.Select(t => t.Slug).ToHashSet(StringComparer.Ordinal);
 
             context.Response.StatusCode = 200;
             context.Response.ContentType = "application/json";
@@ -524,8 +525,20 @@ namespace FolkIdle.Server.Network
                 Active = active == null ? null : new { active.Slug, Name = active.DisplayName },
                 // One unearned title per animated look, with how to earn it (TitleRegistry.Showcase).
                 Showcase = FolkIdle.Server.Domain.Progression.TitleRegistry
-                    .Showcase(titles.Select(t => t.Slug).ToHashSet(StringComparer.Ordinal))
+                    .Showcase(earnedSlugs)
                     .Select(s => new { s.Title.Slug, Name = s.Title.DisplayName, s.Title.Color, s.Title.Effect, How = s.How }),
+                // Weapon Mastery: the counts as of the last checkpoint, and every step with its number.
+                Mastery = player == null ? null : new
+                {
+                    SavedEveryMinutes = StateCheckpointManager.CheckpointBoundaryTicks / 600,
+                    Types = FolkIdle.Server.Domain.Progression.WeaponMastery.Types.Select(type => new
+                    {
+                        type.Kind,
+                        type.Name,
+                        Kills = FolkIdle.Server.Domain.Progression.WeaponMastery.KillsOf(player, type.Kind),
+                        Titles = type.Steps.Select(s => new { Slug = s.TitleSlug, Name = s.TitleName, s.Color, s.Effect, s.Kills, Earned = earnedSlugs.Contains(s.TitleSlug) }),
+                    }),
+                },
             });
         }
 

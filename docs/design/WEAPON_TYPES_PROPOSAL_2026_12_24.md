@@ -1,6 +1,6 @@
 # Making weapon types differ: proposal (2026-12-24)
 
-Status: PROPOSAL. Nothing here is built. Measured on 1.177.0 (`bc4bc2c3`) by calculation, not by bot runs.
+Status: idea C was chosen by the owner and built on 2026-12-24 as Weapon Mastery (`WeaponMastery.cs`). Ideas A, B, D and E are not built. Measured on 1.177.0 (`bc4bc2c3`) by calculation, not by bot runs.
 
 ## For the decision
 

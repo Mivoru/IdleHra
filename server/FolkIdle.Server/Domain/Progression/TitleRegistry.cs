@@ -141,6 +141,12 @@ namespace FolkIdle.Server.Domain.Progression
                 list.Add(new TitleDefinition(boss.LegendTitleSlug, boss.LegendTitleName, 0, boss.TitleColor));
             }
 
+            // Weapon Mastery: three per weapon type (WeaponMastery.Types).
+            foreach (var type in WeaponMastery.Types)
+            {
+                foreach (var step in type.Steps) list.Add(new TitleDefinition(step.TitleSlug, step.TitleName, 0, step.Color, step.Effect));
+            }
+
             // Task 87: one title per Boss Ascension step per boss - a rank the
             // player wears ("Wolfbane IV"). DeepFloor 0 marks them as not the
             // Deep's, so ForDeepFloor and NextDeepTitle never see them. The names
@@ -254,6 +260,8 @@ namespace FolkIdle.Server.Domain.Progression
                 var boss = Combat.DungeonBoss.For(kind);
                 if (slug == boss.LegendTitleSlug) return $"Clear stage 20 of {boss.DungeonName}";
             }
+            string mastery = WeaponMastery.HowToEarn(slug);
+            if (mastery != "") return mastery;
             for (int region = Combat.BossAscensionRegistry.FirstRegion; region <= Combat.BossAscensionRegistry.LastRegion; region++)
             {
                 if (slug == Combat.BossAscensionRegistry.TitleSlug(region, Combat.BossAscensionRegistry.MaxStep))

@@ -657,5 +657,12 @@ namespace FolkIdle.Server.Models
         // StateCheckpointManager resolves to the default rather than to a
         // threshold of 0% (which would disable auto-eat entirely).
         public int AutoEatThresholdPct { get; set; }
+
+        // Weapon Mastery (2026-12-24): enemies killed with each weapon type
+        // since the feature began. The account's, so a rebirth, a season and an
+        // heir leave them alone. Only WeaponMastery.ApplyAsync writes them.
+        public long MeleeWeaponKills { get; set; }
+        public long RangedWeaponKills { get; set; }
+        public long MagicWeaponKills { get; set; }
     }
 }

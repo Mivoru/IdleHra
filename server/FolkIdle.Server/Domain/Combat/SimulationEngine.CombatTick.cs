@@ -897,6 +897,9 @@ namespace FolkIdle.Server.Domain.Combat
                 // not earn, and so untaking it (a respec) does not reset a
                 // counter they were watching.
                 payload.KillsSinceFleece += paidKills;
+                // Weapon Mastery: one enemy, one kill - never paidKills. The
+                // simulated away window runs this line too.
+                Domain.Progression.WeaponMastery.NoteKills(ref payload, 1);
                 int fleeceProcs = 0;
                 while (payload.KillsSinceFleece >= GoldenFleeceKillInterval)
                 {

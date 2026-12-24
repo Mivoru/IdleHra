@@ -81,6 +81,8 @@ namespace FolkIdle.Server.Domain.Shared
         // payload to hand it back to. Never rescued on its own: a lost tally
         // under-counts the ledger and costs the player nothing.
         public GoldIncomeTally Income;
+        /// <summary>The job's Weapon Mastery kills, handed back on a failure like Income.</summary>
+        public Domain.Progression.WeaponKillTally WeaponKills;
 
         // Live village production the job carried (job.Snapshot.Pending*Delta),
         // on the same terms as GoldDelta: non-zero only when the flush did not
@@ -400,6 +402,7 @@ namespace FolkIdle.Server.Domain.Shared
                 CommittedDbEpoch = committed ? job.Snapshot.LogicEpochCounter + 1 : 0L,
                 GoldDelta = goldForTick,
                 Income = incomeForTick,
+                WeaponKills = committed ? default : job.Snapshot.PendingWeaponKills,
                 WoodDelta = woodForTick,
                 StoneDelta = stoneForTick,
                 IronDelta = ironForTick,

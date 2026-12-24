@@ -122,6 +122,7 @@ namespace FolkIdle.Server.Domain.Shared
             // not new income. Their tally comes back beside them, uncounted.
             payload.RedisPendingGoldDelta += ack.GoldDelta;
             payload.PendingGoldIncome.Add(in ack.Income);
+            payload.PendingWeaponKills.Add(in ack.WeaponKills);
             // Village production likewise: still owed to CommodityRecords, and
             // already counted in the Cached*Stock the screen shows.
             payload.PendingWoodDelta += ack.WoodDelta;
