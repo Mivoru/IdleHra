@@ -10,6 +10,7 @@
   // no list of titles.
   import { onMount } from 'svelte';
   import { fetchTitles, setActiveTitle, type TitlesResponse } from '../net/rest';
+  import { newTitles } from '../stores/titleNews';
   import { foldLadders } from './titleLadders';
   import Modal from './Modal.svelte';
   import Tabs from './Tabs.svelte';
@@ -35,6 +36,7 @@
     failed = false;
     try {
       titles = await fetchTitles();
+      newTitles.set(0);
     } catch {
       failed = true;
     }

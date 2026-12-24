@@ -19,6 +19,7 @@
   import { formatNumber, numberTitle } from '../lib/ui/format';
   import { requestScreen, screenRequest, takeRequestedTab } from '../lib/stores/navigation';
   import PlayerAvatar from '../lib/ui/PlayerAvatar.svelte';
+  import { newTitles } from '../lib/stores/titleNews';
   import { unopenedChests } from '../lib/stores/cosmeticChests';
   import { createQuery } from '@tanstack/svelte-query';
   import { playerState, visualState, pushLocalNotice, connectionStatus } from '../lib/stores/game';
@@ -844,10 +845,10 @@
             </div>
           </div>
           <!-- Task 54: the face other players see, and the way to the
-               Wardrobe - with a count when a chest is waiting. -->
+               Wardrobe - with a count of waiting chests and new titles. -->
           <button class="face" onclick={() => requestScreen('wardrobe')} aria-label="Open the Wardrobe" data-testid="character-wardrobe">
             <PlayerAvatar playerId={Number(snap.PlayerId)} size="sm" />
-            {#if $unopenedChests > 0}<span class="chest-badge">{$unopenedChests}</span>{/if}
+            {#if $unopenedChests + $newTitles > 0}<span class="chest-badge">{$unopenedChests + $newTitles}</span>{/if}
           </button>
         </div>
       {:else}

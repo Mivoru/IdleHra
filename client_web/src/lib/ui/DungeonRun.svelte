@@ -26,7 +26,7 @@
   import { invalidateOwnedItems } from '../net/queryClient';
   import { prettifyBaseId } from '../net/content';
   import { requestScreen } from '../stores/navigation';
-  import { playerState, pushLocalNotice } from '../stores/game';
+  import { checkTitles, playerState, pushLocalNotice } from '../stores/game';
   import { play, type ClipName } from './audio';
   import { formatNumber } from './format';
   import { motionMs } from './motion';
@@ -423,7 +423,11 @@
     Equipment: 'dungeonBossBabaYaga',
   };
   raf = requestAnimationFrame(frame);
-  onDestroy(() => cancelAnimationFrame(raf));
+  onDestroy(() => {
+    cancelAnimationFrame(raf);
+    // Only now: the title's card would give away a fight still being replayed.
+    if (reward?.Title) checkTitles();
+  });
 </script>
 
 <svelte:window onkeydown={key} />

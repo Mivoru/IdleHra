@@ -6020,6 +6020,64 @@ await go('The Delve');
 // rare pet line must print the odds the server rolls - it had none at all.
 }
 
+// --- a new title is said once, and leads to the Wardrobe (titleNews.ts) ------
+// The fixture may hold the title already, so the account's mark is what is
+// wound back: to just before its newest title, as if that one was earned while
+// away. The card moves the mark forward again, so the check restores itself.
+if (want('title-news')) {
+  const SEEN = '/api/v1/player/onboarding-seen';
+  const PREFIX = 'titles-told:';
+  const markOf = (ids) => Math.max(-1, ...ids.filter((id) => id.startsWith(PREFIX)).map((id) => Number(id.slice(PREFIX.length))));
+  const seenIds = async () => (await apiGet(SEEN))?.Seen ?? [];
+  const card = page.getByTestId('title-news');
+  const cardComes = (ms) => card.waitFor({ timeout: ms }).then(() => true, () => false);
+
+  await apiPostStatus('/api/v1/dev/titles/grant', { Slug: 'deep_10' });
+  // Starts again as a fresh device, with the account's mark taken out or wound back.
+  const forget = async (extra) => {
+    await page.waitForTimeout(2000); // a write the page still has waiting
+    const ids = [...(await seenIds()).filter((id) => !id.startsWith(PREFIX)), ...extra];
+    await apiPost(SEEN, { Seen: ids });
+    await page.evaluate(() => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('folkidle.onboardingSeen.')) localStorage.removeItem(k);
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await dismissOfflineSummary(3000);
+  };
+  const settled = async (at) => {
+    for (let i = 0; i < 20 && markOf(await seenIds()) < at; i++) await page.waitForTimeout(500);
+    return markOf(await seenIds());
+  };
+
+  const held = (await apiGet('/api/v1/player/titles'))?.Titles ?? [];
+  const newest = Math.max(...held.map((t) => Date.parse(t.EarnedAtUtc)));
+  const expected = held.filter((t) => Date.parse(t.EarnedAtUtc) === newest).map((t) => t.Name);
+
+  // The first start with this version: titles held, and no mark.
+  await forget([]);
+  const quiet = !(await cardComes(8000));
+  const seeded = await settled(newest);
+  record('titles held before this version are not announced', held.length > 0 && quiet && seeded === newest, `${held.length} held, card ${quiet ? 'none' : 'shown'}, mark ${seeded}/${newest}`);
+
+  await forget([`${PREFIX}${newest - 1}`]);
+  const came = await cardComes(15000);
+  const words = came ? ((await card.first().textContent()) ?? '').replace(/\s+/g, ' ') : '';
+  record('a title earned while away is announced by name', came && expected.every((name) => words.includes(name)), `expected ${expected.join(', ')}: "${words.trim()}"`);
+  if (came) await card.getByRole('button', { name: /Open the Wardrobe/ }).click();
+  const atWardrobe = await page.getByTestId('wardrobe-titles').waitFor({ timeout: 8000 }).then(() => true, () => false);
+  record('the title card opens the Wardrobe', came && atWardrobe, atWardrobe ? 'title row on screen' : 'no title row');
+
+  const told = await settled(newest);
+  // Another device: nothing stored here, only the account's own mark.
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('folkidle.onboardingSeen.')) localStorage.removeItem(k);
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await dismissOfflineSummary(3000);
+  const again = await cardComes(8000);
+  record('a title is announced only once', told === newest && !again, `mark ${told}/${newest}, card after reload ${again ? 'shown' : 'none'}`);
+}
+
 // --- Weapon Mastery: a fight raises the count of the weapon in hand ----------
 // The count only ever grows, so this spends nothing and passes on every run.
 if (want('weapon-mastery')) {

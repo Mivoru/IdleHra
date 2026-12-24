@@ -10,7 +10,7 @@
 
 import { noteEventCurrencyGain, playEventCue } from '../ui/eventSounds';
 import { refreshUnopenedChests } from './cosmeticChests';
-import { writable, get } from 'svelte/store';
+import { derived, writable, get } from 'svelte/store';
 import { connection, fromBase64, type ConnectionStatus } from '../net/connection';
 import { FLASH_MIN_TIER, LootFeelGate, LootSoundGate, LOOT_SOUND_WINDOW_MS, shouldReplaceReveal } from '../ui/lootFeel';
 import { resolveSlotIndex, isAutomationNote } from '../ui/slots';
@@ -34,10 +34,13 @@ import { CommandResultFeed, COMMAND_RESULT_SUCCESS, shouldPlayErrorTone, type Co
 import { queryClient, invalidateOwnedItems } from '../net/queryClient';
 import { createDropRefresh } from './dropRefresh';
 import type { QueryClient } from '@tanstack/svelte-query';
-import { play, playHit, playSkill } from '../ui/audio';
+import { createTitleWatch, newTitles, titleCardText } from './titleNews';
+import { replaceSeen, seenExplanations, seenSettledFor } from './tutorialSeen';
+import { topOverlay } from './sheet';
+import { pageActive, play, playHit, playSkill } from '../ui/audio';
 import { calloutFor } from '../ui/skillProcs';
 import { playDeathFor } from '../ui/deathSound';
-import { fetchAchievements, fetchRecords, fetchChatHistory, type AchievementEntry } from '../net/rest';
+import { fetchAchievements, fetchRecords, fetchTitles, fetchChatHistory, type AchievementEntry } from '../net/rest';
 import { mergeChatHistory, alreadyLogged, type ChatEntry } from './chatHistory';
 import { RecordWatch, dropRecordMessage } from './records';
 import { clearMoments, LevelCheer, pushMoment } from './moments';
@@ -421,6 +424,8 @@ export function processCommandResults(
     // An event shop purchase (63) rings the event's own till, if it has one.
     if (results.some((r) => r.code === 63)) playEventCue('buy');
     noteSeasonalResults(results.map((r) => r.code), (code) => shouldPlayErrorTone([code]));
+    // A cleared Ascension step pays a title.
+    if (results.some((r) => r.code === 48)) checkTitles();
     client.invalidateQueries();
   }
   return results;
@@ -660,11 +665,15 @@ function showAchievementCards(earned: AchievementToast[]): void {
   }
   const cards = mergeDeeds(earned.filter((card) => !card.legendary));
   if (cards.length === 0) return;
+  // Four seconds reads a title and a tier without becoming furniture.
+  showCards(cards, 4000);
+}
+
+function showCards(cards: AchievementToast[], lifeMs: number): void {
   achievementToasts.update((list) => [...list, ...cards]);
   const start = () => {
     play('achievementUnlock');
-    // Four seconds reads a title and a tier without becoming furniture.
-    for (const card of cards) setTimeout(() => dismissAchievementToast(card.id), 4000);
+    for (const card of cards) setTimeout(() => dismissAchievementToast(card.id), lifeMs);
   };
   if (get(offlineSummary) === null) {
     start();
@@ -676,6 +685,28 @@ function showAchievementCards(earned: AchievementToast[]): void {
     start();
   });
 }
+
+// A new title wears the deed card, for longer: it comes once, and it is the way
+// to the Wardrobe. Everything that earns one is covered by the slow check in
+// Game.svelte; a screen that has just been paid one asks at once.
+const TITLE_CARD_MS = 12_000;
+
+export const checkTitles = createTitleWatch({
+  fetch: () => fetchTitles(),
+  show: (fresh) => {
+    const { eyebrow, title, detail } = titleCardText(fresh);
+    newTitles.update((n) => n + fresh.length);
+    showCards([{ id: ++toastSequence, achievementId: 0, title, tier: 0, tierLabel: '', reward: detail, news: { eyebrow } }], TITLE_CARD_MS);
+  },
+  account: () => connection.currentPlayerId,
+  settledFor: seenSettledFor,
+  seen: seenExplanations,
+  remember: replaceSeen,
+  looking: derived(
+    [pageActive, offlineSummary, deathSummary, topOverlay],
+    ([$active, $away, $death, $overlay]) => $active && $away === null && $death === null && $overlay === null,
+  ),
+});
 
 export function dismissAchievementToast(id: number): void {
   achievementToasts.update((list) => list.filter((toast) => toast.id !== id));
@@ -873,6 +904,7 @@ export function startSession(token: string): void {
     // Kept for the same player, so the restarted session's catch-up (a few
     // seconds) is not "the first packet" and cannot replace an open summary.
     lastOfflineSummaryTick = -1;
+    newTitles.set(0);
   }
   clearMoments();
   lastVictoryTick = -1;

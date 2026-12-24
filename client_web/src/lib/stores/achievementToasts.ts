@@ -34,6 +34,8 @@ export interface AchievementToast {
   reward: string;
   /** A Legendary tier (100 diamonds): a moment of its own, not the corner toast. */
   legendary?: boolean;
+  /** Set for a new title (titleNews.ts): its own first line, and the Wardrobe behind the card. */
+  news?: { eyebrow: string };
 }
 
 /** AchievementMilestones.LegendaryDiamonds - the top band of the one reward table. */

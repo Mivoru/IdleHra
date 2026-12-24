@@ -12,6 +12,7 @@
   import { refreshUnopenedChests, unopenedChests } from './lib/stores/cosmeticChests';
   import { navAvailable } from './lib/net/nav';
   import { dungeonTicketsFull, refreshDungeonTickets } from './lib/stores/dungeonTickets';
+  import { newTitles } from './lib/stores/titleNews';
   import { expeditionReturned, refreshExpeditions } from './lib/stores/expeditions';
   import { navChargesFull, refreshNavCharges } from './lib/stores/navCharges';
   import { PREF_LAST_SCREEN, readPrefAs, writePref } from './lib/net/prefs';
@@ -36,6 +37,7 @@
     forgetSession,
     deathSummary,
     dismissDeath,
+    checkTitles,
   } from './lib/stores/game';
   import { isFighting } from './lib/stores/guided';
   import { chatDockOpen, setChatOpen } from './lib/stores/chatDock';
@@ -690,8 +692,12 @@
         refreshDungeonTickets();
         refreshExpeditions();
       }, 10 * 60 * 1000);
+      // Titles: once now (one earned while away), then slowly. See titleNews.ts.
+      checkTitles();
+      const titleTimer = setInterval(checkTitles, 5 * 60 * 1000);
       return () => {
         clearInterval(ticketTimer);
+        clearInterval(titleTimer);
         endSession();
       };
     }
@@ -936,7 +942,7 @@
   });
   // Task 74: the same rule TabBar dots Character with - unspent attribute
   // points or an unopened cosmetic chest.
-  const characterWants = $derived((snap ? Number(snap.UnspentAttributePoints) > 0 : false) || $unopenedChests > 0);
+  const characterWants = $derived((snap ? Number(snap.UnspentAttributePoints) > 0 : false) || $unopenedChests > 0 || $newTitles > 0);
 
   // Surfaced in the header rather than only on the screen that caused it: a
   // halted character earns nothing, and the player may well be looking at the
@@ -952,6 +958,7 @@
     if (key === 'dungeon') return $dungeonTicketsFull;
     if (key === 'nav') return $navChargesFull;
     if (key === 'expeditions') return $expeditionReturned;
+    if (key === 'wardrobe') return $newTitles > 0;
     return false;
   }
 
@@ -1003,7 +1010,7 @@
         class:tile={inSheet}
         disabled={locked !== null}
         aria-current={entryKeyOf(screen) === item.key ? 'page' : undefined}
-        title={locked ? `Opens at: ${locked}` : item.key === 'character' && characterWants ? 'Points to spend or a chest to open' : item.key === 'dungeon' && $dungeonTicketsFull ? 'A gate is full of tickets - new ones are lost until you spend one' : item.key === 'nav' && $navChargesFull ? 'Every descent is waiting - new ones are lost until you spend one' : item.key === 'expeditions' && $expeditionReturned ? 'Somebody is back with a chest' : undefined}
+        title={locked ? `Opens at: ${locked}` : item.key === 'character' && characterWants ? 'Points to spend, a chest to open or a new title' : item.key === 'dungeon' && $dungeonTicketsFull ? 'A gate is full of tickets - new ones are lost until you spend one' : item.key === 'nav' && $navChargesFull ? 'Every descent is waiting - new ones are lost until you spend one' : item.key === 'expeditions' && $expeditionReturned ? 'Somebody is back with a chest' : undefined}
         data-nav={item.key}
         data-label={item.label}
         data-locked={locked ?? undefined}
@@ -1023,6 +1030,7 @@
         {#if item.key === 'dungeon' && $dungeonTicketsFull}<span class="navdot" aria-hidden="true" data-testid="nav-dungeon-full"></span>{/if}
         {#if item.key === 'nav' && $navChargesFull}<span class="navdot" aria-hidden="true" data-testid="nav-charges-full"></span>{/if}
         {#if item.key === 'expeditions' && $expeditionReturned}<span class="navdot" aria-hidden="true" data-testid="nav-expedition-back"></span>{/if}
+        {#if item.key === 'wardrobe' && $newTitles > 0}<span class="navdot" aria-hidden="true" data-testid="nav-new-title"></span>{/if}
       </button>
     {/snippet}
 
