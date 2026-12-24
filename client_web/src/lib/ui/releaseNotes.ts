@@ -35,6 +35,33 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.174.0',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Gold and diamonds from rewards appear at once, with the amount shown beside your balance.',
+          'Tap a gear slot to see where a better piece comes from: the Forge, the Market, the Workshop or the monsters that drop it. The boss card does the same for each piece you still need.',
+          'The Market opens on the slot you came for and says who a piece is better for. A bought or commissioned piece can be worn right there.',
+          'Missing a set piece? Order it from the Workshop straight from the set planner.',
+          'A first boss win, a finished set, your best piece so far, a legendary deed and every tenth level each get a painted card. They come one at a time and never stop your game.',
+        ],
+      },
+      {
+        title: 'Better',
+        items: ['Home and Character are calmer: what matters right now stands out.'],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Gold from fights can be spent right away.',
+          'A set finished right after loading the game is now celebrated too.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.173.0',
     date: '2026-12-23',
     sections: [
