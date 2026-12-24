@@ -534,6 +534,10 @@
             Completing a region - 1,000 kills of each ordinary monster and 100 of its
             boss, tracked in the Codex - adds another +1% loot luck on top, permanently.
           </p>
+          <p class="dim tiny">
+            Every codex level also raises your damage against all monsters and the rolls on your harvests. The Codex
+            shows both, and which monster raises them fastest for you.
+          </p>
 
           <h3 id="damage">How a hit is resolved</h3>
           <ul class="styled-list">

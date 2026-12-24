@@ -8506,7 +8506,7 @@ if (want('codex')) {
     const fight = fights.get(id);
     record(
       'the monster the Codex picks raises the damage and is a fight the character holds',
-      !!row && !!fight && row.DamageAfterHour > plan.DamageMultiplier && (fight.SurvivesWithoutFood || fight.SurvivesWithFood),
+      !!row && !!fight && row.DamageAfterHour > plan.DamageMultiplier && (fight.SurvivesWithoutFood || fight.SurvivesWithFood || fight.FishesWhenFoodRunsOut),
       `monster ${id}: ${row?.KillsPerHour} kills/h, x${plan?.DamageMultiplier} to x${row?.DamageAfterHour}`,
     );
     await page.getByTestId('codex-pick-go').click();

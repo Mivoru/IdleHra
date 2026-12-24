@@ -161,7 +161,7 @@
             <dt>Rolls on every harvest</dt>
             <dd>
               {multiplierText(plan.YieldMultiplier)}
-              <span class="dim tiny">{plan.YieldMultiplier >= plan.MaxYieldMultiplier ? 'the most' : `of ${multiplierText(plan.MaxYieldMultiplier)}`}</span>
+              <span class="dim tiny">{plan.YieldMultiplier >= plan.MaxYieldMultiplier ? 'the most it gives' : `up to ${multiplierText(plan.MaxYieldMultiplier)}`}</span>
             </dd>
           </div>
         </dl>
@@ -170,7 +170,7 @@
             <MonsterPortrait monsterId={pickMonster.Id} name={pickMonster.Name} size="sm" />
             <p>
               <strong>{pickMonster.Name}</strong> raises it fastest{chosen && workers.length > 1 ? ` for ${workerName(chosen, nameById)}` : ''}.
-              An hour takes your damage to about {multiplierText(pick.DamageAfterHour)}{multiplierText(pick.YieldAfterHour) !==
+              An hour of fighting it takes your damage to about {multiplierText(pick.DamageAfterHour)}{multiplierText(pick.YieldAfterHour) !==
               multiplierText(plan.YieldMultiplier)
                 ? ` and harvests to ${multiplierText(pick.YieldAfterHour)}`
                 : ''}.
@@ -215,7 +215,9 @@
             {@const kills = entry?.Kills ?? 0}
             {@const goal = required(progress, index)}
             {@const ahead = planOf.get(monster.Id)}
-            <li class:unseen={!entry || entry.Kills === 0}>
+            <!-- Dimmed only where it cannot be fought: in an open region the row
+                 carries advice, and the silhouette already says "not met". -->
+            <li class:unseen={kills === 0 && regionIndex >= unlockedRegion}>
               <div class="line">
                 <!-- Unencountered monsters render as a silhouette, so the
                      codex reads as "something is here you have not met"

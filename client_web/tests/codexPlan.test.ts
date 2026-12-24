@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CodexPlan, CodexPlanMonster, HuntingEstimate } from '../src/lib/net/rest';
-import { codexPick, fightingTime, multiplierText, regionGoal, regionGoalText } from '../src/lib/ui/codexPlan';
+import { codexPick, farms, fightingTime, multiplierText, regionGoal, regionGoalText } from '../src/lib/ui/codexPlan';
 
 const mon = (MonsterId: number, DamageAfterHour: number, more: Partial<CodexPlanMonster> = {}): CodexPlanMonster => ({
   MonsterId, DamageAfterHour, Kills: 0, RequiredKills: 1000, KillsPerHour: 360, SecondsToRequired: 3600, YieldAfterHour: 1, ...more,
@@ -14,6 +14,20 @@ const est = (MonsterId: number, XpPerHour: number, more: Partial<HuntingEstimate
 });
 const by = (...rows: HuntingEstimate[]) => new Map(rows.map((e) => [e.MonsterId, e]));
 const all = () => true;
+
+describe('farms', () => {
+  it("counts a new player's first monster, whose food runs out and who fishes and comes back", () => {
+    const first = est(91, 10, { SurvivesWithoutFood: false, SurvivesWithFood: false, FoodLastsSeconds: 180, FishesWhenFoodRunsOut: true });
+    expect(farms(first, all, true)).toBe(true);
+    expect(farms(first, all, false)).toBe(false);
+    expect(farms({ ...first, FishesWhenFoodRunsOut: false }, all, true)).toBe(false);
+  });
+
+  it('does not count a boss before its first win is likely', () => {
+    expect(farms(est(95, 10, { FirstWin: 'Unlikely' }), all, true)).toBe(false);
+    expect(farms(est(95, 10, { FirstWin: 'Likely' }), all, true)).toBe(true);
+  });
+});
 
 describe('codexPick', () => {
   it('takes the fastest damage, not the best XP', () => {

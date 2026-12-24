@@ -2,7 +2,6 @@
 // how much fighting a region still asks. Every figure is the server's
 // (/codex/plan and the combat projection); this side only chooses and words.
 import type { CodexPlan, CodexPlanMonster, HuntingEstimate } from '../net/rest';
-import { bestPick } from './huntingEstimate';
 import { formatDecimal } from './format';
 
 /** "x1.52": two decimals, as the character sheet writes the same multiplier. */
@@ -10,9 +9,20 @@ export function multiplierText(value: number): string {
   return `x${formatDecimal(value, 2)}`;
 }
 
-/** Whether this character farms it, by the one rule Combat's best pick uses. */
+/**
+ * Whether this character can collect kills here, off the server's estimate.
+ *
+ * Modul: WIDER THAN COMBAT'S BEST PICK, ON PURPOSE. That one asks for an hour
+ * without a break. A new account's first monster empties the larder in minutes
+ * and the starting order sends it fishing and back, which Combat shows as fine,
+ * so "not one you can farm" under it would argue with the tutorial. An unbeaten
+ * boss counts only once its first win is likely.
+ */
 export function farms(e: HuntingEstimate | undefined, open: (monsterId: number) => boolean, hasFood: boolean): boolean {
-  return e !== undefined && bestPick([e], open, hasFood) !== null;
+  if (!e || !e.CanDamage || !open(e.MonsterId)) return false;
+  if (e.FirstWin === 'Unlikely' || e.FirstWin === 'FoodRunsOut') return false;
+  const comesBack = e.FishesWhenFoodRunsOut === true && (e.FoodLastsSeconds ?? 0) > 0;
+  return e.SurvivesWithoutFood || (hasFood && (e.SurvivesWithFood || comesBack));
 }
 
 /**
