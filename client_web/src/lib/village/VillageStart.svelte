@@ -58,7 +58,7 @@
           </li>
         {/each}
       </ul>
-      {#if words.total}<p class="dim small" data-testid="village-start-total">{words.total}</p>{/if}
+      {#if words.note}<p class="dim small">{words.note}</p>{/if}
       {#if queued(building.id)}<p class="dim small">It is queued: it starts by itself once you have these.</p>{/if}
     {:else}
       <button type="button" class="primary" data-guide="village-upgrade" data-testid="village-start-build" onclick={() => onUpgrade(building.id)}

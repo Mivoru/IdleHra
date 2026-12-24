@@ -10593,30 +10593,6 @@ if (want('new-player')) {
       return faults;
     };
 
-    // 4a. THE FIRST BUILDING: seven at one price, so the Village names one, says
-    //     how long the missing materials take and opens the place. [village-start]
-    {
-      await (await navButton(fresh, 'Village')).click();
-      const card = fresh.getByTestId('village-start');
-      await card.waitFor({ timeout: 10000 }).catch(() => {});
-      const id = await card.getAttribute('data-building-id', { timeout: 2000 }).catch(() => null);
-      const text = (await card.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
-      const server = await freshApi('/api/v1/village/start?slot=0');
-      const faults = await phoneFit(card);
-      const go = card.locator('button[data-node-id]').first();
-      const node = await go.getAttribute('data-node-id', { timeout: 2000 }).catch(() => null);
-      await go.click({ timeout: 4000 }).catch(() => {});
-      const row = fresh.locator(`[data-node-row="${node}"]`);
-      const landed = await row.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
-      record(
-        'a new Village names one building to start with, the time its materials take, and where they are',
-        id !== null && Number(id) === server?.BuildingId && server?.Gather?.some((g) => g.Seconds > 0)
-          && /Start with the /.test(text) && /minute/.test(text) && landed,
-        `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
-      );
-      record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
-    }
-
     // 4b. THE LARDER RUNS DRY: the card says when there is food enough, by the
     //     server's own rule, and takes the player back. The slots are emptied by
     //     hand, because eating forty fish takes three minutes. [fishing-trip]
@@ -10664,6 +10640,30 @@ if (want('new-player')) {
         `sent ${sent}, first "${early}" with ${earlyWay} button(s), Auto-Eat card ${onLarder}, then "${ready}" (${server?.FoodSeconds} s of food), ${back.replace(/\s+/g, ' ').slice(0, 60)}`,
       );
       record('the fishing-trip card fits a phone', tripFaults.length === 0, tripFaults.join('; ') || 'nothing cut off, every button 44px');
+    }
+
+    // 4c. THE FIRST BUILDING: seven at one price, so the Village names one, says
+    //     how long the missing materials take and opens the place. [village-start]
+    {
+      await (await navButton(fresh, 'Village')).click();
+      const card = fresh.getByTestId('village-start');
+      await card.waitFor({ timeout: 10000 }).catch(() => {});
+      const id = await card.getAttribute('data-building-id', { timeout: 2000 }).catch(() => null);
+      const text = (await card.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const server = await freshApi('/api/v1/village/start?slot=0');
+      const faults = await phoneFit(card);
+      const go = card.locator('button[data-node-id]').first();
+      const node = await go.getAttribute('data-node-id', { timeout: 2000 }).catch(() => null);
+      await go.click({ timeout: 4000 }).catch(() => {});
+      const row = fresh.locator(`[data-node-row="${node}"]`);
+      const landed = await row.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      record(
+        'a new Village names one building to start with, the time its materials take, and where they are',
+        id !== null && Number(id) === server?.BuildingId && server?.Gather?.some((g) => g.Seconds > 0)
+          && /Start with the /.test(text) && / min /.test(text) && landed,
+        `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
+      );
+      record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
     }
 
     // 5. Settings owns the off switch and the way back, and neither is

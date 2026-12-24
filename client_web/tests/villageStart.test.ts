@@ -28,18 +28,17 @@ describe('the first building of an empty village', () => {
   it('lists only what is missing, with its time and its common node', () => {
     const words = startWords(ADVICE, costs(0, 40, 20_000))!;
     expect(words.needs.map((n) => [n.text, n.time, n.node])).toEqual([
-      ['Birch Log 0 / 100', 'about 3 minutes', 1001],
-      ['Copper Ore 40 / 100', 'about 1 minute', 2001],
+      ['Birch Log 0 / 100', 'about 3 min', 1001],
+      ['Copper Ore 40 / 100', 'about 1 min', 2001],
     ]);
-    // 200 s + 80 s, added before rounding.
-    expect(words.total).toContain('about 5 minutes');
+    expect(words.note).toContain('does not fight');
     expect(words.makes).toContain('180 Birch Log and 20 Golden Birch Log an hour while you play');
   });
 
   it('gives gold no time and no place to gather it', () => {
     const words = startWords(ADVICE, costs(100, 100, 120))!;
     expect(words.needs).toEqual([{ id: 'gold', text: 'Gold 120 / 500', time: '', node: 0 }]);
-    expect(words.total).toBe('');
+    expect(words.note).toBe('');
   });
 
   it('has nothing left to ask when all of it is held', () => {
@@ -48,6 +47,6 @@ describe('the first building of an empty village', () => {
 
   it('never prints "0 minutes"', () => {
     const nearly = { ...ADVICE, Gather: [{ ItemId: 'birch_log', Seconds: 2 }] };
-    expect(startWords(nearly, costs(99, 100, 500))!.needs[0].time).toBe('under a minute');
+    expect(startWords(nearly, costs(99, 100, 500))!.needs[0].time).toBe('under 1 min');
   });
 });

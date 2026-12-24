@@ -43,7 +43,7 @@
   import { productionNote } from '../lib/ui/wikiData';
   import { innNote } from '../lib/ui/innNote';
   import { requestScreen } from '../lib/stores/navigation';
-  import { screenLocks } from '../lib/stores/tutorial';
+  import { screenLocks, tutorialPrompt } from '../lib/stores/tutorial';
 
 
 
@@ -514,7 +514,8 @@
         </div>
       {/if}
 
-      {#if untouched}
+      <!-- The guided first steps come first: until they are done there is one instruction on screen, not two. -->
+      {#if untouched && $tutorialPrompt === null}
         <VillageStart
           slot={$selectedCharacterSlot}
           costsFor={(id) => {

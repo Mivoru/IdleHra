@@ -19,14 +19,13 @@ export interface StartNeed {
 export interface StartWords {
   makes: string;
   needs: StartNeed[];
-  /** All of the gathering together; empty when there is nothing to gather. */
-  total: string;
+  /** Whose time it is and what it costs; empty when there is nothing to gather. */
+  note: string;
 }
 
 function span(seconds: number): string {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return 'under a minute';
-  return `about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  return minutes < 1 ? 'under 1 min' : `about ${minutes} min`;
 }
 
 /** Null once anything is built or being built: the server then names no building. */
@@ -37,12 +36,10 @@ export function startWords(advice: VillageStartAdvice, costs: readonly CostLine[
     ? ` and ${formatNumber(advice.RarePerHour)} ${prettifyBaseId(advice.RareItem)}`
     : '';
 
-  let seconds = 0;
   const needs = costs
     .filter((line) => line.held < line.need)
     .map((line): StartNeed => {
       const left = gather.get(line.id) ?? 0;
-      seconds += left;
       return {
         id: line.id,
         text: `${line.id === 'gold' ? 'Gold' : prettifyBaseId(line.id)} ${formatNumber(line.held)} / ${formatNumber(line.need)}`,
@@ -54,6 +51,6 @@ export function startWords(advice: VillageStartAdvice, costs: readonly CostLine[
   return {
     makes: `At level 1 it makes ${formatNumber(advice.PerHour ?? 0)} ${prettifyBaseId(advice.Item)}${rare} an hour while you play. Every building asks for logs.`,
     needs,
-    total: seconds > 0 ? `This character gathers that in ${span(seconds)}. It does not fight meanwhile.` : '',
+    note: needs.some((n) => n.time !== '') ? 'The times are for this character. It does not fight while it gathers.' : '',
   };
 }
