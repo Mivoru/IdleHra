@@ -15,6 +15,9 @@
 //      counted for a "+N more - open the Chest" line, where the list is
 //      windowed and filterable.
 
+import type { ContentRegistry } from '../net/content';
+import { pieceTotals, toolTierOf } from './lootCompare';
+
 export interface PickerPiece {
   Id: number;
   BaseItemId: string;
@@ -31,6 +34,40 @@ export interface PickerRow<T extends PickerPiece> {
 }
 
 export const PICKER_ROW_LIMIT = 50;
+
+/**
+ * Best first, by the measure each row states (lootCompare: base ATK and DEF
+ * scaled by quality, a tool's wood tier), rarity between equals.
+ *
+ * Modul: STRENGTH, NOT RARITY (2026-12-24). Sorted by rarity, a rare piece of
+ * an old region stood above a stronger one of the next, and the server's fight
+ * preview is asked about the top rows only. `wearable` puts what cannot go on
+ * at all (a closed region, a vault lock) after everything that can: the
+ * strongest of those are the ones a rebirth left behind, and they would fill
+ * the top of the list with dead buttons.
+ */
+export function strongestFirst<T extends { BaseItemId: string; QualityTier: number }>(
+  registry: ContentRegistry | null,
+  pieces: readonly T[],
+  wearable: (piece: T) => boolean,
+): T[] {
+  // Thousands of pieces share a few dozen kinds.
+  const known = new Map<string, number>();
+  const strength = (piece: T) => {
+    const key = `${piece.BaseItemId}|${piece.QualityTier}`;
+    let value = known.get(key);
+    if (value === undefined) {
+      const totals = pieceTotals(registry, piece.BaseItemId, piece.QualityTier);
+      value = toolTierOf(piece.BaseItemId) ?? totals.attack + totals.defense;
+      known.set(key, value);
+    }
+    return value;
+  };
+  return pieces
+    .map((piece) => ({ piece, on: wearable(piece) ? 1 : 0, power: strength(piece) }))
+    .sort((a, b) => b.on - a.on || b.power - a.power || b.piece.QualityTier - a.piece.QualityTier)
+    .map((row) => row.piece);
+}
 
 function identityOf(piece: PickerPiece): string {
   // Sorted, so two maps with the same rolls in a different key order agree.

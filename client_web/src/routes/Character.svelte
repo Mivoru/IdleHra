@@ -58,7 +58,7 @@
   import RaceIcon from '../lib/ui/RaceIcon.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
-  import { pickerRows } from '../lib/ui/equipPicker';
+  import { pickerRows, strongestFirst } from '../lib/ui/equipPicker';
   import { previewLine } from '../lib/ui/gearPreview';
   import { bestPick } from '../lib/ui/huntingEstimate';
   import { selectedCharacterSlot } from '../lib/stores/selectedCharacter';
@@ -260,9 +260,8 @@
       list.push(item);
       bySlot.set(index, list);
     }
-    for (const list of bySlot.values()) {
-      list.sort((a, b) => b.QualityTier - a.QualityTier);
-    }
+    const wearable = (piece: InventoryEquipment) => !vaultLocked(piece) && regionLock(piece.BaseItemId) === null;
+    for (const [index, list] of bySlot) bySlot.set(index, strongestFirst(registry, list, wearable));
     return bySlot;
   });
 

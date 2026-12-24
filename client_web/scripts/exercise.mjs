@@ -6898,6 +6898,27 @@ await go('Character');
     const opened = await page.evaluate(() => document.querySelector('[data-testid="equip-picker"]') !== null);
     record('clicking a slot opens its item picker', opened);
 
+    // Best first by what the rows themselves say: base ATK and DEF against the
+    // worn piece, then rarity. Rows that cannot be worn yet stand at the end.
+    {
+      const name = 'the gear picker lists the strongest piece first, rarity between equals';
+      const tiers = new Map(((await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? []).map((e) => [e.Id, e.QualityTier]));
+      const shown = await page.locator('[data-testid="equip-picker"] ul.choices:not(.elsewhere) > li').evaluateAll((els) => els.map((li) => {
+        const line = li.querySelector('[data-testid="candidate-versus"]')?.textContent ?? '';
+        const power = [...line.matchAll(/([+−])(\d+) (?:ATK|DEF)/g)].reduce((sum, m) => sum + (m[1] === '+' ? 1 : -1) * Number(m[2]), 0);
+        const button = li.querySelector('button[data-piece-id]');
+        return { id: Number(button?.dataset.pieceId), can: button && !button.disabled ? 1 : 0, power };
+      }));
+      const wrong = shown.findIndex((row, i) => {
+        const up = shown[i - 1];
+        if (!up) return false;
+        const steps = [up.can - row.can, up.power - row.power, (tiers.get(up.id) ?? 0) - (tiers.get(row.id) ?? 0)];
+        return (steps.find((d) => d !== 0) ?? 0) < 0;
+      });
+      if (new Set(shown.map((r) => r.power)).size < 2) skip(name, `${shown.length} rows of one strength`);
+      else record(name, wrong === -1, `${shown.length} rows, ${shown[0].power} down to ${shown.at(-1).power}${wrong > 0 ? `, out of order at row ${wrong + 1}` : ''}`);
+    }
+
     // Modul: A CLOSED REGION SAYS SO (2026-12-16). The server refuses a piece
     // from a region whose gate boss still stands; the picker used to offer
     // Wear on it all the same, and on a fresh fixture (region 1's boss not
