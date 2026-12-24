@@ -106,7 +106,7 @@ namespace FolkIdle.Server.Tests
         }
 
         /// <summary>
-        /// The new account: level 1, bare hands, forty fish. The estimate has to
+        /// The new account: level 1, bare hands, the starter fish. The estimate has to
         /// name the moment the live tick runs out of food, and say whether the
         /// starting order then sends the character fishing instead of to its death.
         /// </summary>
@@ -115,7 +115,7 @@ namespace FolkIdle.Server.Tests
         [InlineData(false)]
         public void AStarterLarder_SaysWhenItRunsOut_AndWhatHappensThen(bool withOrder)
         {
-            var payload = Character(1, 0, 0, 0, 91, food: 40);
+            var payload = Character(1, 0, 0, 0, 91, food: StarterEquipmentGrant.StarterFishCount);
             payload.AutoEatThreshold = 30;
             payload.HighestLocationReached = 1;
             if (withOrder)
@@ -133,7 +133,7 @@ namespace FolkIdle.Server.Tests
             Assert.False(estimate.SurvivesWithFood);
             Assert.InRange(estimate.FoodLastsSeconds, 60, 900);
             Assert.Equal(withOrder, estimate.FishesWhenFoodRunsOut);
-            Assert.Equal(40, live.FoodEaten);
+            Assert.Equal(StarterEquipmentGrant.StarterFishCount, live.FoodEaten);
             Assert.Equal(!withOrder, live.Died);
 
             // Plenty of food: nothing runs out inside the hour.

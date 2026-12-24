@@ -255,6 +255,7 @@ describe('the numbers the client mirrors still match the server', () => {
       [/LEGACY_STRUCTURAL_CAP = (\d+)/, /LegacyStructuralCap = (\d+)/, 'legacy structural cap'],
       [/LEGACY_BUILDING_CAP = (\d+)/, /LegacyBuildingCap = (\d+)/, 'legacy building cap'],
       [/SHRINE_BUILDING_ID = (\d+)/, /ShrineBuildingId = (\d+)/, 'shrine id'],
+      [/WAREHOUSE_BUILDING_ID = (\d+)/, /WarehouseBuildingId = (\d+)/, 'warehouse id'],
       [/SHRINE_TOWN_HALL_LEVEL = (\d+)/, /ShrineTownHallLevel = (\d+)/, 'shrine town hall'],
       [/SHRINE_PCT_PER_LEVEL = (\d+)/, /ShrinePctPerLevel = (\d+)/, 'shrine pct'],
       [/MAX_SHRINE_LEVEL = (\d+)/, /MaxShrineLevel = (\d+)/, 'shrine cap'],

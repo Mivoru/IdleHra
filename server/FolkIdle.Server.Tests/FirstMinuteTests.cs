@@ -8,7 +8,7 @@ using Xunit;
 namespace FolkIdle.Server.Tests
 {
     /// <summary>
-    /// Masterplan P0-3, the first screen is a fight: a new account's forty
+    /// Masterplan P0-3, the first screen is a fight: a new account's
     /// starter fish are in larder slot 1 and its founder is already fighting
     /// the first monster - on the email route as on the guest route (the
     /// guest route is asserted in HardenedEngineIntegrationTests).
@@ -32,7 +32,7 @@ namespace FolkIdle.Server.Tests
             Assert.Equal(FoodRegistry.FirstRawFishOfTier(1), player.LarderSlot1ItemId);
             Assert.Equal(StarterEquipmentGrant.StarterFishCount, player.LarderSlot1Count);
 
-            // No fish in the chest as well - the larder holds the forty.
+            // No fish in the chest as well - the larder holds them all.
             var fishBaseId = ContentRegistry.GetItemBaseId(FoodRegistry.FirstRawFishOfTier(1));
             Assert.False(await db.CommodityRecords.AsNoTracking().AnyAsync(c => c.PlayerId == reg.PlayerId && c.ItemId == fishBaseId));
 

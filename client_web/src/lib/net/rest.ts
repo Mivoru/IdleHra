@@ -1339,13 +1339,16 @@ export function fetchVillageQuote(): Promise<{ Buildings: VillageQuoteBuilding[]
   return authedGet<{ Buildings: VillageQuoteBuilding[] }>('/api/v1/village/quote');
 }
 
-/** The first building of an empty village (server VillageStart); BuildingId 0 once anything is built or being built. */
+/** The building to start next (server VillageStart): the first one, or the Warehouse once something is produced. BuildingId 0 for none. */
 export interface VillageStartAdvice {
   BuildingId: number;
   Item?: string;
   PerHour?: number;
   RareItem?: string;
   RarePerHour?: number;
+  /** The Warehouse only: what level 1 keeps of each material while away, and what it adds to the output. */
+  Keeps?: number;
+  BonusPercent?: number;
   /** How long this character gathers for what is still missing; 0 when it is held, or is not gathered. */
   Gather?: { ItemId: string; Seconds: number }[];
 }

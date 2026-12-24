@@ -52,8 +52,9 @@ namespace FolkIdle.Server.Network
         }
 
         /// <summary>
-        /// GET /api/v1/village/start?slot=N (0-based, default 0). BuildingId 0
-        /// once anything is built or being built. 409 NoSession without a
+        /// GET /api/v1/village/start?slot=N (0-based, default 0). The first
+        /// building or the Warehouse (VillageStart.NextBuilding); BuildingId 0
+        /// when there is nothing to advise. 409 NoSession without a
         /// running session, like the other per-character reads.
         /// </summary>
         private async Task HandleVillageStart(HttpListenerContext context)
@@ -73,9 +74,12 @@ namespace FolkIdle.Server.Network
 
                 using var scope = _serviceProvider.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
-                bool started = await db.VillageInfrastructures.AsNoTracking()
-                    .AnyAsync(v => v.PlayerId == playerId && (v.CurrentLevel >= 1 || v.UpgradeTargetLevel > 0));
-                if (started)
+                var started = await db.VillageInfrastructures.AsNoTracking()
+                    .Where(v => v.PlayerId == playerId && (v.CurrentLevel >= 1 || v.UpgradeTargetLevel > 0))
+                    .Select(v => v.BuildingId)
+                    .ToListAsync();
+                int building = Domain.Progression.VillageStart.NextBuilding(new HashSet<int>(started));
+                if (building == 0)
                 {
                     await WriteJsonAsync(context, new { BuildingId = 0 });
                     return;
@@ -97,15 +101,20 @@ namespace FolkIdle.Server.Network
                 var payload = snapshot.Value.Payload;
                 Domain.Combat.SimulationEngine.SwapSlotIntoActiveRegister(ref payload, slot);
                 var output = Domain.Progression.VillageStart.FirstOutput();
-                var price = Domain.Progression.VillageManagementEngine.QuoteUpgrade(Domain.Progression.VillageStart.FirstBuildingId, 0);
+                var price = Domain.Progression.VillageManagementEngine.QuoteUpgrade(building, 0);
                 var held = await ReadHeldMaterialsAsync(db, playerId, new HashSet<string>(Array.ConvertAll(price, line => line.ItemId)));
+                bool first = building == Domain.Progression.VillageStart.FirstBuildingId;
                 await WriteJsonAsync(context, new
                 {
-                    BuildingId = Domain.Progression.VillageStart.FirstBuildingId,
-                    output.Item,
-                    output.PerHour,
-                    output.RareItem,
-                    output.RarePerHour,
+                    BuildingId = building,
+                    // The first building's output, or what a level-1 Warehouse
+                    // keeps and adds; the other half is null.
+                    Item = first ? output.Item : null,
+                    PerHour = first ? output.PerHour : (long?)null,
+                    RareItem = first ? output.RareItem : null,
+                    RarePerHour = first ? output.RarePerHour : (long?)null,
+                    Keeps = first ? (long?)null : Domain.Progression.VillageManagementEngine.CalculateWarehouseMaxStorage(1),
+                    BonusPercent = first ? (int?)null : Domain.Progression.VillageManagementEngine.WarehouseBonusPermille(1) / 10,
                     // 0 seconds: held already, or not a gathered thing (gold).
                     Gather = Array.ConvertAll(price, line => new
                     {
