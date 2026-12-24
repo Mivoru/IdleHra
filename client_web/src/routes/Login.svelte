@@ -168,15 +168,14 @@
     </p>
     <button class="primary" disabled={busy} onclick={() => run(loginWithDevice)}>Play now</button>
     <!-- Modul: THE GUEST NOTE IS THE TRUTH ABOUT GUESTS. A guest account is
-         keyed to a device id held in this browser (auth.ts deviceId), and
-         RegisterWithEmailAsync creates a NEW account rather than claiming the
-         guest's - "the guest keeps the device". Nothing in the client links an
-         email to a guest, so "sign up later and keep your progress" would be a
-         lie. This says what actually happens. -->
+         keyed to a device id held in this browser (auth.ts deviceId). It said
+         "cannot be turned into an account later" for two weeks after Settings >
+         Keep your game (GuestClaimEngine) made exactly that possible.
+         "Create an account" here still starts a NEW one, so the note names
+         Settings. -->
     <p class="hint guest">
-      Play now starts a guest game kept in this browser. It cannot be turned
-      into an account later - to play on another device too, create an account
-      first.
+      Play now starts a guest game kept in this browser. To keep it for good
+      or play on another device, add an email later in Settings.
     </p>
     <div class="choose-row">
       <button disabled={busy} onclick={() => (mode = 'login')}>Sign in</button>

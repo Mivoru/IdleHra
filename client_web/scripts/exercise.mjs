@@ -10570,6 +10570,53 @@ if (want('new-player')) {
 
     }
 
+    // 4b. THE LARDER RUNS DRY: the card says when there is food enough, by the
+    //     server's own rule, and takes the player back. The slots are emptied by
+    //     hand, because eating forty fish takes three minutes. [fishing-trip]
+    {
+      const name = 'a new account sent fishing by its order is told when it can go back, and goes';
+      const status = () => fresh.getByTestId('combat-status').innerText({ timeout: 3000 }).catch(() => '');
+      await (await navButton(fresh, 'Auto-Eat')).click();
+      const empties = fresh.locator('ul.slots button[title="Empty the slot"]');
+      await empties.first().waitFor({ timeout: 5000 }).catch(() => {});
+      for (let i = 0; i < 6 && (await empties.count()) > 0; i++) {
+        await empties.first().click();
+        await fresh.waitForTimeout(1200);
+      }
+      await (await navButton(fresh, 'Combat')).click();
+      const mouse = fresh.locator('[data-monster-id="91"]').getByRole('button', { name: 'Fight', exact: true }).first();
+      await mouse.click({ timeout: 8000 }).catch(() => {});
+      const card = fresh.getByTestId('fishing-trip');
+      const sent = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+      const state = () => card.getAttribute('data-state', { timeout: 2000 }).catch(() => null);
+      await fresh.waitForTimeout(1500);
+      const early = await state();
+      const earlyWay = await fresh.getByTestId('fishing-trip-back').count();
+      // The fish taken out go back in, and the catch joins them.
+      await (await navButton(fresh, 'Auto-Eat')).click();
+      const onLarder = await card.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      const wrongWay = await fresh.getByRole('button', { name: 'Go fishing', exact: true }).count();
+      await fresh.locator('[data-guide="larder-load"]').click({ timeout: 8000 }).catch(() => {});
+      let ready = null;
+      for (const until = Date.now() + 240000; Date.now() < until && ready !== 'ready';) {
+        await fresh.waitForTimeout(3000);
+        ready = await state();
+      }
+      const server = await freshApi('/api/v1/character/fishing-errand?slot=0');
+      await fresh.getByTestId('fishing-trip-back').click({ timeout: 5000 }).catch(() => {});
+      let back = '';
+      for (let i = 0; i < 20 && !/Fighting Field Mouse/i.test(back); i++) {
+        await fresh.waitForTimeout(500);
+        back = await status();
+      }
+      record(
+        name,
+        sent && early === 'wait' && earlyWay === 0 && onLarder && wrongWay === 0 && ready === 'ready'
+          && server?.WouldFight === 91 && server?.FoodSeconds >= server?.WorthSeconds && /Fighting Field Mouse/i.test(back),
+        `sent ${sent}, first "${early}" with ${earlyWay} button(s), Auto-Eat card ${onLarder}, then "${ready}" (${server?.FoodSeconds} s of food), ${back.replace(/\s+/g, ' ').slice(0, 60)}`,
+      );
+    }
+
     // 5. Settings owns the off switch and the way back, and neither is
     //    reachable only once.
     await (await navButton(fresh, 'Settings')).click();

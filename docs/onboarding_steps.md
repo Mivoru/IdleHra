@@ -119,7 +119,7 @@ the earliest in this list wins, and the rest wait their turn.
 | `guild` | Guilds | *(not on the packet — see §5)* `statistics.GuildName !== ''` | guildops | You are in a guild. Donating materials to the depot raises guild buff tiers, and an active buff applies to every member — including you, offline. |
 | `breeding` | Breeding | `BreedingLevel >= 1` | breeding | The Breeding Grounds are built. Pairing two characters — or a character and a villager — produces a child that inherits aptitudes, and rarer races come out of exactly this. |
 | `first_child` | Breeding | *(not on the packet)* a child on the breeding roster, `AgePhase === 0` | breeding | A child is growing up. It grows up on its own within an hour of its birth, even while you are away. Once grown, it can have children of its own. |
-| `world_boss` | World Boss | `WorldBossEventState === 1` | worldboss | A world boss is up. Everyone hits the same health bar and the rewards scale with your share — attempts are limited, and an attack with an empty larder is discarded silently. |
+| `world_boss` | World Boss | `WorldBossEventState === 1` | worldboss | A world boss is up. Everyone hits the same health bar and the rewards scale with your share — one strike a day, and it needs no food. |
 | `deeds` | Deeds & Seals | `AchievementTierTotal >= 1` | progression | The Book of Deeds tracks what you have done across every season. Finishing a chapter earns a **Seal**, and each Seal is +2 skill points every season from now on — permanently. |
 | `ancestors` | Hall of Ancestors | `max(Slot1_AgePhase, Slot2_AgePhase, Slot3_AgePhase) >= 2` | ancestors | One of your characters is ageing. Levels, gear and gold all reset at the end of a season; the Hall of Ancestors is the short list of people who carry through, and anyone not marked is culled. |
 | `inheritance` | Inheritance | `PremiumCurrencyBalance >= 40` | inheritance | You have enough diamonds for a first Inheritance level. Inheritance bonuses are bought with diamonds and are the one thing that survives every season reset untouched. |
@@ -240,7 +240,11 @@ tiers - a predicate over the state packet, pure, node-testable, no stored
 progress. Ordered by what is worth doing rather than by what unlocks first;
 unplaced attribute points lead, because that is power the player already owns.
 
-Precedence is tier one, then tier two, then this. Answering "what is this"
+Precedence is tier one, then tier two, then this - with one exception since
+2026-12-24: `firstObjective` puts unplaced attribute points ahead of tier two. A
+fresh guest at level 2 was shown a skill point, then gathering mastery, then the
+Delve, while the points that would have made its food last longer waited behind
+them. For the rest, answering "what is this"
 before "what next" is deliberate: running objectives first would point a player
 at the Delve while the screen they had just opened went unexplained.
 

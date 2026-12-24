@@ -58,7 +58,8 @@
     type MonsterLootEntry,
   } from '../lib/net/content';
   import { authedGet } from '../lib/net/auth';
-  import { HALT_REASONS } from '../lib/ui/slots';
+  import { HALT_REASONS, isFishingByOrder } from '../lib/ui/slots';
+  import FishingTrip from '../lib/ui/FishingTrip.svelte';
   import { requestScreen, screenRequest } from '../lib/stores/navigation';
   import Bar from '../lib/ui/Bar.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
@@ -880,6 +881,8 @@
               usually clears it; if it keeps happening, a reload will.
             </p>
           {/if}
+        {:else if chosen && isFishingByOrder(chosen.halt)}
+          <!-- The trip's own card, below, has the way back. -->
         {:else}
           <!-- Modul: idle OFFERS something. "Not in combat." was a sentence with
                nothing to press when there was no last monster; now it either
@@ -976,7 +979,9 @@
       </div>
     {/if}
 
-    {#if snap && haltMessage}
+    {#if snap && chosen && isFishingByOrder(chosen.halt)}
+      {#key chosen.slot}<FishingTrip worker={chosen} />{/key}
+    {:else if snap && haltMessage}
       <p class="halt">{haltMessage}</p>
     {/if}
 

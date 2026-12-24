@@ -21,6 +21,7 @@ describe('huntingEstimate', () => {
     expect(killTimeText(base)).toBe('7.5-12 s');
     expect(killTimeText({ ...base, SecondsPerKillLow: 4, SecondsPerKillHigh: 4 })).toBe('4.0 s');
     expect(killTimeText({ ...base, SecondsPerKillLow: 120, SecondsPerKillHigh: 300 })).toBe('2-5 min');
+    expect(killTimeText({ ...base, SecondsPerKillLow: 78, SecondsPerKillHigh: 120 })).toBe('78 s-2 min');
   });
 
   it('says what keeps the character alive', () => {

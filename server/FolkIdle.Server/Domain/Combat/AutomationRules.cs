@@ -357,6 +357,31 @@ namespace FolkIdle.Server.Domain.Combat
             return 0;
         }
 
+        /// <summary>A fishing trip by order, as the player is told about it.</summary>
+        /// <param name="ReturnTo">The monster the character left; 0 when it is on no such trip.</param>
+        /// <param name="WouldFight">The monster the order would go back to with this larder; 0 while there is none.</param>
+        /// <param name="SecondsLeft">Until the order looks again by itself.</param>
+        /// <param name="FoodSeconds">How long the larder feeds the fight with ReturnTo; an hour at most.</param>
+        /// <param name="Falls">The character loses that fight while there is still food: more fish will not help.</param>
+        public readonly record struct FishingErrand(int ReturnTo, int WouldFight, int SecondsLeft, int FoodSeconds, bool Falls);
+
+        /// <summary>The trip this character is on, or nothing when the order did not send it.</summary>
+        /// <remarks>
+        /// Modul: A NEW PLAYER MET THIS IN MINUTE FOUR (2026-12-24). The forty
+        /// starting fish ran out right after the tutorial, and the only thing
+        /// the screen said was that the fight resumes in half an hour. The
+        /// answer to "is there enough yet" is the order's own rule, so it is
+        /// asked here and never worked out by the client.
+        /// </remarks>
+        public static FishingErrand DescribeErrand(in TickStatePayload payload)
+        {
+            int chosen = payload.OrderReturnMonsterId;
+            if (chosen <= 0 || !ActivityIdBands.IsGatheringActivity(payload.ActiveActivityId)) return default;
+            int ticksLeft = Math.Max(0, FishingStintTicks - payload.OrderFishingTicks);
+            var (seconds, falls) = HuntingProjection.HowLongFed(in payload, chosen);
+            return new FishingErrand(chosen, MonsterToReturnTo(in payload, chosen), (ticksLeft + 9) / 10, seconds, falls);
+        }
+
         /// <summary>
         /// Puts what a character fishing by order caught into the larder and
         /// returns what did not fit or is not food, for the chest. Everything

@@ -32,6 +32,7 @@ export const queryKeys = {
   monsterLoot: (monsterId: number) => ['monsters', 'loot', monsterId] as const,
   /** Task 78: the hunting advisor, per character slot. */
   combatProjection: (slot: number) => ['combat', 'projection', slot] as const,
+  fishingErrand: (slot: number) => ['character', 'fishing-errand', slot] as const,
   listingPreview: (slot: number, monsterId: number, orderId: number) =>
     ['combat', 'listingPreview', slot, monsterId, orderId] as const,
   gearPreview: (slot: number, monsterId: number, pieces: readonly number[]) =>
@@ -3343,6 +3344,25 @@ export interface CombatProjection {
 /** 409 when there is no live session to project from - the caller shows nothing. */
 export function fetchCombatProjection(slot = 0): Promise<CombatProjection> {
   return authedGet<CombatProjection>(`/api/v1/combat/projection?slot=${slot}`);
+}
+
+/** A fishing trip by order (AutomationRules.DescribeErrand); ReturnTo is 0 when the character is on none. */
+export interface FishingErrand {
+  ReturnTo: number;
+  /** Where the order would go with this larder; 0 while there is no such fight. */
+  WouldFight: number;
+  SecondsLeft: number;
+  /** How long the larder feeds the fight with ReturnTo, an hour at most. */
+  FoodSeconds: number;
+  /** That fight is lost with food still there. */
+  Falls: boolean;
+  /** The least food time the order goes back for. */
+  WorthSeconds: number;
+}
+
+/** 0-based slot. 409 when there is no live session. */
+export function fetchFishingErrand(slot = 0): Promise<FishingErrand> {
+  return authedGet<FishingErrand>(`/api/v1/character/fishing-errand?slot=${slot}`);
 }
 
 /** The server answers for this many pieces at once (GearPreview.MaxPieces). */

@@ -36,7 +36,7 @@ import {
   type DiscoveryMoment,
   type OnboardingFacts,
 } from './tutorialDiscoveries';
-import { nextObjective, type Objective } from './tutorialObjectives';
+import { firstObjective, nextObjective, type Objective } from './tutorialObjectives';
 import { lockedRequirement } from '../ui/unlocks';
 import {
   adoptPlayer,
@@ -203,7 +203,8 @@ export const onboardingCue = derived(
     }
 
     if (!snapshot || !factValue) return null;
-    const moment: DiscoveryMoment | null = nextDiscovery(snapshot, factValue, seen);
+    const owned = firstObjective(snapshot, factValue, seen);
+    const moment: DiscoveryMoment | null = owned ? null : nextDiscovery(snapshot, factValue, seen);
     if (moment) {
       return {
         kind: 'discovery',
@@ -216,14 +217,14 @@ export const onboardingCue = derived(
       };
     }
 
-    // Modul: TIER THREE, and it is LAST on purpose.
+    // Modul: TIER THREE, and it is LAST on purpose - but for firstObjective.
     //
     // Tier two explains a system the player has already reached; this one names
     // a system they have not. Running it ahead of tier two would point a player
     // at the Delve while the screen they just opened for the first time went
     // unexplained - the answer to "what is this" has to come before the answer
     // to "what next".
-    const objective: Objective | null = nextObjective(snapshot, factValue, seen);
+    const objective: Objective | null = owned ?? nextObjective(snapshot, factValue, seen);
     if (!objective) return null;
     return {
       kind: 'objective',

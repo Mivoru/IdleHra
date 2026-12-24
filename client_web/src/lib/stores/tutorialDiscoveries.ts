@@ -321,8 +321,7 @@ const DISCOVERIES: readonly DiscoveryRule[] = [
     reached: (s) => Number(s.WorldBossEventState) === BOSS_ACTIVE,
     body:
       'Everyone on the server hits the same health bar and rewards scale with your share. ' +
-      'Attempts are limited per encounter, and an attack made with an empty larder is thrown ' +
-      'away silently - stock it first.',
+      'You get one strike a day, and it needs no food.',
   },
   {
     id: 'deeds',
