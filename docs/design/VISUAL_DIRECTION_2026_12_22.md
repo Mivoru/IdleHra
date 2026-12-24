@@ -71,6 +71,11 @@ waits, and a boss goes before what waits. The ordinary level keeps its flare
 and chime on Combat, at most once in 30 seconds. Kills, drops and repeat boss
 wins stay quiet: a moment that comes every minute is noise.
 
+On a phone the timed cards open on the half of the screen the player did not
+touch last (2026-12-24): at the foot the set card hid every gear slot, and a
+fused piece the next Fuse. A card takes no touch for its first 0.6 seconds, so
+one that slides under a finger does not steal the tap.
+
 ## 6. Later
 
 Bigger item pictures in lists (40 px), and one tab component instead of

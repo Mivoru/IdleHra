@@ -35,6 +35,22 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.175.0',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Better',
+        items: [
+          'The Chest scrolls more smoothly, above all on phones.',
+          'The gear list shows your strongest pieces first.',
+          'If one of your saved builds has more gear ready for a boss, the boss card shows it.',
+          'Logs and ores show which guild buff needs them.',
+          'On a phone, celebration cards open away from your finger and no longer swallow a tap.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.174.0',
     date: '2026-12-24',
     sections: [

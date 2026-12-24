@@ -99,6 +99,11 @@ namespace FolkIdle.Server.Tests
 
             public bool HasExited => _process.HasExited;
 
+            public bool Logged(string text)
+            {
+                lock (_log) return _log.ToString().Contains(text, StringComparison.Ordinal);
+            }
+
             public string Tail(int lines)
             {
                 string all;
@@ -177,6 +182,16 @@ namespace FolkIdle.Server.Tests
             var until = DateTime.UtcNow + timeout;
             while (DateTime.UtcNow < until && !server.HasExited)
             {
+                // Modul: NOT BEFORE IT LISTENS (2026-12-24). On Linux a request that
+                // arrives while HttpListener.Start() is still running makes .NET throw
+                // ArgumentNullException from its own constructor, and this poll was
+                // that request: the server died at start and CI went red.
+                if (!server.Logged("Engine started."))
+                {
+                    await Task.Delay(100);
+                    continue;
+                }
+
                 try
                 {
                     using var response = await http.GetAsync($"http://localhost:{port}/gamedata");

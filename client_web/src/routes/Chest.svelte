@@ -1462,6 +1462,22 @@
     display: block;
   }
 
+  /* Modul: measured 2026-12-24, CPU at a quarter: each step of the equipment
+     list above repainted this whole list too, some fifty rows below the fold.
+     `auto` leaves them out of the paint until they come near the screen; they
+     stay in the page for the keyboard, a screen reader and find-in-page. */
+  .materials > li {
+    content-visibility: auto;
+    /* The height of a row not drawn yet, or the scrollbar drifts. */
+    contain-intrinsic-size: auto 51px;
+  }
+
+  @media (max-width: 40rem) {
+    .materials > li {
+      contain-intrinsic-size: auto 61px;
+    }
+  }
+
   .row.pending,
   .materials li.pending {
     opacity: 0.6;

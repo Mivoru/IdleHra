@@ -10,7 +10,8 @@
   import { contentRegistry } from '../net/registry.svelte';
   import { monsterName, prettifyBaseId } from '../net/content';
   import { createQuery } from '@tanstack/svelte-query';
-  import { deathSummary, lootReveal, offlineSummary, playerState } from '../stores/game';
+  import { toastable } from '../stores/commandResults';
+  import { commandResults, deathSummary, lootReveal, offlineSummary, playerState } from '../stores/game';
   import { dismissMoment, MOMENT_MS, MOMENT_SOUND, nextMoment, shownMoment, type QueuedMoment } from '../stores/moments';
   import { requestScreen } from '../stores/navigation';
   import { selectedCharacterSlot } from '../stores/selectedCharacter';
@@ -54,6 +55,30 @@
     else if (clip) play(clip);
   });
   onDestroy(() => shownMoment.set(null));
+
+  // Modul: AWAY FROM THE FINGER (2026-12-24). At the foot of a phone the set card
+  // covered every gear slot for seven seconds, and the fused piece the next
+  // Fuse button. The timed cards open on the half of the screen the player did
+  // not touch last, so the control just used stays in reach.
+  let touchedY = 0;
+  $effect(() => {
+    const note = (e: PointerEvent) => (touchedY = e.clientY);
+    window.addEventListener('pointerdown', note, { capture: true, passive: true });
+    return () => window.removeEventListener('pointerdown', note, { capture: true });
+  });
+
+  // A card that slides under a finger already coming down must not take that
+  // tap: nothing on it can be pressed until it has arrived.
+  const ARRIVING_MS = 600;
+  let high = $state(false);
+  let arrivedId = $state(0);
+  $effect(() => {
+    if (!shown) return;
+    const { id, moment } = shown;
+    high = moment.kind !== 'boss' && moment.kind !== 'level' && touchedY > window.innerHeight * 0.45;
+    const timer = setTimeout(() => (arrivedId = id), ARRIVING_MS);
+    return () => clearTimeout(timer);
+  });
 
   // The clock stands still while the player reaches for the card or is away
   // from the window: a thing that happens once must not pass unseen.
@@ -124,6 +149,9 @@
     <div
       class="place"
       class:slim={m.kind === 'level'}
+      class:high
+      class:undertoast={high && toastable($commandResults).length > 0}
+      class:arriving={arrivedId !== shown.id}
       data-moment={m.kind}
       role="presentation"
       onpointermove={() => (held = true)}
@@ -234,11 +262,31 @@
     pointer-events: none;
   }
 
+  .place.arriving {
+    pointer-events: none;
+  }
+
   @media (max-width: 40rem) {
-    .place {
+    .place:not(.high) {
       top: auto;
       bottom: calc(0.5rem + var(--sa-bottom) + var(--tabbar-h));
       max-height: calc(100dvh - var(--tabbar-h) - var(--sa-bottom) - var(--sa-top) - 5rem);
+    }
+
+    .place.high {
+      top: calc(0.5rem + var(--sa-top) + var(--sticky-header-h));
+      transition: translate 200ms;
+    }
+
+    /* The toasts live up there too, and one would sit on the Close button. */
+    .place.undertoast {
+      translate: -50% 4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .place.high {
+      transition: none;
     }
   }
 

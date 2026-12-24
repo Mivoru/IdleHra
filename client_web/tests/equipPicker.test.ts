@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { pickerRows } from '../src/lib/ui/equipPicker';
+import { pickerRows, strongestFirst } from '../src/lib/ui/equipPicker';
+import type { ContentRegistry } from '../src/lib/net/content';
 
 const piece = (Id: number, over: Partial<{ BaseItemId: string; QualityTier: number; Affixes: Record<string, number>; IsAffixLocked: boolean }> = {}) => ({
   Id,
@@ -49,5 +50,43 @@ describe('equip picker rows', () => {
     expect(rows[0].piece.Id).toBe(0);
     expect(hiddenRows).toBe(10);
     expect(hiddenPieces).toBe(10);
+  });
+});
+
+describe('the order of the equip picker', () => {
+  const registry = {
+    itemsByBaseId: new Map([
+      ['old_helm', { FlatDefenseRating: 10 }],
+      ['new_helm', { FlatDefenseRating: 100 }],
+    ]),
+  } as unknown as ContentRegistry;
+  const ids = (pieces: ReturnType<typeof piece>[], wearable = (_: ReturnType<typeof piece>) => true) =>
+    strongestFirst(registry, pieces, wearable).map((p) => p.Id);
+
+  it('puts a stronger common piece above a rarer weak one, rarity between equals', () => {
+    expect(ids([
+      piece(1, { BaseItemId: 'old_helm', QualityTier: 5 }),
+      piece(2, { BaseItemId: 'new_helm', QualityTier: 1 }),
+      piece(3, { BaseItemId: 'new_helm', QualityTier: 2 }),
+      piece(4, { BaseItemId: 'unknown_helm', QualityTier: 1 }),
+      piece(5, { BaseItemId: 'unknown_helm', QualityTier: 4 }),
+    ])).toEqual([3, 2, 1, 5, 4]);
+  });
+
+  it('ranks a tool by its wood before its rarity', () => {
+    expect(ids([
+      piece(1, { BaseItemId: 'birch_axe_tool', QualityTier: 6 }),
+      piece(2, { BaseItemId: 'willow_axe_tool', QualityTier: 1 }),
+      piece(3, { BaseItemId: 'birch_axe_tool', QualityTier: 7 }),
+    ])).toEqual([2, 3, 1]);
+  });
+
+  it('keeps what cannot be worn behind what can, and the row limit cuts after the sort', () => {
+    const weak = Array.from({ length: 60 }, (_, i) => piece(i, { BaseItemId: 'old_helm', Affixes: { roll: i } }));
+    const pieces = [...weak, piece(100, { BaseItemId: 'new_helm' }), piece(101, { BaseItemId: 'new_helm', QualityTier: 9 })];
+    const { rows, hiddenRows } = pickerRows(strongestFirst(registry, pieces, (p) => p.Id !== 101), 50);
+    expect(rows[0].piece.Id).toBe(100);
+    expect(rows.some((r) => r.piece.Id === 101)).toBe(false);
+    expect(hiddenRows).toBe(12);
   });
 });

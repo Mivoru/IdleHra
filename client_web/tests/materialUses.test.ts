@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { materialUses, type PriceLists } from '../src/lib/ui/materialUses';
 import type { CraftingRecipe, VillageQuoteBuilding, WorkshopView } from '../src/lib/net/rest';
+import { GUILD_BUFF_COST_PER_MATERIAL } from '../src/lib/ui/wikiData';
 import type { GreatWork } from '../src/lib/net/greatWorks';
 
 const recipe = (result: string, level: number, m1: [string, number, number], m2: [string, number, number] | null = null) =>
@@ -17,7 +18,7 @@ const work = (progress: number, next: number) =>
   ({ Region: 1, Name: 'Birchwood Cairn', NextCost: next, Progress: progress, LogItem: 'birch_log', OreItem: 'copper_ore', HeldLog: 50, HeldOre: 9 }) as GreatWork;
 
 const lists = (over: Partial<PriceLists> = {}): PriceLists => ({
-  recipes: [], playerLevel: 10, buildings: [], workshop: { WorkshopLevel: 1, Regions: [] }, works: [], ...over,
+  recipes: [], playerLevel: 10, buildings: [], workshop: { WorkshopLevel: 1, Regions: [] }, works: [], guild: null, ...over,
 });
 
 describe('what a material is for', () => {
@@ -49,6 +50,18 @@ describe('what a material is for', () => {
       ['building-1', 'needs a higher Town Hall'], ['recipe-3-30-20', 'from level 30'], ['commission-2', 'region not open yet'],
     ]);
     expect(uses.find((u) => u.key === 'work-1')!.need).toBe(600);
+  });
+
+  it('asks a guild member for what the depot still lacks of a buff', () => {
+    const guild = (member: boolean, depot: Record<string, number>) => ({ member, depot, stock: { birch_log: 50 } });
+    const ask = (id: string, g: PriceLists['guild']) => materialUses(id, lists({ guild: g })).map((u) => [u.what, u.need, u.held, u.locked]);
+    const what = 'Donate for a tier 1 guild buff';
+    const full = GUILD_BUFF_COST_PER_MATERIAL;
+    expect(ask('birch_log', guild(true, { birch_log: 1000 }))).toEqual([[what, full - 1000, 50, '']]);
+    expect(ask('birch_log', guild(true, { birch_log: full }))).toEqual([[what, full, 50, 'your guild has enough']]);
+    expect(ask('birch_log', guild(false, {}))).toEqual([[what, full, 50, 'needs a guild']]);
+    expect(ask('birch_log', null)).toEqual([]);
+    expect(ask('stone', guild(true, {}))).toEqual([]);
   });
 
   it('leaves out what is finished, and answers nothing for a material nobody asks for', () => {

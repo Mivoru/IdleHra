@@ -31,12 +31,13 @@
   const { art, picture = null, eyebrow, title, look = 'card', tint = 'var(--brass-lit)', onClose, testid, subject, keepSubject = false, children, actions }: Props = $props();
 
   let failed = $state<string | null>(null);
+  let failedArt = $state<string | null>(null);
   const painted = $derived(picture !== null && picture !== failed);
 </script>
 
 <div class="moment {look}" class:pictured={painted} role="status" data-testid={testid} style:--tint={tint}>
   <div class="painting" aria-hidden="true">
-    {#if painted}<img src={picture} alt="" decoding="async" onerror={() => (failed = picture)} />{:else if art}<img src={art} alt="" decoding="async" />{/if}
+    {#if painted}<img src={picture} alt="" decoding="async" onerror={() => (failed = picture)} />{:else if art && art !== failedArt}<img src={art} alt="" decoding="async" onerror={() => (failedArt = art)} />{/if}
   </div>
   {#if subject && !painted}<div class="subject">{@render subject()}</div>{/if}
   <div class="words">
@@ -115,6 +116,13 @@
     max-height: 17rem;
     -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
     mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+  }
+
+  /* The paintings are dark at the foot. On a light card that is a grey band
+     right behind the first words, so they end sooner. */
+  :global(:root[data-scheme='light']) .pictured:not(.slim) .painting {
+    -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent 84%);
+    mask-image: linear-gradient(180deg, #000 48%, transparent 84%);
   }
 
   /* The square paintings hold their subject above the middle. */

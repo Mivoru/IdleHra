@@ -8,13 +8,16 @@
   // server's and stands on the card itself. While that verdict is a loss, the
   // card also names what helps against the reason for it (bossAdvice).
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchInventory, fetchRecipes, queryKeys, type HuntingEstimate, type WornPiece } from '../net/rest';
+  import { fetchBuildPresets, fetchInventory, fetchRecipes, queryKeys, type HuntingEstimate, type WornPiece } from '../net/rest';
   import { requestScreen, setPendingFocusEquipment } from '../stores/navigation';
   import QueryError from './QueryError.svelte';
   import { AFFIX_RARITY_NAMES } from './affixes';
   import { rarityName } from './rarity';
   import { focusPlanner } from './setGoal';
   import { fetchSetSources, setSourceKeys } from './setSources';
+  import { ATTRIBUTES } from '../net/commands';
+  import { buildTab, readierBuild } from './bossBuild';
+  import { planAttributes } from './buildTemplates';
   import { gearTab } from './gearPath';
   import GearSources from './GearSources.svelte';
   import { playerState } from '../stores/game';
@@ -58,6 +61,18 @@
   // The person Combat reads `worn` for: the picked one, else the first.
   const characterSlot = $derived((people.find((p) => p.slot === $selectedCharacterSlot) ?? people[0])?.slot ?? 1);
   let openSlot = $state(-1);
+
+  // Read afresh with every card: the builds panel saves without telling a cache.
+  const builds = createQuery(() => ({ queryKey: queryKeys.buildPresets, queryFn: fetchBuildPresets, staleTime: 0, enabled: prep.ready < prep.of }));
+  const person = $derived(people.find((p) => p.slot === characterSlot)?.id ?? '');
+  // An old answer after a failed read could promise gear that is gone.
+  const readier = $derived.by(() => {
+    const snap = $playerState;
+    if (!snap || !person || builds.isError) return null;
+    const values = { STR: Number(snap.STR), DEX: Number(snap.DEX), CON: Number(snap.CON), LCK: Number(snap.LCK) };
+    return readierBuild(region, person, builds.data?.Presets ?? [], worn, regionTierOf, (b) =>
+      !planAttributes(b, values, Number(snap.UnspentAttributePoints), ATTRIBUTES).scaled);
+  });
 
   const trouble = $derived(estimate ? bossTrouble(estimate, region) : null);
   const needsAdvice = $derived(trouble !== null);
@@ -180,6 +195,21 @@
     <p class="tiny">Every piece is from region {region} or later and {rarityName(prep.tier)} or better.</p>
   {:else}
     <ul>
+      {#if readier}
+        {@const build = readier}
+        <li data-step="build">
+          <span>
+            <strong>Your build “{build.name}”</strong> has {build.ready} of {prep.of} pieces ready.
+            <span class="dim">It may also change your attributes and skill tree. You see everything before you switch.</span>
+          </span>
+          <button
+            class="btn-sm"
+            data-testid="boss-build"
+            data-ready={build.ready}
+            onclick={() => requestScreen('character', { tab: buildTab(build.slot) })}
+          >See build</button>
+        </li>
+      {/if}
       {#if wear.length > 0}
         <li data-step="wear">
           <span><strong>Wear from your chest:</strong> {withTier(wear)}</span>
