@@ -425,6 +425,13 @@
     bornChild ? workVerdicts(bornChild, hall.data?.Members ?? []).filter((v) => v.best || v.work === purpose) : [],
   );
 
+  // Whether the trait they were bred for came through.
+  const bornGoal = $derived(
+    bornChild && wantedTrait !== null && bloodGoalTrait
+      ? goalVerdict(bornChild.TraitMask, wantedTrait, bloodGoalTrait.Name)
+      : null,
+  );
+
   function keepBorn() {
     if (!bornChild || !bornSwap) return;
     const off = setAncestorKept(bornSwap.CharacterId, false);
@@ -752,14 +759,13 @@
             <p class="born-apts">
               {#each APTITUDE_VALUES as a (a.name)}<span>{a.name} <strong>{a.of(bornChild)}</strong></span>{/each}
             </p>
-            {#if wantedTrait !== null && bloodGoalTrait}
-              {@const goal = goalVerdict(bornChild.TraitMask, wantedTrait, bloodGoalTrait.Name)}
-              <p data-testid="born-goal" data-passed={goal.passed} class:passed={goal.passed}>{goal.text}</p>
+            {#if bornGoal}
+              <p data-testid="born-goal" data-passed={bornGoal.passed} class:passed={bornGoal.passed}>{bornGoal.text}</p>
             {/if}
             {#each bornWork as v (v.work)}
               <p data-testid="born-work" data-work={v.work} data-best={v.best}>
                 {#if v.best}
-                  <strong>Your best {v.who} yet:</strong> {v.line}.{#if v.rival} {memberName(v.rival)} gives {v.rivalLine}.{/if}
+                  <strong>Your best {v.who} yet:</strong> {v.line}.{#if v.rival}{' '}{memberName(v.rival)} gives {v.rivalLine}.{/if}
                 {:else if v.rival && v.equal}
                   As good a {v.who} as {memberName(v.rival)}: {v.line}.
                 {:else if v.rival}
@@ -767,7 +773,7 @@
                 {/if}
               </p>
             {/each}
-            {#if !bornWork.some((v) => v.best) && bornChild.PlayableSlot < 0}
+            {#if !bornGoal?.passed && !bornWork.some((v) => v.best) && bornChild.PlayableSlot < 0}
               <p data-testid="born-expedition">
                 They can still earn their keep: a grown ancestor on the bench brings chests back from expeditions{#if (bornChild.ExpeditionPct ?? 0) > 0}, and this one adds {bornChild.ExpeditionPct}% to the better chest on a trip of 8 hours or more{/if}.
               </p>
