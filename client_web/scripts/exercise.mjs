@@ -8523,9 +8523,12 @@ if (want('codex')) {
     const card = page.locator(`[data-testid="combat-monster"][data-monster-id="${id}"]`);
     await card.waitFor({ timeout: 8000 }).catch(() => {});
     const open = await card.locator('button.row').getAttribute('aria-expanded').catch(() => null);
-    const marked = Number(await page.locator('[data-testid="combat-monster"]', { hasText: /best XP/ }).first().getAttribute('data-monster-id').catch(() => 0));
-    record("the Codex and Combat name the same best XP monster", bestId === marked, `Codex ${bestId}, Combat ${marked}`);
     record("the Codex's pick opens that monster on Combat", open === 'true', `monster ${id}, card open ${open}`);
+    // The best may stand in a folded region: go() unfolds them all.
+    await go('Combat');
+    const chip = page.locator('[data-testid="combat-monster"]').filter({ has: page.getByTestId('combat-best-chip') }).first();
+    const marked = Number(await chip.getAttribute('data-monster-id', { timeout: 8000 }).catch(() => 0));
+    record('the Codex and Combat name the same best XP monster', bestId === marked, `Codex ${bestId}, Combat ${marked}`);
   } else {
     skip('the monster the Codex picks raises the damage and is a fight the character holds', 'needs an open monster the character farms');
   }
