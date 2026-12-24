@@ -249,7 +249,8 @@ const toasts = async () => page.locator('.toast').allInnerTexts();
 const dismissToasts = async () => {
   const buttons = page.locator('.toast button[aria-label="Dismiss"], .toast button.ghost');
   for (let i = await buttons.count(); i > 0; i--) {
-    await buttons.first().click().catch(() => {});
+    // A toast can leave by itself first; the click then waited 30 s for it.
+    await buttons.first().click({ timeout: 2000 }).catch(() => {});
   }
 };
 
@@ -1617,12 +1618,14 @@ await go('Market');
     // history request names it, which is what the price corridor needs.
     const sellSegAgain = page.getByTestId('market-seg-sell');
     if ((await sellSegAgain.count()) > 0) await sellSegAgain.click();
-    // A piece worn in a fight (slots 0-7), because the fight preview below is
-    // deliberately empty for a tool, and a tool could come first in the list.
+    // A piece of region 1 worn in a fight (slots 0-7), because the fight
+    // preview below is deliberately empty for a tool and for a piece from a
+    // region that is still closed, and either could come first in the list.
     const kind = page.locator('[data-testid="market-sell"]').getByLabel('Filter by kind');
     await kind.waitFor({ timeout: 8000 }).catch(() => {});
     const combatKind = await kind.locator('option').evaluateAll((all) => all.map((o) => o.value).find((v) => Number(v) >= 0 && Number(v) <= 7)).catch(() => undefined);
     if (combatKind !== undefined) await kind.selectOption(combatKind);
+    await page.locator('[data-testid="market-sell"]').getByTestId('item-region-filter').selectOption('1').catch(() => {});
     const piece = page.locator('[data-testid="market-sell"] button.row').first();
     let listedOrder = null;
     let detail = '';
