@@ -554,6 +554,8 @@ namespace FolkIdle.Server.Network
 
                 context.Response.StatusCode = 200;
                 context.Response.ContentType = "application/json";
+                // One sale moved the row and told nobody; only the bulk sale did.
+                if (gold > 0L) _playerSessionRegistry?.AnnounceWalletChange(playerId, gold);
                 await JsonSerializer.SerializeAsync(context.Response.OutputStream, new ChestActionResponse
                 {
                     Success = result == VillageChestEngine.ChestActionResult.Success,

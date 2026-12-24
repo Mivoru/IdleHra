@@ -91,6 +91,8 @@ namespace FolkIdle.Server.Tests
             ["GatheringProgressTicks"] = "progress within the current node",
             ["VillagePopulation"] = "recomputed by the tick from the roster",
             ["ActiveChildMaturationMs"] = "recomputed by the tick",
+            ["WalletGainGold"] = "what rewards paid this connection; the client shows only how far it rises",
+            ["WalletGainDiamonds"] = "as WalletGainGold",
             ["ActiveChallengeSeed"] = "anti-cheat challenge, per session by design",
             ["NetworkDiagnosticsToken"] = "per-connection diagnostic",
             ["AscensionStep"] = "the armed Boss Ascension attempt (task 87): a live fight does not survive a relogin, and the ladder's progress is loaded as BossAscensionPacked",

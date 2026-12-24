@@ -240,7 +240,9 @@ namespace FolkIdle.Server.Network
         // step 3). The gathering slot's id and countdown (int each), three
         // shelves of item id and count (ushort each) and the auto-drink mask
         // (byte): 21 bytes. A drink changes them on the tick.
-        public const int ExpectedStateUpdateSize = 866;
+        // Modul: 866 -> 882 (2026-12-23). WalletGainGold and WalletGainDiamonds
+        // (a long each): the header shows a reward the moment it is paid.
+        public const int ExpectedStateUpdateSize = 882;
         public const int ExpectedAuthHandshakeSize = 530;
 
         // Modul: Full-Stack Social Layer, Part 3. 131 -> 139: Whisper

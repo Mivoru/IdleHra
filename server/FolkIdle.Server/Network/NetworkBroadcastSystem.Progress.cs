@@ -381,7 +381,8 @@ namespace FolkIdle.Server.Network
                     _playerSessionRegistry?.BillingSyncQueue.Enqueue(new BillingSyncNotification
                     {
                         PlayerId = playerId,
-                        PremiumDiamondsBalance = diamondBalance
+                        PremiumDiamondsBalance = diamondBalance,
+                        DiamondsGained = lifetimePaid
                     });
                 }
                 var lifetime = await Engine.LifetimeAchievementBank.ReadAsync(db, playerId, progress.TotalKills);

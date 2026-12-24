@@ -66,6 +66,13 @@ namespace FolkIdle.Server.Domain.Shared
                     continue;
                 }
 
+                if (!ack.Committed && (ack.GoldDelta != 0L || ack.DiamondDelta != 0L))
+                {
+                    // Its coins come back below, so any balance read before this
+                    // may count them twice. Read it again.
+                    registry.AnnounceWalletChange(ack.PlayerId, 0L);
+                }
+
                 bool rebirthWasPending = payload.RebirthPending;
                 if (Apply(ref payload, in ack) == FlushAckOutcome.CommandFailed)
                 {

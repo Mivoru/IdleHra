@@ -27,6 +27,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
                 {
                     Apply(ref currentPayload, in billingSyncNotif);
+                    registry.AnnounceWalletChange(billingSyncNotif.PlayerId, 0L, billingSyncNotif.DiamondsGained);
                 }
             }
         }

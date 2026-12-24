@@ -24,6 +24,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref treePayload))
                 {
                     Apply(ref treePayload, in treeNotif);
+                    if (treeNotif.GoldSpent != 0L) registry.AnnounceWalletChange(treeNotif.PlayerId, 0L);
                 }
             }
         }

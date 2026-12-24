@@ -27,13 +27,7 @@ namespace FolkIdle.Server.Domain.Economy
         {
             while (registry.MarketMatchQueue.TryDequeue(out var notification))
             {
-                ref var currentPayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, notification.PlayerId);
-                if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
-                {
-                    // GoldLedger: display only - the sale was recorded as income by its engine.
-                    currentPayload.AddGold(notification.GoldDelta);
-                    currentPayload.IsDirty = true;
-                }
+                registry.AnnounceWalletChange(notification.PlayerId, notification.GoldDelta);
                 // Modul: NO RESCUE CREDIT ANY MORE (2026-09-30). Every market
                 // engine now credits the row inside the sale's own transaction
                 // and posts here only to move a live display. A player who

@@ -71,22 +71,8 @@ namespace FolkIdle.Server.Domain.Economy
         {
             while (registry.ChestSaleGoldQueue.TryDequeue(out var chestSale))
             {
-                ref var chestSalePayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(activePlayers, chestSale.PlayerId);
-                if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref chestSalePayload))
-                {
-                    continue;
-                }
-
-                ApplyChestSaleGold(ref chestSalePayload, in chestSale);
+                registry.AnnounceWalletChange(chestSale.PlayerId, chestSale.GoldGained);
             }
-        }
-
-        internal static void ApplyChestSaleGold(ref TickStatePayload chestSalePayload, in ChestSaleGoldNotification chestSale)
-        {
-            // GoldLedger: display only - VillageChestEngine (or the outbox)
-            // credited the row and recorded the income beside that credit.
-            chestSalePayload.AddGold(chestSale.GoldGained);
-            chestSalePayload.IsDirty = true;
         }
 
         // Modul: an auto-salvage threshold the player just changed. The

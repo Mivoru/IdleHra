@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Net;
 using System.Text.Json;
@@ -79,6 +80,9 @@ namespace FolkIdle.Server.Network
                 // answer every off-tick engine here uses (see HandleDelveAction).
                 if (result == QuestClaimResult.Ok)
                 {
+                    int region = await db.QuestLineClaims.AsNoTracking()
+                        .Where(q => q.PlayerId == playerId && q.StepId == stepId).Select(q => q.Region).FirstAsync();
+                    _playerSessionRegistry?.AnnounceWalletChange(playerId, QuestLineRegistry.RewardFor(region).Gold);
                     CommandQueue.Enqueue(new PlayerCommand
                     {
                         PlayerId = playerId,

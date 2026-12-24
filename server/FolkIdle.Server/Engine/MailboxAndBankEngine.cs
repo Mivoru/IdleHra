@@ -207,9 +207,12 @@ namespace FolkIdle.Server.Engine
                     _playerRegistry.BillingSyncQueue.Enqueue(new BillingSyncNotification
                     {
                         PlayerId = outcome.OwnerId,
-                        PremiumDiamondsBalance = outcome.DiamondBalance.Value
+                        PremiumDiamondsBalance = outcome.DiamondBalance.Value,
+                        DiamondsGained = outcome.DiamondsGained
                     });
                 }
+
+                if (outcome.GoldChange != 0L) _playerRegistry.AnnounceWalletChange(outcome.OwnerId, outcome.GoldChange);
 
                 // Claiming mail can put an equipment instance in the backpack,
                 // so the live count has to learn about it.
@@ -233,7 +236,7 @@ namespace FolkIdle.Server.Engine
             }
         }
 
-        private readonly record struct MailClaimOutcome(bool Claimed, long OwnerId, int? DiamondBalance);
+        private readonly record struct MailClaimOutcome(bool Claimed, long OwnerId, int? DiamondBalance, long GoldChange = 0L, int DiamondsGained = 0);
 
         /// <summary>
         /// One attempt at the claim: its own scope and transaction, nothing done
@@ -247,6 +250,7 @@ namespace FolkIdle.Server.Engine
 
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             int? diamondBalance = null;
+            long goldChange = 0L;
 
             var mailQuery = "SELECT * FROM \"MailboxInstances\" WHERE \"Id\" = {0} FOR UPDATE";
             var mail = await db.MailboxInstances.FromSqlRaw(mailQuery, mailId).SingleOrDefaultAsync();
@@ -296,6 +300,7 @@ namespace FolkIdle.Server.Engine
                 // Modul: an upsert (CommodityLedger), task 44.
                 await CommodityLedger.AddAsync(db, mail.PlayerId, "gold", mail.GoldAttachment);
                 await GoldLedger.RecordIncomeAsync(db, mail.PlayerId, GoldIncomeSource.Mail, mail.GoldAttachment);
+                goldChange = mail.GoldAttachment;
             }
             else if (mail.GoldAttachment < 0)
             {
@@ -314,6 +319,7 @@ namespace FolkIdle.Server.Engine
                 {
                     // GoldLedger: a debit, not income.
                     await CommodityLedger.AddAsync(db, mail.PlayerId, "gold", -charge);
+                    goldChange = -charge;
                 }
             }
 
@@ -342,7 +348,7 @@ namespace FolkIdle.Server.Engine
 
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
-            return new MailClaimOutcome(true, mail.PlayerId, diamondBalance);
+            return new MailClaimOutcome(true, mail.PlayerId, diamondBalance, goldChange, diamondBalance.HasValue ? mail.DiamondAttachment : 0);
         }
 
         /// <summary>

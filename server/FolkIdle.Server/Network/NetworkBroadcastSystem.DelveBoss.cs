@@ -319,6 +319,8 @@ namespace FolkIdle.Server.Network
 
                 if (changedBalances)
                 {
+                    var paid = auto?.Final ?? outcome;
+                    _playerSessionRegistry?.AnnounceWalletChange(playerId, paid.GoldReturned, paid.DiamondsGranted);
                     CommandQueue.Enqueue(new PlayerCommand
                     {
                         PlayerId = playerId,

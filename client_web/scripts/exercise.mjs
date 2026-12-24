@@ -2452,6 +2452,70 @@ if (want('dungeon')) {
   await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 }).catch(() => {});
 }
 
+}
+
+// --- a reward shows in the header at once ------------------------------------
+// Owner, 2026-12-23: "it takes ages until the right gold shows". A chest told
+// the live session nothing, and the rest waited for the next full second. So
+// each reward is taken from the server and the HEADER is timed: the amount
+// beside the wallet is the amount the server said it paid, within a second.
+if (want('wallet')) {
+  await go('Home');
+  // The time and the amount come from the page, so a slow poll here cannot
+  // make a quick header look slow.
+  await page.evaluate(() => {
+    window.__gains = [];
+    new MutationObserver(() => {
+      for (const e of document.querySelectorAll('[data-testid="wallet-gain"]')) {
+        const seen = `${e.dataset.kind}:${e.dataset.amount}`;
+        if (window.__gains.at(-1)?.seen !== seen) window.__gains.push({ seen, kind: e.dataset.kind, amount: Number(e.dataset.amount), at: Date.now() });
+      }
+    }).observe(document.querySelector('header .wallet'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-amount'] });
+  });
+  const showsAtOnce = async (name, take) => {
+    // An amount still on screen would be added to this one.
+    await page.getByTestId('wallet-gain').first().waitFor({ state: 'detached', timeout: 6000 }).catch(() => {});
+    const paid = await take().catch(() => null);
+    const answered = Date.now();
+    const kind = paid?.gold > 0 ? 'gold' : 'diamond';
+    const expected = paid?.gold > 0 ? paid.gold : paid?.diamonds ?? 0;
+    if (!(expected > 0)) { record(`${name} shows in the header at once`, false, 'the server paid nothing'); return; }
+    const seen = await page.waitForFunction(
+      ([k, n, from]) => window.__gains.find((g) => g.kind === k && g.amount === n && g.at >= from - 1000) ?? null,
+      [kind, expected, answered], { timeout: 5000, polling: 50 },
+    ).then((h) => h.jsonValue()).catch(() => null);
+    const ms = seen ? seen.at - answered : null;
+    record(`${name} shows in the header at once`, ms !== null && ms <= 1000, `+${expected} ${kind}, ${ms === null ? 'never shown' : `${ms} ms after the answer`}`);
+  };
+
+  await showsAtOnce('a chest', async () => {
+    await apiPost('/api/v1/dev/chests/grant', { Tier: 2, Region: 1 });
+    const opened = (await apiPost('/api/v1/chests/open', { Tier: 2, Count: 1 }))?.Opened ?? [];
+    return { gold: opened.reduce((a, o) => a + o.Gold, 0) };
+  });
+
+  await showsAtOnce('a Delve payout', async () => {
+    await apiPost('/api/v1/dev/delve/at-bottom', {});
+    const banked = await apiPost('/api/v1/delve/bank', {});
+    return { gold: banked?.GoldReturned, diamonds: banked?.DiamondsGranted };
+  });
+
+  await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 2 });
+  const tickets = (await apiGet('/api/v1/dungeon').catch(() => null))?.Dungeons?.find((d) => d.Key === 'Gold')?.Tickets ?? 4;
+  await apiPost('/api/v1/dev/dungeon/tickets', { Kind: 2, Tickets: 4 });
+  await showsAtOnce('a Dungeon payout', async () => {
+    let run = await apiPost('/api/v1/dungeon/run', { Kind: 2, Stage: 1 });
+    const RunId = run?.RunId;
+    for (let i = 0; i < 60 && run && !run.Finished; i++) {
+      if (run.Offer?.length) { run = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'pick', Perk: run.Offer[0].Id }); continue; }
+      const told = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'telegraph' });
+      run = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'answer', Dirs: told?.Dirs ?? [] });
+    }
+    return { gold: run?.Reward?.Gold, diamonds: run?.Reward?.Diamonds };
+  });
+  await apiPost('/api/v1/dev/dungeon/tickets', { Kind: 2, Tickets: tickets });
+  await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 });
+
 // --- Workshop commissions (task 83) ------------------------------------------
 // Modul: THIS RUNS BEFORE "crafting as a job". That step puts a character to
 // work on a recipe, and the worker then eats birch log and copper ore every
@@ -4642,7 +4706,10 @@ await go('The Delve');
         'DeepEnabled is false - start the server with FOLKIDLE_DELVE_DEEP=on (run-dev.ps1 does)',
       );
     } else {
-      const g0 = atBottom.CurrentGold;
+      // The Delve's own ledger rows, not the balance: the view now counts the
+      // Town Hall's coins as they come, and one landing between two reads
+      // failed this by a single gold.
+      const ledgerAtBottom = await apiGet('/api/v1/dev/gold-ledger');
       const stake = atBottom.StakeGold;
       const toll = atBottom.DescendQuote;
       const bankPayout = atBottom.ConsolationGoldIfCapped;
@@ -4659,11 +4726,13 @@ await go('The Delve');
       await page.waitForTimeout(1500);
 
       const down = await apiGet('/api/v1/delve');
-      const expectedGold = g0 + bankPayout - toll;
+      const ledgerDown = await apiGet('/api/v1/dev/gold-ledger');
+      const tollTaken = (ledgerDown?.Spend?.Deep ?? 0) - (ledgerAtBottom?.Spend?.Deep ?? 0);
+      const floorsPaid = (ledgerDown?.Income?.Delve ?? 0) - (ledgerAtBottom?.Income?.Delve ?? 0);
       record(
         'descending banks floors 1-8 and takes exactly the toll',
-        Boolean(down) && down.CurrentGold === expectedGold,
-        down ? `${g0.toLocaleString()} + ${bankPayout.toLocaleString()} - ${toll.toLocaleString()} = ${expectedGold.toLocaleString()}; server says ${down.CurrentGold.toLocaleString()}` : 'no view',
+        Boolean(down) && tollTaken === toll && floorsPaid === bankPayout,
+        `toll ${tollTaken.toLocaleString()} of ${toll.toLocaleString()}, floors paid ${floorsPaid.toLocaleString()} of ${bankPayout.toLocaleString()}`,
       );
       record(
         'the run is in the Deep on floor 9, on a frozen stake',

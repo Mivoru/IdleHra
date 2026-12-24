@@ -203,7 +203,8 @@ namespace FolkIdle.Server.Engine
                         _registry.BillingSyncQueue.Enqueue(new BillingSyncNotification
                         {
                             PlayerId = player.Id,
-                            PremiumDiamondsBalance = player.PremiumDiamonds
+                            PremiumDiamondsBalance = player.PremiumDiamonds,
+                            DiamondsGained = diamonds
                         });
                     }
                     catch (Exception ex)
