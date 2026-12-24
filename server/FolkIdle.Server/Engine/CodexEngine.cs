@@ -53,9 +53,11 @@ namespace FolkIdle.Server.Engine
         }
 
         // Level = KillCount / 10: linear per-monster codex mastery curve, uncapped.
-        private static int CalculateLevelFromKillCount(int killCount)
+        public const int KillsPerLevel = 10;
+
+        internal static int CalculateLevelFromKillCount(int killCount)
         {
-            return killCount / 10;
+            return killCount / KillsPerLevel;
         }
 
         // Modul 13: XP required for a Race Mastery record currently at
@@ -106,10 +108,14 @@ namespace FolkIdle.Server.Engine
                 .Where(c => c.PlayerId == playerId)
                 .SumAsync(c => c.Level);
 
-            float yieldMultiplier = 1.0f + (levelSum * 0.005f);
-            if (yieldMultiplier > MaxYieldMultiplier) yieldMultiplier = MaxYieldMultiplier;
+            return (YieldMultiplierFor(levelSum), DamageMultiplierFor(levelSum));
+        }
 
-            return (yieldMultiplier, DamageMultiplierFor(levelSum));
+        /// <summary>What the codex multiplies a harvest's rolls by, up to <see cref="MaxYieldMultiplier"/>.</summary>
+        public static float YieldMultiplierFor(int codexLevelSum)
+        {
+            if (codexLevelSum <= 0) return 1.0f;
+            return Math.Min(MaxYieldMultiplier, 1.0f + (codexLevelSum * 0.005f));
         }
 
         /// <summary>

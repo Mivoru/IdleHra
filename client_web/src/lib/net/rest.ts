@@ -117,6 +117,8 @@ export const queryKeys = {
   guildShardMatch: ['social', 'guild', 'shardMatch'] as const,
   guildWarUnlock: ['social', 'guild', 'warUnlock'] as const,
   codexRegions: ['meta', 'codex', 'regions'] as const,
+  /** What the codex gives now, and what an hour of this character's fights adds. */
+  codexPlan: (slot: number) => ['meta', 'codex', 'plan', slot] as const,
   lootOdds: ['player', 'lootOdds'] as const,
   storefront: ['shop', 'storefront'] as const,
 };
@@ -2524,6 +2526,34 @@ export interface RegionProgress {
 
 export function fetchCodexRegions(): Promise<RegionProgress[]> {
   return authedGet<RegionProgress[]>('/api/v1/codex/regions');
+}
+
+/** One monster of CodexPlan; the pace fields are 0 when there is no fight to price. */
+export interface CodexPlanMonster {
+  MonsterId: number;
+  Kills: number;
+  /** Kills the region's completion asks of it. */
+  RequiredKills: number;
+  KillsPerHour: number;
+  /** Fighting time to RequiredKills. */
+  SecondsToRequired: number;
+  /** The codex damage multiplier after an hour here. */
+  DamageAfterHour: number;
+  YieldAfterHour: number;
+}
+
+export interface CodexPlan {
+  LevelSum: number;
+  KillsPerLevel: number;
+  DamageMultiplier: number;
+  YieldMultiplier: number;
+  MaxYieldMultiplier: number;
+  Monsters: CodexPlanMonster[];
+}
+
+/** `slot` is 0-based, as for the combat projection whose pace it uses. */
+export function fetchCodexPlan(slot = 0): Promise<CodexPlan> {
+  return authedGet<CodexPlan>(`/api/v1/codex/plan?slot=${slot}`);
 }
 
 // ---------------------------------------------------------------------------
