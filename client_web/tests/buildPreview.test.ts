@@ -56,7 +56,7 @@ describe('worn gear after a respec', () => {
       .sort();
     // BuildGearEngine only describes a saved piece; it is the equip that refuses one.
     expect(callers).toEqual(['BuildGearEngine.cs', 'EquipmentSlotEngine.cs']);
-  });
+  }, 20_000); // it reads every server source, slow on a busy machine
 });
 
 describe('switching reports what really changed', () => {
