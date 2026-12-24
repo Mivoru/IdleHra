@@ -2832,6 +2832,24 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
       await uses.locator('[data-use="commission-1"]').click({ timeout: 3000 }).catch(() => {});
       const landed = await page.getByRole('tab', { name: 'Recipes' }).waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
       record(name, price !== null && shown === price && seen && landed, `shown ${shown}, server ${price}, visible ${seen}, Crafting opened ${landed}`);
+
+      // The guild's buffs are paid in materials too, out of its depot.
+      const guildName = 'a buff material says what the guild still needs, and leads to the guild';
+      const inGuild = ((await apiGet('/api/v1/player/statistics').catch(() => null))?.GuildName ?? '') !== '';
+      const inDepot = inGuild ? ((await apiGet('/api/v1/guilds/depot').catch(() => null))?.DepotByBaseId?.birch_log ?? 0) : 0;
+      await go('Chest');
+      await page.locator('button', { hasText: /^Materials/ }).first().click().catch(() => {});
+      await row.waitFor({ timeout: 6000 }).catch(() => {});
+      if ((await uses.count()) === 0) await row.click().catch(() => {});
+      const ask = uses.locator('li', { has: page.locator('[data-use="guild-buff-1"]') });
+      await ask.waitFor({ timeout: 8000 }).catch(() => {});
+      const said = (await ask.innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const wanted = Number((said.replace(/^.*guild buff/, '').split('·')[0]).replace(/[^0-9]/g, ''));
+      const right = inGuild ? wanted === (inDepot >= 25000 ? 25000 : 25000 - inDepot) : wanted === 25000 && /needs a guild/.test(said);
+      await page.locator('button', { hasText: /^All/ }).first().click().catch(() => {});
+      await ask.locator('[data-use]').click({ timeout: 3000 }).catch(() => {});
+      const atGuild = await page.waitForFunction(() => /guild/i.test(document.querySelector('main')?.innerText ?? '') && !document.querySelector('[data-testid="material-uses"]'), null, { timeout: 6000 }).then(() => true).catch(() => false);
+      record(guildName, right && atGuild, `"${said}", in a guild ${inGuild}, depot ${inDepot}, guild screen ${atGuild}`);
     }
     await go('Crafting');
     await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
