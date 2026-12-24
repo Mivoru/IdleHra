@@ -35,6 +35,31 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.176.0',
+    date: '2026-12-24',
+    headline: 'Lifesteal, dodge and rare fish are worth having again.',
+    sections: [
+      {
+        title: 'Your gear',
+        items: [
+          'Lifesteal is stronger on gear from region 3 on, and dodge from region 4. Pieces you already own improve too.',
+          'The Forge tells you when it is cheaper to reroll a piece before you fuse it, with both prices.',
+        ],
+      },
+      {
+        title: 'Food',
+        items: ['A rare fish now counts as three in regular meals. It heals the same as before.'],
+      },
+      {
+        title: 'Combat',
+        items: [
+          'Open a monster to see what its gold per hour counts: coins from kills, without the loot you sell.',
+          'Loot you no longer have stops offering Wear.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.175.0',
     date: '2026-12-24',
     sections: [
