@@ -522,7 +522,7 @@ namespace FolkIdle.Bots
                 // The next pile goes in a few minutes, as a player at the Forge
                 // would do it. One an hour left weeks of spares unfused. A
                 // pile the server leaves as it was is passed over next time.
-                _nextDue["forge"] = Now + 3.0 / 60;
+                _nextDue["forge"] = Now + BotRules.Varied(3.0, _rng) / 60;
                 _pressedPiles[stack.Key] = (stack.Count(), _state.Gold);
                 int toTier = Math.Min(_state.ForgeLevel, stack.Key.Tier + 3);
                 long goldBefore = _state.Gold;
