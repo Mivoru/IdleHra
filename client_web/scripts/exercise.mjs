@@ -13,10 +13,12 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync as readFileSyncTop } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { navButton, dismissLoginModals } from './screens.mjs';
+import { AT_END, startReport } from './exercise-report.mjs';
+import { createReset, isLocalDatabase, isLocalUrl } from './exercise-reset.mjs';
 
 const results = [];
 function record(name, ok, detail) {
-  results.push({ name, ok, detail });
+  results.push({ name, ok, detail, section: report.section, at: report.elapsed() });
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` - ${detail}` : ''}`);
 }
 
@@ -38,8 +40,9 @@ function record(name, ok, detail) {
 // the test that should cover it instead. tests/exerciseSkips.test.ts fails
 // when a record() call passes a literal `true` it has not been allowed to.
 const skips = [];
+const report = startReport(results, skips);
 function skip(name, reason, gap) {
-  skips.push({ name, reason, gap });
+  skips.push({ name, reason, gap, section: report.section });
   console.log(`${gap ? 'GAP ' : 'skip'} ${name} - ${reason}`);
 }
 
@@ -54,7 +57,12 @@ const EXERCISE_ONLY = (process.env.EXERCISE_ONLY ?? '')
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
-const want = (section) => EXERCISE_ONLY.length === 0 || EXERCISE_ONLY.includes(section);
+const selected = (section) => EXERCISE_ONLY.length === 0 || EXERCISE_ONLY.includes(section);
+// Opens the section too, so a check and its time are filed under it.
+const want = (section) => {
+  if (selected(section)) report.enter(section);
+  return selected(section);
+};
 // A section runs from its go() to the next TOP-LEVEL go(), so it can hold
 // nested steps on other screens (the-delve also covers the Wardrobe, the
 // cosmetics market, boss challenges and the quest line). EXERCISE_ONLY=list
@@ -84,8 +92,9 @@ if (EXERCISE_ONLY.length > 0) console.log(`only  ${EXERCISE_ONLY.join(', ')}`);
 // the same place. Local only: the seed writes a known password, the server
 // refuses it without FOLKIDLE_ALLOW_DEV_SEED, and production has no fixture.
 // It runs the server build already on disk (--no-build); run-dev.ps1 makes one.
-// EXERCISE_SKIP_SEED=1 opts out.
-if (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.FOLKIDLE_E2E_BASE ?? 'http://localhost:5173/') && process.env.EXERCISE_SKIP_SEED !== '1') {
+// EXERCISE_SKIP_SEED=1 opts out, of this and of the reset in exercise-reset.mjs.
+if (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.FOLKIDLE_E2E_BASE ?? 'http://localhost:5173/') && process.env.EXERCISE_SKIP_SEED !== '1'
+  && isLocalDatabase(process.env.FOLKIDLE_DB_CONN)) {
   const project = fileURLToPath(new URL('../../server/FolkIdle.Server/FolkIdle.Server.csproj', import.meta.url));
   const seed = spawnSync('dotnet', ['run', '--no-build', '--project', project, '--seed-dev'], {
     env: { ...process.env, FOLKIDLE_ALLOW_DEV_SEED: '1' },
@@ -100,16 +109,27 @@ if (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.FOLKIDLE_E2E_BAS
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
 
+// Modul: NO "FolkIdle has been updated" PROMPT ON A DEV SERVER. Every start of
+// Vite stamps public/version.json, so a second client served from the same
+// checkout (two stacks) made this page look out of date, and the prompt then
+// lay over whatever was being measured. Nothing here checks the prompt.
+if (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.FOLKIDLE_E2E_BASE ?? 'http://localhost:5173/')) {
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => (input === '/version.json' ? Promise.resolve(new Response('{}')) : realFetch(input, init));
+  });
+}
+
 const consoleErrors = [];
-page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push(m.text()); report.noise(m.text()); } });
+page.on('pageerror', (e) => { consoleErrors.push(`pageerror: ${e.message}`); report.noise(e.message); });
 
 // Modul: the console message for a failed fetch does NOT carry the URL - it is
 // the same "Failed to load resource" string whatever was asked for. So misses
 // are counted off the response stream, where the URL is, which is the only way
 // to tell an optional audio clip apart from a real problem.
 const missedUrls = [];
-page.on('response', (r) => { if (r.status() === 404) missedUrls.push(r.url()); });
+page.on('response', (r) => { if (r.status() === 404) { missedUrls.push(r.url()); report.noise(`404 ${r.url()}`); } });
 
 // Waits for the screen to have actually LOADED, not for a fixed delay. Most
 // screens open on a query, and a cold server answers the first one slowly
@@ -133,7 +153,32 @@ const SUB_TABS = {
   Leaderboards: ['Community', 'leaderboards'],
 };
 
+// The fixture reset (exercise-reset.mjs), set after the sign-in. The first go()
+// of a new section tidies up after the one before it, so no section inherits a
+// remembered filter, a picked person or somebody left dressed.
+let reset = null;
+let tidiedFor = null;
+const tidyAfterLastSection = async () => {
+  if (!reset || tidiedFor === report.section) return;
+  const previous = tidiedFor;
+  tidiedFor = report.section;
+  if (previous === null) return;
+  // Through Home, so the next screen is built afresh and reads cleared choices.
+  const home = await navButton(page, 'Home');
+  if (!(await home.click({ timeout: 8000 }).then(() => true).catch(() => false))) {
+    record(`the menu can be reached after the ${previous} section`, false, 'something covered it; the page was reloaded');
+    await page.reload({ waitUntil: 'networkidle' });
+    await dismissOfflineSummary();
+  }
+  await reset.between(previous);
+};
+
 const go = async (label) => {
+  // A run that crosses midnight UTC is offered the new day's reward at its next
+  // page load, and that window covers the menu.
+  const daily = page.getByTestId('daily-login-close');
+  if ((await daily.count()) > 0) await daily.first().click({ timeout: 3000 }).catch(() => {});
+  await tidyAfterLastSection();
   const [menuLabel, subTab] = SUB_TABS[label] ?? [label, null];
   // Modul: scoped to the NAV. The hub map's plates are buttons named "Combat",
   // "Market", "Guild" and so on too, and an unscoped lookup resolved to
@@ -204,7 +249,8 @@ const toasts = async () => page.locator('.toast').allInnerTexts();
 const dismissToasts = async () => {
   const buttons = page.locator('.toast button[aria-label="Dismiss"], .toast button.ghost');
   for (let i = await buttons.count(); i > 0; i--) {
-    await buttons.first().click().catch(() => {});
+    // A toast can leave by itself first; the click then waited 30 s for it.
+    await buttons.first().click({ timeout: 2000 }).catch(() => {});
   }
 };
 
@@ -400,7 +446,22 @@ async function signpostFits(locator, label) {
 async function dismissOfflineSummary(waitMs = 6000) {
   const deadline = Date.now() + waitMs;
   let dismissed = false;
+  // The summary is built from the FIRST state packet of a session or not at
+  // all (stores/game.ts, isFirstPacketOfSession). Once that packet is in, a
+  // moment for the window to draw is enough; waiting out the full time after
+  // every reload cost a run more than a minute.
+  let packetSeenAt = 0;
   while (Date.now() < deadline) {
+    if (packetSeenAt === 0) {
+      // Only a dev server serves the module; elsewhere this waits in full.
+      const inGame = await page.evaluate(async () => {
+        const { playerState } = await import('/src/lib/stores/game.ts');
+        let state = null;
+        playerState.subscribe((v) => { state = v; })();
+        return state !== null;
+      }).catch(() => false);
+      if (inGame) packetSeenAt = Date.now();
+    } else if (Date.now() - packetSeenAt > 1000) break;
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
     if ((await cont.count()) > 0) {
       await cont.first().click();
@@ -429,7 +490,16 @@ async function eventIntroStep() {
   const ev = (await apiGet('/api/v1/event'))?.Event ?? null;
   if (!ev || ev.Phase !== 1) return;
   const close = page.getByTestId('event-intro-close');
-  const shown = await close.waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+  // It waits behind the offline summary and What's new, and either can open
+  // after dismissOfflineSummary has looked: close them here too, or the
+  // introduction never comes and the open window covers the next click.
+  let shown = false;
+  for (let i = 0; i < 60 && !shown; i++) {
+    shown = await close.waitFor({ timeout: 250 }).then(() => true).catch(() => false);
+    if (shown) break;
+    await page.getByRole('button', { name: 'Continue', exact: true }).first().click({ timeout: 200 }).catch(() => {});
+    await page.getByRole('dialog', { name: "What's new" }).getByRole('button', { name: 'Close' }).first().click({ timeout: 200 }).catch(() => {});
+  }
   const text = shown ? await page.getByTestId('event-intro').innerText().catch(() => '') : '';
   record('the event introduces itself once - shop, pets and The Cailleach',
     shown && /Event shop/.test(text) && /Character/.test(text) && /World Boss/.test(text),
@@ -570,6 +640,13 @@ async function bigChestPromptStep() {
   await wardrobeThreadsStep();
   const stillBlocked = await page.locator('.backdrop, .modal-scrim').count();
   record('offline summary can be dismissed', stillBlocked === 0, shown ? 'was shown' : 'not shown');
+}
+// Never against anything but a dev server on this machine.
+if (isLocalUrl(BASE) && isLocalUrl(API_BASE) && isLocalDatabase(process.env.FOLKIDLE_DB_CONN) && process.env.EXERCISE_SKIP_SEED !== '1') {
+  reset = createReset({ page, apiGet, apiPost });
+  await reset.start();
+} else {
+  console.log('reset skipped: not a dev server on this machine, or EXERCISE_SKIP_SEED=1');
 }
 
 // --- combat ------------------------------------------------------------------
@@ -1544,6 +1621,14 @@ await go('Market');
     // history request names it, which is what the price corridor needs.
     const sellSegAgain = page.getByTestId('market-seg-sell');
     if ((await sellSegAgain.count()) > 0) await sellSegAgain.click();
+    // A piece of region 1 worn in a fight (slots 0-7), because the fight
+    // preview below is deliberately empty for a tool and for a piece from a
+    // region that is still closed, and either could come first in the list.
+    const kind = page.locator('[data-testid="market-sell"]').getByLabel('Filter by kind');
+    await kind.waitFor({ timeout: 8000 }).catch(() => {});
+    const combatKind = await kind.locator('option').evaluateAll((all) => all.map((o) => o.value).find((v) => Number(v) >= 0 && Number(v) <= 7)).catch(() => undefined);
+    if (combatKind !== undefined) await kind.selectOption(combatKind);
+    await page.locator('[data-testid="market-sell"]').getByTestId('item-region-filter').selectOption('1').catch(() => {});
     const piece = page.locator('[data-testid="market-sell"] button.row').first();
     let listedOrder = null;
     let detail = '';
@@ -2234,12 +2319,16 @@ if (want('potions')) {
 
   // After the drink, so switching it on cannot drink a second brew at once.
   if ((await auto.count()) > 0) {
+    // The box shows the server's answer, so wait for it to settle on one.
+    const settlesOn = async (wanted) => {
+      await page.waitForTimeout(800);
+      for (let i = 0; i < 20 && (await auto.isChecked().catch(() => !wanted)) !== wanted; i++) await page.waitForTimeout(250);
+      return (await auto.isChecked().catch(() => !wanted)) === wanted;
+    };
     await auto.check().catch(() => {});
-    await page.waitForTimeout(800);
-    const on = await auto.isChecked().catch(() => false);
+    const on = await settlesOn(true);
     await auto.uncheck().catch(() => {});
-    await page.waitForTimeout(800);
-    const off = !(await auto.isChecked().catch(() => true));
+    const off = await settlesOn(false);
     record('auto-drink switches on and off', on && off, `on ${on}, off ${off}`);
   } else {
     skip('auto-drink switches on and off', 'the shelf is empty after drinking');
@@ -2847,20 +2936,26 @@ await page.getByRole('tab', { name: 'Recipes' }).click().catch(() => {});
     const enabled = page.getByRole('button', { name: /^Craft x10$/ }).and(page.locator('button:not([disabled])')).first();
     if ((await enabled.count()) > 0) {
       const before = await countEquipment();
+      const owned = async () => (await apiGet('/api/v1/player/inventory'))?.Equipment ?? [];
+      const idsBefore = new Set((await owned()).map((e) => e.Id));
       await enabled.click();
       await page.waitForTimeout(2500);
       const after = await countEquipment();
+      // Counted per item: a fight in the background can drop a piece in these
+      // seconds, and "eleven" was then read as a batch that made one too many.
+      const newOf = {};
+      for (const e of await owned()) if (!idsBefore.has(e.Id)) newOf[e.BaseItemId] = (newOf[e.BaseItemId] ?? 0) + 1;
       // Modul: THE MASTER ARTISAN WEEK. That event (EventBanner, id 3) gives
       // every craft a 25% chance of one extra item, so ten crafts produce ten
       // to twenty - and "exactly ten" failed about 94% of runs for a whole week
       // in four, on a crafting path that was working. Ten is still the floor;
       // the ceiling moves only while the event is on.
       const artisan = await page.evaluate(() => /Master Artisan/.test(document.body.innerText));
-      const made = after - before;
+      const made = Math.max(0, ...Object.values(newOf));
       record(
         'a x10 craft produces ten items in one press',
         before >= 0 && (artisan ? made >= 10 && made <= 20 : made === 10),
-        `${before} -> ${after}${artisan ? ' (Master Artisan week)' : ''}`,
+        `${before} -> ${after}: ${Object.entries(newOf).map(([id, n]) => `${n} ${id}`).join(', ')}${artisan ? ' (Master Artisan week)' : ''}`,
       );
     } else {
       skip('a x10 craft produces ten items in one press', 'no recipe affordable at x10');
@@ -3531,9 +3626,14 @@ await go('Chest');
   const incomeBefore = await lootIncome();
   const granted = await apiPost('/api/v1/dev/chests/grant', { Tier: 2, Region: 1 }).catch(() => null);
   await page.reload();
+  // A fight that went on over the reload owes a "Welcome back" window, and it
+  // covered the shelf: the chest stayed shut on a working game (2026-12-23).
+  await dismissOfflineSummary(3000);
   // A reload is a fresh visit, so the very-full-chest prompt (bigChestPromptStep)
   // comes back over the fixture's thousands of pieces and swallows every click.
-  await page.getByTestId('big-chest-close').click({ timeout: 6000 }).catch(() => {});
+  if (((await apiGet('/api/v1/chest/summary').catch(() => null))?.Total ?? 3000) >= 3000) {
+    await page.getByTestId('big-chest-close').click({ timeout: 6000 }).catch(() => {});
+  }
   await page.getByTestId('loot-chest-open-2').waitFor({ timeout: 15000 }).catch(() => {});
   await page.getByTestId('loot-chest-open-2').click().catch(() => {});
   const reveal = page.getByTestId('loot-chest-reveal');
@@ -3966,7 +4066,8 @@ await go('World Boss');
   if (active) {
     const strike = page.locator(plateStrike).first();
     const disabled = await strike.isDisabled();
-    const reason = await page.locator('.strike-reason').innerText().catch(() => '');
+    // The line exists only while the button is grey.
+    const reason = disabled ? await page.locator('.strike-reason').innerText({ timeout: 3000 }).catch(() => '') : '';
     record('a fresh window lets the fixture strike', !disabled, disabled ? `grey: ${reason}` : '');
 
     if (!disabled) {
@@ -5594,7 +5695,9 @@ await go('The Delve');
       record('a loss offers another try', (await page.getByTestId('seasonal-fight-again').count()) > 0);
     }
     await page.getByTestId('seasonal-fight-close').click().catch(() => {});
-    await page.getByTestId('seasonal-fight-hide').click().catch(() => {});
+    // Close takes the whole window, Hide included; a click on it then waited 30 s.
+    await win.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    if ((await win.count()) > 0) await page.getByTestId('seasonal-fight-hide').click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(500);
     record('Close shuts the window', (await win.count()) === 0);
   } else {
@@ -6130,7 +6233,7 @@ await go('Character');
     // the same.
     await page
       .waitForFunction(
-        (expected) => new RegExp(`\b${expected}\b\s+points? to spend`).test(document.body.innerText),
+        (expected) => new RegExp(`\\b${expected}\\b\\s+points? to spend`).test(document.body.innerText),
         pointsBefore - 1,
         { timeout: 15000 },
       )
@@ -6859,8 +6962,11 @@ await go('Character');
       .waitForFunction(() => document.querySelector('.gearslot[data-slot-index="8"]')?.classList.contains('filled'), null, { timeout: 8000 })
       .catch(() => {});
   }
-  // Close the picker so it does not sit over the slots being read.
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click().catch(() => {});
+  // Close the picker so it does not sit over the slots being read. Wear
+  // closes it by itself, and then there is nothing to press.
+  if ((await page.getByTestId('equip-picker').count()) > 0) {
+    await page.getByRole('button', { name: 'Close', exact: true }).first().click({ timeout: 3000 }).catch(() => {});
+  }
   await page.waitForTimeout(400);
 
   const axeFilled = await axeSlot.evaluate((el) => el.classList.contains('filled'));
@@ -7318,7 +7424,7 @@ await go('Chest');
   // When the forge section DID run in this process, nothing is set up: a
   // missing Fusion line is then a real failure.
   const hasFusion = (l) => (l?.Categories ?? []).some((c) => c.Category === 'Fusion');
-  if (!hasFusion(ledger) && !want('forge')) {
+  if (!hasFusion(ledger) && !selected('forge')) {
     const stack = await apiPost('/api/v1/dev/forge/stack', {});
     const base = stack?.BaseItemId;
     const held = async () =>
@@ -8434,8 +8540,11 @@ if (want('ancestors')) {
     await go('Expeditions');
     await page.getByTestId('expedition-claim-all').waitFor({ timeout: 8000 }).catch(() => {});
     await page.getByTestId('expedition-claim-all').click().catch(() => {});
-    await page.waitForTimeout(3000);
-    const after = await apiGet('/api/v1/expeditions').catch(() => null);
+    let after = null;
+    for (let i = 0; i < 24 && (after === null || after.Active.length > 0); i++) {
+      await page.waitForTimeout(500);
+      after = await apiGet('/api/v1/expeditions').catch(() => null);
+    }
     record('send-all fills every slot and claim-all brings everyone back', sentAll && after !== null && after.Active.length === 0,
       `sent all ${sentAll} (${full?.Active.length}/${full?.Slots}), away after claim-all ${after?.Active.length}`);
   } else {
@@ -8457,10 +8566,16 @@ if (want('ancestors')) {
     await go('Expeditions');
     await page.getByTestId('expedition-claim-resend').waitFor({ timeout: 8000 }).catch(() => {});
     await page.getByTestId('expedition-claim-resend').click().catch(() => {});
-    await page.waitForTimeout(4000);
-    const again = await apiGet('/api/v1/expeditions').catch(() => null);
-    const nowSec = Math.floor(Date.now() / 1000);
-    const outAgain = again ? again.Active.filter((e) => e.ReturnsAtEpoch > nowSec).length : 0;
+    // One claim and one send per person, spaced by the client: wait for the
+    // last of them to land rather than for a fixed time.
+    let again = null;
+    let outAgain = 0;
+    for (let i = 0; i < 24 && (again === null || outAgain < sent); i++) {
+      await page.waitForTimeout(500);
+      again = await apiGet('/api/v1/expeditions').catch(() => null);
+      const nowSec = Math.floor(Date.now() / 1000);
+      outAgain = again ? again.Active.filter((e) => e.ReturnsAtEpoch > nowSec).length : 0;
+    }
     record('claim-and-resend brings everyone back and sends them out again', sent > 1 && outAgain === sent,
       `sent ${sent}, out again ${outAgain}, active ${again?.Active.length}`);
     await apiPostStatus('/api/v1/expeditions/dev/return', {}).catch(() => 0);
@@ -8469,8 +8584,11 @@ if (want('ancestors')) {
     await go('Expeditions');
     await page.getByTestId('expedition-claim-all').waitFor({ timeout: 8000 }).catch(() => {});
     await page.getByTestId('expedition-claim-all').click().catch(() => {});
-    await page.waitForTimeout(3000);
-    const clean = await apiGet('/api/v1/expeditions').catch(() => null);
+    let clean = null;
+    for (let i = 0; i < 24 && (clean === null || clean.Active.length > 0); i++) {
+      await page.waitForTimeout(500);
+      clean = await apiGet('/api/v1/expeditions').catch(() => null);
+    }
     record('the claim-and-resend round trip leaves nobody away', clean !== null && clean.Active.length === 0, `away ${clean?.Active.length}`);
   } else {
     skip('claim-and-resend round trip', 'fewer than two free slots or ancestors', 'covered NOWHERE else: the screen loops start and claim on the client; proposed: a unit test of that loop and a fixture with two free slots and ancestors');
@@ -10108,8 +10226,23 @@ if (want('new-player')) {
     record('a new account can fish with the rod it was given', canFish);
 
     if (canFish) {
+      const stock = () => fresh.evaluate(async (base) => {
+        const token = sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token');
+        const res = await fetch(`${base}/api/v1/player/materials`, { headers: { Authorization: `Bearer ${token}` } });
+        return res.ok ? res.text() : '';
+      }, API_BASE).catch(() => '');
+      let held = await stock();
       await rod.click();
-      await fresh.waitForTimeout(45000);
+      // Up to 45 s, but no longer than the first catch takes. The stock can
+      // also move for the last fight's loot, so the screen has the final say.
+      for (const until = Date.now() + 45000; Date.now() < until;) {
+        await fresh.waitForTimeout(1500);
+        const now = await stock();
+        if (now === held) continue;
+        held = now;
+        await (await navButton(fresh, 'Auto-Eat')).click();
+        if (await fresh.locator('button.add-food:not([disabled])').first().waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) break;
+      }
 
       await (await navButton(fresh, 'Auto-Eat')).click();
       await fresh.waitForTimeout(1500);
@@ -10468,6 +10601,7 @@ if (want('guest-claim')) {
   }
 }
 }
+report.enter(AT_END);
 {
   const broken = await page.evaluate(() =>
     [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0).length,
@@ -10519,6 +10653,7 @@ record('every audio clip the client asked for exists', unexpectedAudio.length ==
 
 await page.screenshot({ path: '/tmp/exercise-last.png', fullPage: true });
 await browser.close();
+report.finish();
 
 const failed = results.filter((r) => !r.ok);
 const notRun = skips.filter((k) => !k.gap);
