@@ -89,6 +89,7 @@
   import { huntMonster, huntReason, huntTieNote, recommendHunt, type HuntPick } from '../lib/ui/hunt';
   import { regionLockReason } from '../lib/ui/regionLock';
   import { gearFromTab, regionToShop, type GearTrip } from '../lib/ui/gearPath';
+  import { buildFromTab } from '../lib/ui/bossBuild';
   import GearSources from '../lib/ui/GearSources.svelte';
   import GearTripBar from '../lib/ui/GearTripBar.svelte';
 
@@ -433,6 +434,12 @@
   $effect(() => {
     const asked = takeRequestedTab($screenRequest, 'character');
     if (asked === 'gear') tab = asked;
+    // The boss card names a saved build: its preview is on Attributes.
+    const build = buildFromTab(asked);
+    if (build > 0) {
+      tab = 'attributes';
+      askedBuild = build;
+    }
     // The Market, the Workshop or the boss card names a slot: open it.
     const path = gearFromTab(asked);
     if (path) {
@@ -561,6 +568,8 @@
 
   // The slot another screen sent the player to, and the boss it is for, if any.
   let trip = $state<GearTrip | null>(null);
+  // The saved build the boss card sent the player to look at, 0 for none.
+  let askedBuild = $state(0);
   // "Where to get a better one", folded by the player for one slot; until they
   // choose, it is open exactly when the chest holds nothing better.
   let sourcesPick = $state<{ slot: number; open: boolean } | null>(null);
@@ -1192,6 +1201,8 @@
           worn={wornByAnyone}
           person={selected ? { id: selected.id, name: personName(selected.id, selected.raceId) } : null}
           nameOf={(id) => personName(id, people.find((c) => c.id === id)?.raceId ?? 0)}
+          asked={askedBuild}
+          onasked={() => (askedBuild = 0)}
           onnotice={(message, kind) => pushLocalNotice(message, kind ?? 'error')}
         />
       </section>

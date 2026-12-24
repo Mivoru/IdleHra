@@ -62,6 +62,7 @@ export const queryKeys = {
   codex: ['meta', 'codex'] as const,
   metadata: ['meta', 'metadata'] as const,
   breedingRoster: ['meta', 'breeding'] as const,
+  buildPresets: ['meta', 'buildPresets'] as const,
   /** The viewer's affix families and their tree boosts (phase 5.1). */
   affixFamilies: ['player', 'affix-families'] as const,
   traits: ['meta', 'traits'] as const,

@@ -8314,6 +8314,70 @@ if (want('home')) {
     skip('Home opens the next boss, and its card counts the gear that is ready', 'no boss on the next-unlock line');
   }
 
+  // A saved build with more ready pieces than are worn is offered on that card,
+  // and the offer only opens its preview. Saves a build, takes one ready piece
+  // off, looks, and puts everything back.
+  {
+    const name = 'the boss card offers a readier saved build, and only shows it';
+    const card = page.getByTestId('boss-prep').first();
+    const gearNow = async () => (await apiGet('/api/v1/player/inventory').catch(() => null))?.Equipment ?? [];
+    const until = async (id, on) => {
+      for (let i = 0; i < 20; i++) {
+        if (((await gearNow()).find((e) => e.Id === id)?.EquippedByCharacterSlot === 0) === on) return true;
+        await page.waitForTimeout(400);
+      }
+      return false;
+    };
+    const region = Number(await card.getAttribute('data-region', { timeout: 2000 }).catch(() => NaN));
+    const ready = Number(await card.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+    const list = await apiGet('/api/v1/skilltree/presets').catch(() => null);
+    const free = Array.from({ length: list?.MaxSlots ?? 0 }, (_, i) => i + 1).find((slot) => !list.Presets.some((p) => p.Slot === slot));
+    const items = await fetch(`${API_BASE}/gamedata/items.json`).then((r) => r.json()).catch(() => []);
+    const regionOf = new Map(items.map((i) => [i.BaseId ?? i.BaseItemId, i.RegionTier]));
+    // The rarest worn piece of the boss's region is a ready one whenever any is.
+    const piece = (await gearNow())
+      .filter((e) => e.EquippedByCharacterSlot === 0 && e.EquippedInSlotIndex > 0 && e.EquippedInSlotIndex < 8 && (regionOf.get(e.BaseItemId) ?? 0) >= region)
+      .sort((a, b) => b.QualityTier - a.QualityTier)[0];
+    if (!(ready > 0) || !free || !piece) {
+      skip(name, `ready ${ready}, free build slot ${free ?? 'none'}, piece ${piece?.Id ?? 'none'}`);
+    } else {
+      await go('Character');
+      await page.locator('[data-testid="person-switcher"] [data-person-slot="1"]').click({ timeout: 4000 }).catch(() => {});
+      await page.locator('[data-character-tab="attributes"]').click().catch(() => {});
+      const slotCard = page.getByTestId(`build-slot-${free}`);
+      await slotCard.getByRole('button', { name: 'Save current build here' }).click({ timeout: 8000 }).catch(() => {});
+      await slotCard.getByTestId('build-gear-summary').waitFor({ timeout: 8000 }).catch(() => {});
+      await page.locator('[data-character-tab="gear"]').click().catch(() => {});
+      const tile = page.locator(`button.gearslot[data-slot-index="${piece.EquippedInSlotIndex}"]`);
+      await tile.click({ timeout: 5000 }).catch(() => {});
+      await page.getByTestId('take-off').first().click({ timeout: 5000 }).catch(() => {});
+      const off = await until(piece.Id, false);
+      await go('Home');
+      await page.getByTestId('home-boss').first().click({ timeout: 8000 }).catch(() => {});
+      const offer = card.getByTestId('boss-build');
+      await offer.waitFor({ timeout: 10000 }).catch(() => {});
+      const now = Number(await card.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+      const promised = Number(await offer.getAttribute('data-ready', { timeout: 2000 }).catch(() => NaN));
+      await offer.click({ timeout: 4000 }).catch(() => {});
+      const shown = await slotCard.getByTestId('build-preview').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(1500);
+      const untouched = await until(piece.Id, false);
+      await slotCard.getByTestId('build-confirm').click({ timeout: 5000 }).catch(() => {});
+      let back = await until(piece.Id, true);
+      const used = back;
+      if (!back) {
+        await go('Character');
+        await page.locator('[data-character-tab="gear"]').click().catch(() => {});
+        await tile.click({ timeout: 5000 }).catch(() => {});
+        await page.locator(`[data-testid="equip-picker"] button[data-piece-id="${piece.Id}"]`).first().click({ timeout: 5000 }).catch(() => {});
+        back = await until(piece.Id, true);
+      }
+      await apiPost('/api/v1/skilltree/presets/delete', { Slot: free }).catch(() => {});
+      record(name, off && now === ready - 1 && promised === ready && shown && untouched && used,
+        `ready ${ready}, ${now} with one piece off, the build has ${promised}; preview ${shown}, nothing worn by looking ${untouched}, on again after Use ${used}, restored ${back}`);
+    }
+  }
+
 await go('Home');
 {
   await page.waitForFunction(() => /Right now/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});

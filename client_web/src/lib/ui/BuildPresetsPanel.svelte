@@ -36,7 +36,7 @@
   import { connectionStatus } from '../stores/game';
   import { ATTRIBUTES, respecAttributes, spendAttributePoint } from '../net/commands';
   import { formatNumber } from './format';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   type Key = 'STR' | 'DEX' | 'CON' | 'LCK';
 
@@ -46,6 +46,8 @@
     worn,
     person,
     nameOf,
+    asked = 0,
+    onasked,
     onnotice,
   }: {
     values: Record<Key, number>;
@@ -55,6 +57,9 @@
     /** Whose gear and pets a save keeps: the person shown on this screen. */
     person: { id: string; name: string } | null;
     nameOf: (characterId: string) => string;
+    /** The build another screen sent the player to look at; 0 for none. Only its preview opens. */
+    asked?: number;
+    onasked?: () => void;
     onnotice: (message: string, kind?: 'info' | 'error') => void;
   } = $props();
 
@@ -220,6 +225,14 @@
     }
     if (previewSlot === slot) await focusIn(slot, '.preview h4');
   }
+
+  // Once per request: the tab is mounted again whenever the player returns to it.
+  $effect(() => {
+    if (asked === 0 || !loaded || busy) return;
+    const slot = asked;
+    onasked?.();
+    void untrack(() => openPreview(slot));
+  });
 
   function closePreview() {
     const slot = previewSlot;
