@@ -2713,3 +2713,17 @@ video::-webkit-media-controls-start-playback-button {
     --stitch: none;
   }
 }
+
+/* Modul: ONE SUBJECT PER SCREEN (visual direction 2026-12-22, section 3). A
+   quiet panel keeps its surface and loses what makes a panel speak first: the
+   brackets, the stitched hem, the coloured top rule and the light under it.
+   Character's are named by their test ids: the gear is that screen's subject. */
+.hub .panel.quests,
+[data-testid='character-work'].panel,
+[data-testid='character-stats'].panel,
+[data-testid='orders-panel'].panel {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--bg-panel) 82%, transparent) !important;
+  border-top: 1px solid var(--border) !important;
+  box-shadow: none;
+}

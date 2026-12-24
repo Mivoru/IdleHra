@@ -4,6 +4,7 @@
   import ChatButton from './lib/ui/ChatButton.svelte';
   import ChatBubble from './lib/ui/ChatBubble.svelte';
   import { screenRequest, signOutRequest, publishCurrentScreen } from './lib/stores/navigation';
+  import { dismissMoment, shownMoment } from './lib/stores/moments';
   import NavIcon from './lib/ui/NavIcon.svelte';
   import TabBar from './lib/ui/TabBar.svelte';
   import { hotkeyTab, MAIN_TABS } from './lib/ui/tabs';
@@ -33,8 +34,6 @@
     offlineSummary,
     dismissOfflineSummary,
     forgetSession,
-    victorySummary,
-    dismissVictory,
     deathSummary,
     dismissDeath,
   } from './lib/stores/game';
@@ -759,7 +758,7 @@
       overlayZ: $topOverlay?.z ?? null,
       exitPromptOpen: $exitPromptOpen,
       deathCardOpen: $deathSummary !== null,
-      victoryCardOpen: $victorySummary !== null,
+      victoryCardOpen: $shownMoment?.moment.kind === 'boss',
       offlineSummaryOpen: $offlineSummary !== null,
       chatDockOpen: $chatDockOpen,
       navOpen,
@@ -781,7 +780,7 @@
         dismissDeath();
         break;
       case 'close-victory-card':
-        dismissVictory();
+        dismissMoment($shownMoment?.id);
         break;
       case 'close-offline-summary':
         dismissOfflineSummary();

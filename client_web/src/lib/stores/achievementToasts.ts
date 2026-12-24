@@ -32,10 +32,8 @@ export interface AchievementToast {
   /** Roman numeral for the tier, or '' for the untiered kill achievement. */
   tierLabel: string;
   reward: string;
-  /** A Legendary tier (100 diamonds): the big centred card, not the corner toast. */
+  /** A Legendary tier (100 diamonds): a moment of its own, not the corner toast. */
   legendary?: boolean;
-  /** A completed armour set uses the same card: it leads to the planner instead of the Book. */
-  set?: { setId: number; characterSlot: number };
 }
 
 /** AchievementMilestones.LegendaryDiamonds - the top band of the one reward table. */
@@ -43,6 +41,15 @@ export const LEGENDARY_TIER_DIAMONDS = 100;
 
 export function isLegendaryReward(diamonds: number): boolean {
   return diamonds >= LEGENDARY_TIER_DIAMONDS;
+}
+
+/** Up to this many cards stand in the corner; more become one. */
+export const MAX_DEED_CARDS = 2;
+
+/** A long absence can finish several deeds at once: one card names them all. */
+export function mergeDeeds(cards: AchievementToast[]): AchievementToast[] {
+  if (cards.length <= MAX_DEED_CARDS) return cards;
+  return [{ ...cards[0], achievementId: 0, title: `${cards.length} deeds`, tier: 0, tierLabel: '', reward: cards.map((c) => c.title).join(', ') }];
 }
 
 /** The tracker's memory between packets. Serialisable on purpose. */

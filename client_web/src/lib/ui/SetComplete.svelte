@@ -7,9 +7,10 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { readPref, writePref } from '../net/prefs';
   import { fetchInventory, queryKeys } from '../net/rest';
-  import { playerState, showSetComplete } from '../stores/game';
-  import { fullSets } from './setComplete';
-  import { familyLabel } from './setPlanner';
+  import { playerState } from '../stores/game';
+  import { pushMoment } from '../stores/moments';
+  import { fullSets, type WornSet } from './setComplete';
+  import { familyLabel, type PlannerItem } from './setPlanner';
   import { fetchSetSources, setSourceKeys } from './setSources';
   import { workersOf } from './workers';
 
@@ -29,18 +30,25 @@
   // celebrated once per person on this device, so swapping a piece out and
   // back does not repeat it.
   let known: Set<string> | null = null;
+  // Modul: "ALREADY WORN" IS THE FIRST INVENTORY, NOT THE FIRST ANSWER. The set
+  // catalogue is asked for only once the inventory is here; a last piece put on
+  // before it came counted as worn all along, and nothing was said.
+  let atStart: PlannerItem[] | null = null;
   $effect(() => {
-    if (worn === null || ids.length === 0) return;
+    if (inventory.data) atStart ??= inventory.data.Equipment ?? [];
+    if (worn === null || !sources.data || ids.length === 0) return;
     const owner = new Map(ids);
-    const now = worn.flatMap((w) => (owner.has(w.characterSlot) ? [{ ...w, key: `folkidle.setComplete.${owner.get(w.characterSlot)}.${w.setId}` }] : []));
-    const first = known === null;
-    known ??= new Set();
-    for (const w of now) {
+    const keyed = (sets: WornSet[]) => sets.flatMap((w) => (owner.has(w.characterSlot) ? [{ ...w, key: `folkidle.setComplete.${owner.get(w.characterSlot)}.${w.setId}` }] : []));
+    if (known === null) {
+      known = new Set(keyed(fullSets(sources.data, atStart ?? [])).map((w) => w.key));
+      for (const key of known) writePref(key, '1');
+    }
+    for (const w of keyed(worn)) {
       if (known.has(w.key)) continue;
       known.add(w.key);
       const told = readPref(w.key) === '1';
       if (!told) writePref(w.key, '1');
-      if (!first && !told) showSetComplete(familyLabel(w.family), w.setId, w.characterSlot + 1);
+      if (!told) pushMoment({ kind: 'set', family: familyLabel(w.family), setId: w.setId, characterSlot: w.characterSlot + 1 });
     }
   });
 </script>

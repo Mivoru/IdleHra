@@ -3621,6 +3621,39 @@ if (want('set-complete')) {
   }
 }
 
+// --- moments -----------------------------------------------------------------
+// The celebrations share one place and take turns, and the game stays usable
+// around them. Staged through the store the server's news goes through: a first
+// boss win happens once per region and the fixture has had its own.
+if (want('moments')) {
+  await go('Home');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const push = globalThis.__folkidleDemoMoment;
+    push({ kind: 'set', family: 'Doom', setId: 5, characterSlot: 1 });
+    push({ kind: 'boss', monsterId: 95, durationSeconds: 154, gold: 81234, xp: 45210 });
+  });
+  const cards = page.locator('[data-moment]');
+  const kinds = () => cards.evaluateAll((all) => all.map((n) => n.dataset.moment).join('+'));
+  await cards.first().waitFor({ timeout: 5000 }).catch(() => {});
+  const first = await kinds();
+  await cards.first().getByRole('button', { name: 'Close' }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByTestId('victory-card').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const second = await kinds();
+  record('two moments at once are shown one after the other', first === 'set' && second === 'boss', `first "${first}", then "${second}"`);
+  await go('Gathering');
+  const stays = await kinds();
+  await page.getByTestId('victory-card').getByRole('button', { name: 'Take me there' }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const onCombat = await page.getByTestId('combat-monster').or(page.getByText('Not fighting.')).first().isVisible().catch(() => false);
+  record(
+    'a boss win does not block the game, and leads to the new region',
+    stays === 'boss' && onCombat && (await cards.count()) === 0,
+    `on Gathering "${stays}", on Combat ${onCombat}`,
+  );
+}
+
 if (want('wiki')) {
 await go('Wiki');
 {
