@@ -21,6 +21,41 @@ namespace FolkIdle.Server.Tests
 
         public VillagerArrivalTests(ITestOutputHelper output) => _output = output;
 
+        // --- what the building card promises --------------------------------------
+
+        [Fact]
+        public void TheCardsAptitudeRange_IsExactlyWhatTheRollCanProduce()
+        {
+            for (int level = 1; level <= FolkIdle.Server.Domain.Progression.VillageManagementEngine.MaxBuildingLevel; level++)
+            {
+                var effect = VillagerArrivalRules.EffectAt(level);
+                var rng = new System.Random(level);
+                int lowest = int.MaxValue, highest = 0;
+                for (int i = 0; i < 4000; i++)
+                {
+                    foreach (int value in BreedingAptitudes.RollVillager(level, rng))
+                    {
+                        lowest = System.Math.Min(lowest, value);
+                        highest = System.Math.Max(highest, value);
+                    }
+                }
+
+                Assert.Equal(effect.AptitudeMin, lowest);
+                Assert.Equal(effect.AptitudeMax, highest);
+            }
+        }
+
+        [Fact]
+        public void EveryInnLevel_ChangesSomethingTheCardCanName()
+        {
+            for (int level = 1; level < FolkIdle.Server.Domain.Progression.VillageManagementEngine.MaxBuildingLevel; level++)
+            {
+                var now = VillagerArrivalRules.EffectAt(level);
+                var next = VillagerArrivalRules.EffectAt(level + 1);
+                Assert.NotEqual(now with { Level = 0 }, next with { Level = 0 });
+            }
+        }
+
         // --- the interval -------------------------------------------------------
 
         [Fact]

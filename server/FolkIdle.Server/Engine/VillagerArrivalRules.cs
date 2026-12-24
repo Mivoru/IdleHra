@@ -77,6 +77,28 @@ namespace FolkIdle.Server.Engine
         public static int PopulationCapFor(int innLevel)
             => Math.Min(AbsolutePopulationCap, BasePopulationCap + Math.Max(0, innLevel));
 
+        // --- what a level buys ---------------------------------------------------
+
+        /// <summary>Everything one Inn level decides, for the building card's "now, then next".</summary>
+        public readonly record struct InnEffect(
+            int Level, int IntervalSeconds, int PopulationCap, int AptitudeMin, int AptitudeMax, int TraitPercent, bool LegendaryTraits);
+
+        /// <remarks>
+        /// Modul: READ FROM THE RULES THE ROLLS USE (2026-12-24). The card said
+        /// "sooner, more of them, higher aptitudes" and no number, and what a
+        /// level buys changes on the way: places stop at 10, the wait at 12, and
+        /// from 13 only the worst roll improves. A player could not see that
+        /// before paying for it.
+        /// </remarks>
+        public static InnEffect EffectAt(int innLevel) => new(
+            innLevel,
+            IntervalSecondsFor(innLevel),
+            PopulationCapFor(innLevel),
+            BreedingAptitudes.VillagerFloorFor(innLevel),
+            BreedingAptitudes.VillagerBestFor(innLevel),
+            BreedingTraits.NewcomerTraitPercentFor(innLevel),
+            innLevel >= BreedingTraits.LegendaryInnLevel);
+
         /// <summary>
         /// Two at the start of a season, rolled at Inn level 1 - so aptitudes of
         /// 2 or 3. Enough that the first two days are not dead, bad enough to

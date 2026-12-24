@@ -187,6 +187,10 @@ namespace FolkIdle.Server.Network
                     InnLevel = innLevel,
                     PopulationCap = Engine.VillagerArrivalRules.PopulationCapFor(innLevel),
                     IntervalSeconds = Engine.VillagerArrivalRules.IntervalSecondsFor(innLevel),
+                    InnNow = Engine.VillagerArrivalRules.EffectAt(innLevel),
+                    InnNext = innLevel < Domain.Progression.VillageManagementEngine.MaxBuildingLevel
+                        ? Engine.VillagerArrivalRules.EffectAt(innLevel + 1)
+                        : (Engine.VillagerArrivalRules.InnEffect?)null,
                     RecruitCostGold = Engine.VillagerArrivalRules.RecruitCostGold(recruitments),
                     RecruitBlockedReason = Engine.VillagerArrivalRules.RecruitBlockedReason(
                         innLevel, rows.Count(v => !v.IsElder), heldGold, recruitments) ?? string.Empty,

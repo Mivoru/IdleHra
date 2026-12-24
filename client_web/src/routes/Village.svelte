@@ -8,6 +8,7 @@
     queryKeys,
     fetchVillageQuote,
     fetchVillageBuilds,
+    fetchVillageNewcomers,
     queueVillageBuild,
     unqueueVillageBuild,
     type VillageQuoteLine,
@@ -38,6 +39,7 @@
   import BuildingCard from '../lib/village/BuildingCard.svelte';
   import { linkFor, type CardAnchor, type CardData, type MapMark } from '../lib/village/buildingLinks';
   import { productionNote } from '../lib/ui/wikiData';
+  import { innNote } from '../lib/ui/innNote';
   import { requestScreen } from '../lib/stores/navigation';
   import { screenLocks } from '../lib/stores/tutorial';
 
@@ -334,9 +336,22 @@
     ),
   );
 
-  /** What a building does, with what a producer makes now and at its next step. */
+  // What the Inn's level buys, from the answer the gene pool below already
+  // asks for (same key). A finished Inn upgrade makes that answer old, so it is
+  // asked again every few seconds until the levels agree, and until then the
+  // card says nothing rather than describe the level before.
+  const innLevel = $derived(snap ? Number(snap.InnLevel) : 0);
+  const folk = createQuery(() => ({
+    queryKey: queryKeys.villageNewcomers,
+    queryFn: fetchVillageNewcomers,
+    enabled: levelSignature !== '',
+    refetchInterval: (query) => ((query.state.data?.InnLevel ?? innLevel) < innLevel ? 5_000 : false),
+  }));
+
+  /** What a building does, with what a producer or the Inn gives now and at its next step. */
   function whatOf(building: (typeof BUILDINGS)[number], level: number): string {
-    const note = productionNote(building.id, level);
+    const inn = building.stateField === 'InnLevel' && folk.data?.InnLevel === level;
+    const note = inn ? innNote(folk.data?.InnNow, folk.data?.InnNext) : productionNote(building.id, level);
     return note ? `${building.what} ${note}` : building.what;
   }
 
