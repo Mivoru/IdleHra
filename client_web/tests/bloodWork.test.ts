@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HallMember } from '../src/lib/net/rest';
-import { bestAt, purposeFrom, whereIs, workVerdicts } from '../src/lib/ui/bloodWork';
+import { bestAt, goalVerdict, purposeFrom, whereIs, workVerdicts } from '../src/lib/ui/bloodWork';
 
 const person = (id: string, fight: number, gather: number, over: Partial<HallMember> = {}) =>
   ({
@@ -37,6 +37,13 @@ describe('what a newborn is good for', () => {
   it('does not call an equal the best, and says nothing without the server figures', () => {
     expect(workVerdicts(person('kid', 50, 0), [una])[0]).toMatchObject({ best: false, equal: true });
     expect(workVerdicts({ ...una, Fight: undefined, Gather: undefined }, [bran])).toEqual([]);
+  });
+});
+
+describe('the wanted trait at a birth', () => {
+  it('says whether it came through, also for a trait past bit 31', () => {
+    expect(goalVerdict(2 ** 5 + 2 ** 40, 40, 'Iron Blood')).toEqual({ passed: true, text: 'Carries Iron Blood, your blood goal.' });
+    expect(goalVerdict(2 ** 5, 40, 'Iron Blood')).toEqual({ passed: false, text: 'Iron Blood did not pass on this time.' });
   });
 });
 

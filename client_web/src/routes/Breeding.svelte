@@ -20,9 +20,10 @@
     type BreedingSuggestion,
     fetchFamilySummary,
   } from '../lib/net/rest';
-  import { bloodGoalFor, bloodGoals, carries, currentAccountId } from '../lib/ui/bloodGoal';
-  import { bestAt, PREF_BREEDING_PURPOSE, purposeFrom, WORKS, whereIs, workVerdicts, type Purpose } from '../lib/ui/bloodWork';
+  import { bloodGoalFor, bloodGoals, currentAccountId } from '../lib/ui/bloodGoal';
+  import { bestAt, PREF_BREEDING_PURPOSE, goalVerdict, purposeFrom, WORKS, whereIs, workVerdicts, type Purpose } from '../lib/ui/bloodWork';
   import { memberName } from '../lib/ui/familyNext';
+  import { workersOf } from '../lib/ui/workers';
   import { readPref, writePref } from '../lib/net/prefs';
   import {
     executeBreeding,
@@ -471,6 +472,7 @@
   <ScreenBanner art="banner_breeding" line="Every child carries the best of two lines." />
   <BloodlinePath
     hall={hall.data}
+    workers={workersOf(snap)}
     roster={candidates}
     {breedingLevel}
     {nowSeconds}
@@ -751,9 +753,8 @@
               {#each APTITUDE_VALUES as a (a.name)}<span>{a.name} <strong>{a.of(bornChild)}</strong></span>{/each}
             </p>
             {#if wantedTrait !== null && bloodGoalTrait}
-              <p data-testid="born-goal">
-                {#if carries(bornChild.TraitMask, wantedTrait)}<strong>Carries {bloodGoalTrait.Name}</strong>, your blood goal.{:else}{bloodGoalTrait.Name} did not pass on this time.{/if}
-              </p>
+              {@const goal = goalVerdict(bornChild.TraitMask, wantedTrait, bloodGoalTrait.Name)}
+              <p data-testid="born-goal" data-passed={goal.passed} class:passed={goal.passed}>{goal.text}</p>
             {/if}
             {#each bornWork as v (v.work)}
               <p data-testid="born-work" data-work={v.work} data-best={v.best}>
@@ -1042,6 +1043,10 @@
   .purposes .on {
     border-color: var(--brass-lit, var(--border));
     background: color-mix(in srgb, var(--brass, #8a6a34) 16%, transparent);
+  }
+
+  .passed {
+    font-weight: 600;
   }
 
   .best-pair {

@@ -1862,17 +1862,17 @@ export function fetchTraits(): Promise<TraitDefinition[]> {
   return authedGet<TraitDefinition[]>('/api/v1/breeding/traits');
 }
 
-/**
- * A member of the Hall of Ancestors: everybody the account owns, and what they
- * carry. The breeding roster answers "who can I pair"; this answers "who
- * carries through the next rebirth, and where do they stand".
- */
 /** What somebody's blood gives in one work (BloodWorth on the server). Score only ranks; Line is what a player reads. */
 export interface WorkWorth {
   Score: number;
   Line: string;
 }
 
+/**
+ * A member of the Hall of Ancestors: everybody the account owns, and what they
+ * carry. The breeding roster answers "who can I pair"; this answers "who
+ * carries through the next rebirth, and where do they stand".
+ */
 export interface HallMember {
   CharacterId: string;
   Name: string;

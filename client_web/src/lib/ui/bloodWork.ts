@@ -6,7 +6,9 @@
 // Nothing is valued here. Score and Line are the server's (BloodWorth), built
 // from the rules the tick applies; this file only finds who has the most.
 import type { HallMember, WorkWorth } from '../net/rest';
+import { carries } from './bloodGoal';
 import { aptitudeTotal } from './hallSections';
+import { kindOfWork } from './slots';
 
 export type Work = 'fight' | 'gather';
 export type Purpose = 'blood' | Work | 'trait';
@@ -38,6 +40,26 @@ export function bestAt(members: readonly HallMember[], work: Work, except = ''):
     const more = scoreOf(b, work)! - scoreOf(a, work)!;
     return (more || inPlay(b) - inPlay(a) || aptitudeTotal(b) - aptitudeTotal(a)) > 0 ? b : a;
   });
+}
+
+/**
+ * Which blood a job calls for; null when the job does not say (idle, crafting).
+ *
+ * Modul: FISHING COUNTS AS THE FIGHT. A fighter goes fishing for half an hour
+ * when the larder runs dry, by order or by hand, and nothing on the wire tells
+ * a trip by hand from a fisher. Read as gathering, the advice would name the
+ * gatherer for half an hour and the fighter again after it.
+ */
+export function workOf(activityId: number): Work | null {
+  const kind = kindOfWork(activityId);
+  if (kind === 1 || kind === 7 || kind === 4) return 'fight';
+  return kind === 2 || kind === 3 || kind === 5 ? 'gather' : null;
+}
+
+/** Whether the wanted trait came through, in the words of the birth card. */
+export function goalVerdict(traitMask: number, traitId: number, traitName: string): { passed: boolean; text: string } {
+  const passed = carries(traitMask, traitId);
+  return { passed, text: passed ? `Carries ${traitName}, your blood goal.` : `${traitName} did not pass on this time.` };
 }
 
 /** Where to find somebody, in a few words. */

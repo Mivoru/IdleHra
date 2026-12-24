@@ -27,7 +27,7 @@
   // (see hallSections.ts).
   import { onDestroy } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { pushLocalNotice } from '../lib/stores/game';
+  import { playerState, pushLocalNotice } from '../lib/stores/game';
   import { queryKeys, fetchAncestorsHall, fetchTraits, fetchExpeditions, type HallMember } from '../lib/net/rest';
   import { purchaseAncestorSlot, setAncestorKept, assignCharacterSlot, APTITUDE_MAX } from '../lib/net/commands';
   import { raceName } from '../lib/ui/races';
@@ -43,6 +43,7 @@
   import { APTITUDES } from '../lib/ui/aptitudes';
   import { splitHall, claimedCount, hallBadge, aptitudeTotal } from '../lib/ui/hallSections';
   import { betterThanPlayed, slotsToMoveTo } from '../lib/ui/familyNext';
+  import { workersOf } from '../lib/ui/workers';
   import { bestAt, whereIs, WORKS, workVerdicts } from '../lib/ui/bloodWork';
   import { confirmByServer, ConfirmTracker } from '../lib/ui/hallConfirm';
 
@@ -67,12 +68,12 @@
   // 4/4/4/4 founder beside bred adults of 40+. (The production endgame
   // accounts were checked afterwards and do field bred characters - this is
   // for whoever does not.) The nudge names the strongest grown member when it
-  // clearly beats whoever stands in slot 1 (8+ points of total).
+  // clearly beats whoever stands in slot 1 at the work slot 1 is doing.
   // The rule is familyNext.ts's: Breeding's "next step" points here by it.
-  const benchNudge = $derived(betterThanPlayed(members));
+  const benchNudge = $derived(betterThanPlayed(members, workersOf($playerState)));
 
-  // Modul: WHO IS BEST AT WHAT (2026-12-24). The nudge above goes by the total,
-  // which sends a born gatherer to the fight. The figures are the server's.
+  // Modul: WHO IS BEST AT WHAT (2026-12-24). Four numbers and a total did
+  // not say it. The figures are the server's.
   const bestWorkers = $derived(
     WORKS.flatMap(({ work, who, of }) => {
       const m = bestAt(members, work);
@@ -353,11 +354,11 @@
     {/if}
 
     {#if benchNudge}
-      <p class="bench-nudge" data-testid="hall-bench-nudge">
-        <strong>Your best blood is not in slot 1.</strong>
-        {nameOf(benchNudge.best)} has an aptitude total of <strong>{aptitudeTotal(benchNudge.best)}</strong>;
-        {nameOf(benchNudge.playing)}, playing in slot 1, has {aptitudeTotal(benchNudge.playing)}. Aptitudes only
-        count on the character who plays - tap
+      <p class="bench-nudge" data-testid="hall-bench-nudge" data-work={benchNudge.work} data-character-id={benchNudge.best.CharacterId}>
+        <strong>Slot 1 could have a better {benchNudge.who}.</strong>
+        The blood of {nameOf(benchNudge.best)} gives {benchNudge.bestLine};
+        {nameOf(benchNudge.playing)}, playing in slot 1, gives {benchNudge.playingLine}. Blood only
+        counts on the character who plays - tap
         <button type="button" class="inline-link" onclick={() => (sheetId = benchNudge.best.CharacterId)}>{nameOf(benchNudge.best)}</button>
         to field them.
       </p>

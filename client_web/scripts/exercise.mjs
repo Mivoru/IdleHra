@@ -282,6 +282,30 @@ async function apiGet(path) {
   return res.ok ? res.json() : null;
 }
 
+/** What each open slot is doing, slot 1 first, in the words of the Gathering screen's people cards. */
+const JOB_WORDS = { Woodcutting: /^(Chopping|Cutting|Woodcutting)/, Mining: /^Mining/, Fishing: /^(Fishing|Catching)/, Herbalism: /^(Picking|Herbalism)/ };
+async function jobLines() {
+  await go('Gathering');
+  await page.locator('[data-testid="worker-picker"], [data-testid="worker-solo"]').first().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  return (await page.locator('[data-testid="worker-picker"] .job, [data-testid="worker-solo"] .job').allInnerTexts()).map((t) => t.trim());
+}
+
+/** Whom slot 1's work calls for: { work, field, top } or null. Fishing is a fighter's food trip. */
+function slotOneAdvice(members, lines) {
+  const workIn = (line) => /^Fighting/.test(line) || JOB_WORDS.Fishing.test(line) ? 'fight'
+    : [JOB_WORDS.Woodcutting, JOB_WORDS.Mining, JOB_WORDS.Herbalism].some((w) => w.test(line)) ? 'gather' : null;
+  const known = workIn(lines[0] ?? '');
+  if (known === null && lines.slice(1).some((l) => workIn(l) === 'fight')) return null;
+  const work = known ?? 'fight';
+  const field = work === 'fight' ? 'Fight' : 'Gather';
+  const one = members.find((m) => m.PlayableSlot === 0);
+  const top = Math.max(-1, ...members
+    .filter((m) => m.AgePhase >= 1 && !m.IsAway && m !== one && m[field] && !(m.PlayableSlot > 0 && workIn(lines[m.PlayableSlot] ?? '') === work))
+    .map((m) => m[field].Score));
+  return one?.[field] && top - one[field].Score >= 6 ? { work, field, top } : null;
+}
+
 async function apiPost(path, body) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
@@ -9032,28 +9056,68 @@ await go('Ancestors');
     );
   }
 
-  // Your best blood on the bench (2026-11-13): the nudge appears exactly when
-  // the strongest grown member beats slot 1's total by the nudge's gap, and
-  // tapping its name opens that member's sheet (where fielding lives).
+  // Better blood for slot 1 (2026-11-13; by the work since 2026-12-24): the
+  // nudge appears exactly when somebody's blood gives 6 points more in the work
+  // slot 1 is doing (slotOneAdvice, from the job lines and the server's
+  // figures), and tapping the name opens their sheet (where fielding lives).
   {
     const members = await hallNow();
-    const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
-    const slotOne = members.find((m) => m.PlayableSlot === 0);
-    const best = members.filter((m) => m.AgePhase >= 1 && !m.IsAway).sort((a, b) => total(b) - total(a))[0];
-    const expected = Boolean(slotOne && best && best.CharacterId !== slotOne.CharacterId && total(best) - total(slotOne) >= 8);
     const nudge = page.getByTestId('hall-bench-nudge');
-    const shown = (await nudge.count()) > 0;
-    let opened = !expected;
-    if (expected && shown) {
+    const readNudge = async () => {
+      const lines = await jobLines();
+      await go('Ancestors');
+      await page.getByTestId('hall-best-workers').waitFor({ timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      const want = slotOneAdvice(members, lines);
+      const shown = (await nudge.count()) > 0 ? await nudge.getAttribute('data-work') : null;
+      const id = shown ? await nudge.getAttribute('data-character-id') : null;
+      const named = members.find((m) => m.CharacterId === id);
+      const right = want ? shown === want.work && named?.[want.field]?.Score === want.top : shown === null;
+      return { right, said: `${lines.join(' / ')}: want ${want?.work ?? 'none'}, shown ${shown ?? 'none'}` };
+    };
+    const atStart = await jobLines();
+    const seenNudges = [await readNudge()];
+    let opened = (await nudge.count()) === 0;
+    if (!opened) {
       await nudge.locator('button.inline-link').click();
       await page.waitForTimeout(400);
       opened = (await hallSheet.count()) > 0;
       await closeHallSheet();
     }
+    // Slot 1 at real gathering, then on a fishing trip: the first asks for the
+    // gatherer, the second still for the fighter.
+    const sendSlotOne = async (professions) => {
+      await go('Gathering');
+      await page.getByTestId('worker-picker').getByRole('radio').first().click().catch(() => {});
+      for (const name of professions) {
+        const button = page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) }).last()
+          .getByRole('button', { name: 'Gather' }).first();
+        if ((await button.count()) === 0 || !(await button.isEnabled())) continue;
+        await button.click();
+        await page.waitForTimeout(1500);
+        if (JOB_WORDS[name].test((await jobLines())[0] ?? '')) return true;
+      }
+      return false;
+    };
+    const gathered = await sendSlotOne(['Woodcutting', 'Mining']);
+    seenNudges.push(await readNudge());
+    const fished = await sendSlotOne(['Fishing']);
+    seenNudges.push(await readNudge());
+    // Back to what slot 1 did before.
+    if (/^Fighting/.test(atStart[0] ?? '')) {
+      await go('Combat');
+      await page.getByRole('button', { name: 'Fight', exact: true }).first().click().catch(() => {});
+      await page.waitForTimeout(1200);
+    } else {
+      const before = Object.keys(JOB_WORDS).find((name) => JOB_WORDS[name].test(atStart[0] ?? ''));
+      if (before && before !== 'Fishing') await sendSlotOne([before]);
+    }
+    await go('Ancestors');
+    await page.getByTestId('hall-best-workers').waitFor({ timeout: 10000 }).catch(() => {});
     record(
-      'the Hall nudges toward the best blood on the bench exactly when it should',
-      shown === expected && opened,
-      `expected ${expected}, shown ${shown}, sheet ${opened}${best ? `, best ${best.Name} ${total(best)} vs slot 1 ${slotOne ? total(slotOne) : '-'}` : ''}`,
+      'the Hall asks for the better fighter or gatherer by the work slot 1 is doing, and a fishing trip does not change it',
+      seenNudges.every((n) => n.right) && opened && gathered && fished,
+      `${seenNudges.map((n) => n.said).join('; ')}; sheet ${opened}`,
     );
 
   // Who is best at what (2026-12-24): the server's top fighter and gatherer,
@@ -9640,19 +9704,19 @@ await go('Ancestors');
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
   await dismissOfflineSummary(3000);
+  const slotJobs = await jobLines();
   await go('Breeding');
   const path = page.getByTestId('bloodline-path');
   await path.waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(1200);
   const hall = await apiGet('/api/v1/ancestors/hall').catch(() => null);
   const roster = (await apiGet('/api/v1/breeding/roster').catch(() => null)) ?? [];
-  const total = (m) => m.AptitudeStrength + m.AptitudeSkill + m.AptitudeEndurance + m.AptitudeFortune;
   const members = hall?.Members ?? [];
   const one = members.find((m) => m.PlayableSlot === 0);
-  const top = Math.max(0, ...members.filter((m) => m.AgePhase >= 1 && !m.IsAway).map(total));
+  const advice = slotOneAdvice(members, slotJobs);
   const now = Date.now() / 1000;
   const adults = roster.filter((c) => c.AgePhase >= 1);
-  const want = one && top - total(one) >= 8 ? 'field'
+  const want = advice ? 'field'
     : adults.length > 0 && adults.every((c) => c.BreedingCooldownEndEpoch > now) ? 'rest' : 'marry';
   const lit = await path.getAttribute('data-next').catch(() => null);
   record('Breeding lights the next step the family is really at', hall !== null && lit === want, `lit ${lit}, want ${want}`);
