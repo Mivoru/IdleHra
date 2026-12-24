@@ -24,6 +24,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
                 {
                     Apply(ref currentPayload, in birthNotification);
+                    if (birthNotification.GoldSpent != 0L) registry.AnnounceWalletChange(birthNotification.PlayerId, 0L);
                 }
             }
         }

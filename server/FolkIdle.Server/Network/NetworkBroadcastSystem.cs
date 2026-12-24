@@ -1358,6 +1358,34 @@ namespace FolkIdle.Server.Network
             "/api/v1/market/cosmetics/list",
         };
 
+        // The reads that tell a player whether they can afford something.
+        private static readonly string[] GoldQuotePrefixes =
+        {
+            "/api/v1/delve",
+            "/api/v1/forge/stack-preview",
+            "/api/v1/breeding/",
+            "/api/v1/village/",
+            "/api/v1/skilltree/",
+        };
+
+        /// <summary>
+        /// Puts the gold still buffered in Redis into the row before anything that
+        /// spends it, or quotes a price against it, reads the row.
+        /// </summary>
+        /// <remarks>
+        /// Modul: the header counted up to five minutes of kills the row did not
+        /// have, so a player who had just earned the price was refused. Here, for
+        /// every route at once: a new shop cannot forget it.
+        /// </remarks>
+        private async Task BankGoldBeforeSpendingAsync(HttpListenerRequest request, string requestPath)
+        {
+            if (_checkpointManager == null || !requestPath.StartsWith("/api/v1/", StringComparison.Ordinal)) return;
+            bool spends = request.HttpMethod == "POST" && !requestPath.StartsWith("/api/v1/auth/", StringComparison.Ordinal);
+            if (!spends && !GoldQuotePrefixes.Any(p => requestPath.StartsWith(p, StringComparison.Ordinal))) return;
+
+            await _checkpointManager.BankBufferedGoldAsync(await TryResolveAuthenticatedPlayerAsync(request));
+        }
+
         private static bool IsOpenToRestricted(string method, string requestPath)
             => method == "GET" || method == "HEAD" || method == "OPTIONS"
                 || !requestPath.StartsWith("/api/v1/", StringComparison.Ordinal)
@@ -1574,6 +1602,8 @@ namespace FolkIdle.Server.Network
             {
                 return;
             }
+
+            await BankGoldBeforeSpendingAsync(context.Request, requestPath);
 
             // Modul: browser client support, 2026-08-02. Phase 0, step
             // 3 of the web client port plan. Serves the exact content

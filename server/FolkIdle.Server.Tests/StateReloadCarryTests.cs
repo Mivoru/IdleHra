@@ -344,6 +344,7 @@ namespace FolkIdle.Server.Tests
             ["ActiveChallengeAnswered"] = "anti-cheat, as the seed",
             ["ConsecutiveChallengeMisses"] = "anti-cheat: forgetting can only excuse a miss",
             ["NetworkDiagnosticsToken"] = "diagnostic",
+            ["WalletBroadcastDue"] = "the reload itself asks for a prompt snapshot",
             ["ActiveUiContextBitmask"] = "written, read by nothing",
             ["CachedEffectiveMilliAttack"] = "recomputed every combat tick",
             ["PendingSkillDamageMultiplier"] = "set and consumed within one swing",

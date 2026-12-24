@@ -4,6 +4,7 @@
   import ChatButton from './lib/ui/ChatButton.svelte';
   import ChatBubble from './lib/ui/ChatBubble.svelte';
   import { screenRequest, signOutRequest, publishCurrentScreen } from './lib/stores/navigation';
+  import { dismissMoment, shownMoment } from './lib/stores/moments';
   import NavIcon from './lib/ui/NavIcon.svelte';
   import TabBar from './lib/ui/TabBar.svelte';
   import { hotkeyTab, MAIN_TABS } from './lib/ui/tabs';
@@ -23,7 +24,7 @@
   import { applyEventTheme } from './lib/ui/eventTheme';
   import { applySection } from './lib/ui/sections';
   import { eventThemeKey } from './lib/net/seasonalEvent';
-  import Money from './lib/ui/Money.svelte';
+  import Wallet from './lib/ui/Wallet.svelte';
   import ConnectionNotice from './lib/ui/ConnectionNotice.svelte';
   import {
     startSession,
@@ -33,8 +34,6 @@
     offlineSummary,
     dismissOfflineSummary,
     forgetSession,
-    victorySummary,
-    dismissVictory,
     deathSummary,
     dismissDeath,
   } from './lib/stores/game';
@@ -759,7 +758,7 @@
       overlayZ: $topOverlay?.z ?? null,
       exitPromptOpen: $exitPromptOpen,
       deathCardOpen: $deathSummary !== null,
-      victoryCardOpen: $victorySummary !== null,
+      victoryCardOpen: $shownMoment?.moment.kind === 'boss',
       offlineSummaryOpen: $offlineSummary !== null,
       chatDockOpen: $chatDockOpen,
       navOpen,
@@ -781,7 +780,7 @@
         dismissDeath();
         break;
       case 'close-victory-card':
-        dismissVictory();
+        dismissMoment($shownMoment?.id);
         break;
       case 'close-offline-summary':
         dismissOfflineSummary();
@@ -1099,11 +1098,12 @@
                runs: on a desktop it sits right after the event banner, on a
                phone beside the gold under the name. It opens the event shop. -->
           <span class="wallet-event"><EventChip onOpen={() => goTo('event')} active={screen === 'event'} labelled /></span>
-          <Money amount={snap.Gold} icon animate />
-          <!-- Modul: shown at zero too. It used to be hidden below one, which
-               is precisely when a player goes looking for it - an empty purse
-               that renders as nothing reads as a missing feature. -->
-          <Money amount={snap.PremiumCurrencyBalance} kind="diamond" icon animate />
+          <Wallet
+            gold={snap.Gold}
+            diamonds={snap.PremiumCurrencyBalance}
+            goldGain={snap.WalletGainGold}
+            diamondGain={snap.WalletGainDiamonds}
+          />
         </span>
       {/if}
 

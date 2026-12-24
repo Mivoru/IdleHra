@@ -555,6 +555,13 @@ namespace FolkIdle.Server.Domain.Combat
         {
             try
             {
+                // Modul: THE HEADER'S GOLD IS SPENDABLE (2026-12-23). A command's
+                // engine checks its price against the row, and up to five minutes
+                // of kills were in Redis: the player had the gold and was refused.
+                if (playerIdToDisconnectOnFailure != 0 && context != "Login")
+                {
+                    await _checkpointManager.BankBufferedGoldAsync(playerIdToDisconnectOnFailure).ConfigureAwait(false);
+                }
                 await action().ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -949,8 +956,10 @@ namespace FolkIdle.Server.Domain.Combat
                 // the dictionary. Drained before the activity queue so a
                 // reload cannot land on top of an activity change made in the
                 // same frame and undo it.
+                bool walletBroadcastDue = false;
                 while (_playerRegistry.StateReloadQueue.TryDequeue(out var reloadedPayload))
                 {
+                    reloadedPayload.WalletBroadcastDue = walletBroadcastDue = true;
                     if (_activePlayers.ContainsKey(reloadedPayload.PlayerId))
                     {
                         // Modul: THE RELOAD USED TO ERASE THE ANSWER TO THE
@@ -979,6 +988,9 @@ namespace FolkIdle.Server.Domain.Combat
                         AddActivePlayer(reloadedPayload);
                     }
                 }
+
+                // After the reloads, so a read newer than one of them wins.
+                walletBroadcastDue |= WalletTickCoordinator.ApplyReads(_playerRegistry, _activePlayers);
 
                 while (_playerRegistry.ActivityChangeQueue.TryDequeue(out var activityChange))
                 {
@@ -1165,6 +1177,10 @@ namespace FolkIdle.Server.Domain.Combat
                 MentorshipTickCoordinator.DrainContractUpdates(_playerRegistry, _activePlayers);
 
                 MailTickCoordinator.DrainClaimRequests(_playerRegistry, _activePlayers, _safeDispatch, _mailboxEngine);
+
+                // After every drain above that posts to it, and before the
+                // commands: a reload asked for this tick lands behind the read.
+                WalletTickCoordinator.RequestReads(_playerRegistry, _activePlayers, _checkpointManager);
 
                 while (_networkSystem.CommandQueue.TryDequeue(out var cmdWrapper))
                 {
@@ -1764,15 +1780,7 @@ namespace FolkIdle.Server.Domain.Combat
                         // StateReloadMerge carries it across. A continuation
                         // that throws disconnects the player, as SafeDispatch
                         // did here before.
-                        long reloadPlayerId = currentPayload.PlayerId;
-                        var reloadCheckpoints = _checkpointManager;
-                        var reloadRegistry = _playerRegistry;
-                        _checkpointManager.RequestFlush(ref currentPayload, FlushReason.Reload, then: async () =>
-                        {
-                            var reloaded = await reloadCheckpoints.LoadPlayerState(reloadPlayerId);
-                            reloaded.IsSuspended = false;
-                            reloadRegistry.StateReloadQueue.Enqueue(reloaded);
-                        });
+                        _checkpointManager.RequestReload(ref currentPayload, _playerRegistry.StateReloadQueue);
                     }
                     // CommandType.RegisterWorldBossDamage (19) was retired here.
                     // It was a second entry point into the same
@@ -2007,12 +2015,20 @@ namespace FolkIdle.Server.Domain.Combat
                 }
 
                 if (_ticksSinceLastBroadcast < int.MaxValue) _ticksSinceLastBroadcast++;
-                if (_ticksSinceLastBroadcast >= _ticksPerBroadcast || _forceBroadcastThisTick)
+                bool broadcastToAll = _ticksSinceLastBroadcast >= _ticksPerBroadcast || _forceBroadcastThisTick;
+                // Modul: MONEY DOES NOT WAIT FOR THE FULL SECOND (2026-12-23). Only
+                // the players whose balance just arrived, and no new challenge with
+                // it (see the note on answers per second above). Never under
+                // lockstep, whose bots are promised a snapshot only before a wake.
+                if (broadcastToAll || (walletBroadcastDue && conductor == null))
                 {
-                    _metrics.ThrottledPacketsDropped = _networkSystem.GetThrottledCounter();
-                    _ticksSinceLastBroadcast = 0;
-                    _forceBroadcastThisTick = false;
-                    _lastLockstepBroadcastTick = _lockstepTick;
+                    if (broadcastToAll)
+                    {
+                        _metrics.ThrottledPacketsDropped = _networkSystem.GetThrottledCounter();
+                        _ticksSinceLastBroadcast = 0;
+                        _forceBroadcastThisTick = false;
+                        _lastLockstepBroadcastTick = _lockstepTick;
+                    }
 
                     long broadcastSnapshotStartTimestamp = Stopwatch.GetTimestamp();
                     FolkIdleEventSource.Log.BroadcastSnapshotStart(_activePlayers.Count);
@@ -2022,6 +2038,9 @@ namespace FolkIdle.Server.Domain.Combat
                         ref var currentPayload = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(_activePlayers, kvp.Key);
                         if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
                         {
+                            if (!broadcastToAll && !currentPayload.WalletBroadcastDue) continue;
+                            currentPayload.WalletBroadcastDue = false;
+
                             // Modul: ONE CHALLENGE A GAME SECOND UNDER LOCKSTEP TOO (20-bot
                             // smoke, 2026-11-03). Lockstep broadcasts in the tick before ANY
                             // bot's wake, which with twenty bots is nearly every tick; a fresh
@@ -2029,8 +2048,8 @@ namespace FolkIdle.Server.Domain.Combat
                             // spending a token from a bucket that refills five a second - and
                             // the flood abort closed seven sockets without a word. Production
                             // issues one a second (one broadcast a second); so does this.
-                            bool challengeDue = conductor == null
-                                || GameClock.MonotonicMs - currentPayload.ActiveChallengeIssuedAtMs >= 1000;
+                            bool challengeDue = broadcastToAll && (conductor == null
+                                || GameClock.MonotonicMs - currentPayload.ActiveChallengeIssuedAtMs >= 1000);
                             if ((currentPayload.ActiveChallengeSeed == 0 || currentPayload.ActiveChallengeAnswered != 0) && challengeDue)
                             {
                                 currentPayload.ActiveChallengeSeed = AntiCheatTelemetryEngine.GenerateChallengeSeed(currentPayload.PlayerId, currentPayload.LogicEpochCounter, _metrics.TotalTicksProcessed);
@@ -2316,6 +2335,8 @@ namespace FolkIdle.Server.Domain.Combat
                                 TotalItemsCraftedCount = (uint)Math.Clamp(currentPayload.LifetimeItemsCrafted, 0L, uint.MaxValue),
                                 NetworkDiagnosticsToken = currentPayload.NetworkDiagnosticsToken,
                                 Gold = currentPayload.CurrentGold,
+                                WalletGainGold = currentPayload.WalletGainGold,
+                                WalletGainDiamonds = currentPayload.WalletGainDiamonds,
                                 WorldBossAttemptCount = currentPayload.WorldBossAttemptCount,
                                 WorldBossEventState = _worldBossEngine.EventState,
                                 WorldBossEventEndEpoch = _worldBossEngine.EventEndEpoch,

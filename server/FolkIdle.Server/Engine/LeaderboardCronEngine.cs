@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,6 +23,9 @@ namespace FolkIdle.Server.Engine
         private readonly IServiceProvider _serviceProvider;
         private readonly IConnectionMultiplexer _redis;
         private bool _isRunning;
+
+        /// <summary>Set by Program, so a member who is online sees the guild payout arrive.</summary>
+        internal PlayerSessionRegistry? PlayerRegistry { get; set; }
 
         public LeaderboardCronEngine(IServiceProvider serviceProvider, IConnectionMultiplexer redis)
         {
@@ -342,6 +346,7 @@ namespace FolkIdle.Server.Engine
                 
                 await using var transaction = await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 
+                var paidOut = new List<(long PlayerId, long Gold)>();
                 var guilds = await dbContext.GuildRecords.ToListAsync();
                 foreach (var guild in guilds)
                 {
@@ -368,6 +373,7 @@ namespace FolkIdle.Server.Engine
                                 // SaveChanges, which lost any credit landing between.
                                 await CommodityLedger.AddAsync(dbContext, members[i].PlayerId, "gold", payout);
                                 await GoldLedger.RecordIncomeAsync(dbContext, members[i].PlayerId, GoldIncomeSource.GuildPayout, payout);
+                                paidOut.Add((members[i].PlayerId, payout));
                             }
                         }
                     }
@@ -378,6 +384,7 @@ namespace FolkIdle.Server.Engine
                 
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
+                foreach (var (memberId, gold) in paidOut) PlayerRegistry?.AnnounceWalletChange(memberId, gold);
                 
                 await dbRedis.StringSetAsync(lastSyncKey, currentWeekStr);
             }

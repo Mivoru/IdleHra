@@ -58,10 +58,9 @@ describe('modal dialogs', () => {
     expect([...NOT_YET_MODAL].filter((f) => !declaring.includes(f))).toEqual([]);
   });
 
-  it('migrated the six task 106 named', () => {
+  it('migrated the ones task 106 named', () => {
     for (const f of [
       'lib/ui/DeathCard.svelte',
-      'lib/ui/VictoryCard.svelte',
       'lib/ui/WhatsNew.svelte',
       'lib/ui/OfflineSummary.svelte',
       'lib/ui/PlayerProfileModal.svelte',

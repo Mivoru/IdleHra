@@ -71,6 +71,11 @@ namespace FolkIdle.Server.Engine
             reloaded.LastVictoryGold = live.LastVictoryGold;
             reloaded.LastVictoryXp = live.LastVictoryXp;
 
+            // What the header has announced, and may still be about to, is the
+            // connection's too: the client shows how far these rose.
+            reloaded.WalletGainGold = live.WalletGainGold;
+            reloaded.WalletGainDiamonds = live.WalletGainDiamonds;
+
             // Modul: A REBIRTH CARRIES NOTHING OF THE OLD LIFE BUT ITS
             // BOOKKEEPING (task 88). The flushes in flight and the epoch are
             // facts about the writer, not the character, so they cross. The
@@ -81,6 +86,8 @@ namespace FolkIdle.Server.Engine
             if (live.RebirthPending)
             {
                 reloaded.FlushesInFlight = live.FlushesInFlight;
+                reloaded.GoldHandedToWriter = live.GoldHandedToWriter;
+                reloaded.DiamondsHandedToWriter = live.DiamondsHandedToWriter;
                 if (live.LogicEpochCounter > reloaded.LogicEpochCounter)
                 {
                     reloaded.LogicEpochCounter = live.LogicEpochCounter;
@@ -116,13 +123,19 @@ namespace FolkIdle.Server.Engine
             {
                 reloaded.LogicEpochCounter = live.LogicEpochCounter;
             }
-            if (live.RedisPendingGoldDelta != 0L)
-            {
-                // GoldLedger: carried coins, not new income - their tally is
-                // carried just below.
-                reloaded.RedisPendingGoldDelta += live.RedisPendingGoldDelta;
-                reloaded.AddGold(live.RedisPendingGoldDelta);
-            }
+            // Modul: THE ROW IS NOT THE WHOLE BALANCE (2026-12-23). Coins earned
+            // while the reload read the rows are in Redis or on a newer checkpoint.
+            // The marks say how many; see TickStatePayload.GoldHandedToRedis.
+            long goldElsewhere = Domain.Shared.WalletTickCoordinator.NotInTheRow(in live,
+                reloaded.GoldMarkUnknown ? live.GoldHandedToRedis : reloaded.GoldHandedToRedis, reloaded.GoldHandedToWriter);
+            // GoldLedger: carried coins, not new income - their tally is
+            // carried just below.
+            reloaded.RedisPendingGoldDelta += live.RedisPendingGoldDelta;
+            reloaded.AddGold(live.RedisPendingGoldDelta + goldElsewhere);
+            long diamondsElsewhere = live.DiamondsHandedToWriter - reloaded.DiamondsHandedToWriter;
+            reloaded.GoldHandedToRedis = live.GoldHandedToRedis;
+            reloaded.GoldHandedToWriter = live.GoldHandedToWriter;
+            reloaded.DiamondsHandedToWriter = live.DiamondsHandedToWriter;
             // Task 79: the income tally is in no row either (the reload flush
             // took what it had; this is what arrived since, or came back).
             reloaded.PendingGoldIncome.Add(in live.PendingGoldIncome);
@@ -134,10 +147,18 @@ namespace FolkIdle.Server.Engine
             reloaded.PendingWoodDelta += live.PendingWoodDelta;
             reloaded.CachedWoodStock += live.PendingWoodDelta;
             // Unbanked diamond drops: in no row the reload read, so owed AND shown.
-            if (live.PendingDiamondDelta != 0L)
+            if (live.PendingDiamondDelta + diamondsElsewhere != 0L)
             {
                 reloaded.PendingDiamondDelta += live.PendingDiamondDelta;
-                reloaded.SetPremiumCurrency((int)System.Math.Clamp((long)reloaded.PremiumCurrency + live.PendingDiamondDelta, 0L, int.MaxValue));
+                reloaded.SetPremiumCurrency((int)System.Math.Clamp((long)reloaded.PremiumCurrency + live.PendingDiamondDelta + diamondsElsewhere, 0L, int.MaxValue));
+            }
+            if (live.WalletReadSequence > reloaded.WalletReadSequence)
+            {
+                // A wallet read made after this load has already been applied.
+                reloaded.WalletReadSequence = live.WalletReadSequence;
+                // GoldLedger: display only - the live balance, kept.
+                reloaded.AddGold(live.CurrentGold - reloaded.CurrentGold);
+                reloaded.SetPremiumCurrency(live.PremiumCurrency);
             }
             reloaded.PendingStoneDelta += live.PendingStoneDelta;
             reloaded.CachedStoneStock += live.PendingStoneDelta;

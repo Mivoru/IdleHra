@@ -101,6 +101,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
                 {
                     ApplyInfrastructureUpdate(ref currentPayload, in updateNotif);
+                    if (updateNotif.GoldSpent != 0L) registry.AnnounceWalletChange(updateNotif.PlayerId, 0L);
                 }
             }
         }
@@ -141,6 +142,7 @@ namespace FolkIdle.Server.Domain.Progression
                 if (!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref currentPayload))
                 {
                     ApplyRecruitmentUpdate(ref currentPayload, in recruitmentNotif);
+                    if (recruitmentNotif.GoldSpent != 0L) registry.AnnounceWalletChange(recruitmentNotif.PlayerId, 0L);
                 }
             }
         }

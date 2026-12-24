@@ -80,14 +80,7 @@ namespace FolkIdle.Server.Network
                             Packet = new ClientCommandPacket { Command = CommandType.ReloadState },
                         });
                     }
-                    if (result.Diamonds > 0)
-                    {
-                        _playerSessionRegistry?.BillingSyncQueue.Enqueue(new BillingSyncNotification
-                        {
-                            PlayerId = playerId,
-                            PremiumDiamondsBalance = result.DiamondBalance,
-                        });
-                    }
+                    _playerSessionRegistry?.AnnounceWalletChange(playerId, result.Gold, result.Diamonds);
                 }
 
                 db.ChangeTracker.Clear();

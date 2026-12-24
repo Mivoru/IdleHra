@@ -90,6 +90,12 @@ namespace FolkIdle.Server.Network
                 var db = scope.ServiceProvider.GetRequiredService<FolkIdleDbContext>();
                 bool tickets = await ChestsPayDungeonTicketsAsync(db, playerId);
                 var opened = await LootChestEngine.OpenAsync(db, playerId, (LootChestTier)tier, count, GameClock.UtcNow, Random.Shared, tickets);
+                // Modul: AN OPENED CHEST TOLD NOBODY (2026-12-23). Its gold and
+                // diamonds were in the rows and not in the header until something
+                // else reloaded the player.
+                long chestGold = opened.Sum(o => o.Roll.Gold + o.Roll.GoldInsteadOfDiamonds);
+                int chestDiamonds = opened.Sum(o => o.Roll.Diamonds);
+                if (chestGold > 0 || chestDiamonds > 0) _playerSessionRegistry?.AnnounceWalletChange(playerId, chestGold, chestDiamonds);
                 if (opened.Count > 0) FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.LootChestOpened, opened.Count);
                 db.ChangeTracker.Clear();
 

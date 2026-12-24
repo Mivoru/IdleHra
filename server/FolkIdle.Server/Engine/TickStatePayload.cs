@@ -1002,6 +1002,34 @@ namespace FolkIdle.Server.Engine
         public bool RequiresRedisFlush;
         public long RedisPendingGoldDelta;
 
+        // Modul: HOW FAR THE TICK'S GOLD HAS TRAVELLED (2026-12-23). The balance
+        // on screen is the row plus every coin the tick earned that the row does
+        // not hold yet, and those coins sit in three places: still owed here
+        // (RedisPendingGoldDelta), in Redis, or on a checkpoint in the queue.
+        // These are running totals of what left the payload for the last two. A
+        // read of the row carries the totals it already includes, so the
+        // difference is exactly what is missing from it - see WalletRead. A
+        // reload used to forget the coins in Redis and showed up to five minutes
+        // of kills less than the player owned.
+        public long GoldHandedToRedis;
+        public long GoldHandedToWriter;
+        public long DiamondsHandedToWriter;
+        // Set on a payload built from the database when Redis could not say how
+        // far its buffer was banked. StateReloadMerge then adds nothing for it.
+        public bool GoldMarkUnknown;
+        // The order of wallet reads. An older read never replaces a newer one.
+        public long WalletReadSequence;
+
+        // Modul: REWARDS THIS CONNECTION HAS BEEN PAID, FOR THE HEADER'S "+1 250".
+        // Running totals: the client shows how much they rose by. They are never
+        // part of the balance. A kill's gold and the Town Hall's are not counted;
+        // everything an engine pays into the row is.
+        public long WalletGainGold;
+        public long WalletGainDiamonds;
+        // The next tick sends this player a snapshot instead of waiting for the
+        // one-second broadcast.
+        public bool WalletBroadcastDue;
+
         // Modul: task 79, phase 2. Gold earned on the tick, by source, not yet
         // written to gold_income_daily. Moves with the checkpoint job exactly
         // as RedisPendingGoldDelta does, but never through Redis - see

@@ -34,12 +34,13 @@ import { CommandResultFeed, COMMAND_RESULT_SUCCESS, shouldPlayErrorTone, type Co
 import { queryClient, invalidateOwnedItems } from '../net/queryClient';
 import { createDropRefresh } from './dropRefresh';
 import type { QueryClient } from '@tanstack/svelte-query';
-import { play, playHit, playSkill, playWithFallback } from '../ui/audio';
+import { play, playHit, playSkill } from '../ui/audio';
 import { calloutFor } from '../ui/skillProcs';
 import { playDeathFor } from '../ui/deathSound';
 import { fetchAchievements, fetchRecords, fetchChatHistory, type AchievementEntry } from '../net/rest';
 import { mergeChatHistory, alreadyLogged, type ChatEntry } from './chatHistory';
 import { RecordWatch, dropRecordMessage } from './records';
+import { clearMoments, LevelCheer, pushMoment } from './moments';
 import {
   createWatermark,
   observeTierTotal,
@@ -48,6 +49,7 @@ import {
   achievementName,
   crossedTierReward,
   isLegendaryReward,
+  mergeDeeds,
   type AchievementToast,
 } from './achievementToasts';
 import { CommandType, type StateUpdate, type ResponseChatMessage, type ResponseLootDrop, type ResponseCombatEvent } from '../net/protocol.generated';
@@ -88,7 +90,7 @@ let lastPublishedVisual: InterpolatedFields | null = null;
 // Tutorial and audio edge detection. -1 / 0 mean "no baseline yet", so the
 // first packet of a session never fires a cue for progress made while away.
 let lastCraftedCount = -1;
-let lastLevel = 0;
+const levelCheer = new LevelCheer();
 // -1 so the FIRST packet of a session never counts as a change - a reconnect
 // would otherwise announce every race the player already had.
 let lastUnlockedRaceMask = -1;
@@ -541,23 +543,10 @@ export function dismissOfflineSummary(): void {
 // established: the server increments only when the thing really happened and
 // never resets, so the card shows exactly once rather than on every broadcast
 // of the same state.
-export interface VictorySummary {
-  monsterId: number;
-  durationSeconds: number;
-  gold: number;
-  xp: number;
-}
-
-export const victorySummary = writable<VictorySummary | null>(null);
 let lastVictoryTick = -1;
 
 // Task 51: "New record" toasts - see stores/records.ts.
 const recordWatch = new RecordWatch();
-
-export function dismissVictory(): void {
-  victorySummary.set(null);
-  play('windowClose');
-}
 
 export interface DeathSummary {
   monsterId: number;
@@ -664,14 +653,18 @@ function cardsFor(before: AchievementEntry[], rows: AchievementEntry[]): Achieve
  * a clock that starts only once the offline summary is closed, because the
  * cards wait behind it (AchievementToast.svelte).
  */
-function showAchievementCards(cards: AchievementToast[]): void {
+function showAchievementCards(earned: AchievementToast[]): void {
+  // A Legendary tier is a moment (stores/moments.ts); the rest are corner cards.
+  for (const deed of earned.filter((card) => card.legendary)) {
+    pushMoment({ kind: 'deed', title: deed.title, tierLabel: deed.tierLabel, reward: deed.reward });
+  }
+  const cards = mergeDeeds(earned.filter((card) => !card.legendary));
   if (cards.length === 0) return;
   achievementToasts.update((list) => [...list, ...cards]);
   const start = () => {
-    play(cards.some((card) => card.legendary) ? 'lootLegendary' : 'achievementUnlock');
-    // Four seconds reads a title and a tier without becoming furniture; a
-    // Legendary card is a moment and stays twice as long.
-    for (const card of cards) setTimeout(() => dismissAchievementToast(card.id), card.legendary ? 8000 : 4000);
+    play('achievementUnlock');
+    // Four seconds reads a title and a tier without becoming furniture.
+    for (const card of cards) setTimeout(() => dismissAchievementToast(card.id), 4000);
   };
   if (get(offlineSummary) === null) {
     start();
@@ -682,21 +675,6 @@ function showAchievementCards(cards: AchievementToast[]): void {
     queueMicrotask(() => unsubscribe());
     start();
   });
-}
-
-/** A full armour set, on the deed's own card (SetComplete.svelte finds the moment). */
-export function showSetComplete(family: string, setId: number, characterSlot: number): void {
-  showAchievementCards([
-    {
-      id: ++toastSequence,
-      achievementId: 0,
-      title: `${family} set`,
-      tier: 0,
-      tierLabel: '',
-      reward: 'Every bonus step is active.',
-      set: { setId, characterSlot },
-    },
-  ]);
 }
 
 export function dismissAchievementToast(id: number): void {
@@ -724,6 +702,10 @@ if (import.meta.env.DEV) {
       },
     ]);
   };
+
+  // Any moment, for exercise.mjs and for looking at one: a first boss win
+  // cannot be staged on demand.
+  (globalThis as Record<string, unknown>).__folkidleDemoMoment = pushMoment;
 
   // Modul: a way to FILL the loot panel without fighting for an hour.
   //
@@ -892,7 +874,7 @@ export function startSession(token: string): void {
     // seconds) is not "the first packet" and cannot replace an open summary.
     lastOfflineSummaryTick = -1;
   }
-  victorySummary.set(null);
+  clearMoments();
   lastVictoryTick = -1;
   // The next packet is a baseline, and the drop baseline is the durable one -
   // a drop before it arrives says nothing rather than something false.
@@ -915,7 +897,7 @@ export function startSession(token: string): void {
   resetCombatLog();
   resetSeasonalFightSession(samePlayer);
   lastCraftedCount = -1;
-  lastLevel = 0;
+  levelCheer.reset();
   lastUnlockedRaceMask = -1;
   lastEventCurrency = -1;
   lastHaltReason = 0;
@@ -1017,15 +999,15 @@ export function startSession(token: string): void {
       }
       lastCraftedCount = packet.TotalItemsCraftedCount;
 
-      if (lastLevel > 0 && packet.CurrentLevel > lastLevel) {
+      // Modul: A LEVEL HAD A SOUND AND NO PICTURE, so a player with the tab
+      // muted could not notice it. It has a flare beside the number, and every
+      // tenth level a line of its own. LevelCheer keeps both from repeating.
+      const levelNews = levelCheer.observe(packet.PlayerId, packet.CurrentLevel, Date.now());
+      if (levelNews.cheer) {
         play('levelUp');
-        // Modul: A LEVEL HAD A SOUND AND NO PICTURE. It is the most frequent
-        // thing worth celebrating in the game - roughly a hundred times a
-        // season - and a player with the tab muted, which is most of them,
-        // had no way to notice it at all.
         levelUpPulse.update((n) => n + 1);
       }
-      lastLevel = packet.CurrentLevel;
+      if (levelNews.milestone !== null) pushMoment({ kind: 'level', level: levelNews.milestone });
 
       // Modul: the last two unused clips, wired to the events they were
       // recorded for rather than to a button somewhere.
@@ -1039,7 +1021,10 @@ export function startSession(token: string): void {
         // Only a NEW bit is a celebration; the mask can also arrive for the
         // first time on a reconnect, which is not.
         const gained = packet.UnlockedRaceBitmask & ~lastUnlockedRaceMask;
-        if (gained !== 0) play('raceUnlocked');
+        // A first boss win brings the race with it and has its own fanfare;
+        // the two share one slot (audio.ts STINGERS), and this one won it.
+        const withVictory = lastVictoryTick !== -1 && packet.LastVictoryTick !== lastVictoryTick;
+        if (gained !== 0 && !withVictory) play('raceUnlocked');
       }
       lastUnlockedRaceMask = packet.UnlockedRaceBitmask;
 
@@ -1079,16 +1064,13 @@ export function startSession(token: string): void {
         lastVictoryTick = packet.LastVictoryTick;
 
         if (!isFirstPacket && Number(packet.LastVictoryMonsterId) > 0) {
-          victorySummary.set({
+          pushMoment({
+            kind: 'boss',
             monsterId: Number(packet.LastVictoryMonsterId),
             durationSeconds: Number(packet.LastVictoryDurationSeconds),
             gold: Number(packet.LastVictoryGold),
             xp: Number(packet.LastVictoryXp),
           });
-          // Its own fanfare when one exists; the level-up chime until then.
-          // Beating a boss for the first time is not the same event as
-          // gaining a level and should not sound like one forever.
-          playWithFallback('bossFirstClear', 'levelUp');
           tap('heavy');
         }
       }

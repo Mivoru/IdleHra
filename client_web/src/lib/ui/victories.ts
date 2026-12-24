@@ -150,6 +150,11 @@ export function bossRegionOf(monsterId: number): number {
   return offset % 5 === 4 ? Math.floor(offset / 5) + 1 : 0;
 }
 
+/** The boss of a region 1-5, bossRegionOf read the other way; 0 for no region. */
+export function regionBossId(region: number): number {
+  return region >= 1 && region <= 5 ? 90 + region * 5 : 0;
+}
+
 /**
  * What a boss asks for, in one sentence a player can act on.
  *

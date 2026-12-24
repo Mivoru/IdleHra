@@ -18,6 +18,7 @@
   import DisabledReason from '../lib/ui/DisabledReason.svelte';
   import { commandInFlight } from '../lib/ui/commandInFlight';
   import { pushLocalNotice, playerState } from '../lib/stores/game';
+  import { celebratePiece } from '../lib/stores/moments';
   import ItemBrowser from '../lib/ui/ItemBrowser.svelte';
   import ItemIcon from '../lib/ui/ItemIcon.svelte';
   import RarityPip from '../lib/ui/RarityPip.svelte';
@@ -227,6 +228,26 @@
   // gone. A charge you cannot see before you agree to it is not a price.
 
 
+  // Modul: A FUSION'S RESULT WAS NEVER SHOWN. The hammer answered the press;
+  // the piece itself just changed its row. When it is the rarest thing the
+  // player owns it gets a card, once per rarity (stores/moments.ts). The result
+  // is read from the refreshed list, so a refused fusion celebrates nothing.
+  const FUSION_ANSWER_MS = 15_000;
+  let awaited: { baseItemId: string; best: number; until: number } | null = null;
+  function awaitPiece(baseItemId: string): void {
+    awaited = { baseItemId, best: owned.reduce((best, i) => Math.max(best, i.QualityTier), 0), until: Date.now() + FUSION_ANSWER_MS };
+  }
+  $effect(() => {
+    const list = owned;
+    const wait = awaited;
+    if (!wait) return;
+    if (Date.now() > wait.until) return void (awaited = null);
+    const made = list.reduce((best, i) => (i.BaseItemId === wait.baseItemId ? Math.max(best, i.QualityTier) : best), 0);
+    if (made <= wait.best) return;
+    awaited = null;
+    celebratePiece(Number($playerState?.PlayerId ?? 0), wait.baseItemId, made, wait.best);
+  });
+
   function fuse() {
     const one = owned.find((i) => i.Id === fusionSacOne) ?? null;
     const two = owned.find((i) => i.Id === fusionSacTwo) ?? null;
@@ -250,6 +271,7 @@
     if (outcome === null) return;
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
     claim(fusionTarget, [fusionSacOne, fusionSacTwo]);
+    if (fusionTargetItem) awaitPiece(fusionTargetItem.BaseItemId);
     fusionSacOne = 0;
     fusionSacTwo = 0;
     strike('heavy');
@@ -293,6 +315,7 @@
     if (!fusionTargetItem) return;
     const outcome = fuseStack(fusionTargetItem.Id, fusionTargetItem.QualityTier, stackTo, forgeLevel);
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
+    awaitPiece(fusionTargetItem.BaseItemId);
     fusionTarget = 0;
     fusionSacOne = 0;
     fusionSacTwo = 0;
@@ -442,6 +465,7 @@
     if (outcome === null) return;
     if (!outcome.ok) return pushLocalNotice(outcome.reason, 'error');
     claim(next.target, [...next.sacrifices]);
+    awaitPiece(row.baseItemId);
     strike('heavy');
     play('forgeFuse');
     refresh();

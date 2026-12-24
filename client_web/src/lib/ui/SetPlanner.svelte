@@ -17,6 +17,7 @@
   import { setGoals, goalFor, writeGoal, plannerFocus } from './setGoal';
   import { huntMonster } from './hunt';
   import { requestScreen } from '../stores/navigation';
+  import { gearTab } from './gearPath';
   import { marketSetTab } from './marketSet';
   import type { SetSources } from './setSources';
   import {
@@ -339,6 +340,14 @@
                     disabled={sending || reason !== null}
                     onclick={() => moveHere(toMove)}
                   >Move here</button>
+                {:else if planned.state === 'missing' && regionLock(planned.piece.BaseItemId) === null}
+                  <!-- The Workshop makes the very piece the set lacks. -->
+                  <button
+                    class="tiny-btn"
+                    data-testid="set-planner-order"
+                    aria-label="Have the Workshop make {pieceName(planned.piece.BaseItemId)}"
+                    onclick={() => requestScreen('crafting', { tab: gearTab({ slot: planned.piece.Slot, region: shown.set.Region, bossId: 0, piece: planned.piece.BaseItemId }) })}
+                  >Order</button>
                 {/if}
               </li>
             {/each}

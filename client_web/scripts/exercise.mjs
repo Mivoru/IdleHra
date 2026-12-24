@@ -342,6 +342,9 @@ async function signpostFits(locator, label) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(400);
     const el = locator.first();
+    // A celebration card stands over the corner for a few seconds and leaves by
+    // itself (Moments.svelte); it is not part of what is measured here.
+    await page.waitForFunction(() => document.querySelector('.moment') === null, null, { timeout: 9000 }).catch(() => {});
     // Centred, not merely "in view": a fixed bottom bar (the next-step strip,
     // the tab bar) covers whatever scrollIntoViewIfNeeded leaves at the edge.
     await el.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
@@ -1687,6 +1690,75 @@ await go('Market');
     );
   }
 
+  // A gear slot leads to the Market and to the Workshop with the slot already
+  // chosen, and each leads back to that slot. Nothing is bought or ordered.
+  {
+    const HELMET = 1;
+    const openHelmet = async () => {
+      await go('Character');
+      await page.getByRole('tab', { name: 'Gear' }).first().click();
+      if ((await page.getByTestId('equip-picker').count()) === 0) await page.locator(`button.gearslot[data-slot-index="${HELMET}"]`).click();
+      const toggle = page.getByTestId('gear-sources-toggle');
+      await toggle.waitFor({ timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if ((await toggle.getAttribute('aria-expanded').catch(() => null)) === 'false') await toggle.click();
+    };
+    await openHelmet();
+    const deepest = Number((await apiGet('/api/v1/workshop'))?.HighestUnlockedRegion ?? 0);
+    const asked = page
+      .waitForRequest((r) => new RegExp(`market/listings.*slotIndexes=${HELMET}&tiers=${deepest}&.*pageIndex=0`).test(r.url()), { timeout: 8000 })
+      .then(() => true)
+      .catch(() => false);
+    await page.getByTestId('gear-to-market').click({ timeout: 5000 }).catch(() => {});
+    await page.getByTestId('market-buy').waitFor({ timeout: 8000 }).catch(() => {});
+    const narrowedToSlot = await asked;
+    await page.waitForTimeout(1500);
+    const ownIds = new Set(((await apiGet('/api/v1/market/mine')) ?? []).map((o) => o.OrderId));
+    const served = (await apiGet(`/api/v1/market/listings?slotIndexes=${HELMET}&tiers=${deepest}&pageIndex=0&pageSize=24`))?.Listings ?? [];
+    const ownServed = served.filter((l) => ownIds.has(l.OrderId)).length;
+    const buttons = await page.locator('[data-testid="market-buy"] .cards').getByRole('button', { name: 'Buy', exact: true }).count();
+    const yours = await page.getByTestId('listing-own').count();
+    await page.getByTestId('gear-trip-back').click({ timeout: 5000 }).catch(() => {});
+    const backOnSlot = await page.getByTestId('equip-picker').waitFor({ timeout: 8000 }).then(() => page.getByTestId('equip-picker').getAttribute('data-slot-index')).catch(() => null);
+    record(
+      'a gear slot opens the Market on that slot and region, and the way back opens the slot',
+      narrowedToSlot && yours === ownServed && buttons === served.length - ownServed && Number(backOnSlot) === HELMET,
+      `filtered: ${narrowedToSlot}, ${served.length} listed, own ${ownServed} marked ${yours}, Buy on ${buttons}, back on slot ${backOnSlot}`,
+    );
+
+    await openHelmet();
+    await page.getByTestId('gear-to-workshop').click({ timeout: 5000 }).catch(() => {});
+    const pieces = page.locator('[data-testid="workshop-pieces"] button.chip');
+    const chosenPiece = page.locator('[data-testid="workshop-pieces"] button.on');
+    await chosenPiece.first().waitFor({ timeout: 10000 }).catch(() => {});
+    const chosenName = (await chosenPiece.first().innerText({ timeout: 2000 }).catch(() => '')).trim();
+    const offered = await pieces.count();
+    const wholeRegion = (await apiGet('/api/v1/workshop'))?.Regions.find((r) => r.Region === deepest)?.Pieces.length ?? 0;
+    record(
+      'a gear slot opens a commission with the region and the piece already chosen',
+      chosenName !== '' && offered > 0 && offered < wholeRegion,
+      `"${chosenName}" chosen, ${offered} buttons for ${wholeRegion} pieces of region ${deepest}`,
+    );
+
+    // A piece a set lacks is ordered by name: the Workshop opens on that piece.
+    await go('Character');
+    await page.getByRole('tab', { name: 'Gear' }).first().click();
+    if ((await planner.getAttribute('aria-expanded').catch(() => null)) === 'false') await planner.click();
+    await setChoices.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const order = page.getByTestId('set-planner-order');
+    for (let i = 0; i < (await setChoices.count()) && (await order.count()) === 0; i++) await setChoices.nth(i).click();
+    if ((await order.count()) === 0) {
+      skip('a missing set piece opens a commission for that very piece', 'no open region has a set with a missing piece');
+    } else {
+      const wanted = (await order.first().getAttribute('aria-label')).replace('Have the Workshop make ', '');
+      await order.first().click();
+      await chosenPiece.first().waitFor({ timeout: 10000 }).catch(() => {});
+      const got = (await chosenPiece.first().innerText({ timeout: 2000 }).catch(() => '')).trim();
+      record('a missing set piece opens a commission for that very piece', got !== '' && got === wanted, `wanted "${wanted}", chosen "${got}"`);
+    }
+    await go('Market');
+  }
+
   const buySeg = page.getByTestId('market-seg-buy');
   if ((await buySeg.count()) > 0) await buySeg.click();
 }
@@ -2383,6 +2455,70 @@ if (want('dungeon')) {
   await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 }).catch(() => {});
 }
 
+}
+
+// --- a reward shows in the header at once ------------------------------------
+// Owner, 2026-12-23: "it takes ages until the right gold shows". A chest told
+// the live session nothing, and the rest waited for the next full second. So
+// each reward is taken from the server and the HEADER is timed: the amount
+// beside the wallet is the amount the server said it paid, within a second.
+if (want('wallet')) {
+  await go('Home');
+  // The time and the amount come from the page, so a slow poll here cannot
+  // make a quick header look slow.
+  await page.evaluate(() => {
+    window.__gains = [];
+    new MutationObserver(() => {
+      for (const e of document.querySelectorAll('[data-testid="wallet-gain"]')) {
+        const seen = `${e.dataset.kind}:${e.dataset.amount}`;
+        if (window.__gains.at(-1)?.seen !== seen) window.__gains.push({ seen, kind: e.dataset.kind, amount: Number(e.dataset.amount), at: Date.now() });
+      }
+    }).observe(document.querySelector('header .wallet'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-amount'] });
+  });
+  const showsAtOnce = async (name, take) => {
+    // An amount still on screen would be added to this one.
+    await page.getByTestId('wallet-gain').first().waitFor({ state: 'detached', timeout: 6000 }).catch(() => {});
+    const paid = await take().catch(() => null);
+    const answered = Date.now();
+    const kind = paid?.gold > 0 ? 'gold' : 'diamond';
+    const expected = paid?.gold > 0 ? paid.gold : paid?.diamonds ?? 0;
+    if (!(expected > 0)) { record(`${name} shows in the header at once`, false, 'the server paid nothing'); return; }
+    const seen = await page.waitForFunction(
+      ([k, n, from]) => window.__gains.find((g) => g.kind === k && g.amount === n && g.at >= from - 1000) ?? null,
+      [kind, expected, answered], { timeout: 5000, polling: 50 },
+    ).then((h) => h.jsonValue()).catch(() => null);
+    const ms = seen ? seen.at - answered : null;
+    record(`${name} shows in the header at once`, ms !== null && ms <= 1000, `+${expected} ${kind}, ${ms === null ? 'never shown' : `${ms} ms after the answer`}`);
+  };
+
+  await showsAtOnce('a chest', async () => {
+    await apiPost('/api/v1/dev/chests/grant', { Tier: 2, Region: 1 });
+    const opened = (await apiPost('/api/v1/chests/open', { Tier: 2, Count: 1 }))?.Opened ?? [];
+    return { gold: opened.reduce((a, o) => a + o.Gold, 0) };
+  });
+
+  await showsAtOnce('a Delve payout', async () => {
+    await apiPost('/api/v1/dev/delve/at-bottom', {});
+    const banked = await apiPost('/api/v1/delve/bank', {});
+    return { gold: banked?.GoldReturned, diamonds: banked?.DiamondsGranted };
+  });
+
+  await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 2 });
+  const tickets = (await apiGet('/api/v1/dungeon').catch(() => null))?.Dungeons?.find((d) => d.Key === 'Gold')?.Tickets ?? 4;
+  await apiPost('/api/v1/dev/dungeon/tickets', { Kind: 2, Tickets: 4 });
+  await showsAtOnce('a Dungeon payout', async () => {
+    let run = await apiPost('/api/v1/dungeon/run', { Kind: 2, Stage: 1 });
+    const RunId = run?.RunId;
+    for (let i = 0; i < 60 && run && !run.Finished; i++) {
+      if (run.Offer?.length) { run = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'pick', Perk: run.Offer[0].Id }); continue; }
+      const told = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'telegraph' });
+      run = await apiPost('/api/v1/dungeon/act', { RunId, Action: 'answer', Dirs: told?.Dirs ?? [] });
+    }
+    return { gold: run?.Reward?.Gold, diamonds: run?.Reward?.Diamonds };
+  });
+  await apiPost('/api/v1/dev/dungeon/tickets', { Kind: 2, Tickets: tickets });
+  await apiPost('/api/v1/dev/dungeon/unlock', { Regions: 0 });
+
 // --- Workshop commissions (task 83) ------------------------------------------
 // Modul: THIS RUNS BEFORE "crafting as a job". That step puts a character to
 // work on a recipe, and the worker then eats birch log and copper ore every
@@ -2548,6 +2684,37 @@ await openCommissions();
       enabled && collectedLine && !!made && made.QualityTier >= region.FloorTier && `${affix}@1` in (made.Affixes ?? {}),
       made ? `T${made.QualityTier} ${Object.keys(made.Affixes ?? {}).join(', ')}` : `nothing new of ${piece.BaseItemId}`,
     );
+
+    // The collected piece can be put on right there. Then what was worn goes
+    // back on, or the slot is emptied, so the piece can be binned below.
+    if (made) {
+      const wearHere = page.getByTestId('new-piece-wear').first();
+      const person = Number(await wearHere.getAttribute('data-person-slot', { timeout: 8000 }).catch(() => 0));
+      const slotOf = async () => ((await apiGet('/api/v1/player/inventory'))?.Equipment ?? []);
+      const wornBefore = await slotOf();
+      await wearHere.click({ timeout: 5000 }).catch(() => {});
+      await page.locator('[data-testid="new-piece"][data-worn="true"]').waitFor({ timeout: 8000 }).catch(() => {});
+      const now = (await slotOf()).find((e) => e.Id === made.Id);
+      record(
+        'a collected commission can be worn right there',
+        person > 0 && now?.EquippedByCharacterSlot === person - 1,
+        `asked for person ${person}, worn by ${Number(now?.EquippedByCharacterSlot ?? -2) + 1}`,
+      );
+      if (now && now.EquippedByCharacterSlot >= 0) {
+        const old = wornBefore.find((e) => e.EquippedByCharacterSlot === now.EquippedByCharacterSlot && e.EquippedInSlotIndex === now.EquippedInSlotIndex);
+        await go('Character');
+        await page.locator(`[data-person-slot="${person}"]`).click({ timeout: 5000 }).catch(() => {});
+        await page.getByRole('tab', { name: 'Gear' }).first().click();
+        await page.locator(`button.gearslot[data-slot-index="${now.EquippedInSlotIndex}"]`).click();
+        const oldRow = page.locator(`[data-testid="equip-picker"] button[data-piece-id="${old?.Id ?? 0}"]`);
+        await oldRow.waitFor({ timeout: 3000 }).catch(() => {});
+        await ((await oldRow.count()) > 0 ? oldRow : page.getByTestId('take-off')).click();
+        await page.waitForTimeout(2000);
+        await page.locator('[data-person-slot="1"]').click({ timeout: 3000 }).catch(() => {});
+        await go('Crafting');
+        await openCommissions();
+      }
+    }
 
     // Restore: bin the piece; the refund already put the stock back.
     if (made) await apiPost('/api/v1/chest/discard', { equipmentId: made.Id });
@@ -3519,6 +3686,39 @@ if (want('set-complete')) {
     const back = (await worn()).some((e) => e.Id === piece.Id);
     record(name, /set complete/i.test(first) && second === '' && back, `first "${first}", again "${second}", worn again ${back}`);
   }
+}
+
+// --- moments -----------------------------------------------------------------
+// The celebrations share one place and take turns, and the game stays usable
+// around them. Staged through the store the server's news goes through: a first
+// boss win happens once per region and the fixture has had its own.
+if (want('moments')) {
+  await go('Home');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const push = globalThis.__folkidleDemoMoment;
+    push({ kind: 'set', family: 'Doom', setId: 5, characterSlot: 1 });
+    push({ kind: 'boss', monsterId: 95, durationSeconds: 154, gold: 81234, xp: 45210 });
+  });
+  const cards = page.locator('[data-moment]');
+  const kinds = () => cards.evaluateAll((all) => all.map((n) => n.dataset.moment).join('+'));
+  await cards.first().waitFor({ timeout: 5000 }).catch(() => {});
+  const first = await kinds();
+  await cards.first().getByRole('button', { name: 'Close' }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByTestId('victory-card').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const second = await kinds();
+  record('two moments at once are shown one after the other', first === 'set' && second === 'boss', `first "${first}", then "${second}"`);
+  await go('Gathering');
+  const stays = await kinds();
+  await page.getByTestId('victory-card').getByRole('button', { name: 'Take me there' }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const onCombat = await page.getByTestId('combat-monster').or(page.getByText('Not fighting.')).first().isVisible().catch(() => false);
+  record(
+    'a boss win does not block the game, and leads to the new region',
+    stays === 'boss' && onCombat && (await cards.count()) === 0,
+    `on Gathering "${stays}", on Combat ${onCombat}`,
+  );
 }
 
 if (want('wiki')) {
@@ -4509,7 +4709,10 @@ await go('The Delve');
         'DeepEnabled is false - start the server with FOLKIDLE_DELVE_DEEP=on (run-dev.ps1 does)',
       );
     } else {
-      const g0 = atBottom.CurrentGold;
+      // The Delve's own ledger rows, not the balance: the view now counts the
+      // Town Hall's coins as they come, and one landing between two reads
+      // failed this by a single gold.
+      const ledgerAtBottom = await apiGet('/api/v1/dev/gold-ledger');
       const stake = atBottom.StakeGold;
       const toll = atBottom.DescendQuote;
       const bankPayout = atBottom.ConsolationGoldIfCapped;
@@ -4526,11 +4729,13 @@ await go('The Delve');
       await page.waitForTimeout(1500);
 
       const down = await apiGet('/api/v1/delve');
-      const expectedGold = g0 + bankPayout - toll;
+      const ledgerDown = await apiGet('/api/v1/dev/gold-ledger');
+      const tollTaken = (ledgerDown?.Spend?.Deep ?? 0) - (ledgerAtBottom?.Spend?.Deep ?? 0);
+      const floorsPaid = (ledgerDown?.Income?.Delve ?? 0) - (ledgerAtBottom?.Income?.Delve ?? 0);
       record(
         'descending banks floors 1-8 and takes exactly the toll',
-        Boolean(down) && down.CurrentGold === expectedGold,
-        down ? `${g0.toLocaleString()} + ${bankPayout.toLocaleString()} - ${toll.toLocaleString()} = ${expectedGold.toLocaleString()}; server says ${down.CurrentGold.toLocaleString()}` : 'no view',
+        Boolean(down) && tollTaken === toll && floorsPaid === bankPayout,
+        `toll ${tollTaken.toLocaleString()} of ${toll.toLocaleString()}, floors paid ${floorsPaid.toLocaleString()} of ${bankPayout.toLocaleString()}`,
       );
       record(
         'the run is in the Deep on floor 9, on a frozen stake',

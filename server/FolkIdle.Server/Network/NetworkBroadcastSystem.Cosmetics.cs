@@ -748,6 +748,7 @@ namespace FolkIdle.Server.Network
                     {
                         PlayerId = playerId,
                         PremiumDiamondsBalance = result.DiamondBalance,
+                        DiamondsGained = result.Diamonds
                     });
                 }
 

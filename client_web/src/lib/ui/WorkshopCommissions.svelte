@@ -19,6 +19,8 @@
   import {
     queryKeys,
     fetchWorkshop,
+    fetchInventory,
+    fetchBreedingRoster,
     placeCommission,
     collectCommission,
     type WorkshopView,
@@ -26,12 +28,24 @@
   } from '../net/rest';
   import { invalidateOwnedItems } from '../net/queryClient';
   import { prettifyBaseId } from '../net/content';
-  import { pushLocalNotice } from '../stores/game';
+  import { playerState, pushLocalNotice } from '../stores/game';
+  import { selectedCharacterSlot } from '../stores/selectedCharacter';
+  import { celebratePiece } from '../stores/moments';
   import { formatNumber } from './format';
   import { affixLabel, toDisplayAffixes } from './affixes';
   import { rarityColor, rarityName } from './rarity';
   import Bar from './Bar.svelte';
   import MaterialCosts from './MaterialCosts.svelte';
+  import GearTripBar from './GearTripBar.svelte';
+  import NewPiece from './NewPiece.svelte';
+  import { suggestPiece, type GearTrip } from './gearPath';
+  import { goalFor, setGoals } from './setGoal';
+  import { fetchSetSources, setSourceKeys } from './setSources';
+  import { resolveSlotIndex } from './slots';
+  import { workerName, workersOf } from './workers';
+
+  /** The slot this visit is for, when a gear slot or a boss sent the player. */
+  const { trip = null }: { trip?: GearTrip | null } = $props();
 
   const client = useQueryClient();
   const workshop = createQuery(() => ({ queryKey: queryKeys.workshop, queryFn: fetchWorkshop }));
@@ -58,12 +72,58 @@
   let working = $state(false);
 
   const openRegions = $derived((w?.Regions ?? []).filter((r) => r.Unlocked));
-  // Default to the deepest region the player has opened - the one whose gear
-  // they are chasing.
+  // Default to the region the visit is for, else the deepest one the player has
+  // opened - the one whose gear they are chasing.
   const chosenRegion = $derived(
-    openRegions.find((r) => r.Region === region) ?? openRegions[openRegions.length - 1] ?? null,
+    openRegions.find((r) => r.Region === region) ??
+      openRegions.find((r) => r.Region === trip?.region) ??
+      openRegions[openRegions.length - 1] ??
+      null,
   );
-  const chosenPiece = $derived(chosenRegion?.Pieces.find((p) => p.ItemId === itemId) ?? null);
+
+  // --- the slot the visit is for, and who wears the result -------------------
+  const inventory = createQuery(() => ({ queryKey: queryKeys.inventory, queryFn: fetchInventory }));
+  const sets = createQuery(() => ({
+    queryKey: setSourceKeys.all,
+    queryFn: fetchSetSources,
+    staleTime: 60 * 60_000,
+    enabled: trip !== null,
+  }));
+  const roster = createQuery(() => ({ queryKey: queryKeys.breedingRoster, queryFn: fetchBreedingRoster, staleTime: 60_000 }));
+  const names = $derived(new Map((roster.data ?? []).map((c) => [c.CharacterId, c.Name])));
+  const people = $derived(workersOf($playerState));
+  const picked = $derived(people.find((p) => p.slot === $selectedCharacterSlot) ?? people[0] ?? null);
+  const wornPieces = $derived((inventory.data?.Equipment ?? []).filter((e) => e.EquippedByCharacterSlot >= 0));
+
+  let allPieces = $state(false);
+  // Another request is another question: what was picked for the last one goes.
+  $effect(() => {
+    if (!trip) return;
+    region = 0;
+    itemId = 0;
+    affixId = '';
+    allPieces = false;
+  });
+  const shownPieces = $derived.by(() => {
+    const pieces = chosenRegion?.Pieces ?? [];
+    if (!trip || allPieces) return pieces;
+    const slot = trip.slot;
+    return pieces.filter((p) => resolveSlotIndex(p.BaseItemId) === slot);
+  });
+  // Both answers first: a preselection that changes under a thumb is a wrong order.
+  const suggested = $derived(
+    trip && chosenRegion && inventory.data && !sets.isPending
+      ? chosenRegion.Pieces.find((p) => p.BaseItemId === trip.piece) ?? suggestPiece(
+          chosenRegion.Pieces,
+          trip.slot,
+          wornPieces.filter((e) => e.EquippedByCharacterSlot === (picked?.slot ?? 1) - 1).map((e) => e.BaseItemId),
+          sets.data ?? [],
+          picked ? goalFor($setGoals, picked.id) : null,
+        )
+      : null,
+  );
+  const chosenPiece = $derived(chosenRegion?.Pieces.find((p) => p.ItemId === itemId) ?? suggested);
+  const collected = $derived(inventory.data?.Equipment.find((e) => e.Id === w?.Collected?.InstanceId) ?? null);
   const chosenAffix = $derived(chosenPiece && chosenPiece.Affixes.includes(affixId) ? affixId : '');
 
   const REFUSALS: Record<WorkshopResultName, string> = {
@@ -123,9 +183,15 @@
     if (working) return;
     working = true;
     try {
+      const before = client.getQueryData<{ Equipment?: { QualityTier: number }[] }>(queryKeys.inventory)?.Equipment;
       const view = await collectCommission();
       settle(view);
       if (view.Result === 'Ok' && view.Collected) {
+        // The rarest piece they own is a moment, not only a line of text.
+        if (before) {
+          const best = before.reduce((top, i) => Math.max(top, i.QualityTier), 0);
+          celebratePiece(Number($playerState?.PlayerId ?? 0), view.Collected.BaseItemId, view.Collected.QualityTier, best);
+        }
         pushLocalNotice(
           `${view.Collected.RarityName} ${prettifyBaseId(view.Collected.BaseItemId)} collected - it is in your chest.`,
           'info',
@@ -163,6 +229,13 @@
       </span>
     {/if}
   </div>
+
+  {#if trip}
+    <GearTripBar {trip} person={picked ? workerName(picked, names) : ''} />
+  {/if}
+  {#if collected}
+    <NewPiece piece={collected} equipment={wornPieces} {people} {names} pickedSlot={$selectedCharacterSlot} />
+  {/if}
 
   <p class="dim small">
     Order one piece of a region's gear. It comes out at least at the Workshop's
@@ -234,7 +307,7 @@
 
       <p class="dim tiny label">Piece</p>
       <div class="chips" role="group" aria-label="Piece" data-testid="workshop-pieces">
-        {#each chosenRegion.Pieces as piece (piece.ItemId)}
+        {#each shownPieces as piece (piece.ItemId)}
           <button
             class="chip"
             class:on={chosenPiece?.ItemId === piece.ItemId}
@@ -246,6 +319,9 @@
             {prettifyBaseId(piece.BaseItemId)}
           </button>
         {/each}
+        {#if shownPieces.length < chosenRegion.Pieces.length}
+          <button class="chip" data-testid="workshop-all-pieces" onclick={() => (allPieces = true)}>Other slots...</button>
+        {/if}
       </div>
 
       {#if chosenPiece}

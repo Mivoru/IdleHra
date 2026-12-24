@@ -45,7 +45,7 @@ namespace FolkIdle.Server.Network
                     var (backlog, backPayout) = await RetryOnFreshContextAsync("Nav back-pay",
                         fresh => NavEngine.SettleBacklogAsync(fresh, playerId, GameClock.UtcNow));
                     notices.AddRange(backlog);
-                    await NotifyNavPayoutAsync(db, playerId, backPayout);
+                    NotifyNavPayout(playerId, backPayout);
                     var row = await NavEngine.LoadAsync(db, playerId, now);
                     await db.SaveChangesAsync();
                     var snapshot = await NavSnapshotAsync(playerId);
@@ -93,7 +93,7 @@ namespace FolkIdle.Server.Network
 
                     var bench = await NavEngine.LoadBenchAsync(db, playerId);
                     var (result, run, _, payout, view) = await DescendWithRetryAsync(playerId, snapshot.Value.Payload, slot, circle, now, bench);
-                    await NotifyNavPayoutAsync(db, playerId, payout);
+                    NotifyNavPayout(playerId, payout);
                     if (result == NavDescendResult.Ran) FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.NavDescent);
                     await WriteJsonAsync(context, new { Result = result.ToString(), Run = run == null ? null : view });
                     return true;
@@ -162,7 +162,7 @@ namespace FolkIdle.Server.Network
                         lastView = view;
                         FolkIdle.Server.Domain.Progression.MissionEvents.Record(playerId, FolkIdle.Server.Domain.Progression.MissionAction.NavDescent);
                     }
-                    await NotifyNavPayoutAsync(db, playerId, payout);
+                    NotifyNavPayout(playerId, payout);
                     await WriteJsonAsync(context, new
                     {
                         Result = runs > 0 ? NavDescendResult.Ran.ToString() : first.ToString(),
@@ -289,18 +289,13 @@ namespace FolkIdle.Server.Network
 
         /// <summary>
         /// Nav's depth rewards moved gold and diamonds in the database, off the
-        /// tick: the live wallet reloads and the diamond balance syncs, or the
-        /// next checkpoint would write the old balances back (the login week's rule).
+        /// tick: the session is told, as after every reward (WalletTickCoordinator).
         /// </summary>
-        private async Task NotifyNavPayoutAsync(FolkIdleDbContext db, long playerId, NavPayout payout)
+        private void NotifyNavPayout(long playerId, NavPayout payout)
         {
             if (payout.Gold > 0)
                 CommandQueue.Enqueue(new PlayerCommand { PlayerId = playerId, Packet = new ClientCommandPacket { Command = CommandType.ReloadState } });
-            if (payout.Diamonds > 0)
-            {
-                int balance = await db.PlayerRecords.Where(p => p.Id == playerId).Select(p => p.PremiumDiamonds).FirstAsync();
-                _playerSessionRegistry?.BillingSyncQueue.Enqueue(new BillingSyncNotification { PlayerId = playerId, PremiumDiamondsBalance = balance });
-            }
+            if (payout.Any) _playerSessionRegistry?.AnnounceWalletChange(playerId, payout.Gold, payout.Diamonds);
         }
 
         private async Task<bool> NavOpenNowAsync(long playerId)

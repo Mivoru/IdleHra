@@ -1050,6 +1050,14 @@ namespace FolkIdle.Server.Network
         public byte SeasonalBossTier;
         public byte SeasonalBossClearedMask;
 
+        // Modul: "+1 250" beside the wallet, 866 -> 882 (2026-12-23). What
+        // rewards have paid this connection so far; the client shows how far
+        // each rose, and never adds it to Gold. On this packet so the amount and
+        // the balance that holds it arrive together. Kills are not counted: from
+        // Gold alone a kill cannot be told from a sale, which is why these exist.
+        public long WalletGainGold;
+        public long WalletGainDiamonds;
+
         // Modul: Production Release Hardening, Part 2. ClaimedMilestonesBitmask,
         // ActiveChroniclePassLevel, AccumulatedSeasonalXp,
         // ClaimedAchievementFlags, TotalAchievementsClaimedCount, and

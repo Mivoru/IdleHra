@@ -147,6 +147,126 @@ namespace FolkIdle.Server.Domain.Shared
         {
             _serviceProvider = serviceProvider;
             _redisSessionCache = serviceProvider.GetService<RedisSessionCache>();
+            if (_redisSessionCache != null)
+            {
+                _goldBank = new RedisWriteBehindEngine(serviceProvider, _redisSessionCache.Multiplexer);
+            }
+        }
+
+        // Only its on-demand half (BankPlayerGoldAsync, BankAndReadGoldAsync); the
+        // cron belongs to the instance Program starts. Null without Redis.
+        private readonly RedisWriteBehindEngine? _goldBank;
+
+        // Numbers the wallet reads. One player's run one at a time, in their
+        // checkpoint queue, so a higher number is a later look at the rows.
+        private long _walletReads;
+
+        /// <summary>
+        /// Puts the gold Redis holds for this player into the row, so a price is
+        /// checked against everything the header shows. Never throws.
+        /// </summary>
+        public async Task BankBufferedGoldAsync(long playerId)
+        {
+            if (_goldBank == null || playerId <= 0) return;
+            try
+            {
+                await _goldBank.BankPlayerGoldAsync(playerId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Gold bank failed for player {playerId}: {ex.Message}");
+            }
+        }
+
+        // The gold row with Redis's buffer banked into it, and how far that buffer
+        // had been filled. Known is false when the buffer could not be asked.
+        private async Task<(long Gold, long Handed, bool Known)> ReadGoldAsync(FolkIdleDbContext dbContext, long playerId)
+        {
+            if (_goldBank != null)
+            {
+                try
+                {
+                    var (banked, gold, handed) = await _goldBank.BankAndReadGoldAsync(playerId);
+                    return (gold, handed ?? 0L, banked && handed.HasValue);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Gold read with bank failed for player {playerId}: {ex.Message}");
+                }
+            }
+
+            long row = await dbContext.CommodityRecords
+                .AsNoTracking()
+                .Where(c => c.PlayerId == playerId && c.ItemId == "gold")
+                .Select(c => c.Quantity)
+                .FirstOrDefaultAsync();
+            return (row, 0L, false);
+        }
+
+        /// <summary>
+        /// Queues a read of the player's gold and diamonds behind their pending
+        /// checkpoints; the answer goes to <paramref name="results"/>. Tick thread only.
+        /// </summary>
+        internal void RequestWalletRead(ref TickStatePayload state, in WalletSyncNotification sync, ConcurrentQueue<WalletRead> results)
+        {
+            _redisSessionCache?.TryStoreFrame(ref state);
+
+            var read = new WalletRead
+            {
+                PlayerId = state.PlayerId,
+                OwnerSessionId = state.OwnerSessionId,
+                GoldHandedToRedis = state.GoldHandedToRedis,
+                GoldHandedToWriter = state.GoldHandedToWriter,
+                DiamondsHandedToWriter = state.DiamondsHandedToWriter,
+                GoldChange = sync.GoldChange,
+                DiamondsGained = sync.DiamondsGained
+            };
+            RequestOrderedWrite(state.PlayerId, async () =>
+            {
+                try
+                {
+                    var retryingOptions = _serviceProvider.GetRequiredService<RetryingDbContextOptions>();
+                    await using var dbContext = new FolkIdleDbContext(retryingOptions.Options);
+                    read.Sequence = Interlocked.Increment(ref _walletReads);
+                    var (gold, handed, known) = await ReadGoldAsync(dbContext, read.PlayerId);
+                    read.Gold = gold;
+                    // No Redis at all: every coin is on the payload or a checkpoint.
+                    if (known) read.GoldHandedToRedis = handed;
+                    read.Diamonds = await dbContext.PlayerRecords.AsNoTracking()
+                        .Where(p => p.Id == read.PlayerId)
+                        .Select(p => p.PremiumDiamonds)
+                        .SingleAsync();
+                    // A buffer that never held anything has no mark, and nothing is missing.
+                    read.Exact = known || _goldBank == null || read.GoldHandedToRedis == 0L;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Wallet read failed for player {read.PlayerId}: {ex.Message}");
+                }
+                results.Enqueue(read);
+            });
+        }
+
+        /// <summary>
+        /// Checkpoints the live payload, then loads a fresh one and posts it to
+        /// <paramref name="reloads"/>. Tick thread only.
+        /// </summary>
+        internal void RequestReload(ref TickStatePayload state, ConcurrentQueue<TickStatePayload> reloads)
+        {
+            _redisSessionCache?.TryStoreFrame(ref state);
+
+            // The load runs after this flush, so what it carries is in the row by then.
+            long playerId = state.PlayerId;
+            long goldHandedToWriter = state.GoldHandedToWriter + state.RedisPendingGoldDelta;
+            long diamondsHandedToWriter = state.DiamondsHandedToWriter + state.PendingDiamondDelta;
+            RequestFlush(ref state, FlushReason.Reload, then: async () =>
+            {
+                var reloaded = await LoadPlayerState(playerId);
+                reloaded.IsSuspended = false;
+                reloaded.GoldHandedToWriter = goldHandedToWriter;
+                reloaded.DiamondsHandedToWriter = diamondsHandedToWriter;
+                reloads.Enqueue(reloaded);
+            });
         }
 
         // Modul: checkpoints off the tick thread (task 43). Where acks go. A
@@ -232,6 +352,18 @@ namespace FolkIdle.Server.Domain.Shared
         {
             _redisSessionCache?.TryStoreFrame(ref state);
 
+            // A command's work spends from the row, so the row gets Redis's coins first.
+            if (reason == FlushReason.Command && then != null && _goldBank != null)
+            {
+                long commandPlayerId = state.PlayerId;
+                var work = then;
+                then = async () =>
+                {
+                    await BankBufferedGoldAsync(commandPlayerId);
+                    await work();
+                };
+            }
+
             var job = new FlushJob
             {
                 Kind = FlushJobKind.Flush,
@@ -244,6 +376,8 @@ namespace FolkIdle.Server.Domain.Shared
             };
             job.Snapshot.LogicEpochCounter = state.LogicEpochCounter + state.FlushesInFlight;
 
+            state.GoldHandedToWriter += state.RedisPendingGoldDelta;
+            state.DiamondsHandedToWriter += state.PendingDiamondDelta;
             state.RedisPendingGoldDelta = 0L;
             // Task 79: the income tally goes with the snapshot the same way
             // (FlushState writes job.Snapshot.PendingGoldIncome; a failed ack
@@ -1266,11 +1400,8 @@ namespace FolkIdle.Server.Domain.Shared
             // Children who grew up while the player was away (ChildGrowth).
             await ChildGrowth.TrySettleAsync(dbContext, playerId, GameClock.UtcNowOffset.ToUnixTimeSeconds());
 
-            long loadedGold = await dbContext.CommodityRecords
-                .AsNoTracking()
-                .Where(c => c.PlayerId == playerId && c.ItemId == "gold")
-                .Select(c => c.Quantity)
-                .FirstOrDefaultAsync();
+            long walletReadSequence = Interlocked.Increment(ref _walletReads);
+            var (loadedGold, loadedGoldHanded, goldMarkKnown) = await ReadGoldAsync(dbContext, playerId);
 
             // Modul: the Deep's high-water mark, sampled at login from the row
             // just read - wealth that arrived while the player was away (a mail,
@@ -1381,6 +1512,9 @@ namespace FolkIdle.Server.Domain.Shared
                 // TickStatePayload.RestedHpPending.
                 RestedHpPending = true,
                 CurrentGold = loadedGold,
+                GoldHandedToRedis = loadedGoldHanded,
+                GoldMarkUnknown = !goldMarkKnown,
+                WalletReadSequence = walletReadSequence,
                 PremiumCurrency = player.PremiumDiamonds,
                 EventCurrency = player.EventCurrency,
                 EventCurrencyEventId = player.EventCurrencyEventId,
