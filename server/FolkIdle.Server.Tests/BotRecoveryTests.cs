@@ -14,6 +14,19 @@ namespace FolkIdle.Server.Tests
         private static readonly RefusalConditions Level3 = new(Level: 3, Location: 1, Region: 1, Deaths: 0);
 
         [Fact]
+        public void AChoresWaitsVary_AndKeepTheirAverage()
+        {
+            var rng = new Random(7);
+            var waits = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, 2000), _ => BotRules.Varied(3.0, rng)));
+            double mean = System.Linq.Enumerable.Average(waits);
+            double spread = Math.Sqrt(System.Linq.Enumerable.Average(waits, w => (w - mean) * (w - mean))) / mean;
+
+            Assert.All(waits, w => Assert.InRange(w, 1.8, 4.2));
+            Assert.InRange(mean, 2.9, 3.1);
+            Assert.InRange(spread, 0.2, 0.26);
+        }
+
+        [Fact]
         public void ARefusalIsACooldown_NotABanUntilTheNextLevel()
         {
             var memory = new RefusalMemory();

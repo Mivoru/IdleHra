@@ -46,6 +46,7 @@ namespace FolkIdle.Bots
 
         private StateUpdatePacket _state;
         private readonly Dictionary<string, double> _nextDue = new();
+        private bool _restricted;
         private readonly List<QueuedCommand> _queue = new();
 
         /// <summary>A WebSocket command a chore decided on, sent by the loop in priority order.</summary>
@@ -69,11 +70,12 @@ namespace FolkIdle.Bots
 
         private double Now => _time.GameHours;
 
-        /// <summary>True when the timer <paramref name="key"/> has run out; it is then rearmed for <paramref name="everyGameMinutes"/>.</summary>
+        /// <summary>True when the timer <paramref name="key"/> has run out; it is then rearmed for about <paramref name="everyGameMinutes"/>.</summary>
+        /// <remarks>The timeline keeps its exact hour, so its rows compare between runs.</remarks>
         private bool Due(string key, double everyGameMinutes)
         {
             if (_nextDue.TryGetValue(key, out double due) && Now < due) return false;
-            _nextDue[key] = Now + everyGameMinutes / 60.0;
+            _nextDue[key] = Now + (key == "timeline" ? everyGameMinutes : BotRules.Varied(everyGameMinutes, _rng)) / 60.0;
             return true;
         }
 
@@ -191,6 +193,11 @@ namespace FolkIdle.Bots
             if (!_client.TryGetState(out var state)) return;
             _state = state;
             LastState = state;
+            // A restricted account earns nothing and refuses every command, and
+            // the log only went quiet (patient2, 2026-12-24).
+            bool restricted = state.ActivityHaltReason == ActivityHaltReason.Quarantined;
+            if (restricted && !_restricted) Event("RESTRICTED: the server has restricted this account; it stands still until that is lifted");
+            _restricted = restricted;
             _log.Observe(_name, state);
             if (Due("timeline", 60)) _log.Timeline(_name, state, DungeonBest, AscensionSteps);
             WatchAscension();

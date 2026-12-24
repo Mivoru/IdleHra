@@ -10,6 +10,15 @@ namespace FolkIdle.Bots
     /// </summary>
     public static class BotRules
     {
+        /// <summary>A chore's wait, 40% shorter to 40% longer than asked; the same on average.</summary>
+        /// <remarks>
+        /// Modul: NOBODY OPENS THE FORGE EVERY 180 SECONDS (2026-12-24). A bot
+        /// with nothing but spares to fuse did, twenty times in a row, and the
+        /// server restricted it as the script it is. The owner asked for bots
+        /// that play like people, uneven pauses included.
+        /// </remarks>
+        public static double Varied(double minutes, Random rng) => minutes * (0.6 + 0.8 * rng.NextDouble());
+
         /// <summary>
         /// For each armour set, the best owned pieces that would be new on the
         /// character - two or more, since one is a plain swap.
