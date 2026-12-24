@@ -231,6 +231,17 @@ export function createReset({ page, apiGet, apiPost, log = console.log }) {
     return mine.length > 0 ? [`cancelled ${mine.length} market order(s)`] : [];
   }
 
+  // A run that stopped between sending ancestors away and claiming them left
+  // every slot taken, and three round trips were then skipped without a word.
+  async function bringEveryoneHome() {
+    const away = (await apiGet('/api/v1/expeditions'))?.Active ?? [];
+    if (away.length === 0) return [];
+    await apiPost('/api/v1/expeditions/dev/return', {});
+    for (const e of away) await apiPost('/api/v1/expeditions/claim', { Id: e.Id });
+    const left = (await apiGet('/api/v1/expeditions'))?.Active?.length ?? -1;
+    return [`brought ${away.length - left} of ${away.length} expedition(s) home`];
+  }
+
   return {
     /** Before the first section: undo what an earlier run left on the account. */
     async start() {
@@ -242,7 +253,7 @@ export function createReset({ page, apiGet, apiPost, log = console.log }) {
       await apiPost('/api/v1/dev/potions/expire', {});
       const changed = [];
       // Bosses first: a beaten region 2 boss keeps the dungeons open.
-      for (const step of [resetBosses, resetDungeon, resetSettings, cancelListings, tidyEquipment, dressMain, thinLoot]) {
+      for (const step of [resetBosses, resetDungeon, resetSettings, cancelListings, bringEveryoneHome, tidyEquipment, dressMain, thinLoot]) {
         try {
           changed.push(...await step());
         } catch (e) {
