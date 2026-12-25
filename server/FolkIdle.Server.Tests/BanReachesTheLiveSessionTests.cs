@@ -10,6 +10,7 @@ using FolkIdle.Server.Engine;
 using FolkIdle.Server.Models;
 using FolkIdle.Server.Network;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using Xunit;
 
@@ -28,6 +29,50 @@ namespace FolkIdle.Server.Tests
         private readonly PostgresTestFixture _fixture;
 
         public BanReachesTheLiveSessionTests(PostgresTestFixture fixture) => _fixture = fixture;
+
+        /// <summary>What --lift-quarantine left behind until 2026-12-25: the session frame, and an open penalty.</summary>
+        [Fact]
+        public async Task ALift_ClearsTheRowAndTheFrameAndStampsThePenalty()
+        {
+            const long target = 957600003L;
+            const long untouched = 957600004L;
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                foreach (long id in new[] { target, untouched })
+                {
+                    db.PlayerRecords.Add(new PlayerRecord { Id = id, PlayerGuid = Guid.NewGuid(), AuthenticatorToken = Guid.NewGuid(), IsQuarantined = true, Quarantine_Active = true });
+                    db.AccountPenalties.Add(new AccountPenalty { PlayerId = id, ReasonCode = 54, DetailCode = 1, AppliedAtEpochMs = 1 });
+                }
+                await db.SaveChangesAsync();
+            }
+
+            var redis = _fixture.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            var frames = redis.GetDatabase();
+            await frames.HashSetAsync(RedisSessionCache.SessionStateKey(target), "is_quarantined", 1);
+            await frames.KeyDeleteAsync(RedisSessionCache.SessionStateKey(untouched));
+
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                Assert.False(await QuarantineLift.LiftAsync(db, redis, 957600999L, "nobody"));
+                Assert.True(await QuarantineLift.LiftAsync(db, redis, target, "--lift-quarantine"));
+            }
+
+            Assert.Equal((false, false), await RowAsync(target));
+            Assert.Equal(0, (int)await frames.HashGetAsync(RedisSessionCache.SessionStateKey(target), "is_quarantined"));
+            Assert.Equal((true, true), await RowAsync(untouched));
+            await using (var db = await _fixture.DbContextFactory.CreateDbContextAsync())
+            {
+                var stamped = await db.AccountPenalties.AsNoTracking().SingleAsync(p => p.PlayerId == target);
+                Assert.True(stamped.LiftedAtEpochMs > 0);
+                Assert.Equal("--lift-quarantine", stamped.LiftedBy);
+                Assert.Null((await db.AccountPenalties.AsNoTracking().SingleAsync(p => p.PlayerId == untouched)).LiftedAtEpochMs);
+
+                // No frame, none made: a half frame would be read as a session.
+                Assert.True(await QuarantineLift.LiftAsync(db, redis, untouched, null));
+                Assert.False(await frames.KeyExistsAsync(RedisSessionCache.SessionStateKey(untouched)));
+            }
+            await frames.KeyDeleteAsync(RedisSessionCache.SessionStateKey(target));
+        }
 
         [Fact]
         public async Task BanAndUnban_MoveTheRowAndTheLiveSession()

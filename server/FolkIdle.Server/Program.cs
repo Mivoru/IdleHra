@@ -219,25 +219,20 @@ if (args.Length > 1 && args[0] == "--lift-quarantine")
 
     await using (var liftContext = new FolkIdleDbContext(liftOptions))
     {
-        var quarantinedPlayer = await liftContext.PlayerRecords.FirstOrDefaultAsync(p => p.Id == quarantinedPlayerId);
-        if (quarantinedPlayer == null)
+        // The Redis frame keeps its own flag and wins over the row, so a lift
+        // that cannot reach Redis says so instead of reading as done.
+        var liftRedisOptions = ConfigurationOptions.Parse(Environment.GetEnvironmentVariable("REDIS_CONNECTION") ?? "localhost:6379");
+        liftRedisOptions.AbortOnConnectFail = false;
+        await using var liftRedis = await ConnectionMultiplexer.ConnectAsync(liftRedisOptions);
+        if (!await QuarantineLift.LiftAsync(liftContext, liftRedis, quarantinedPlayerId, "--lift-quarantine"))
         {
             Console.WriteLine($"No player {quarantinedPlayerId}.");
             return;
         }
 
-        quarantinedPlayer.IsQuarantined = false;
-        quarantinedPlayer.Quarantine_Active = false;
-
-        // The shadow ban also froze the player's open market listings, which
-        // must be released with it or the account returns with its economy
-        // still locked.
-        await liftContext.Database.ExecuteSqlRawAsync(
-            "UPDATE \"MarketOrderRecords\" SET \"IsQuarantined\" = FALSE WHERE \"SellerId\" = {0}",
-            quarantinedPlayerId);
-
-        await liftContext.SaveChangesAsync();
         Console.WriteLine($"Quarantine lifted for player {quarantinedPlayerId}.");
+        if (!liftRedis.IsConnected) Console.WriteLine("Redis did not answer: the session frame still says restricted and will undo this. Run it again.");
+        Console.WriteLine("A player who is signed in right now keeps the restriction until they sign in again; the admin unban reaches them at once.");
     }
     return;
 }
