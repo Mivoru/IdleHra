@@ -25,6 +25,7 @@
     absoluteMaxLevelFor,
     villageDurationLevelFor,
     TOWN_HALL_BUILDING_ID,
+    WAREHOUSE_BUILDING_ID,
     SHRINE_TOWN_HALL_LEVEL,
   } from '../lib/net/commands';
   import { connection } from '../lib/net/connection';
@@ -291,7 +292,12 @@
   const mapLevels = $derived(
     snap ? Object.fromEntries(BUILDINGS.map((b) => [b.id, levelOf(snap!, b.stateField)])) : {},
   );
-  const untouched = $derived(active.length === 0 && Object.values(mapLevels).every((level) => level === 0));
+  // What stands or is being built. The server picks the building the start card
+  // names (VillageStart.NextBuilding) and never picks one once a Warehouse is
+  // started, so from then on it is not asked.
+  const startedIds = $derived(
+    BUILDINGS.filter((b) => (mapLevels[b.id] ?? 0) > 0 || activeOf(b.id) !== undefined).map((b) => b.id),
+  );
   const mapMaxLevels = Object.fromEntries(BUILDINGS.map((b) => [b.id, absoluteMaxLevelFor(b.id)]));
   const mapNames = Object.fromEntries(BUILDINGS.map((b) => [b.id, b.name]));
   // Progress and time left come from the server's completion epochs and the
@@ -515,7 +521,7 @@
       {/if}
 
       <!-- The guided first steps come first: until they are done there is one instruction on screen, not two. -->
-      {#if untouched && $tutorialPrompt === null}
+      {#if !startedIds.includes(WAREHOUSE_BUILDING_ID) && $tutorialPrompt === null}
         <VillageStart
           slot={$selectedCharacterSlot}
           costsFor={(id) => {
@@ -524,6 +530,8 @@
           }}
           secondsFor={(id) => quote.data?.Buildings.find((b) => b.BuildingId === id)?.UpgradeSeconds ?? 0}
           queued={(id) => queuePlace(id) > 0}
+          started={startedIds}
+          builderFree={freeBuilders > 0}
           onUpgrade={upgrade}
         />
       {/if}

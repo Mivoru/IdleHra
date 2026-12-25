@@ -10479,7 +10479,7 @@ if (want('new-player')) {
 
     // Modul: THE FIRST MINUTE IS A FIGHT (masterplan P0-3, 2026-12-11).
     //
-    // A new account starts with its forty fish already in the larder and its
+    // A new account starts with its fish already in the larder and its
     // founder already fighting the Field Mouse, so the first instruction is no
     // longer a chore: it is the weapon, because the founder is fighting
     // bare-handed (measured: bare-handed, forty fish win three Field Mice and
@@ -10890,7 +10890,7 @@ if (want('new-player')) {
 
     // 4b. THE LARDER RUNS DRY: the card says when there is food enough, by the
     //     server's own rule, and takes the player back. The slots are emptied by
-    //     hand, because eating forty fish takes three minutes. [fishing-trip]
+    //     hand, because eating the starter fish takes minutes. [fishing-trip]
     {
       const name = 'a new account sent fishing by its order is told when it can go back, and goes';
       const status = () => fresh.getByTestId('combat-status').innerText({ timeout: 3000 }).catch(() => '');
@@ -11015,6 +11015,34 @@ if (want('new-player')) {
         `building ${id}, node ${node}, landed ${landed}: ${text.slice(0, 220)}`,
       );
       record('the first-building card fits a phone', faults.length === 0, faults.join('; ') || 'nothing cut off, every button 44px');
+
+      // 5c. THE SECOND ONE: nothing a village makes while the player is away is
+      //     kept without a Warehouse, so the card names it once the first
+      //     building is started. The materials are granted; the build is paid.
+      const token = await fresh.evaluate(() => sessionStorage.getItem('folkidle.token') ?? localStorage.getItem('folkidle.token'));
+      for (const BaseId of ['birch_log', 'copper_ore']) {
+        await fetch(`${API_BASE}/api/v1/dev/materials/grant`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ BaseId, Quantity: 100 }),
+        });
+      }
+      await (await navButton(fresh, 'Village')).click();
+      const build = fresh.getByTestId('village-start-build');
+      const offered = await build.waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+      await build.click({ timeout: 4000 }).catch(() => {});
+      const next = fresh.locator('[data-testid="village-start"][data-building-id="8"]');
+      const named = await next.waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+      const nextText = (await next.innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
+      const nextServer = await freshApi('/api/v1/village/start?slot=0');
+      record(
+        'once the first building is started the Village names the Warehouse, and says why',
+        offered && named && nextServer?.BuildingId === 8 && nextServer.Keeps > 0
+          && /Next, the Warehouse/.test(nextText) && /while you are away is kept/.test(nextText) && /Birch Log 0 \/ 100/.test(nextText),
+        `offered ${offered}, named ${named}, server ${nextServer?.BuildingId}: ${nextText.slice(0, 260)}`,
+      );
+      const nextFaults = await phoneFit(next);
+      record('the Warehouse card fits a phone', nextFaults.length === 0, nextFaults.join('; ') || 'nothing cut off, every button 44px');
     }
 
     await (await navButton(fresh, 'Settings')).click();

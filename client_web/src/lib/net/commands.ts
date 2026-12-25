@@ -226,6 +226,7 @@ export const ACTIVE_BOSS_INSTANCE_ID = 1;
  * The server still enforces both; this only lets the screen say so first.
  */
 export const TOWN_HALL_BUILDING_ID = 9;
+export const WAREHOUSE_BUILDING_ID = 8;
 export const CRAFTING_WORKSHOP_BUILDING_ID = 10;
 export const FORGE_BUILDING_ID = 1;
 /** VillageManagementEngine.MaxStructuralBuildingLevel (Village 2: 10). */

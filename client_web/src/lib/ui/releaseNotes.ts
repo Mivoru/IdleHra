@@ -35,6 +35,20 @@ export interface Release {
 /** Newest first. */
 export const RELEASE_NOTES: readonly Release[] = [
   {
+    version: '1.179.0',
+    date: '2026-12-25',
+    headline: 'A better start for new characters.',
+    sections: [
+      {
+        title: 'First days',
+        items: [
+          'A new character, and one that is reborn, starts with sixty fish instead of forty, so the food lasts until level 2 even if you take your time putting on your first weapon.',
+          'Once you start a Lumberjack or a Mine, the Village tells you why the Warehouse should come next: without it, nothing they make while you are away is kept.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.178.0',
     date: '2026-12-24',
     headline: 'Your weapons remember what they have slain.',

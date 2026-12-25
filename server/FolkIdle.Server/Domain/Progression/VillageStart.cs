@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using FolkIdle.Server.Domain.Combat;
 using FolkIdle.Server.Engine;
 
 namespace FolkIdle.Server.Domain.Progression
 {
     /// <summary>
-    /// The first building of an empty village, and what this character needs for
-    /// it. Advice only: it charges, starts and refuses nothing.
+    /// The first building of an empty village, the Warehouse that has to follow
+    /// it, and what this character needs for either. Advice only: it charges, starts and refuses nothing.
     /// </summary>
     /// <remarks>
     /// Modul: SEVEN BUILDINGS AT THE SAME PRICE AND NO WORD ON WHICH
@@ -19,10 +20,30 @@ namespace FolkIdle.Server.Domain.Progression
     /// stores what no building makes yet, the Inn's first newcomer is two days
     /// off, and the Town Hall lifts a ceiling nobody has reached.
     /// VillageStartTests holds the parts of this that are rules.
+    ///
+    /// Modul: THE SECOND BUILDING IS NOT A MATTER OF TASTE (2026-12-25). At
+    /// Warehouse level 0 the store for what is made while the player is away
+    /// holds nothing, so a Lumberjack or a Mine alone works only while the game
+    /// is open. That stays true however many other buildings stand, so the
+    /// advice does not count them: it lasts until a Warehouse is started.
     /// </remarks>
     public static class VillageStart
     {
         public const int FirstBuildingId = VillageManagementEngine.LumberjackBuildingId;
+
+        /// <summary>
+        /// The building to name, or 0 for none. <paramref name="started"/> says
+        /// whether a building stands or is being built.
+        /// </summary>
+        public static int NextBuilding(IReadOnlySet<int> started)
+        {
+            if (started.Count == 0) return FirstBuildingId;
+            bool produces = started.Contains(VillageManagementEngine.LumberjackBuildingId)
+                || started.Contains(VillageManagementEngine.MineBuildingId);
+            return produces && !started.Contains(VillageManagementEngine.WarehouseBuildingId)
+                ? VillageManagementEngine.WarehouseBuildingId
+                : 0;
+        }
 
         /// <summary>What the first building makes in an hour at level 1, split as the tick splits it.</summary>
         public static (string Item, long PerHour, string RareItem, long RarePerHour) FirstOutput()

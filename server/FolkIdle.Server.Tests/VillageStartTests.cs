@@ -37,6 +37,25 @@ namespace FolkIdle.Server.Tests
         }
 
         [Fact]
+        public void TheWarehouseFollowsAProducer_AndNothingFollowsTheWarehouse()
+        {
+            const int Lumberjack = VillageManagementEngine.LumberjackBuildingId, Mine = VillageManagementEngine.MineBuildingId,
+                Warehouse = VillageManagementEngine.WarehouseBuildingId, Forge = VillageManagementEngine.ForgeBuildingId;
+            static int Next(params int[] started) => VillageStart.NextBuilding(new HashSet<int>(started));
+
+            Assert.Equal(VillageStart.FirstBuildingId, Next());
+            Assert.Equal(Warehouse, Next(Lumberjack));
+            Assert.Equal(Warehouse, Next(Mine));
+            Assert.Equal(Warehouse, Next(Lumberjack, Mine, Forge)); // still nothing kept while away
+            Assert.Equal(0, Next(Forge)); // nothing is made, so nothing is lost
+            Assert.Equal(0, Next(Lumberjack, Warehouse));
+
+            // What the advice rests on: no store at level 0, one at level 1.
+            Assert.Equal(0, VillageManagementEngine.CalculateWarehouseMaxStorage(0));
+            Assert.True(VillageManagementEngine.CalculateWarehouseMaxStorage(1) >= VillageManagementEngine.ProductionRatePerHour(1));
+        }
+
+        [Fact]
         public void EveryMaterialOfThePriceHasATime_AndGoldHasNone()
         {
             var payload = Newcomer();
