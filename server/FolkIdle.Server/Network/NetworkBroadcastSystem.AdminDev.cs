@@ -941,43 +941,9 @@ namespace FolkIdle.Server.Network
                         var target = await db.PlayerRecords.FirstOrDefaultAsync(p => p.Username != null && p.Username.ToLower() == targetUsername.ToLower());
                         if (target != null)
                         {
-                            target.IsQuarantined = false;
-                            target.Quarantine_Active = false;
-
-                            // Modul: AND UNFREEZE THEIR MARKET ORDERS. The
-                            // anti-cheat's shadow ban flags every open listing
-                            // (see AntiCheatTelemetryEngine), and lifting the
-                            // account flag did not clear them - so an unbanned
-                            // player was returned to a game where their
-                            // listings stayed dead, with nothing saying why.
-                            await db.Database.ExecuteSqlRawAsync(
-                                "UPDATE \"MarketOrderRecords\" SET \"IsQuarantined\" = FALSE WHERE \"SellerId\" = {0}",
-                                target.Id);
-
-                            // Stamped, not deleted - "flagged in August, cleared
-                            // in September" is the history that makes a second
-                            // flag readable.
-                            long liftedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                            await db.Database.ExecuteSqlRawAsync(
-                                "UPDATE account_penalties SET \"LiftedAtEpochMs\" = {0}, \"LiftedBy\" = {1} " +
-                                "WHERE \"PlayerId\" = {2} AND \"LiftedAtEpochMs\" IS NULL",
-                                liftedAt, (object?)player?.Username ?? System.DBNull.Value, target.Id);
-
-                            await db.SaveChangesAsync();
-
-                            // Modul: AND THE REDIS FRAME, 2026-10-10. The
-                            // session frame keeps its own is_quarantined, and
-                            // RedisWriteBehindEngine copies it back onto
-                            // PlayerRecords - so an unban that only touched the
-                            // row was undone by the next write-behind. Found
-                            // lifting player 8: the row read false, the frame
-                            // still read 1.
-                            var unbanRedis = _serviceProvider.GetService<IConnectionMultiplexer>();
-                            if (unbanRedis != null && unbanRedis.IsConnected)
-                            {
-                                await unbanRedis.GetDatabase().HashSetAsync(
-                                    RedisSessionCache.SessionStateKey(target.Id), "is_quarantined", 0);
-                            }
+                            // The row, the frozen market listings, the penalty's
+                            // stamp and the Redis frame.
+                            await QuarantineLift.LiftAsync(db, _serviceProvider.GetService<IConnectionMultiplexer>(), target.Id, player?.Username);
                             // And the live session, whose next frame would put
                             // the flag straight back.
                             _playerSessionRegistry?.QuarantineNotificationQueue.Enqueue(new QuarantineNotification { PlayerId = target.Id, Lifted = true });
